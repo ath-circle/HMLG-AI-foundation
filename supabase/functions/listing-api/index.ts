@@ -94,6 +94,28 @@ const atPatch = (table: string, id: string, fields: Record<string, unknown>) =>
     body: JSON.stringify({ fields, typecast: true }),
   });
 
+// Airtable is the review surface, not the source of truth. Losing a write
+// there means someone cannot see a result yet; it does not mean the work
+// failed. Supabase already holds the batch, the facts and the generated
+// copy. So every Airtable write is best-effort: it records the problem and
+// lets generation carry on rather than failing the whole run.
+let airtableWarning: string | null = null;
+
+async function tryAirtable<T>(what: string, fn: () => Promise<T>): Promise<T | null> {
+  try {
+    return await fn();
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (!airtableWarning) {
+      airtableWarning = /INVALID_PERMISSIONS|NOT_AUTHORIZED|UNAUTHORIZED/i.test(msg)
+        ? `Results were generated but could not be written to Airtable: the Airtable token in Supabase secrets is missing write access to this base. Give it the data.records:write scope and add the base, then re-run. Detail while ${what}: ${msg}`
+        : `Airtable write failed while ${what}: ${msg}`;
+    }
+    console.error(`[airtable] ${what}: ${msg}`);
+    return null;
+  }
+}
+
 // -------------------------------------------------------------
 async function rpc(fn: string, args: Record<string, unknown>) {
   const resp = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, {
@@ -252,16 +274,18 @@ async function handleStart(payload: StartPayload) {
   });
 
   // Mirror the batch into Airtable so results have something to hang off.
-  const created = await atCreate(T_BATCHES, [{
-    "Batch Code": batchCode,
-    Marketplace: marketplace,
-    "Model Numbers Input": models.join("\n"),
-    Status: "AI Processing",
-    "Item Count": models.length,
-    "Supabase Batch ID": batchId,
-    "Run Log": `Submitted from the web form. Working on ${models.length} model number(s).`,
-  }]);
-  const airtableBatchId = created.records[0].id as string;
+  // If this fails the run still goes ahead — see tryAirtable above.
+  const created = await tryAirtable("creating the batch row", () =>
+    atCreate(T_BATCHES, [{
+      "Batch Code": batchCode,
+      Marketplace: marketplace,
+      "Model Numbers Input": models.join("\n"),
+      Status: "AI Processing",
+      "Item Count": models.length,
+      "Supabase Batch ID": batchId,
+      "Run Log": `Submitted from the web form. Working on ${models.length} model number(s).`,
+    }]));
+  const airtableBatchId = (created?.records?.[0]?.id as string) ?? "";
 
   spawnRound(batchId, airtableBatchId, marketplace, 0);
 
@@ -271,6 +295,7 @@ async function handleStart(payload: StartPayload) {
     airtable_batch_id: airtableBatchId,
     accepted: models.length,
     status: "queued",
+    airtable_warning: airtableWarning,
   });
 }
 
@@ -304,14 +329,15 @@ async function handleProcess(payload: ProcessPayload) {
           p_parsed: null,
         });
         if (airtableBatchId) {
-          await atCreate(T_ITEMS, [{
-            "Model Number": item.model_number,
-            Batch: [airtableBatchId],
-            Marketplace: marketplace,
-            Status: "Missing Info",
-            "Supabase Item ID": item.batch_item_id,
-            Notes: "No features and no long description on this product, so nothing was sent to the AI.",
-          }]);
+          await tryAirtable("recording a Missing Info item", () =>
+            atCreate(T_ITEMS, [{
+              "Model Number": item.model_number,
+              Batch: [airtableBatchId],
+              Marketplace: marketplace,
+              Status: "Missing Info",
+              "Supabase Item ID": item.batch_item_id,
+              Notes: "No features and no long description on this product, so nothing was sent to the AI.",
+            }]));
         }
         failed++;
         continue;
@@ -343,20 +369,21 @@ async function handleProcess(payload: ProcessPayload) {
 
       if (airtableBatchId) {
         const bullets = parsed?.["feature_bullets"];
-        await atCreate(T_ITEMS, [{
-          "Model Number": item.model_number,
-          Batch: [airtableBatchId],
-          Marketplace: marketplace,
-          Status: parsed ? "Needs Review" : "Error",
-          "Product Name": String(parsed?.["product_name"] ?? ""),
-          "Romance Copy": String(parsed?.["romance_copy"] ?? ""),
-          "Feature Bullets": Array.isArray(bullets) ? bullets.join("\n") : "",
-          "Raw AI Output": raw.slice(0, 100_000),
-          "Supabase Item ID": item.batch_item_id,
-          Notes: parsed
-            ? `Wrote ${written} template field(s) using ${item.prompt.prompt_code} v${item.prompt.version}`
-            : "The AI response could not be read as JSON, even after a retry.",
-        }]);
+        await tryAirtable("writing a generated result", () =>
+          atCreate(T_ITEMS, [{
+            "Model Number": item.model_number,
+            Batch: [airtableBatchId],
+            Marketplace: marketplace,
+            Status: parsed ? "Needs Review" : "Error",
+            "Product Name": String(parsed?.["product_name"] ?? ""),
+            "Romance Copy": String(parsed?.["romance_copy"] ?? ""),
+            "Feature Bullets": Array.isArray(bullets) ? bullets.join("\n") : "",
+            "Raw AI Output": raw.slice(0, 100_000),
+            "Supabase Item ID": item.batch_item_id,
+            Notes: parsed
+              ? `Wrote ${written} template field(s) using ${item.prompt.prompt_code} v${item.prompt.version}`
+              : "The AI response could not be read as JSON, even after a retry.",
+          }]));
       }
       parsed ? generated++ : failed++;
     }
@@ -369,14 +396,15 @@ async function handleProcess(payload: ProcessPayload) {
   const failedItems = await rpc("wf2_claim_failed_items", { p_batch_id: batchId }) as FailedItem[];
   for (const fi of failedItems ?? []) {
     if (airtableBatchId) {
-      await atCreate(T_ITEMS, [{
-        "Model Number": fi.model_number,
-        Batch: [airtableBatchId],
-        Marketplace: marketplace,
-        Status: fi.reason === "MODEL_NOT_IN_CATALOG" ? "Product Not Found" : "Error",
-        "Supabase Item ID": fi.batch_item_id,
-        Notes: fi.message,
-      }]);
+      await tryAirtable("recording a model that is not in the catalog", () =>
+        atCreate(T_ITEMS, [{
+          "Model Number": fi.model_number,
+          Batch: [airtableBatchId],
+          Marketplace: marketplace,
+          Status: fi.reason === "MODEL_NOT_IN_CATALOG" ? "Product Not Found" : "Error",
+          "Supabase Item ID": fi.batch_item_id,
+          Notes: fi.message,
+        }]));
     }
     failed++;
   }
@@ -385,17 +413,21 @@ async function handleProcess(payload: ProcessPayload) {
   const done = Number(st.pending) === 0;
 
   if (airtableBatchId) {
-    await atPatch(T_BATCHES, airtableBatchId, {
-      Status: done ? "Completed" : "AI Processing",
-      "Run Log": done
-        ? `Finished. ${st.generated} generated, ${st.failed} could not be generated. Review and edit the results in Generation Items.`
-        : `Working... ${st.generated + st.failed} of ${st.total} done.`,
-    });
+    await tryAirtable("updating the batch status", () =>
+      atPatch(T_BATCHES, airtableBatchId, {
+        Status: done ? "Completed" : "AI Processing",
+        "Run Log": done
+          ? `Finished. ${st.generated} generated, ${st.failed} could not be generated. Review and edit the results in Generation Items.`
+          : `Working... ${st.generated + st.failed} of ${st.total} done.`,
+      }));
   }
 
   if (!done) spawnRound(batchId, airtableBatchId, marketplace, chain);
 
-  return json({ batch_id: batchId, chain, generated, failed, done });
+  return json({
+    batch_id: batchId, chain, generated, failed, done,
+    airtable_warning: airtableWarning,
+  });
 }
 
 // -------------------------------------------------------------
@@ -409,7 +441,10 @@ Deno.serve(async (req) => {
 
   try {
     if (action === "start")   return await handleStart(payload as StartPayload);
-    if (action === "process") return await handleProcess(payload as ProcessPayload);
+    if (action === "process") {
+      if (!payload.batch_id) return json({ error: "batch_id is required" }, 400);
+      return await handleProcess(payload as unknown as ProcessPayload);
+    }
     if (action === "status") {
       if (!payload.batch_id) return json({ error: "batch_id is required" }, 400);
       return json(await rpc("wf2_batch_status", { p_batch_id: payload.batch_id }));
