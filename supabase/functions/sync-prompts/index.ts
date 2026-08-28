@@ -31,6 +31,8 @@ const SB_KEY =
   Deno.env.get("SB_SERVICE_ROLE_KEY") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
 const T_PROMPTS = "Prompt Manager";
+const T_CATEGORIES = "Taxonomy Categories";
+const T_ITEM_TYPES = "Taxonomy Item Types";
 
 const MARKETPLACE_CODE: Record<string, string> = {
   "Wayfair": "WFAIR", "Amazon": "AMZLEX", "Home Depot": "HD",
@@ -112,9 +114,9 @@ function liveFields(cur: PromptCurrent, extraNote?: string): Record<string, unkn
   const cfg = cur.model_config ?? {};
   const header = [
     extraNote,
-    `v${cur.version} · ${cfg.provider ?? "?"}/${cfg.model ?? "?"} · ` +
-    `${cur.rules_using} 条映射规则 · 类目 ${cur.category_code ?? "(全部)"} · ` +
-    `历史版本 ${(cur.available_versions ?? []).join(", ")}`,
+    `v${cur.version} · ${cfg.provider ?? "?"}/${cfg.model ?? "?"}`,
+    `Applies to: ${cur.scope ?? "all categories"}`,
+    `${cur.rules_using} mapping rule(s) · versions ${(cur.available_versions ?? []).join(", ")}`,
   ].filter(Boolean).join("\n");
 
   return {
@@ -142,9 +144,33 @@ Deno.serve(async () => {
       if (f["Publish"] === true) {
         await atPatch(rec.id, { "Live Status": "Publishing" });
 
+        // Prompt scope, narrowest first: item type beats category beats
+        // untagged. Linked records only give record ids, so the readable
+        // value is read back from the taxonomy tables.
+        const itemTypeIds = (f["Scope: Item Type"] as string[]) ?? [];
+        const categoryIds = (f["Scope: Category"] as string[]) ?? [];
+
+        let scopeItemType: string | null = null;
+        let scopeCategory: string | null = null;
+
+        if (itemTypeIds.length > 0) {
+          const it = await atFetch(`${encodeURIComponent(T_ITEM_TYPES)}/${itemTypeIds[0]}`);
+          scopeItemType = String(it.fields["Item Type"] ?? "") || null;
+          // The item type's own parent wins over Scope: Category, so the two
+          // fields cannot be set to contradict each other.
+          const parent = (it.fields["Category"] as string[]) ?? [];
+          if (parent.length > 0) {
+            const c = await atFetch(`${encodeURIComponent(T_CATEGORIES)}/${parent[0]}`);
+            scopeCategory = String(c.fields["Category"] ?? "") || null;
+          }
+        }
+        if (!scopeCategory && categoryIds.length > 0) {
+          const c = await atFetch(`${encodeURIComponent(T_CATEGORIES)}/${categoryIds[0]}`);
+          scopeCategory = String(c.fields["Category"] ?? "") || null;
+        }
+
         const cats = f["Applicable Categories"];
         const catList = Array.isArray(cats) ? cats.map(String) : [];
-        // 只选 All（或没选）= 适用全部类目
         const categoryCode =
           catList.length === 0 || catList.includes("All") ? null : catList[0];
 
@@ -158,6 +184,8 @@ Deno.serve(async () => {
           p_fact_whitelist:      linesToArray(f["Fact Whitelist"]),
           p_attribute_whitelist: linesToArray(f["Attribute Whitelist"]),
           p_required_any_of:     linesToArray(f["Required Any Of"]),
+          p_internal_category:   scopeCategory,
+          p_internal_item_type:  scopeItemType,
           p_output_schema:       parseJsonOr(f["Output Schema"], {}),
           p_model_config: {
             provider: "openai",
@@ -230,4 +258,7 @@ interface PromptCurrent {
   available_versions: number[];
   rules_using: number;
   assembled_preview: string;
+  scope: string;
+  internal_category: string | null;
+  internal_item_type: string | null;
 }
