@@ -4,22 +4,33 @@
 .env
 .env.*
 !.env.example
+.env.local
 
 # Source workbooks. These are the company's own catalog and pricing data and
 # are ~29 MB of binary, so they are kept out of version control by default.
 # Remove this block if you want them backed up here too.
 Partial Raferance/
 
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Node
+node_modules/
+npm-debug.log*
+
+# Supabase CLI local state (which project this machine is linked to)
+.branches/
+.temp/
+supabase/.temp/
+
 # OS / editor noise
+.DS_Store
 Thumbs.db
 desktop.ini
-.DS_Store
 *.swp
 .vscode/
 .idea/
-
-# Node, if it ever appears
-node_modules/
-
-# Supabase CLI local state (which project this machine is linked to)
-supabase/.temp/

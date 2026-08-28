@@ -1,15 +1,17 @@
-# Homelegance Listing Automation
+# HMLG AI Foundation
+
+## Homelegance Listing Automation
 
 Turns the Excel-based marketplace listing workflow into a pipeline:
 product facts live in Supabase, AI writes the listing copy, people review and
 edit the results in Airtable.
 
 ```
-Web form  ──▶  Supabase Edge Function  ──▶  OpenAI
-(marketplace +      │  product facts           │
- model numbers)     │  prompt + mapping        ▼
-                    │                     Airtable
-                    └── Postgres          (review / edit)
+Web form  ---->  Supabase Edge Function  ---->  OpenAI
+(marketplace +        |  product facts            |
+ model numbers)       |  prompt + mapping         v
+                      |                       Airtable
+                      +-- Postgres            (review / edit)
 ```
 
 ## Layers
@@ -63,7 +65,7 @@ why `prompt_publish()` exists instead of a plain `UPDATE`.
 
 **One LLM call fills many template fields.** A single response is fanned out
 across `batch_field_values` rows by each mapping rule's `output_path`
-(`$.product_name`, `$.feature_bullets[0]`, …). One call keeps the copy
+(`$.product_name`, `$.feature_bullets[0]`, ...). One call keeps the copy
 consistent; separate rows keep review and overrides per-field.
 
 **Human edits survive regeneration.** `system_value` holds what the AI wrote,
