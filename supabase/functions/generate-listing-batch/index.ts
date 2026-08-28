@@ -265,7 +265,7 @@ Deno.serve(async (req) => {
     if (modelNumbers.length === 0) {
       await atPatch(T_BATCHES, atBatchId, {
         Status: ST_ERROR,
-        "Run Log": "No model numbers found. Paste one model number per line, then press Generate again.",
+        "Progress Log": "No model numbers found. Paste one model number per line, then press Generate again.",
       });
       report.push({ batchCode, error: "no model numbers" });
       continue;
@@ -277,7 +277,7 @@ Deno.serve(async (req) => {
       await atPatch(T_BATCHES, atBatchId, {
         Status: ST_RUNNING,
         "Batch Code": batchCode,
-        "Run Log": `Working on ${modelNumbers.length} model number(s). Results appear in Generation Items as they finish.`,
+        "Progress Log": `Working on ${modelNumbers.length} model number(s). Results appear in Generation Items as they finish.`,
       });
     }
 
@@ -298,7 +298,7 @@ Deno.serve(async (req) => {
     } catch (err) {
       await atPatch(T_BATCHES, atBatchId, {
         Status: ST_ERROR,
-        "Run Log": `Could not start this batch:\n\n${err instanceof Error ? err.message : String(err)}`,
+        "Progress Log": `Could not start this batch:\n\n${err instanceof Error ? err.message : String(err)}`,
       });
       report.push({ batchCode, error: String(err) });
       continue;
@@ -410,7 +410,7 @@ Deno.serve(async (req) => {
       Status: done ? ST_DONE : ST_RUNNING,
       "Item Count": modelNumbers.length,
       "Supabase Batch ID": supabaseBatchId,
-      "Run Log": done
+      "Progress Log": done
         ? `Finished. ${modelNumbers.length} model number(s) processed. Review the results in Generation Items and edit any cell directly.`
         : `Still working. ${generated + failed} of ${modelNumbers.length} done so far.`,
     });

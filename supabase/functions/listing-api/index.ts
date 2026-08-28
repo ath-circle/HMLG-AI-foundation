@@ -40,6 +40,14 @@ const SB_KEY =
 const T_BATCHES = "Batches";
 const T_ITEMS = "Generation Items";
 
+// These must match options that already exist on Airtable's Status field.
+// The Airtable token has schema.bases:read but not write, so it cannot create
+// a new select option. Asking for one that does not exist fails the whole
+// record write with INVALID_PERMISSIONS, which reads like a broken token but
+// is really a spelling mismatch — worth keeping the values in one place.
+const ST_RUNNING = "Processing";
+const ST_DONE = "Completed";
+
 const MAX_MODELS_PER_BATCH = 100;
 const ROUND_BUDGET_MS = 25_000;
 const ITEMS_PER_ROUND = 3;
@@ -280,10 +288,10 @@ async function handleStart(payload: StartPayload) {
       "Batch Code": batchCode,
       Marketplace: marketplace,
       "Model Numbers Input": models.join("\n"),
-      Status: "AI Processing",
+      Status: ST_RUNNING,
       "Item Count": models.length,
       "Supabase Batch ID": batchId,
-      "Run Log": `Submitted from the web form. Working on ${models.length} model number(s).`,
+      "Progress Log": `Submitted from the web form. Working on ${models.length} model number(s).`,
     }]));
   const airtableBatchId = (created?.records?.[0]?.id as string) ?? "";
 
@@ -415,8 +423,8 @@ async function handleProcess(payload: ProcessPayload) {
   if (airtableBatchId) {
     await tryAirtable("updating the batch status", () =>
       atPatch(T_BATCHES, airtableBatchId, {
-        Status: done ? "Completed" : "AI Processing",
-        "Run Log": done
+        Status: done ? ST_DONE : ST_RUNNING,
+        "Progress Log": done
           ? `Finished. ${st.generated} generated, ${st.failed} could not be generated. Review and edit the results in Generation Items.`
           : `Working... ${st.generated + st.failed} of ${st.total} done.`,
       }));
@@ -428,6 +436,57 @@ async function handleProcess(payload: ProcessPayload) {
     batch_id: batchId, chain, generated, failed, done,
     airtable_warning: airtableWarning,
   });
+}
+
+// -------------------------------------------------------------
+// action: diag
+// Answers "which Airtable identity and which base is this function actually
+// using", so a permissions error can be traced to the real cause instead of
+// being guessed at. Never returns the token itself — only what it can see.
+// -------------------------------------------------------------
+async function handleDiag() {
+  const out: Record<string, unknown> = {
+    airtable_base_id_secret: AIRTABLE_BASE_ID,
+    airtable_token_present: Boolean(AIRTABLE_API_KEY),
+    airtable_token_prefix: AIRTABLE_API_KEY ? AIRTABLE_API_KEY.slice(0, 7) + "..." : null,
+    airtable_token_length: AIRTABLE_API_KEY?.length ?? 0,
+  };
+
+  // Who does Airtable think this token is?
+  try {
+    const r = await fetch("https://api.airtable.com/v0/meta/whoami", {
+      headers: { Authorization: `Bearer ${AIRTABLE_API_KEY}` },
+    });
+    out.whoami = r.ok ? await r.json() : { status: r.status, body: await r.text() };
+  } catch (e) { out.whoami = String(e); }
+
+  // Which bases can it reach? If "AEO copy" is absent, the token is not the
+  // one that was granted access, whatever the Airtable UI shows.
+  try {
+    const r = await fetch("https://api.airtable.com/v0/meta/bases", {
+      headers: { Authorization: `Bearer ${AIRTABLE_API_KEY}` },
+    });
+    if (r.ok) {
+      const d = await r.json();
+      out.visible_bases = (d.bases ?? []).map((b: { id: string; name: string; permissionLevel?: string }) =>
+        ({ id: b.id, name: b.name, permission: b.permissionLevel }));
+      out.configured_base_visible =
+        (d.bases ?? []).some((b: { id: string }) => b.id === AIRTABLE_BASE_ID);
+    } else {
+      out.visible_bases = { status: r.status, body: await r.text() };
+    }
+  } catch (e) { out.visible_bases = String(e); }
+
+  // Can it actually read the Batches table it needs to write to?
+  try {
+    const r = await fetch(
+      `https://api.airtable.com/v0/${AIRTABLE_BASE_ID}/${encodeURIComponent(T_BATCHES)}?maxRecords=1`,
+      { headers: { Authorization: `Bearer ${AIRTABLE_API_KEY}` } },
+    );
+    out.can_read_batches = r.ok ? true : { status: r.status, body: await r.text() };
+  } catch (e) { out.can_read_batches = String(e); }
+
+  return json(out);
 }
 
 // -------------------------------------------------------------
@@ -449,6 +508,7 @@ Deno.serve(async (req) => {
       if (!payload.batch_id) return json({ error: "batch_id is required" }, 400);
       return json(await rpc("wf2_batch_status", { p_batch_id: payload.batch_id }));
     }
+    if (action === "diag") return await handleDiag();
     return json({ error: `Unknown action: ${action}` }, 400);
   } catch (err) {
     return json({ error: err instanceof Error ? err.message : String(err) }, 500);
