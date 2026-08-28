@@ -335,6 +335,12 @@ async function handleProcess(payload: ProcessPayload) {
 
   let generated = 0, failed = 0;
 
+  // Fail anything that can never be generated before entering the loop.
+  // Without this an item in a category with no rules stays PENDING forever:
+  // wf2_next_items skips it, the batch never reports done, and the chain
+  // spins through its whole budget with the progress bar frozen.
+  await rpc("wf2_flag_unprocessable", { p_batch_id: batchId });
+
   while (Date.now() - startedAt < ROUND_BUDGET_MS) {
     const items = await rpc("wf2_next_items", {
       p_batch_id: batchId, p_limit: ITEMS_PER_ROUND,
@@ -428,7 +434,11 @@ async function handleProcess(payload: ProcessPayload) {
           "Model Number": fi.model_number,
           Batch: [airtableBatchId],
           Marketplace: marketplace,
-          Status: fi.reason === "MODEL_NOT_IN_CATALOG" ? "Product Not Found" : "Error",
+          Status: fi.reason === "MODEL_NOT_IN_CATALOG"
+            ? "Product Not Found"
+            : fi.reason === "NO_MAPPING_FOR_CATEGORY"
+              ? "Category Not Set Up"
+              : "Error",
           "Supabase Item ID": fi.batch_item_id,
           Notes: fi.message,
         }]));
