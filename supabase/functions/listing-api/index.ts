@@ -404,6 +404,9 @@ async function handleProcess(payload: ProcessPayload) {
             "Feature Bullets": Array.isArray(bullets) ? bullets.join("\n") : "",
             "Raw AI Output": raw.slice(0, 100_000),
             "Supabase Item ID": item.batch_item_id,
+            // Just the link. An attachment field would make Airtable download
+            // and store each photo, and these run 2-5 MB apiece.
+            "Image URL": item.image_url ?? "",
             Notes: parsed
               ? `Wrote ${written} template field(s) using ${item.prompt.prompt_code} v${item.prompt.version}`
               : "The AI response could not be read as JSON, even after a retry.",
@@ -557,6 +560,7 @@ interface ItemCtx {
   batch_item_id: string;
   model_number: string;
   has_required_facts: boolean;
+  image_url: string | null;
   facts: Record<string, unknown>;
   attributes: Record<string, { v?: string; n?: number; u?: string }>;
   prompt: {
