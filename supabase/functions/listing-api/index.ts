@@ -138,6 +138,14 @@ async function tryAirtable<T>(what: string, fn: () => Promise<T>): Promise<T | n
   }
 }
 
+// The database uses SELECTED / NOT_SELECTED / NEEDS_REVIEW; the Airtable
+// column was set up with readable labels. Map rather than letting typecast
+// invent a second set of options alongside the first.
+const SELECTION_LABEL: Record<string, string> = {
+  SELECTED: "Selected",
+  NOT_SELECTED: "Not Selected",
+  NEEDS_REVIEW: "Needs Review",
+};
 // -------------------------------------------------------------
 async function rpc(fn: string, args: Record<string, unknown>) {
   const resp = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, {
@@ -335,6 +343,11 @@ async function handleProcess(payload: ProcessPayload) {
 
   let generated = 0, failed = 0;
 
+  // Record what the Selection Guide says about each product. This does not
+  // stop generation: pasting a model number is an explicit request, and the
+  // rule is there to inform the reviewer rather than to overrule them.
+  await rpc("wf2_apply_selection", { p_batch_id: batchId });
+
   // Fail anything that can never be generated before entering the loop.
   // Without this an item in a category with no rules stays PENDING forever:
   // wf2_next_items skips it, the batch never reports done, and the chain
@@ -413,6 +426,9 @@ async function handleProcess(payload: ProcessPayload) {
             // Just the link. An attachment field would make Airtable download
             // and store each photo, and these run 2-5 MB apiece.
             "Image URL": item.image_url ?? "",
+            // What the Selection Guide says about this product type. Shown
+            // next to the copy so a reviewer sees both at once.
+            ...(item.selection_result ? { "Selection Result": SELECTION_LABEL[item.selection_result] ?? item.selection_result } : {}),
             Notes: parsed
               ? `Wrote ${written} template field(s) using ${item.prompt.prompt_code} v${item.prompt.version}`
               : "The AI response could not be read as JSON, even after a retry.",
@@ -441,6 +457,7 @@ async function handleProcess(payload: ProcessPayload) {
               : "Error",
           "Supabase Item ID": fi.batch_item_id,
           Notes: fi.message,
+          ...(fi.selection_result ? { "Selection Result": SELECTION_LABEL[fi.selection_result] ?? fi.selection_result } : {}),
         }]));
     }
     failed++;
@@ -571,6 +588,7 @@ interface ItemCtx {
   model_number: string;
   has_required_facts: boolean;
   image_url: string | null;
+  selection_result: string | null;
   facts: Record<string, unknown>;
   attributes: Record<string, { v?: string; n?: number; u?: string }>;
   prompt: {
