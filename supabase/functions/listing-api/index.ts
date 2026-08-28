@@ -37,6 +37,20 @@ const SB_URL = Deno.env.get("SB_URL") ?? Deno.env.get("SUPABASE_URL")!;
 const SB_KEY =
   Deno.env.get("SB_SERVICE_ROLE_KEY") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
+// Shared passcode for the web form. Checked here rather than in the page, so
+// it never appears in the HTML source — someone who finds the URL and reads
+// the source still cannot start a run or spend OpenAI credits.
+//
+// What this does not do: it is one shared secret, not per-person login. Anyone
+// who has legitimately used the form can read it from their own browser, and
+// there is no way to revoke access for one person. For an internal tool that
+// is usually the right trade; if you ever need real accounts, put Cloudflare
+// Access in front of the page instead.
+//
+// Leaving APP_PASSCODE unset keeps the endpoint open, so adding the secret is
+// what switches protection on.
+const APP_PASSCODE = Deno.env.get("APP_PASSCODE") ?? "";
+
 const T_BATCHES = "Batches";
 const T_ITEMS = "Generation Items";
 
@@ -234,6 +248,8 @@ function spawnRound(batchId: string, airtableBatchId: string, marketplace: strin
       airtable_batch_id: airtableBatchId,
       marketplace,
       chain: chain + 1,
+      // Read from this function's own environment, never from the browser.
+      passcode: APP_PASSCODE,
     }),
   }).catch(() => {
     // A dropped chain is not data loss. The batch is still PENDING in
@@ -497,6 +513,16 @@ Deno.serve(async (req) => {
   try { payload = await req.json(); } catch { /* empty body */ }
 
   const action = String(payload.action ?? "start");
+
+  // Every action is gated, including "process": that one is only ever called
+  // by this function on itself, and it passes the passcode through from its
+  // own environment, so nothing external can drive the worker either.
+  if (APP_PASSCODE && String(payload.passcode ?? "") !== APP_PASSCODE) {
+    return json({
+      error: "PASSCODE_REQUIRED",
+      message: "Wrong or missing passcode.",
+    }, 401);
+  }
 
   try {
     if (action === "start")   return await handleStart(payload as StartPayload);
