@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Listing Generator</title>
+<style>
+  :root{
+    --bg:#fbfaf9; --panel:#fff; --ink:#1f1d1b; --muted:#6b6560;
+    --line:#e4e0db; --accent:#3a5a40; --accent-ink:#fff;
+    --ok:#3a5a40; --warn:#8a6d1f; --bad:#9b3232;
+    --radius:10px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#171615; --panel:#201f1d; --ink:#efece8; --muted:#9c948c;
+      --line:#332f2c; --accent:#7fa683; --accent-ink:#14211a;
+      --ok:#7fa683; --warn:#d4b25c; --bad:#d98080;
+    }
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; padding:32px 20px 64px; background:var(--bg); color:var(--ink);
+    font:15px/1.55 ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  .wrap{max-width:760px;margin:0 auto}
+  h1{font-size:21px;margin:0 0 4px;letter-spacing:-.01em}
+  .sub{color:var(--muted);font-size:13.5px;margin:0 0 26px}
+  .card{
+    background:var(--panel); border:1px solid var(--line);
+    border-radius:var(--radius); padding:22px; margin-bottom:18px;
+  }
+  label{display:block;font-weight:600;font-size:13px;margin-bottom:7px}
+  .hint{color:var(--muted);font-weight:400;font-size:12.5px}
+  select,textarea{
+    width:100%; padding:10px 12px; font:inherit; color:var(--ink);
+    background:var(--bg); border:1px solid var(--line);
+    border-radius:7px; outline:none;
+  }
+  select:focus,textarea:focus{border-color:var(--accent)}
+  textarea{min-height:190px;resize:vertical;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+  .row{display:flex;gap:14px;align-items:flex-end;margin-bottom:18px;flex-wrap:wrap}
+  .row>div:first-child{flex:0 0 220px}
+  .count{color:var(--muted);font-size:12.5px;padding-bottom:11px}
+  button{
+    font:inherit;font-weight:600;padding:11px 22px;border:0;border-radius:7px;
+    background:var(--accent);color:var(--accent-ink);cursor:pointer;
+  }
+  button:disabled{opacity:.5;cursor:not-allowed}
+  .bar{height:7px;background:var(--line);border-radius:4px;overflow:hidden;margin:14px 0 10px}
+  .bar>i{display:block;height:100%;background:var(--accent);width:0;transition:width .35s ease}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600}
+  td.mono{font-family:ui-monospace,Menlo,Consolas,monospace;white-space:nowrap}
+  .tag{font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:20px;white-space:nowrap}
+  .t-ok{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}
+  .t-wait{background:color-mix(in srgb,var(--muted) 16%,transparent);color:var(--muted)}
+  .t-bad{background:color-mix(in srgb,var(--bad) 16%,transparent);color:var(--bad)}
+  .err{
+    background:color-mix(in srgb,var(--bad) 10%,transparent);
+    border:1px solid color-mix(in srgb,var(--bad) 35%,transparent);
+    color:var(--bad); padding:12px 14px; border-radius:7px; font-size:13.5px;
+  }
+  .hidden{display:none}
+  a{color:var(--accent)}
+  .foot{color:var(--muted);font-size:12.5px;margin-top:22px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>Listing Generator</h1>
+  <p class="sub">Paste model numbers, pick a marketplace, and the AI writes the listing copy. Results land in Airtable for review.</p>
+
+  <div class="card" id="formCard">
+    <div class="row">
+      <div>
+        <label for="mp">Marketplace</label>
+        <select id="mp">
+          <option>Wayfair</option>
+          <option>Amazon</option>
+          <option>Home Depot</option>
+          <option>Overstock</option>
+          <option>Wayfair LA</option>
+        </select>
+      </div>
+      <div class="count" id="count">0 model numbers</div>
+    </div>
+
+    <label for="models">Model Numbers <span class="hint">— one per line</span></label>
+    <textarea id="models" placeholder="1003DGY-1&#10;1003GRN-1&#10;1003DTL-1" spellcheck="false"></textarea>
+
+    <div style="margin-top:16px"><button id="go">Generate</button></div>
+    <div id="formErr" class="err hidden" style="margin-top:14px"></div>
+  </div>
+
+  <div class="card hidden" id="progressCard">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px">
+      <strong id="progressTitle">Generating…</strong>
+      <span class="hint mono" id="batchCode"></span>
+    </div>
+    <div class="bar"><i id="barFill"></i></div>
+    <div class="hint" id="progressLine">Starting…</div>
+
+    <table style="margin-top:16px">
+      <thead><tr><th>Model</th><th>Status</th><th>Generated name</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+
+    <div class="foot" id="doneFoot"></div>
+  </div>
+
+</div>
+
+<script>
+// ---------------------------------------------------------------
+// Only the Supabase URL and anon key live here. The anon key grants
+// nothing on its own — the Airtable token, the OpenAI key and the service
+// role key stay server-side in the Edge Function and never reach a browser.
+// ---------------------------------------------------------------
+const SUPABASE_URL = "https://hblbiephzplhcjiyhugd.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhibGJpZXBoenBsaGNqaXlodWdkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODcyNTAzMDcsImV4cCI6MjEwMjgyNjMwN30.qFMwXYfLrJHy3sEGJL5qQsN4lBF7YrvdO0Jh3U4GAcA";
+const API = SUPABASE_URL + "/functions/v1/listing-api";
+
+// Every poll is one Edge Function invocation, so this is deliberately slow.
+// A 3 minute batch costs ~18 calls at this interval; the work itself costs
+// far more than the checking does.
+const POLL_MS = 10000;
+
+const $ = (id) => document.getElementById(id);
+
+function call(payload) {
+  return fetch(API, {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + SUPABASE_ANON_KEY,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  }).then(async (r) => {
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || ("HTTP " + r.status));
+    return data;
+  });
+}
+
+function parseModels(text) {
+  return [...new Set(text.split(/[\n,;\t]/).map((s) => s.trim()).filter(Boolean))];
+}
+
+$("models").addEventListener("input", () => {
+  const n = parseModels($("models").value).length;
+  $("count").textContent = n === 1 ? "1 model number" : n + " model numbers";
+});
+
+const TAG = {
+  GENERATED: ["t-ok", "Done"],
+  PENDING:   ["t-wait", "Waiting"],
+  FAILED:    ["t-bad", "Failed"],
+};
+
+function render(st) {
+  const total = st.total || 0;
+  const finished = (st.generated || 0) + (st.failed || 0);
+  const pct = total ? Math.round((finished / total) * 100) : 0;
+
+  $("barFill").style.width = pct + "%";
+  $("progressLine").textContent =
+    finished + " of " + total + " done" + (st.failed ? "  ·  " + st.failed + " could not be generated" : "");
+
+  $("rows").innerHTML = (st.items || []).map((it) => {
+    const [cls, label] = TAG[it.status] || ["t-wait", it.status];
+    return "<tr><td class='mono'>" + esc(it.model_number) + "</td>" +
+           "<td><span class='tag " + cls + "'>" + label + "</span>" +
+           (it.note ? " <span class='hint'>" + esc(it.note) + "</span>" : "") + "</td>" +
+           "<td>" + esc(it.product_name || "") + "</td></tr>";
+  }).join("");
+
+  if (st.pending === 0) {
+    $("progressTitle").textContent = "Generation complete";
+    $("doneFoot").innerHTML =
+      "Open Airtable to review and edit the copy. " +
+      "Every cell is editable, and your edits are kept separately from the original AI output.";
+    return true;
+  }
+  return false;
+}
+
+function esc(s) {
+  return String(s).replace(/[&<>"]/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;" }[c]));
+}
+
+$("go").addEventListener("click", async () => {
+  const models = parseModels($("models").value);
+  $("formErr").classList.add("hidden");
+
+  if (models.length === 0) {
+    $("formErr").textContent = "Enter at least one model number.";
+    $("formErr").classList.remove("hidden");
+    return;
+  }
+
+  $("go").disabled = true;
+  $("go").textContent = "Submitting…";
+
+  try {
+    const res = await call({
+      action: "start",
+      marketplace: $("mp").value,
+      model_numbers: models,
+    });
+
+    $("batchCode").textContent = res.batch_code;
+    $("progressCard").classList.remove("hidden");
+    // The form stays visible but locked, so it is obvious which submission
+    // this progress belongs to.
+    $("models").disabled = true;
+    $("mp").disabled = true;
+    $("go").textContent = "Generating…";
+
+    // Poll rather than wait on one long request: generating 30 models takes
+    // minutes and any single request would time out first.
+    const tick = async () => {
+      try {
+        const st = await call({ action: "status", batch_id: res.batch_id });
+        if (render(st)) {
+          $("go").disabled = false;
+          $("go").textContent = "Generate another batch";
+          $("models").disabled = false;
+          $("mp").disabled = false;
+          $("go").onclick = () => location.reload();
+          return;
+        }
+      } catch (e) {
+        $("progressLine").textContent = "Lost contact while checking progress: " + e.message;
+      }
+      setTimeout(tick, POLL_MS);
+    };
+    tick();
+
+  } catch (e) {
+    $("formErr").textContent = e.message;
+    $("formErr").classList.remove("hidden");
+    $("go").disabled = false;
+    $("go").textContent = "Generate";
+  }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,76 @@
+# Homelegance Listing Automation
+
+Turns the Excel-based marketplace listing workflow into a pipeline:
+product facts live in Supabase, AI writes the listing copy, people review and
+edit the results in Airtable.
+
+```
+Web form  ──▶  Supabase Edge Function  ──▶  OpenAI
+(marketplace +      │  product facts           │
+ model numbers)     │  prompt + mapping        ▼
+                    │                     Airtable
+                    └── Postgres          (review / edit)
+```
+
+## Layers
+
+| Layer | Owns |
+|---|---|
+| `web/index.html` | The form. Submits a batch, polls progress. Holds only the anon key. |
+| `supabase/functions/listing-api` | Batch orchestration, LLM calls, writing results to Airtable. All secrets live here. |
+| Postgres (`sql/`) | Product facts, prompt versions, field mappings, batch state. |
+| Airtable | Reviewing and editing generated copy; editing prompts. |
+
+## Repository layout
+
+```
+sql/          Schema and functions, applied in numeric order
+scripts/      PowerShell: data import and test harness (Management API)
+supabase/     Edge Functions
+web/          Single-page form
+context*.md   Design history, oldest to newest
+```
+
+`context-v5-core-schema.md` is the current schema design document;
+`airtable-context.md` covers the Airtable side.
+
+Published diagrams:
+[table relationships](https://claude.ai/code/artifact/4df2f75b-22d6-42a1-93f4-6fda601ec24c) ·
+[SQL deployment checklist](https://claude.ai/code/artifact/8d689024-f021-4941-96b4-d5e8ca861b38)
+
+## Getting set up
+
+1. `cp .env.example .env` and fill it in.
+2. Apply `sql/*.sql` in numeric order (`scripts/setup_11_deploy_wf2_sql.ps1`
+   shows the pattern).
+3. Set the Edge Function secrets in the Supabase dashboard:
+   `AIRTABLE_API_KEY`, `AIRTABLE_BASE_ID`, `OPENAI_API_KEY`.
+4. `supabase functions deploy listing-api`
+5. Open `web/index.html`.
+
+## Things worth knowing before changing anything
+
+**Facts are whitelisted in SQL, not in application code.** A prompt version's
+`input_schema.fact_whitelist` decides which product fields can reach the model.
+Anything outside it — including `additional_product_info.pi_extra`, which holds
+internal manufacturing data with known-bad values — cannot be selected at all.
+This is deliberate: it does not depend on the calling code behaving well.
+
+**Active config is immutable.** A trigger blocks edits to any `ACTIVE` row in
+`prompt_versions`, `mapping_sets` or `template_versions`. Changing a live prompt
+means publishing a new version; rolling back means flipping `status`. This is
+why `prompt_publish()` exists instead of a plain `UPDATE`.
+
+**One LLM call fills many template fields.** A single response is fanned out
+across `batch_field_values` rows by each mapping rule's `output_path`
+(`$.product_name`, `$.feature_bullets[0]`, …). One call keeps the copy
+consistent; separate rows keep review and overrides per-field.
+
+**Human edits survive regeneration.** `system_value` holds what the AI wrote,
+`override_value` what a person changed it to. Re-running generation refreshes
+`system_value` but never overwrites an existing override.
+
+## Not committed here
+
+`.env` (secrets) and `Partial Raferance/` (source workbooks, ~29 MB of company
+catalog data). See `.gitignore`.

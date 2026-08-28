@@ -1,0 +1,25 @@
+# Secrets — never commit.
+# .env holds the Supabase service_role key, the management ACCESS_TOKEN and
+# the OpenAI key. Any one of them is enough to take over the project.
+.env
+.env.*
+!.env.example
+
+# Source workbooks. These are the company's own catalog and pricing data and
+# are ~29 MB of binary, so they are kept out of version control by default.
+# Remove this block if you want them backed up here too.
+Partial Raferance/
+
+# OS / editor noise
+Thumbs.db
+desktop.ini
+.DS_Store
+*.swp
+.vscode/
+.idea/
+
+# Node, if it ever appears
+node_modules/
+
+# Supabase CLI local state (which project this machine is linked to)
+supabase/.temp/

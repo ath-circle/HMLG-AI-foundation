@@ -1,0 +1,652 @@
+<title>Homelegance 表结构与关联</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;450;500;600&display=swap">
+
+<style>
+:root{
+  --paper:#F5F7F9; --surface:#FFFFFF; --surface-2:#ECEFF3;
+  --ink:#13161B; --ink-2:#39414C; --muted:#68717D;
+  --line:#D6DCE3; --line-soft:#E6EAEF;
+
+  --c-raw:#586574;   --t-raw:#ECEEF1;
+  --c-fact:#1D4ED8;  --t-fact:#E7EDFD;
+  --c-dict:#A2590A;  --t-dict:#FAF0E1;
+  --c-mkt:#0E7490;   --t-mkt:#E0F2F6;
+  --c-rule:#6D28D9;  --t-rule:#F0EAFD;
+  --c-run:#04785A;   --t-run:#E1F3ED;
+  --c-log:#B21239;   --t-log:#FBE8EC;
+  --c-ok:#04785A; --c-warn:#A2590A;
+
+  --sans:"IBM Plex Sans","Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans","Segoe UI","Microsoft YaHei",sans-serif;
+  --mono:"IBM Plex Mono",Consolas,"Liberation Mono",monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --paper:#0D1015; --surface:#151920; --surface-2:#1C212A;
+  --ink:#E6EAF0; --ink-2:#B7C0CB; --muted:#87919F;
+  --line:#29303A; --line-soft:#212831;
+  --c-raw:#9CA8B6;  --t-raw:#1F252D;
+  --c-fact:#8BB4FF; --t-fact:#172236;
+  --c-dict:#EFB257; --t-dict:#2C2314;
+  --c-mkt:#4FC3D7;  --t-mkt:#12262C;
+  --c-rule:#BEA5FF; --t-rule:#241B38;
+  --c-run:#4CD0A0;  --t-run:#11281E;
+  --c-log:#FF8DA5;  --t-log:#2E151F;
+  --c-ok:#4CD0A0; --c-warn:#EFB257;
+}}
+:root[data-theme="dark"]{
+  --paper:#0D1015; --surface:#151920; --surface-2:#1C212A;
+  --ink:#E6EAF0; --ink-2:#B7C0CB; --muted:#87919F;
+  --line:#29303A; --line-soft:#212831;
+  --c-raw:#9CA8B6;  --t-raw:#1F252D;
+  --c-fact:#8BB4FF; --t-fact:#172236;
+  --c-dict:#EFB257; --t-dict:#2C2314;
+  --c-mkt:#4FC3D7;  --t-mkt:#12262C;
+  --c-rule:#BEA5FF; --t-rule:#241B38;
+  --c-run:#4CD0A0;  --t-run:#11281E;
+  --c-log:#FF8DA5;  --t-log:#2E151F;
+  --c-ok:#4CD0A0; --c-warn:#EFB257;
+}
+
+*{box-sizing:border-box;}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.6;-webkit-font-smoothing:antialiased;}
+.wrap{max-width:1180px;margin:0 auto;padding:56px 28px 96px;}
+:focus-visible{outline:2px solid var(--c-fact);outline-offset:3px;}
+
+.eyebrow{font-family:var(--mono);font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0 0 14px;}
+h1{font-family:var(--cond);font-weight:700;font-size:clamp(34px,5.2vw,52px);line-height:1.04;letter-spacing:-.015em;margin:0 0 16px;text-wrap:balance;}
+.lede{font-size:17px;color:var(--ink-2);max-width:64ch;margin:0 0 28px;}
+
+section{margin-top:64px;}
+h2{font-family:var(--cond);font-weight:700;font-size:26px;letter-spacing:-.01em;margin:0 0 6px;display:flex;align-items:baseline;gap:12px;}
+h2 .num{font-family:var(--mono);font-size:12px;font-weight:500;color:var(--muted);letter-spacing:.1em;}
+.sub{color:var(--muted);font-size:14.5px;margin:0 0 26px;max-width:66ch;}
+h3{font-family:var(--cond);font-weight:700;font-size:19px;margin:34px 0 10px;}
+
+/* walkthrough */
+.walk{border:1px solid var(--line);background:var(--surface);}
+.wrow{display:grid;grid-template-columns:34px 1fr;border-bottom:1px solid var(--line-soft);}
+.wrow:last-child{border-bottom:0;}
+.wnum{font-family:var(--mono);font-size:11px;color:var(--muted);padding:16px 0 0;text-align:center;border-right:1px solid var(--line-soft);}
+.wbody{padding:15px 20px 16px;}
+.wtitle{font-family:var(--cond);font-weight:600;font-size:16px;margin-bottom:6px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;}
+.verdict{font-family:var(--mono);font-size:10px;letter-spacing:.08em;padding:1px 6px;border:1px solid currentColor;}
+.v-ok{color:var(--c-ok);} .v-gap{color:var(--c-warn);}
+.wpath{font-family:var(--mono);font-size:12px;color:var(--ink-2);background:var(--surface-2);padding:8px 11px;margin:8px 0 0;overflow-x:auto;white-space:nowrap;}
+.wnote{font-size:13.5px;color:var(--ink-2);margin:9px 0 0;}
+.wnote b{color:var(--ink);}
+
+/* gaps */
+.gaps{display:grid;gap:1px;background:var(--line-soft);border:1px solid var(--line-soft);}
+.gap{background:var(--surface);padding:16px 20px;display:grid;grid-template-columns:minmax(150px,190px) 1fr;gap:4px 24px;}
+.gtitle{font-family:var(--cond);font-weight:600;font-size:15px;color:var(--c-warn);}
+.gbody{font-size:13.5px;color:var(--ink-2);}
+.gbody code{font-family:var(--mono);font-size:12.5px;color:var(--ink);}
+
+/* figure */
+.figure{border:1px solid var(--line);background:var(--surface);}
+.fig-head{padding:14px 20px;border-bottom:1px solid var(--line-soft);display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;}
+.fig-title{font-family:var(--cond);font-weight:600;font-size:15px;}
+.fig-hint{font-size:12px;color:var(--muted);margin-left:auto;font-family:var(--mono);}
+.scroller{overflow-x:auto;padding:8px;}
+svg.erd{display:block;width:1420px;max-width:none;height:762px;}
+.xnum circle{fill:var(--c-run);}
+.xnum text{fill:var(--surface);font-family:var(--mono);font-size:10.5px;font-weight:600;}
+.divider{stroke:var(--line-soft);stroke-width:1;}
+.xkey{display:grid;grid-template-columns:repeat(auto-fit,minmax(288px,1fr));gap:1px;background:var(--line-soft);border-top:1px solid var(--line-soft);}
+.xk{background:var(--surface);padding:13px 18px;display:grid;grid-template-columns:22px 1fr;gap:0 11px;}
+.xkn{width:19px;height:19px;border-radius:50%;background:var(--c-run);color:var(--surface);font-family:var(--mono);font-size:10.5px;font-weight:600;display:flex;align-items:center;justify-content:center;margin-top:1px;}
+.xkt{font-family:var(--mono);font-size:11.5px;color:var(--ink);line-height:1.5;word-break:break-word;}
+.xkd{font-size:12px;color:var(--muted);margin-top:3px;}
+.n rect{fill:var(--t);stroke:var(--c);stroke-width:1.25;}
+.n .tn{font-family:var(--mono);font-size:12.5px;font-weight:500;fill:var(--ink);}
+.n .ts{font-family:var(--sans);font-size:10px;fill:var(--muted);}
+.n-raw{--c:var(--c-raw);--t:var(--t-raw);}
+.n-fact{--c:var(--c-fact);--t:var(--t-fact);}
+.n-dict{--c:var(--c-dict);--t:var(--t-dict);}
+.n-mkt{--c:var(--c-mkt);--t:var(--t-mkt);}
+.n-rule{--c:var(--c-rule);--t:var(--t-rule);}
+.n-run{--c:var(--c-run);--t:var(--t-run);}
+.n-log{--c:var(--c-log);--t:var(--t-log);}
+.panel{fill:none;stroke:var(--line);stroke-width:1;stroke-dasharray:5 4;}
+.ptitle{font-family:var(--cond);font-size:13px;font-weight:700;fill:var(--ink-2);}
+.psub{font-family:var(--sans);font-size:10.5px;fill:var(--muted);}
+.fk{stroke:var(--ink-2);stroke-width:1.2;fill:none;opacity:.75;}
+.xfk{stroke:var(--c-run);stroke-width:1.6;fill:none;stroke-dasharray:5 3;}
+.fklabel{font-family:var(--mono);font-size:9.5px;fill:var(--muted);}
+.xlabel{font-family:var(--mono);font-size:10px;fill:var(--c-run);font-weight:500;}
+.mk{fill:var(--ink-2);} .mkx{fill:var(--c-run);}
+
+/* table spec */
+.grp{margin-bottom:30px;border:1px solid var(--line);background:var(--surface);}
+.ghead{display:flex;align-items:center;gap:10px;padding:12px 18px;border-bottom:2px solid var(--c);}
+.gname{font-family:var(--cond);font-weight:700;font-size:17px;}
+.gcode{font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;color:var(--c);}
+.gcount{margin-left:auto;font-family:var(--mono);font-size:11.5px;color:var(--muted);}
+.tbl{border-bottom:1px solid var(--line-soft);}
+.tbl:last-child{border-bottom:0;}
+.tname{font-family:var(--mono);font-size:14px;font-weight:600;color:var(--c);padding:13px 18px 4px;}
+.tname small{font-family:var(--sans);font-weight:400;font-size:12.5px;color:var(--muted);margin-left:10px;}
+.flds{display:grid;grid-template-columns:repeat(auto-fill,minmax(272px,1fr));gap:2px 22px;padding:2px 18px 14px;}
+.f{display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:baseline;font-size:12.5px;padding:1.5px 0;}
+.fk-b,.pk-b,.uk-b,.ix-b{font-family:var(--mono);font-size:8.5px;letter-spacing:.06em;padding:1px 3px;border:1px solid currentColor;line-height:1.3;white-space:nowrap;}
+.pk-b{color:var(--ink);}
+.fk-b{color:var(--c-fact);}
+.uk-b{color:var(--c-run);}
+.ix-b{color:var(--muted);}
+.f .nm{font-family:var(--mono);font-size:12px;color:var(--ink);}
+.f .ds{color:var(--muted);font-size:11.5px;}
+.f.key .nm{font-weight:600;}
+.star{color:var(--c-warn);font-weight:700;}
+
+.legend2{display:flex;flex-wrap:wrap;gap:8px 20px;margin:0 0 22px;font-size:12px;color:var(--muted);align-items:center;}
+.legend2 span{display:inline-flex;align-items:center;gap:6px;}
+
+.rules{border:1px solid var(--line);background:var(--surface);}
+.rule{display:grid;grid-template-columns:26px 1fr;gap:0 16px;padding:14px 20px;border-bottom:1px solid var(--line-soft);}
+.rule:last-child{border-bottom:0;}
+.rnum{font-family:var(--mono);font-size:11px;color:var(--muted);padding-top:2px;}
+.rtitle{font-family:var(--cond);font-weight:600;font-size:15px;margin-bottom:3px;}
+.rbody{font-size:13px;color:var(--ink-2);}
+.rbody code{font-family:var(--mono);font-size:12px;color:var(--ink);background:var(--surface-2);padding:1px 4px;}
+
+footer{margin-top:72px;padding-top:20px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted);display:flex;flex-wrap:wrap;gap:8px 24px;}
+@media (max-width:640px){.wrap{padding:36px 18px 72px;}.gap{grid-template-columns:1fr;}}
+</style>
+
+<div class="wrap">
+
+<header>
+  <p class="eyebrow">Supabase Foundation · 骨架审查与字段定稿</p>
+  <h1>Homelegance 表结构与关联</h1>
+  <p class="lede">先用七个真实业务场景走一遍骨架，看它撑不撑得住；再给出 24 张表的核心字段和它们之间的连接点。走查过程中发现了四个真实缺口，都在下面标出来了。</p>
+</header>
+
+<section>
+  <h2><span class="num">01</span>业务走查</h2>
+  <p class="sub">每个场景都是真实会发生的事。检验标准不是「表建得漂不漂亮」，而是「这件事发生时，数据往哪走、有没有地方放」。</p>
+
+  <div class="walk">
+    <div class="wrow"><div class="wnum">01</div><div class="wbody">
+      <div class="wtitle">新品到货，要上 Wayfair<span class="verdict v-ok">撑得住</span></div>
+      <p class="wpath">New Arrival 文件 → source_files → source_records（block 解析）→ 查 MBS → batch_items → 选品规则 → 人工审核 → 映射+生成 → batch_field_values → 导出</p>
+      <p class="wnote">主链路完整。<b>关键是 New Arrival 行本身不建产品</b>——它只是「这批要上哪些型号」的清单，产品事实来自 Workflow 0 已经导入的主档。查不到型号就是 <code style="font-family:var(--mono);font-size:12px">MODEL_NOT_IN_CATALOG</code> 阻塞。</p>
+    </div></div>
+
+    <div class="wrow"><div class="wnum">02</div><div class="wbody">
+      <div class="wtitle">同一个型号要同时上 Wayfair 和 Overstock<span class="verdict v-ok">撑得住</span></div>
+      <p class="wpath">同一个 source_file → 两个 batch（各自 marketplace_id）→ 两套 batch_items → 两套 batch_field_values</p>
+      <p class="wnote">这正是「产品事实共享、平台表现分开」落地的样子。两个批次读同一份 product_info_master，但走各自的 mapping_set、prompt、模板。<b>产品事实一份都不复制。</b></p>
+    </div></div>
+
+    <div class="wrow"><div class="wnum">03</div><div class="wbody">
+      <div class="wtitle">一个批次里同时有床、床头柜、餐桌（跨分类）<span class="verdict v-gap">缺口 A</span></div>
+      <p class="wpath">batch → batch_items（每个 item 分类不同）→ 每个分类一套 marketplace_fields + mapping_set + 模板 → 导出成多个 Excel 文件</p>
+      <p class="wnote">New Arrival 天然跨分类，所以<b>一个批次会用到多个模板版本和多个映射集</b>。原设计只在 <code>batches.config_snapshot</code> 里记了一份，不够——必须在每个 item 上显式记录用了哪个模板、哪套映射。</p>
+    </div></div>
+
+    <div class="wrow"><div class="wnum">04</div><div class="wbody">
+      <div class="wtitle">同款不同颜色，平台要求分组并指定一个主款<span class="verdict v-gap">缺口 B</span></div>
+      <p class="wpath">variant_group_key（= HOMELEGANCE ITEM#）→ 组内排序 → 一个 PRIMARY，其余 NON_PRIMARY</p>
+      <p class="wnote">陷阱在于<b>「主款」是跨批次的全局事实，不是批次内的计算结果</b>。第一批上了 3 个颜色定了主款，第二批再上 2 个颜色时必须知道主款已经存在。所以主从身份要落在产品×平台的持久关系上，不能每次跑批重算。</p>
+    </div></div>
+
+    <div class="wrow"><div class="wnum">05</div><div class="wbody">
+      <div class="wtitle">一个套装上架，要带出组件件数和组件条码<span class="verdict v-ok">撑得住</span></div>
+      <p class="wpath">batch_item(M) → product_relations 展开 → 组件的 product_identifiers / 重量 / 尺寸 → 聚合规则 → 单个字段</p>
+      <p class="wnote">组件本身<b>不需要建 batch_item</b>（除非它自己也要单独上架）。带 <code>(n/N)</code> 前缀的组件永远不单独上架，这个判断在导入时就定好了。</p>
+    </div></div>
+
+    <div class="wrow"><div class="wnum">06</div><div class="wbody">
+      <div class="wtitle">工厂发来更新版的 Product Info Sheet<span class="verdict v-ok">撑得住</span></div>
+      <p class="wpath">新 source_file → source_records（算 fact_hash）→ 与现有主档比对 → 只列出变化字段 → 人工 Keep / Use New → data_version + 1</p>
+      <p class="wnote">历史全留在 source_records，主档只存当前认可状态。<b>空值不覆盖已有值</b>是硬规则——Product Info Sheet 一半的列是空的。</p>
+    </div></div>
+
+    <div class="wrow"><div class="wnum">07</div><div class="wbody">
+      <div class="wtitle">已经上架的产品要改价 / 换图 / 改描述<span class="verdict v-gap">缺口 C</span></div>
+      <p class="wpath">？ → 需要知道「上次发出去的值」→ 只导出变化的字段，不是全部 134 列</p>
+      <p class="wnote">这是<b>上架后维护</b>，和新品上架是两种流程。当前骨架只设计了新品。好消息是不用重构——批次本身就能表达，只差一个类型标记。<b>建议现在就加这一列</b>，避免以后动结构。</p>
+    </div></div>
+  </div>
+
+  <h3>走查发现的四个缺口</h3>
+  <div class="gaps">
+    <div class="gap"><div class="gtitle">A · 批次跨分类</div><div class="gbody"><code>batch_items</code> 加 <code>template_version_id</code> 和 <code>mapping_set_id</code>。一个批次跨多个分类时，每个 item 用哪个模板、哪套映射必须显式记录，否则导出时无从判断，也无法复现。</div></div>
+    <div class="gap"><div class="gtitle">B · 变体主从</div><div class="gbody"><code>product_marketplaces</code> 加 <code>variant_role</code>。主款身份是产品×平台的持久事实，跨批次有效，不能每次跑批重算。</div></div>
+    <div class="gap"><div class="gtitle">C · 上架后更新</div><div class="gbody"><code>batches</code> 加 <code>batch_type</code>（新品上架 / 更新）。现在只需要一列占位，真要做更新流程时不用改结构。</div></div>
+    <div class="gap"><div class="gtitle">D · AI 原始响应</div><div class="gbody"><code>batch_items</code> 加 <code>ai_responses</code>。一次调用产出多个字段，原始响应存在 item 上比在每个字段上重复存要合理，调 prompt 时也用得上。</div></div>
+  </div>
+
+  <h3>顺带发现的一处简化</h3>
+  <div class="gaps">
+    <div class="gap"><div class="gtitle">合并两种来源类型</div><div class="gbody">原本 <code>source_type</code> 分 <code>MASTER</code>（主档的列）和 <code>CANONICAL</code>（属性表的行）。但 <code>canonical_fields.storage_type</code> 本来就记录了每个字段存在哪里——让解析器自己去查，规则作者就不会选错。<b>五种来源类型即可</b>：CANONICAL / STATIC / RELATION / ASSET / GENERATED。</div></div>
+  </div>
+</section>
+
+<section>
+  <h2><span class="num">02</span>三条链，四个接触点</h2>
+  <p class="sub">24 张表不是一张网，是三条几乎独立的链。理解它们在哪里相接，就理解了整个结构——也就知道改动会波及到哪。</p>
+
+  <div class="figure">
+    <div class="fig-head"><span class="fig-title">表关联全图</span><span class="fig-hint">← 横向可滚动 →</span></div>
+    <div class="scroller">
+<svg class="erd" viewBox="0 0 1420 762" role="img" aria-label="24 张表分为事实链、执行链、配置链三组。执行链居中，通过四个外键分别引用左侧的事实链与右侧的配置链。">
+<defs>
+  <marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mk"/></marker>
+  <marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mkx"/></marker>
+</defs>
+
+<text class="ptitle" x="20" y="40">事实链 · 跨平台共享</text>
+<text class="psub" x="170" y="40">加多少 SKU 都不影响右边</text>
+<text class="ptitle" x="530" y="40">执行链 · 一次跑批</text>
+<text class="psub" x="655" y="40">可归档</text>
+<text class="ptitle" x="940" y="40">配置链 · 每平台一套</text>
+<text class="psub" x="1090" y="40">加多少平台都不影响左边</text>
+
+<!-- ============ 事实链 ============ -->
+<rect class="panel" x="20" y="56" width="470" height="660" rx="4"/>
+
+<g class="n n-raw"><rect x="40" y="84" width="420" height="40" rx="3"/><text class="tn" x="54" y="101">source_files</text><text class="ts" x="54" y="116">文件层 · file_hash 去重</text></g>
+<g class="n n-raw"><rect x="40" y="138" width="420" height="40" rx="3"/><text class="tn" x="54" y="155">source_records</text><text class="ts" x="54" y="170">行级 · 原始与归一化 · 全部历史留存</text></g>
+<path class="fk" d="M250,124 V134" marker-end="url(#a1)"/>
+<path class="fk" d="M250,178 V196" marker-end="url(#a1)"/>
+
+<g class="n n-fact"><rect x="40" y="200" width="420" height="44" rx="3"/><text class="tn" x="54" y="219">product_info_master</text><text class="ts" x="54" y="235">model_number 自然键 · mbs_type · variant_group_key</text></g>
+
+<path class="fk" d="M60,244 V472"/>
+<path class="fk" d="M60,280 H76" marker-end="url(#a1)"/>
+<path class="fk" d="M60,328 H76" marker-end="url(#a1)"/>
+<path class="fk" d="M60,376 H76" marker-end="url(#a1)"/>
+<path class="fk" d="M60,424 H76" marker-end="url(#a1)"/>
+<path class="fk" d="M60,472 H76" marker-end="url(#a1)"/>
+
+<g class="n n-fact"><rect x="80" y="260" width="380" height="40" rx="3"/><text class="tn" x="94" y="277">product_attributes</text><text class="ts" x="94" y="292">EAV · 分类专属规格 · 带来源与置信度</text></g>
+<g class="n n-fact"><rect x="80" y="308" width="380" height="40" rx="3"/><text class="tn" x="94" y="325">product_relations</text><text class="ts" x="94" y="340">组件 · 变体 · 多对多，只有一层</text></g>
+<g class="n n-fact"><rect x="80" y="356" width="380" height="40" rx="3"/><text class="tn" x="94" y="373">product_assets</text><text class="ts" x="94" y="388">图片 · 文档 · sequence 即主图顺序</text></g>
+<g class="n n-fact"><rect x="80" y="404" width="380" height="40" rx="3"/><text class="tn" x="94" y="421">product_identifiers</text><text class="ts" x="94" y="436">各平台 UPC / SKU · 留空 = 我们自己的</text></g>
+<g class="n n-fact"><rect x="80" y="452" width="380" height="40" rx="3"/><text class="tn" x="94" y="469">product_marketplaces</text><text class="ts" x="94" y="484">上架状态 · variant_role 主从身份</text></g>
+
+<path class="fk" d="M460,280 H472 V558 H464" marker-end="url(#a1)"/>
+<text class="fklabel" x="350" y="508">canonical_field_id →</text>
+
+<line class="divider" x1="40" y1="514" x2="460" y2="514"/>
+<text class="psub" x="40" y="532">内部字典 · 同样跨平台共享</text>
+
+<g class="n n-dict"><rect x="40" y="542" width="420" height="40" rx="3"/><text class="tn" x="54" y="559">canonical_fields</text><text class="ts" x="54" y="574">field_code · storage_type 决定存哪</text></g>
+<g class="n n-dict"><rect x="40" y="600" width="420" height="40" rx="3"/><text class="tn" x="54" y="617">attribute_label_aliases</text><text class="ts" x="54" y="632">168 个自由文本标签 → 内部字段</text></g>
+<g class="n n-dict"><rect x="40" y="658" width="420" height="40" rx="3"/><text class="tn" x="54" y="675">category_crosswalk</text><text class="ts" x="54" y="690">四套分类体系对齐 + 别名</text></g>
+<path class="fk" d="M250,600 V586" marker-end="url(#a1)"/>
+
+<!-- ============ 执行链 ============ -->
+<rect class="panel" x="530" y="56" width="370" height="660" rx="4"/>
+
+<g class="n n-run"><rect x="550" y="180" width="330" height="48" rx="3"/><text class="tn" x="564" y="199">batches</text><text class="ts" x="564" y="215">batch_type · config_snapshot 锁死版本</text></g>
+<g class="n n-run"><rect x="550" y="268" width="330" height="52" rx="3"/><text class="tn" x="564" y="288">batch_items</text><text class="ts" x="564" y="304">每个型号 · 锁模板与映射 · 软锁并发</text></g>
+<g class="n n-run"><rect x="550" y="364" width="330" height="44" rx="3"/><text class="tn" x="564" y="383">batch_field_values</text><text class="ts" x="564" y="399">sheet + row + 列 = Excel 的一个格子</text></g>
+<g class="n n-log"><rect x="550" y="452" width="330" height="40" rx="3"/><text class="tn" x="564" y="469">batch_issues</text><text class="ts" x="564" y="484">全阶段异常 · 只进不出</text></g>
+<path class="fk" d="M715,228 V264" marker-end="url(#a1)"/>
+<path class="fk" d="M715,320 V360" marker-end="url(#a1)"/>
+<path class="fk" d="M715,408 V448" marker-end="url(#a1)"/>
+
+<text class="psub" x="550" y="556">这里是唯一同时引用左右两条链的地方，</text>
+<text class="psub" x="550" y="574">也是唯一会随时间无限增长的地方。</text>
+<text class="psub" x="550" y="600">跑完的批次半年后归档，</text>
+<text class="psub" x="550" y="618">左右两条链完全不受影响。</text>
+
+<!-- ============ 配置链 ============ -->
+<rect class="panel" x="940" y="56" width="460" height="660" rx="4"/>
+
+<g class="n n-mkt"><rect x="960" y="100" width="195" height="40" rx="3"/><text class="tn" x="972" y="117">marketplaces</text><text class="ts" x="972" y="132">parent 表达账号变体</text></g>
+<g class="n n-mkt"><rect x="960" y="170" width="195" height="40" rx="3"/><text class="tn" x="972" y="187">marketplace_categories</text><text class="ts" x="972" y="202">连回内部分类</text></g>
+<g class="n n-rule"><rect x="960" y="272" width="195" height="44" rx="3"/><text class="tn" x="972" y="291">template_versions</text><text class="ts" x="972" y="307">sheets · row_roles JSONB</text></g>
+<g class="n n-mkt"><rect x="960" y="364" width="195" height="44" rx="3"/><text class="tn" x="972" y="383">marketplace_fields</text><text class="ts" x="972" y="399">模板每一列的镜像</text></g>
+<path class="fk" d="M1057,140 V166" marker-end="url(#a1)"/>
+<path class="fk" d="M1057,210 V268" marker-end="url(#a1)"/>
+<path class="fk" d="M1057,316 V360" marker-end="url(#a1)"/>
+
+<text class="psub" x="1175" y="88">↓ 全部带 marketplace_id</text>
+<text class="psub" x="1175" y="104">严格按平台隔离，不共享</text>
+
+<g class="n n-rule"><rect x="1175" y="170" width="195" height="40" rx="3"/><text class="tn" x="1187" y="187">mapping_sets</text><text class="ts" x="1187" y="202">版本 + parent 继承</text></g>
+<g class="n n-rule"><rect x="1175" y="240" width="195" height="44" rx="3"/><text class="tn" x="1187" y="259">mapping_rules</text><text class="ts" x="1187" y="275">一条规则 = 一个字段</text></g>
+<g class="n n-rule"><rect x="1175" y="314" width="195" height="40" rx="3"/><text class="tn" x="1187" y="331">value_mappings</text><text class="ts" x="1187" y="346">受控词表值对照</text></g>
+<g class="n n-rule"><rect x="1175" y="384" width="195" height="40" rx="3"/><text class="tn" x="1187" y="401">prompt_versions</text><text class="ts" x="1187" y="416">output_schema 定形状</text></g>
+<g class="n n-rule"><rect x="1175" y="454" width="195" height="40" rx="3"/><text class="tn" x="1187" y="471">selection_rules</text><text class="ts" x="1187" y="486">选品 · 每平台一套</text></g>
+
+<path class="fk" d="M1155,120 H1310 V166" marker-end="url(#a1)"/>
+<path class="fk" d="M1272,210 V236" marker-end="url(#a1)"/>
+<path class="fk" d="M1272,284 V310" marker-end="url(#a1)"/>
+<path class="fk" d="M1370,262 H1384 V404 H1374" marker-end="url(#a1)"/>
+<path class="fk" d="M1175,270 H1165 V386 H1159" marker-end="url(#a1)" stroke-dasharray="4 3"/>
+<text class="fklabel" x="966" y="340">↑ 用 field_key 文本连接</text>
+<text class="fklabel" x="966" y="353">换模板版本后规则仍有效</text>
+
+<!-- ============ 跨链接触点 ============ -->
+<path class="xfk" d="M550,294 H512 V222 H468" marker-end="url(#a2)"/>
+<g class="xnum"><circle cx="512" cy="256" r="10"/><text x="512" y="260" text-anchor="middle">1</text></g>
+
+<path class="xfk" d="M880,294 H952" marker-end="url(#a2)"/>
+<g class="xnum"><circle cx="916" cy="294" r="10"/><text x="916" y="298" text-anchor="middle">2</text></g>
+
+<path class="xfk" d="M880,276 H930 V80 H1230 V162" marker-end="url(#a2)"/>
+<g class="xnum"><circle cx="930" cy="180" r="10"/><text x="930" y="184" text-anchor="middle">3</text></g>
+
+<path class="xfk" d="M880,386 H952" marker-end="url(#a2)"/>
+<g class="xnum"><circle cx="916" cy="386" r="10"/><text x="916" y="390" text-anchor="middle">4</text></g>
+</svg>
+    </div>
+    <div class="xkey">
+      <div class="xk"><span class="xkn">1</span><div><div class="xkt">batch_items.product_id → product_info_master</div><div class="xkd">这个批次项对应哪个产品</div></div></div>
+      <div class="xk"><span class="xkn">2</span><div><div class="xkt">batch_items.template_version_id → template_versions</div><div class="xkd">用哪一版模板 · 批次跨分类时每项各不相同</div></div></div>
+      <div class="xk"><span class="xkn">3</span><div><div class="xkt">batch_items.mapping_set_id → mapping_sets</div><div class="xkd">用哪一套映射规则 · 同样每项各不相同</div></div></div>
+      <div class="xk"><span class="xkn">4</span><div><div class="xkt">batch_field_values.marketplace_field_id → marketplace_fields</div><div class="xkd">这个值写到哪个 sheet 的哪一列</div></div></div>
+    </div>
+  </div>
+
+  <h3>为什么只有四个接触点很重要</h3>
+  <div class="rules">
+    <div class="rule"><span class="rnum">01</span><div><div class="rtitle">事实链和配置链之间没有任何外键</div><div class="rbody">产品表不知道有哪些平台，平台表不知道有哪些产品。两边唯一的联系是 <code>mapping_rules.source_refs</code> 里写的<b>字段名文本</b>——那是逻辑引用，不是外键。所以加十万个 SKU 和加十个平台是两件互不相干的事。</div></div></div>
+    <div class="rule"><span class="rnum">02</span><div><div class="rtitle">执行链是唯一同时碰两边的地方</div><div class="rbody">而它是<b>可归档的</b>。跑完的批次半年后归档，两条链一点不受影响。所有「乘法级」的数据量都被关在这里。</div></div></div>
+    <div class="rule"><span class="rnum">03</span><div><div class="rtitle">接触点都指向「版本」而不是「当前」</div><div class="rbody"><code>template_version_id</code> 和 <code>mapping_set_id</code> 指的是<b>当时用的那一版</b>。所以半年后重新打开一个批次，看到的还是当时的字段布局和映射规则，哪怕平台早就换了三版模板。</div></div></div>
+    <div class="rule"><span class="rnum">04</span><div><div class="rtitle">映射规则指向字段名，不指向字段行</div><div class="rbody">平台换新版模板时会产生一整批新的 <code>marketplace_fields</code> 行，但映射规则写的是 <code>core::productName</code> 这样的文本键，<b>换版后原样有效</b>，只有新增字段需要补规则。</div></div></div>
+  </div>
+</section>
+
+<section>
+  <h2><span class="num">03</span>24 张表的核心字段</h2>
+  <p class="sub">只列关键列——主键、外键、唯一约束，以及业务上真正承重的那几个。完整列定义在建表时补齐。</p>
+  <div class="legend2">
+    <span><b class="pk-b">PK</b> 主键</span>
+    <span><b class="fk-b">FK</b> 外键</span>
+    <span><b class="uk-b">UK</b> 唯一约束</span>
+    <span><b class="ix-b">IX</b> 需要索引</span>
+    <span><span class="star">★</span> 业务上承重的关键列</span>
+  </div>
+
+  <div class="grp" style="--c:var(--c-raw)">
+    <div class="ghead"><span class="gname">源与存证</span><span class="gcode">RAW</span><span class="gcount">2 张</span></div>
+    <div class="tbl"><div class="tname">source_files<small>每次上传的文件</small></div><div class="flds">
+      <div class="f key"><span class="pk-b">PK</span><span><span class="nm">id</span></span></div>
+      <div class="f key"><span class="uk-b">UK</span><span><span class="nm">file_hash</span> <span class="ds">重复上传直接识别 <span class="star">★</span></span></span></div>
+      <div class="f"><span class="ix-b">IX</span><span><span class="nm">source_type</span> <span class="ds">六类源之一 <span class="star">★</span></span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">parse_profile</span> <span class="ds">用哪套解析逻辑</span></span></div>
+      <div class="f"><span class="fk-b">FK</span><span><span class="nm">supersedes_id</span> <span class="ds">→ 自身，版本链</span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">status</span> <span class="ds">上传 / 解析中 / 已完成 / 失败</span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">storage_uri · uploaded_by · uploaded_at</span></span></div>
+    </div></div>
+    <div class="tbl"><div class="tname">source_records<small>文件里的每一行 / 每个型号</small></div><div class="flds">
+      <div class="f key"><span class="pk-b">PK</span><span><span class="nm">id</span></span></div>
+      <div class="f key"><span class="fk-b">FK</span><span><span class="nm">source_file_id</span> <span class="ds">→ source_files</span></span></div>
+      <div class="f key"><span class="ix-b">IX</span><span><span class="nm">model_number</span> <span class="ds">连接一切的自然键 <span class="star">★</span></span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">master_number</span> <span class="ds">属于哪个套装</span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">raw_payload</span> <span class="ds">JSONB · 原样</span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">normalized_payload</span> <span class="ds">JSONB · 归一化后</span></span></div>
+      <div class="f"><span class="ix-b">IX</span><span><span class="nm">fact_hash</span> <span class="ds">只含事实字段，用于比对新旧 <span class="star">★</span></span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">block_no · block_role</span> <span class="ds">New Arrival 的分组结构</span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">sheet_name · source_row</span> <span class="ds">回溯到文件第几行</span></span></div>
+      <div class="f"><span class="fk-b">FK</span><span><span class="nm">prompt_version_id</span> <span class="ds">→ prompt_versions（AI 解析时）</span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">review_status</span> <span class="ds">待审 / 采纳 / 保留旧值</span></span></div>
+    </div></div>
+  </div>
+
+  <div class="grp" style="--c:var(--c-fact)">
+    <div class="ghead"><span class="gname">产品事实</span><span class="gcode">FACT</span><span class="gcount">6 张 · 跨平台共享</span></div>
+    <div class="tbl"><div class="tname">product_info_master<small>当前认可的产品主档</small></div><div class="flds">
+      <div class="f key"><span class="pk-b">PK</span><span><span class="nm">id</span></span></div>
+      <div class="f key"><span class="uk-b">UK</span><span><span class="nm">model_number</span> <span class="ds">全系统的自然键 <span class="star">★</span></span></span></div>
+      <div class="f key"><span class="ix-b">IX</span><span><span class="nm">mbs_type</span> <span class="ds">套装 / 组件 / 单品 <span class="star">★</span></span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">sellable_standalone</span> <span class="ds">组件能否单独上架 <span class="star">★</span></span></span></div>
+      <div class="f key"><span class="ix-b">IX</span><span><span class="nm">variant_group_key</span> <span class="ds">同款不同色的分组键 <span class="star">★</span></span></span></div>
+      <div class="f key"><span class="ix-b">IX</span><span><span class="nm">internal_category_code</span> <span class="ds">连 category_crosswalk <span class="star">★</span></span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">description · long_description · collection_name</span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">country_of_origin · unit_price · promo_price</span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">cbf · gross_weight · net_weight</span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">setup_size_raw · carton_dimension_raw</span> <span class="ds">原文保留</span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">additional_product_info</span> <span class="ds">JSONB · 可给 AI 看</span></span></div>
+      <div class="f key"><span class="ix-b"></span><span><span class="nm">internal_only_info</span> <span class="ds">JSONB · 成本供应商，AI 绝不可见 <span class="star">★</span></span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">data_version</span> <span class="ds">批次快照对得上 <span class="star">★</span></span></span></div>
+      <div class="f"><span class="fk-b">FK</span><span><span class="nm">primary_source_record_id</span> <span class="ds">→ source_records</span></span></div>
+    </div></div>
+    <div class="tbl"><div class="tname">product_attributes<small>分类专属规格，一行一个字段值</small></div><div class="flds">
+      <div class="f key"><span class="pk-b">PK</span><span><span class="nm">id</span></span></div>
+      <div class="f key"><span class="uk-b">UK</span><span><span class="nm">(product_id, canonical_field_id)</span> <span class="ds">一个产品一个字段只有一个当前值 <span class="star">★</span></span></span></div>
+      <div class="f key"><span class="fk-b">FK</span><span><span class="nm">product_id</span> <span class="ds">→ product_info_master</span></span></div>
+      <div class="f key"><span class="fk-b">FK</span><span><span class="nm">canonical_field_id</span> <span class="ds">→ canonical_fields <span class="star">★</span></span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">value_text · value_number · value_boolean · value_json</span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">unit</span> <span class="ds">in / lb / …</span></span></div>
+      <div class="f key"><span class="fk-b">FK</span><span><span class="nm">source_record_id</span> <span class="ds">→ 这个值是哪份文件给的 <span class="star">★</span></span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">source_method · source_raw_value</span> <span class="ds">解析器 / AI / 人工 + 原文</span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">confidence · review_status</span> <span class="ds">AI 抽取才需要</span></span></div>
+    </div></div>
+    <div class="tbl"><div class="tname">product_relations<small>组件与变体关系</small></div><div class="flds">
+      <div class="f key"><span class="pk-b">PK</span><span><span class="nm">id</span></span></div>
+      <div class="f key"><span class="uk-b">UK</span><span><span class="nm">(parent_product_id, child_product_id, relation_type)</span></span></div>
+      <div class="f key"><span class="fk-b">FK</span><span><span class="nm">parent_product_id · child_product_id</span> <span class="ds">→ product_info_master</span></span></div>
+      <div class="f key"><span class="ix-b">IX</span><span><span class="nm">relation_type</span> <span class="ds">COMPONENT / VARIANT_OF <span class="star">★</span></span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">quantity · sequence_no</span> <span class="ds">件数与顺序</span></span></div>
+      <div class="f"><span class="fk-b">FK</span><span><span class="nm">source_record_id</span> <span class="ds">→ 关系来自哪份文件</span></span></div>
+    </div></div>
+    <div class="tbl"><div class="tname">product_assets<small>图片与文档</small></div><div class="flds">
+      <div class="f key"><span class="pk-b">PK</span><span><span class="nm">id</span></span></div>
+      <div class="f key"><span class="uk-b">UK</span><span><span class="nm">(product_id, asset_type, sequence_no)</span> <span class="ds">顺序即主图顺序 <span class="star">★</span></span></span></div>
+      <div class="f key"><span class="fk-b">FK</span><span><span class="nm">product_id</span> <span class="ds">→ product_info_master</span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">asset_type · source_type</span> <span class="ds">主图/场景图 · ERP/供应商/AI</span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">source_url · storage_uri</span></span></div>
+      <div class="f"><span class="fk-b">FK</span><span><span class="nm">parent_asset_id</span> <span class="ds">→ 自身，AI 图的原图</span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">status</span> <span class="ds">待审 / 可用 / 停用</span></span></div>
+    </div></div>
+    <div class="tbl"><div class="tname">product_identifiers<small>各平台的条码与编号</small></div><div class="flds">
+      <div class="f key"><span class="pk-b">PK</span><span><span class="nm">id</span></span></div>
+      <div class="f key"><span class="uk-b">UK</span><span><span class="nm">(product_id, marketplace_id, identifier_type)</span></span></div>
+      <div class="f key"><span class="uk-b">UK</span><span><span class="nm">(identifier_type, identifier_value)</span> <span class="ds">条码全局唯一，平台强制要求 <span class="star">★</span></span></span></div>
+      <div class="f key"><span class="fk-b">FK</span><span><span class="nm">marketplace_id</span> <span class="ds">→ marketplaces，<b>留空 = 我们自己的</b> <span class="star">★</span></span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">identifier_type</span> <span class="ds">UPC / GTIN / ASIN / SKU / 商品编号</span></span></div>
+      <div class="f"><span class="fk-b">FK</span><span><span class="nm">source_record_id</span> <span class="ds">→ 来自哪份文件</span></span></div>
+    </div></div>
+    <div class="tbl"><div class="tname">product_marketplaces<small>产品在各平台的上架状态</small></div><div class="flds">
+      <div class="f key"><span class="pk-b">PK</span><span><span class="nm">id</span></span></div>
+      <div class="f key"><span class="uk-b">UK</span><span><span class="nm">(product_id, marketplace_id)</span></span></div>
+      <div class="f key"><span class="fk-b">FK</span><span><span class="nm">marketplace_category_id</span> <span class="ds">→ 上架在哪个分类下</span></span></div>
+      <div class="f key"><span class="ix-b">IX</span><span><span class="nm">variant_role</span> <span class="ds">主款 / 非主款 · 跨批次持久 <span class="star">★ 缺口 B</span></span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">listing_status · approval_status</span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">first_listed_at · last_updated_at</span> <span class="ds">支撑「上架后更新」</span></span></div>
+    </div></div>
+  </div>
+
+  <div class="grp" style="--c:var(--c-dict)">
+    <div class="ghead"><span class="gname">内部字典</span><span class="gcode">DICT</span><span class="gcount">3 张 · 跨平台共享</span></div>
+    <div class="tbl"><div class="tname">canonical_fields<small>内部字段词汇表</small></div><div class="flds">
+      <div class="f key"><span class="pk-b">PK</span><span><span class="nm">id</span></span></div>
+      <div class="f key"><span class="uk-b">UK</span><span><span class="nm">field_code</span> <span class="ds">映射规则就是靠它引用 <span class="star">★</span></span></span></div>
+      <div class="f key"><span class="ix-b"></span><span><span class="nm">storage_type</span> <span class="ds">存主档的列 / 存属性表的行 <span class="star">★</span></span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">storage_ref</span> <span class="ds">存主档时对应哪一列</span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">data_type · default_unit</span></span></div>
+      <div class="f key"><span class="ix-b"></span><span><span class="nm">source_priority</span> <span class="ds">数组 · 多个源给同一字段时谁说了算 <span class="star">★</span></span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">conflict_policy · tolerance</span> <span class="ds">差多少要报警</span></span></div>
+    </div></div>
+    <div class="tbl"><div class="tname">attribute_label_aliases<small>自由文本标签 → 内部字段</small></div><div class="flds">
+      <div class="f key"><span class="pk-b">PK</span><span><span class="nm">id</span></span></div>
+      <div class="f key"><span class="uk-b">UK</span><span><span class="nm">raw_label</span> <span class="ds">唯一约束天然防止同义重复 <span class="star">★</span></span></span></div>
+      <div class="f key"><span class="fk-b">FK</span><span><span class="nm">canonical_field_id</span> <span class="ds">→ canonical_fields</span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">default_unit · active</span></span></div>
+    </div></div>
+    <div class="tbl"><div class="tname">category_crosswalk<small>四套分类体系对齐</small></div><div class="flds">
+      <div class="f key"><span class="pk-b">PK</span><span><span class="nm">id</span></span></div>
+      <div class="f key"><span class="uk-b">UK</span><span><span class="nm">(alias_source, alias_value)</span> <span class="ds">同一个说法只能指向一个内部分类 <span class="star">★</span></span></span></div>
+      <div class="f key"><span class="ix-b">IX</span><span><span class="nm">internal_category_code</span> <span class="ds">内部标准分类 <span class="star">★</span></span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">alias_source</span> <span class="ds">网站分类 / 资料表类型 / 选品指南 / 新品表</span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">confidence · active</span></span></div>
+    </div></div>
+  </div>
+
+  <div class="grp" style="--c:var(--c-mkt)">
+    <div class="ghead"><span class="gname">平台定义</span><span class="gcode">MKT</span><span class="gcount">3 张 · 每平台一套</span></div>
+    <div class="tbl"><div class="tname">marketplaces</div><div class="flds">
+      <div class="f key"><span class="pk-b">PK</span><span><span class="nm">id</span></span></div>
+      <div class="f key"><span class="uk-b">UK</span><span><span class="nm">marketplace_code</span> <span class="ds">和条码来源代码对得上 <span class="star">★</span></span></span></div>
+      <div class="f key"><span class="fk-b">FK</span><span><span class="nm">parent_marketplace_id</span> <span class="ds">→ 自身 · 同平台不同账号 <span class="star">★</span></span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">marketplace_name · account_manager · active</span></span></div>
+    </div></div>
+    <div class="tbl"><div class="tname">marketplace_categories</div><div class="flds">
+      <div class="f key"><span class="pk-b">PK</span><span><span class="nm">id</span></span></div>
+      <div class="f key"><span class="uk-b">UK</span><span><span class="nm">(marketplace_id, external_category_code)</span></span></div>
+      <div class="f key"><span class="ix-b">IX</span><span><span class="nm">internal_category_code</span> <span class="ds">连回 crosswalk，多对一 <span class="star">★</span></span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">category_name · taxonomy_path</span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">valid_from · valid_to · active</span></span></div>
+    </div></div>
+    <div class="tbl"><div class="tname">marketplace_fields<small>某个模板版本每一列的镜像</small></div><div class="flds">
+      <div class="f key"><span class="pk-b">PK</span><span><span class="nm">id</span></span></div>
+      <div class="f key"><span class="uk-b">UK</span><span><span class="nm">(template_version_id, sheet_name, column_index)</span> <span class="ds">一列一行 <span class="star">★</span></span></span></div>
+      <div class="f key"><span class="fk-b">FK</span><span><span class="nm">template_version_id</span> <span class="ds">→ 归属某一版模板 <span class="star">★</span></span></span></div>
+      <div class="f key"><span class="ix-b">IX</span><span><span class="nm">field_key</span> <span class="ds">映射规则靠它连接，跨版本稳定 <span class="star">★</span></span></span></div>
+      <div class="f key"><span class="ix-b"></span><span><span class="nm">field_instance</span> <span class="ds">同一行内第几个槽位 <span class="star">★</span></span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">sheet_name · column_index</span> <span class="ds">物理位置</span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">requirement_raw · requirement_level</span> <span class="ds">原文 + 归一化 <span class="star">★</span></span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">data_type_raw · data_type · unit</span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">is_multi_value · value_delimiter</span></span></div>
+      <div class="f key"><span class="ix-b"></span><span><span class="nm">allowed_values</span> <span class="ds">JSONB · 从模板自动抽 <span class="star">★</span></span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">validation_config · default_value · help_text</span></span></div>
+    </div></div>
+  </div>
+
+  <div class="grp" style="--c:var(--c-rule)">
+    <div class="ghead"><span class="gname">版本化规则</span><span class="gcode">RULE</span><span class="gcount">6 张 · 用于生产后不可改</span></div>
+    <div class="tbl"><div class="tname">template_versions</div><div class="flds">
+      <div class="f key"><span class="pk-b">PK</span><span><span class="nm">id</span></span></div>
+      <div class="f key"><span class="uk-b">UK</span><span><span class="nm">(template_code, version)</span></span></div>
+      <div class="f key"><span class="fk-b">FK</span><span><span class="nm">marketplace_id · marketplace_category_id</span></span></div>
+      <div class="f key"><span class="ix-b"></span><span><span class="nm">sheets</span> <span class="ds">JSONB · 每个 sheet 的角色与起始行 <span class="star">★</span></span></span></div>
+      <div class="f key"><span class="ix-b"></span><span><span class="nm">row_roles</span> <span class="ds">JSONB · 表头哪行是什么 <span class="star">★</span></span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">key_strategy</span> <span class="ds">字段用什么标识 <span class="star">★</span></span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">output_format · parse_profile · emit_profile</span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">file_hash · storage_uri · status</span></span></div>
+    </div></div>
+    <div class="tbl"><div class="tname">mapping_sets<small>映射的版本与继承</small></div><div class="flds">
+      <div class="f key"><span class="pk-b">PK</span><span><span class="nm">id</span></span></div>
+      <div class="f key"><span class="uk-b">UK</span><span><span class="nm">(mapping_code, version)</span></span></div>
+      <div class="f key"><span class="fk-b">FK</span><span><span class="nm">marketplace_id</span> <span class="ds">不可为空 · 规则严格按平台隔离 <span class="star">★</span></span></span></div>
+      <div class="f key"><span class="fk-b">FK</span><span><span class="nm">marketplace_category_id</span> <span class="ds">留空 = 该平台通用 <span class="star">★</span></span></span></div>
+      <div class="f key"><span class="fk-b">FK</span><span><span class="nm">parent_mapping_set_id</span> <span class="ds">→ 自身 · 分类继承通用 <span class="star">★</span></span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">status</span> <span class="ds">草稿 / 启用 / 停用 <span class="star">★</span></span></span></div>
+    </div></div>
+    <div class="tbl"><div class="tname">mapping_rules<small>一条规则 = 一个平台字段的完整来历</small></div><div class="flds">
+      <div class="f key"><span class="pk-b">PK</span><span><span class="nm">id</span></span></div>
+      <div class="f key"><span class="uk-b">UK</span><span><span class="nm">(mapping_set_id, target_sheet, target_field_key, target_field_instance)</span></span></div>
+      <div class="f key"><span class="fk-b">FK</span><span><span class="nm">mapping_set_id</span> <span class="ds">→ mapping_sets</span></span></div>
+      <div class="f key"><span class="ix-b">IX</span><span><span class="nm">target_field_key</span> <span class="ds">文本 · 连 marketplace_fields <span class="star">★</span></span></span></div>
+      <div class="f key"><span class="ix-b"></span><span><span class="nm">source_type</span> <span class="ds">内部字段 / 常量 / 关系 / 图片 / AI 生成 <span class="star">★</span></span></span></div>
+      <div class="f key"><span class="ix-b"></span><span><span class="nm">source_refs</span> <span class="ds">JSONB · 内部字段名数组 · <b>同时是 AI 输入白名单</b> <span class="star">★</span></span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">transform_code · transform_config</span> <span class="ds">15 个通用原语之一</span></span></div>
+      <div class="f key"><span class="fk-b">FK</span><span><span class="nm">prompt_version_id</span> <span class="ds">→ prompt_versions（AI 生成时）<span class="star">★</span></span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">output_path</span> <span class="ds">从 AI 返回结果里取哪一块</span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">expand_config</span> <span class="ds">JSONB · 一个产品展开成多行</span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">on_missing · fallback_config · apply_condition</span></span></div>
+    </div></div>
+    <div class="tbl"><div class="tname">value_mappings<small>我们的写法 → 平台合法值</small></div><div class="flds">
+      <div class="f key"><span class="pk-b">PK</span><span><span class="nm">id</span></span></div>
+      <div class="f key"><span class="uk-b">UK</span><span><span class="nm">(mapping_set_id, target_field_key, source_value, match_type)</span></span></div>
+      <div class="f key"><span class="fk-b">FK</span><span><span class="nm">mapping_set_id</span> <span class="ds">→ 跟着映射集一起版本化和继承 <span class="star">★</span></span></span></div>
+      <div class="f key"><span class="fk-b">FK</span><span><span class="nm">canonical_field_id</span> <span class="ds">→ canonical_fields</span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">source_value → target_value</span> <span class="ds">目标值必须在合法值列表内 <span class="star">★</span></span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">match_type · priority</span> <span class="ds">精确 / 归一化 / 正则 / 区间 / 兜底</span></span></div>
+    </div></div>
+    <div class="tbl"><div class="tname">prompt_versions</div><div class="flds">
+      <div class="f key"><span class="pk-b">PK</span><span><span class="nm">id</span></span></div>
+      <div class="f key"><span class="uk-b">UK</span><span><span class="nm">(prompt_code, version)</span></span></div>
+      <div class="f key"><span class="fk-b">FK</span><span><span class="nm">marketplace_id · marketplace_category_id</span> <span class="ds">平台+分类对应的提示词 <span class="star">★</span></span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">system_prompt · user_template</span></span></div>
+      <div class="f key"><span class="ix-b"></span><span><span class="nm">output_schema</span> <span class="ds">JSONB · 决定 output_path 能取什么 <span class="star">★</span></span></span></div>
+      <div class="f key"><span class="ix-b"></span><span><span class="nm">qa_config</span> <span class="ds">JSONB · 数字必须出自事实、禁用词、长度 <span class="star">★</span></span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">model_config · status</span></span></div>
+    </div></div>
+    <div class="tbl"><div class="tname">selection_rules</div><div class="flds">
+      <div class="f key"><span class="pk-b">PK</span><span><span class="nm">id</span></span></div>
+      <div class="f key"><span class="ix-b">IX</span><span><span class="nm">(rule_set_code, rule_set_version)</span> <span class="ds">同组行 = 一整套规则 <span class="star">★</span></span></span></div>
+      <div class="f key"><span class="fk-b">FK</span><span><span class="nm">marketplace_id</span> <span class="ds">不可为空</span></span></div>
+      <div class="f key"><span class="ix-b">IX</span><span><span class="nm">internal_category · internal_item_type</span> <span class="ds">匹配用 <span class="star">★</span></span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">selection_mode</span> <span class="ds">全部加入 / 符合条件才加 / 不加</span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">size_condition · package_condition · other_condition</span> <span class="ds">JSONB</span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">dependency_rule</span> <span class="ds">JSONB · 跟随床是否入选</span></span></div>
+      <div class="f"><span class="fk-b">FK</span><span><span class="nm">target_marketplace_category_id</span></span></div>
+    </div></div>
+  </div>
+
+  <div class="grp" style="--c:var(--c-run)">
+    <div class="ghead"><span class="gname">批次执行</span><span class="gcode">RUN</span><span class="gcount">3 张 · 唯一同时碰两条链的地方</span></div>
+    <div class="tbl"><div class="tname">batches</div><div class="flds">
+      <div class="f key"><span class="pk-b">PK</span><span><span class="nm">id</span></span></div>
+      <div class="f key"><span class="uk-b">UK</span><span><span class="nm">batch_code</span></span></div>
+      <div class="f key"><span class="ix-b"></span><span><span class="nm">batch_type</span> <span class="ds">新品上架 / 上架后更新 <span class="star">★ 缺口 C</span></span></span></div>
+      <div class="f key"><span class="fk-b">FK</span><span><span class="nm">marketplace_id</span> <span class="ds">一个批次只对一个平台 <span class="star">★</span></span></span></div>
+      <div class="f"><span class="fk-b">FK</span><span><span class="nm">new_arrival_source_file_id</span> <span class="ds">→ source_files</span></span></div>
+      <div class="f key"><span class="ix-b"></span><span><span class="nm">config_snapshot</span> <span class="ds">JSONB · 锁死当时用的所有版本 <span class="star">★</span></span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">assigned_to</span> <span class="ds">一个批次一个负责人，避免撞车 <span class="star">★</span></span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">status · current_stage · output_folder</span></span></div>
+    </div></div>
+    <div class="tbl"><div class="tname">batch_items<small>每个型号在这个批次里的状态</small></div><div class="flds">
+      <div class="f key"><span class="pk-b">PK</span><span><span class="nm">id</span></span></div>
+      <div class="f key"><span class="uk-b">UK</span><span><span class="nm">(batch_id, source_record_id)</span></span></div>
+      <div class="f key"><span class="fk-b">FK</span><span><span class="nm">product_id</span> <span class="ds">→ product_info_master · <b>接触点 ①</b> <span class="star">★</span></span></span></div>
+      <div class="f key"><span class="fk-b">FK</span><span><span class="nm">template_version_id</span> <span class="ds">→ 用哪一版模板 · <b>接触点 ②</b> <span class="star">★ 缺口 A</span></span></span></div>
+      <div class="f key"><span class="fk-b">FK</span><span><span class="nm">mapping_set_id</span> <span class="ds">→ 用哪套映射 · <b>接触点 ③</b> <span class="star">★ 缺口 A</span></span></span></div>
+      <div class="f key"><span class="ix-b"></span><span><span class="nm">product_data_version</span> <span class="ds">当时主档是第几版 <span class="star">★</span></span></span></div>
+      <div class="f key"><span class="fk-b">FK</span><span><span class="nm">marketplace_category_id</span> <span class="ds">上到哪个分类</span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">item_role</span> <span class="ds">套装 / 组件 / 单品</span></span></div>
+      <div class="f"><span class="fk-b">FK</span><span><span class="nm">selection_rule_id</span> <span class="ds">→ 被哪条规则选中</span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">selection_result · user_decision</span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">workflow1_status · workflow2_status</span></span></div>
+      <div class="f key"><span class="ix-b"></span><span><span class="nm">locked_by · locked_at</span> <span class="ds">软锁 · 多人并发 <span class="star">★</span></span></span></div>
+      <div class="f key"><span class="ix-b"></span><span><span class="nm">ai_responses</span> <span class="ds">JSONB · AI 原始回复 <span class="star">★ 缺口 D</span></span></span></div>
+    </div></div>
+    <div class="tbl"><div class="tname">batch_field_values<small>一行 = Excel 里的一个格子</small></div><div class="flds">
+      <div class="f key"><span class="pk-b">PK</span><span><span class="nm">id</span></span></div>
+      <div class="f key"><span class="uk-b">UK</span><span><span class="nm">(batch_item_id, sheet_key, row_index, marketplace_field_id)</span> <span class="ds"><span class="star">★</span></span></span></div>
+      <div class="f key"><span class="fk-b">FK</span><span><span class="nm">marketplace_field_id</span> <span class="ds">→ 写到哪一列 · <b>接触点 ④</b> <span class="star">★</span></span></span></div>
+      <div class="f key"><span class="fk-b">FK</span><span><span class="nm">mapping_rule_id</span> <span class="ds">→ 这个值是哪条规则算的 <span class="star">★</span></span></span></div>
+      <div class="f key"><span class="ix-b"></span><span><span class="nm">sheet_key · row_index · field_instance</span> <span class="ds">多 sheet 多行的坐标 <span class="star">★</span></span></span></div>
+      <div class="f key"><span class="ix-b"></span><span><span class="nm">source_facts</span> <span class="ds">JSONB · 当时用了哪些事实 <span class="star">★</span></span></span></div>
+      <div class="f key"><span class="ix-b"></span><span><span class="nm">system_value → override_value → final_value</span> <span class="ds">系统算的 / 人工改的 / 最终的 <span class="star">★</span></span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">export_text</span> <span class="ds">最终写进 Excel 的字符串</span></span></div>
+      <div class="f"><span class="fk-b">FK</span><span><span class="nm">prompt_version_id</span> <span class="ds">→ AI 生成的字段</span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">qa_status · qa_details · reviewed_by · reviewed_at</span></span></div>
+    </div></div>
+  </div>
+
+  <div class="grp" style="--c:var(--c-log)">
+    <div class="ghead"><span class="gname">日志审计</span><span class="gcode">LOG</span><span class="gcount">1 张 · 只进不出</span></div>
+    <div class="tbl"><div class="tname">batch_issues</div><div class="flds">
+      <div class="f key"><span class="pk-b">PK</span><span><span class="nm">id</span></span></div>
+      <div class="f key"><span class="fk-b">FK</span><span><span class="nm">batch_id · batch_item_id</span></span></div>
+      <div class="f key"><span class="ix-b">IX</span><span><span class="nm">(stage, issue_type, severity)</span> <span class="ds">按阶段与严重度筛选 <span class="star">★</span></span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">field_key</span> <span class="ds">出问题的是哪个平台字段</span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">message · current_value · suggested_value</span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">source_ref · rule_ref</span> <span class="ds">指回是哪条规则或哪份文件</span></span></div>
+      <div class="f"><span class="ix-b"></span><span><span class="nm">resolution_status · resolution_notes · resolved_at</span></span></div>
+    </div></div>
+  </div>
+</section>
+
+<section>
+  <h2><span class="num">04</span>建表时必须落实的约束</h2>
+  <p class="sub">这些不是「最好有」，是不加就会出事的。每一条都对应上面走查里的一个真实风险。</p>
+  <div class="rules">
+    <div class="rule"><span class="rnum">01</span><div><div class="rtitle">条码全局唯一</div><div class="rbody"><code>UNIQUE(identifier_type, identifier_value)</code>。平台强制要求条码唯一，重复提交会整批打回。在数据库拦住，比在平台被拒好。</div></div></div>
+    <div class="rule"><span class="rnum">02</span><div><div class="rtitle">一个产品一个内部字段只有一个当前值</div><div class="rbody"><code>UNIQUE(product_id, canonical_field_id)</code>。历史在源记录里，主档只留当前认可值。没有这条约束，多源导入会静默产生重复值。</div></div></div>
+    <div class="rule"><span class="rnum">03</span><div><div class="rtitle">同一说法只能指向一个内部分类</div><div class="rbody"><code>UNIQUE(alias_source, alias_value)</code>。这条约束顺便解决了字典治理——想给同一个概念起第二个名字时，插入直接失败。</div></div></div>
+    <div class="rule"><span class="rnum">04</span><div><div class="rtitle">一个模板版本一个位置只能有一个字段</div><div class="rbody"><code>UNIQUE(template_version_id, sheet_name, column_index)</code>。保证字段表真的是模板的忠实镜像，解析出错时立刻暴露。</div></div></div>
+    <div class="rule"><span class="rnum">05</span><div><div class="rtitle">已启用的映射集和提示词不可修改</div><div class="rbody">用触发器挡住对 <code>status = 启用</code> 的行的更新。要改就新建版本。这是「跑过的批次能复现」的唯一保证。</div></div></div>
+    <div class="rule"><span class="rnum">06</span><div><div class="rtitle">映射规则激活前必须校验</div><div class="rbody">启用一个映射集之前跑三个检查：<b>source_refs 里的字段名都存在</b>、<b>target_field_key 在目标模板里存在</b>、<b>value_mappings 的目标值都在合法值列表内</b>。这三件事在跑批时才发现就晚了。</div></div></div>
+    <div class="rule"><span class="rnum">07</span><div><div class="rtitle">AI 永远看不到成本与供应商</div><div class="rbody">组装提示词的函数只读一个不含 <code>internal_only_info</code> 的视图。不能靠「记得别传」，要靠物理上取不到。</div></div></div>
+    <div class="rule"><span class="rnum">08</span><div><div class="rtitle">值映射查不到就阻塞，绝不猜</div><div class="rbody">受控词表字段查不到对应值时写阻塞级异常，等人工补一行。<b>不允许让 AI 从合法值列表里挑一个看起来像的。</b></div></div></div>
+  </div>
+</section>
+
+<footer>
+  <span>24 张表 · 三条链 · 四个接触点</span>
+  <span>走查发现 4 个缺口，已并入字段定义</span>
+  <span>context.md v1 → v5</span>
+</footer>
+
+</div>

@@ -1,0 +1,447 @@
+// =============================================================
+// listing-api  ·  the only endpoint the web form talks to
+//
+// Three actions on one function, so the browser has one URL and the project
+// has one deploy command:
+//
+//   start    { marketplace, model_numbers[] }   -> creates the batch, returns
+//                                                  immediately, work continues
+//                                                  in the background
+//   status   { batch_id }                       -> progress for the UI to poll
+//   process  { batch_id, chain }                -> internal worker round; the
+//                                                  function calls this on itself
+//
+// Why "start" does not wait for the whole batch:
+//   Generating 30 models takes minutes. A browser request that waits would
+//   time out and the user would have no idea whether the work happened.
+//   Instead "start" returns a batch_id in well under a second and the page
+//   polls "status".
+//
+// Why batch_id is explicit rather than "find whatever is marked Generating":
+//   Two people submitting at the same time would otherwise both pick up each
+//   other's work. Every background round is bound to one batch_id.
+//
+// Trust boundary — this matters:
+//   The browser only ever holds the Supabase anon key, which grants nothing on
+//   its own. The Airtable token, the OpenAI key and the service role key exist
+//   only in this function's server-side environment and never reach the client.
+//
+// Env vars: AIRTABLE_API_KEY / AIRTABLE_BASE_ID / OPENAI_API_KEY
+//           SB_URL, SB_SERVICE_ROLE_KEY injected by the platform.
+// =============================================================
+
+const AIRTABLE_API_KEY = Deno.env.get("AIRTABLE_API_KEY")!;
+const AIRTABLE_BASE_ID = Deno.env.get("AIRTABLE_BASE_ID")!;
+const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY")!;
+const SB_URL = Deno.env.get("SB_URL") ?? Deno.env.get("SUPABASE_URL")!;
+const SB_KEY =
+  Deno.env.get("SB_SERVICE_ROLE_KEY") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+
+const T_BATCHES = "Batches";
+const T_ITEMS = "Generation Items";
+
+const MAX_MODELS_PER_BATCH = 100;
+const ROUND_BUDGET_MS = 25_000;
+const ITEMS_PER_ROUND = 3;
+const MAX_CHAIN = 200;
+
+const MARKETPLACE_CODE: Record<string, string> = {
+  "Wayfair": "WFAIR", "Amazon": "AMZLEX", "Home Depot": "HD",
+  "Overstock": "OVSTK", "Wayfair LA": "WFAIR_LA",
+};
+
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body, null, 2), {
+    status,
+    headers: { ...CORS, "content-type": "application/json" },
+  });
+
+// -------------------------------------------------------------
+// Airtable
+// -------------------------------------------------------------
+async function atFetch(path: string, init: RequestInit = {}) {
+  const resp = await fetch(`https://api.airtable.com/v0/${AIRTABLE_BASE_ID}/${path}`, {
+    ...init,
+    headers: {
+      Authorization: `Bearer ${AIRTABLE_API_KEY}`,
+      "Content-Type": "application/json",
+      ...(init.headers ?? {}),
+    },
+  });
+  if (resp.status === 429) {
+    await new Promise((r) => setTimeout(r, 1500));
+    return atFetch(path, init);
+  }
+  if (!resp.ok) throw new Error(`Airtable ${init.method ?? "GET"} ${path}: ${await resp.text()}`);
+  return resp.json();
+}
+
+const atCreate = (table: string, records: Record<string, unknown>[]) =>
+  atFetch(encodeURIComponent(table), {
+    method: "POST",
+    body: JSON.stringify({ records: records.map((fields) => ({ fields })), typecast: true }),
+  });
+
+const atPatch = (table: string, id: string, fields: Record<string, unknown>) =>
+  atFetch(`${encodeURIComponent(table)}/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify({ fields, typecast: true }),
+  });
+
+// -------------------------------------------------------------
+async function rpc(fn: string, args: Record<string, unknown>) {
+  const resp = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, {
+    method: "POST",
+    headers: {
+      apikey: SB_KEY,
+      Authorization: `Bearer ${SB_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(args),
+  });
+  const text = await resp.text();
+  if (!resp.ok) {
+    let msg = text;
+    try { msg = JSON.parse(text).message ?? text; } catch { /* keep raw */ }
+    throw new Error(`${fn}: ${msg}`);
+  }
+  return text ? JSON.parse(text) : null;
+}
+
+// -------------------------------------------------------------
+async function callLLM(
+  system: string, user: string, cfg: PromptModelConfig, outputSchema: unknown,
+): Promise<string> {
+  const body: Record<string, unknown> = {
+    model: cfg.model,
+    messages: [
+      { role: "system", content: system },
+      { role: "user", content: user },
+    ],
+  };
+
+  // Strict structured outputs. Plain json_object mode only guarantees valid
+  // JSON; in testing it still produced type drift and duplicate keys, which
+  // corrupt results without raising an error anywhere.
+  if (cfg.response_format === "json_schema") {
+    body.response_format = {
+      type: "json_schema",
+      json_schema: { name: cfg.schema_name ?? "output", strict: true, schema: outputSchema },
+    };
+  } else {
+    body.response_format = { type: "json_object" };
+  }
+  if (cfg.max_completion_tokens) body.max_completion_tokens = cfg.max_completion_tokens;
+  if (typeof cfg.temperature === "number") body.temperature = cfg.temperature;
+
+  const resp = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${OPENAI_API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!resp.ok) throw new Error(`OpenAI: ${await resp.text()}`);
+  const data = await resp.json();
+  return data.choices?.[0]?.message?.content ?? "";
+}
+
+function extractJson(text: string): Record<string, unknown> | null {
+  const start = text.indexOf("{");
+  if (start < 0) return null;
+  let depth = 0, inStr = false, esc = false;
+  for (let i = start; i < text.length; i++) {
+    const c = text[i];
+    if (esc) { esc = false; continue; }
+    if (c === "\\") { esc = true; continue; }
+    if (c === '"') { inStr = !inStr; continue; }
+    if (inStr) continue;
+    if (c === "{") depth++;
+    else if (c === "}") {
+      depth--;
+      if (depth === 0) {
+        try { return JSON.parse(text.slice(start, i + 1)); } catch { return null; }
+      }
+    }
+  }
+  return null;
+}
+
+function renderTemplate(
+  tpl: string,
+  facts: Record<string, unknown>,
+  attributes: Record<string, { v?: string; n?: number; u?: string }>,
+): string {
+  const attrText = Object.entries(attributes)
+    .map(([k, a]) => `${k}: ${a.v ?? a.n ?? ""}${a.u ? " " + a.u : ""}`)
+    .join("; ");
+  return tpl.replace(/\{(\w+)\}/g, (_m, key: string) => {
+    if (key === "attributes") return attrText || "(none)";
+    const v = facts[key];
+    if (v === undefined || v === null) return "(not provided)";
+    if (Array.isArray(v)) return "\n" + v.map((x) => `  - ${x}`).join("\n");
+    return String(v);
+  });
+}
+
+// -------------------------------------------------------------
+// Kick off (or continue) background work for one batch.
+// waitUntil keeps the instance alive long enough for the request to leave;
+// the response is deliberately not awaited so "start" can return at once.
+// -------------------------------------------------------------
+function spawnRound(batchId: string, airtableBatchId: string, marketplace: string, chain: number) {
+  if (chain >= MAX_CHAIN) return;
+  const req = fetch(`${SB_URL}/functions/v1/listing-api`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${SB_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      action: "process",
+      batch_id: batchId,
+      airtable_batch_id: airtableBatchId,
+      marketplace,
+      chain: chain + 1,
+    }),
+  }).catch(() => {
+    // A dropped chain is not data loss. The batch is still PENDING in
+    // Supabase, so pressing Generate again resumes exactly where it stopped.
+  });
+  // @ts-ignore EdgeRuntime is provided by the Supabase runtime
+  if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(req);
+}
+
+// -------------------------------------------------------------
+// action: start
+// -------------------------------------------------------------
+async function handleStart(payload: StartPayload) {
+  const marketplace = String(payload.marketplace ?? "").trim();
+  const mpCode = MARKETPLACE_CODE[marketplace];
+  if (!mpCode) {
+    return json({ error: `Unknown marketplace: "${marketplace}". Pick one from the list.` }, 400);
+  }
+
+  // Normalise here rather than trusting the browser: split on any common
+  // separator, trim, drop blanks, de-duplicate.
+  const raw = Array.isArray(payload.model_numbers)
+    ? payload.model_numbers.join("\n")
+    : String(payload.model_numbers ?? "");
+  const models = [...new Set(raw.split(/[\n,;\t]/).map((s) => s.trim()).filter(Boolean))];
+
+  if (models.length === 0) {
+    return json({ error: "No model numbers provided. Enter one per line." }, 400);
+  }
+  if (models.length > MAX_MODELS_PER_BATCH) {
+    return json({
+      error: `${models.length} model numbers is over the ${MAX_MODELS_PER_BATCH} limit for one batch. Split them into smaller batches.`,
+    }, 400);
+  }
+
+  const batchCode = `WF-${new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14)}-${
+    Math.random().toString(36).slice(2, 6)
+  }`;
+
+  // Supabase owns the batch. This also snapshots the model list, so nothing
+  // downstream depends on the browser or on Airtable staying unchanged.
+  const batchId: string = await rpc("wf2_prepare_batch", {
+    p_batch_code: batchCode,
+    p_marketplace_code: mpCode,
+    p_model_numbers: models,
+  });
+
+  // Mirror the batch into Airtable so results have something to hang off.
+  const created = await atCreate(T_BATCHES, [{
+    "Batch Code": batchCode,
+    Marketplace: marketplace,
+    "Model Numbers Input": models.join("\n"),
+    Status: "AI Processing",
+    "Item Count": models.length,
+    "Supabase Batch ID": batchId,
+    "Run Log": `Submitted from the web form. Working on ${models.length} model number(s).`,
+  }]);
+  const airtableBatchId = created.records[0].id as string;
+
+  spawnRound(batchId, airtableBatchId, marketplace, 0);
+
+  return json({
+    batch_id: batchId,
+    batch_code: batchCode,
+    airtable_batch_id: airtableBatchId,
+    accepted: models.length,
+    status: "queued",
+  });
+}
+
+// -------------------------------------------------------------
+// action: process  (internal — one round of work on one batch)
+// -------------------------------------------------------------
+async function handleProcess(payload: ProcessPayload) {
+  const startedAt = Date.now();
+  const batchId = String(payload.batch_id);
+  const airtableBatchId = String(payload.airtable_batch_id ?? "");
+  const marketplace = String(payload.marketplace ?? "Wayfair");
+  const chain = Number(payload.chain ?? 0);
+
+  let generated = 0, failed = 0;
+
+  while (Date.now() - startedAt < ROUND_BUDGET_MS) {
+    const items = await rpc("wf2_next_items", {
+      p_batch_id: batchId, p_limit: ITEMS_PER_ROUND,
+    }) as ItemCtx[];
+    if (!items || items.length === 0) break;
+
+    for (const item of items) {
+      if (Date.now() - startedAt > ROUND_BUDGET_MS) break;
+
+      // Not enough source facts. Sending this would only produce invented
+      // content, so it is stopped before the model is called.
+      if (!item.has_required_facts) {
+        await rpc("wf2_write_result", {
+          p_batch_item_id: item.batch_item_id,
+          p_raw_text: "SKIPPED: required product facts are empty",
+          p_parsed: null,
+        });
+        if (airtableBatchId) {
+          await atCreate(T_ITEMS, [{
+            "Model Number": item.model_number,
+            Batch: [airtableBatchId],
+            Marketplace: marketplace,
+            Status: "Missing Info",
+            "Supabase Item ID": item.batch_item_id,
+            Notes: "No features and no long description on this product, so nothing was sent to the AI.",
+          }]);
+        }
+        failed++;
+        continue;
+      }
+
+      const userMsg = renderTemplate(item.prompt.user_template, item.facts, item.attributes);
+      let raw = "", parsed: Record<string, unknown> | null = null;
+
+      // One retry. Strict mode makes a parse failure unlikely, but the call
+      // itself can still time out or be rate limited.
+      for (let attempt = 0; attempt < 2 && parsed === null; attempt++) {
+        try {
+          raw = await callLLM(
+            item.prompt.system_prompt, userMsg,
+            item.prompt.model_config ?? {}, item.prompt.output_schema,
+          );
+          parsed = extractJson(raw);
+        } catch (err) {
+          raw = String(err);
+          parsed = null;
+        }
+      }
+
+      const written = await rpc("wf2_write_result", {
+        p_batch_item_id: item.batch_item_id,
+        p_raw_text: raw,
+        p_parsed: parsed,
+      });
+
+      if (airtableBatchId) {
+        const bullets = parsed?.["feature_bullets"];
+        await atCreate(T_ITEMS, [{
+          "Model Number": item.model_number,
+          Batch: [airtableBatchId],
+          Marketplace: marketplace,
+          Status: parsed ? "Needs Review" : "Error",
+          "Product Name": String(parsed?.["product_name"] ?? ""),
+          "Romance Copy": String(parsed?.["romance_copy"] ?? ""),
+          "Feature Bullets": Array.isArray(bullets) ? bullets.join("\n") : "",
+          "Raw AI Output": raw.slice(0, 100_000),
+          "Supabase Item ID": item.batch_item_id,
+          Notes: parsed
+            ? `Wrote ${written} template field(s) using ${item.prompt.prompt_code} v${item.prompt.version}`
+            : "The AI response could not be read as JSON, even after a retry.",
+        }]);
+      }
+      parsed ? generated++ : failed++;
+    }
+  }
+
+  // Models that never enter generation (not in the catalog) still need to be
+  // visible. Without this the user submits three and sees two, with the third
+  // silently gone.
+  await rpc("wf2_log_missing_models", { p_batch_id: batchId });
+  const failedItems = await rpc("wf2_claim_failed_items", { p_batch_id: batchId }) as FailedItem[];
+  for (const fi of failedItems ?? []) {
+    if (airtableBatchId) {
+      await atCreate(T_ITEMS, [{
+        "Model Number": fi.model_number,
+        Batch: [airtableBatchId],
+        Marketplace: marketplace,
+        Status: fi.reason === "MODEL_NOT_IN_CATALOG" ? "Product Not Found" : "Error",
+        "Supabase Item ID": fi.batch_item_id,
+        Notes: fi.message,
+      }]);
+    }
+    failed++;
+  }
+
+  const st = await rpc("wf2_batch_status", { p_batch_id: batchId });
+  const done = Number(st.pending) === 0;
+
+  if (airtableBatchId) {
+    await atPatch(T_BATCHES, airtableBatchId, {
+      Status: done ? "Completed" : "AI Processing",
+      "Run Log": done
+        ? `Finished. ${st.generated} generated, ${st.failed} could not be generated. Review and edit the results in Generation Items.`
+        : `Working... ${st.generated + st.failed} of ${st.total} done.`,
+    });
+  }
+
+  if (!done) spawnRound(batchId, airtableBatchId, marketplace, chain);
+
+  return json({ batch_id: batchId, chain, generated, failed, done });
+}
+
+// -------------------------------------------------------------
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+
+  let payload: Record<string, unknown> = {};
+  try { payload = await req.json(); } catch { /* empty body */ }
+
+  const action = String(payload.action ?? "start");
+
+  try {
+    if (action === "start")   return await handleStart(payload as StartPayload);
+    if (action === "process") return await handleProcess(payload as ProcessPayload);
+    if (action === "status") {
+      if (!payload.batch_id) return json({ error: "batch_id is required" }, 400);
+      return json(await rpc("wf2_batch_status", { p_batch_id: payload.batch_id }));
+    }
+    return json({ error: `Unknown action: ${action}` }, 400);
+  } catch (err) {
+    return json({ error: err instanceof Error ? err.message : String(err) }, 500);
+  }
+});
+
+// -------------------------------------------------------------
+interface StartPayload { marketplace?: string; model_numbers?: string[] | string }
+interface ProcessPayload {
+  batch_id: string; airtable_batch_id?: string; marketplace?: string; chain?: number;
+}
+interface FailedItem {
+  batch_item_id: string; model_number: string; reason: string; message: string;
+}
+interface PromptModelConfig {
+  provider?: string; model?: string; max_completion_tokens?: number;
+  temperature?: number; response_format?: string; schema_name?: string;
+}
+interface ItemCtx {
+  batch_item_id: string;
+  model_number: string;
+  has_required_facts: boolean;
+  facts: Record<string, unknown>;
+  attributes: Record<string, { v?: string; n?: number; u?: string }>;
+  prompt: {
+    prompt_version_id: string; prompt_code: string; version: number;
+    system_prompt: string; user_template: string;
+    output_schema: unknown; model_config: PromptModelConfig;
+  };
+  rules: unknown[];
+}
