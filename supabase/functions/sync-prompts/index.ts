@@ -165,19 +165,32 @@ Deno.serve(async () => {
       if (f["Publish"] === true) {
         await atPatch(rec.id, { "Live Status": "Publishing" });
 
-        // One Scope link covers both levels: the Taxonomy row itself says
-        // whether it is a Category or an Item Type, so there is no way to
-        // pick two scopes that contradict each other. Empty means catch-all.
+        // One Scope link covers all three levels: the Taxonomy row itself says
+        // whether it is an Item Type, a Category, or All, so there is no way
+        // to pick two scopes that contradict each other.
+        //
+        // Level "All" is the catch-all, and it exists as a real row on purpose.
+        // Leaving Scope empty means the same thing to the resolver, but the two
+        // are indistinguishable in the grid: an empty cell reads as "not filled
+        // in yet" just as easily as "deliberately applies to everything". A row
+        // you have to pick makes the fallback an explicit choice.
         const scopeIds = (f["Scope"] as string[]) ?? [];
         let scopeCategory: string | null = null;
         let scopeItemType: string | null = null;
 
         if (scopeIds.length > 0) {
           const t = await atFetch(`${encodeURIComponent(T_TAXONOMY)}/${scopeIds[0]}`);
-          scopeCategory = String(t.fields["Category"] ?? "") || null;
-          // Only an Item Type row narrows the scope; a Category row leaves
-          // item type null so it applies to the whole category.
-          scopeItemType = String(t.fields["Item Type"] ?? "") || null;
+          const level = String(t.fields["Level"] ?? "").trim();
+          if (level !== "All") {
+            scopeCategory = String(t.fields["Category"] ?? "") || null;
+            // Only an Item Type row narrows the scope; a Category row leaves
+            // item type null so it applies to the whole category.
+            scopeItemType = String(t.fields["Item Type"] ?? "") || null;
+          }
+          // Level "All" falls through with both null, which is what
+          // resolve_prompt_version() reads as the untagged catch-all. Reading
+          // Level rather than the blank cells means a stray value typed into
+          // the ALL row's Category cannot silently narrow the fallback.
         }
 
         const res = await rpc("prompt_publish", {
