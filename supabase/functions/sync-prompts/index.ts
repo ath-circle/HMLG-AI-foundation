@@ -8,7 +8,7 @@
 //   【你编辑】INPUT_FIELDS —— 本程序永远不写
 //     System Prompt / Optimization Preferences / User Template /
 //     Fact Whitelist / Attribute Whitelist / Required Any Of /
-//     Output Schema / Model / Marketplace / Applicable Categories / Prompt Code
+//     Output Schema / Model / Marketplace / Scope / Prompt Code
 //
 //   【系统写入】OUTPUT_FIELDS —— 只读镜像，反映 Supabase 当前状态
 //     Live Version / Live Status / Live Info / Last Synced
@@ -31,8 +31,7 @@ const SB_KEY =
   Deno.env.get("SB_SERVICE_ROLE_KEY") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
 const T_PROMPTS = "Prompt Manager";
-const T_CATEGORIES = "Taxonomy Categories";
-const T_ITEM_TYPES = "Taxonomy Item Types";
+const T_TAXONOMY = "Taxonomy";
 
 const MARKETPLACE_CODE: Record<string, string> = {
   "Wayfair": "WFAIR", "Amazon": "AMZLEX", "Home Depot": "HD",
@@ -59,17 +58,38 @@ async function atFetch(path: string, init: RequestInit = {}) {
 
 // 只允许写这四个字段 + Publish 复选框的复位。
 // 白名单式实现——就算将来有人往 patch 里塞别的键也写不进去。
-const WRITABLE = new Set(["Live Version", "Live Status", "Live Info", "Last Synced", "Publish"]);
+const WRITABLE = new Set(["Version Live", "Live Status", "Live Info", "Synced At", "Publish"]);
 
-function atPatch(id: string, fields: Record<string, unknown>) {
+// Some fields in this base reject every API write with INVALID_PERMISSIONS
+// even though their type and config match fields that work — three so far,
+// and there is nothing in the schema that distinguishes them. Rather than
+// discovering each one by having a sync fail, drop the offending field and
+// retry with the rest: a status that is missing one column is far better
+// than a sync that does not run.
+async function atPatch(id: string, fields: Record<string, unknown>) {
   const safe: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(fields)) {
     if (WRITABLE.has(k)) safe[k] = v;
   }
-  return atFetch(`${encodeURIComponent(T_PROMPTS)}/${id}`, {
-    method: "PATCH",
-    body: JSON.stringify({ fields: safe, typecast: true }),
-  });
+
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      return await atFetch(`${encodeURIComponent(T_PROMPTS)}/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ fields: safe, typecast: true }),
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      const blocked = msg.match(/write cell values in field ([^(]+)\(/);
+      if (!blocked) throw err;
+      const name = blocked[1].trim();
+      if (!(name in safe)) throw err;
+      console.warn(`[airtable] field "${name}" is not writable, skipping it`);
+      delete safe[name];
+      if (Object.keys(safe).length === 0) return null;
+    }
+  }
+  return null;
 }
 
 async function rpc(fn: string, args: Record<string, unknown>) {
@@ -120,15 +140,16 @@ function liveFields(cur: PromptCurrent, extraNote?: string): Record<string, unkn
   ].filter(Boolean).join("\n");
 
   return {
-    "Live Version": cur.version,
+    "Version Live": cur.version,
     "Live Status": "Active",
-    "Last Synced": new Date().toISOString(),
+    "Synced At": new Date().toISOString(),
     "Live Info": `${header}\n\n${cur.assembled_preview ?? ""}`.slice(0, 90_000),
   };
 }
 
 // -------------------------------------------------------------
 Deno.serve(async () => {
+ try {
   const report: Record<string, unknown>[] = [];
   const list = await atFetch(encodeURIComponent(T_PROMPTS));
 
@@ -144,40 +165,25 @@ Deno.serve(async () => {
       if (f["Publish"] === true) {
         await atPatch(rec.id, { "Live Status": "Publishing" });
 
-        // Prompt scope, narrowest first: item type beats category beats
-        // untagged. Linked records only give record ids, so the readable
-        // value is read back from the taxonomy tables.
-        const itemTypeIds = (f["Scope: Item Type"] as string[]) ?? [];
-        const categoryIds = (f["Scope: Category"] as string[]) ?? [];
-
-        let scopeItemType: string | null = null;
+        // One Scope link covers both levels: the Taxonomy row itself says
+        // whether it is a Category or an Item Type, so there is no way to
+        // pick two scopes that contradict each other. Empty means catch-all.
+        const scopeIds = (f["Scope"] as string[]) ?? [];
         let scopeCategory: string | null = null;
+        let scopeItemType: string | null = null;
 
-        if (itemTypeIds.length > 0) {
-          const it = await atFetch(`${encodeURIComponent(T_ITEM_TYPES)}/${itemTypeIds[0]}`);
-          scopeItemType = String(it.fields["Item Type"] ?? "") || null;
-          // The item type's own parent wins over Scope: Category, so the two
-          // fields cannot be set to contradict each other.
-          const parent = (it.fields["Category"] as string[]) ?? [];
-          if (parent.length > 0) {
-            const c = await atFetch(`${encodeURIComponent(T_CATEGORIES)}/${parent[0]}`);
-            scopeCategory = String(c.fields["Category"] ?? "") || null;
-          }
+        if (scopeIds.length > 0) {
+          const t = await atFetch(`${encodeURIComponent(T_TAXONOMY)}/${scopeIds[0]}`);
+          scopeCategory = String(t.fields["Category"] ?? "") || null;
+          // Only an Item Type row narrows the scope; a Category row leaves
+          // item type null so it applies to the whole category.
+          scopeItemType = String(t.fields["Item Type"] ?? "") || null;
         }
-        if (!scopeCategory && categoryIds.length > 0) {
-          const c = await atFetch(`${encodeURIComponent(T_CATEGORIES)}/${categoryIds[0]}`);
-          scopeCategory = String(c.fields["Category"] ?? "") || null;
-        }
-
-        const cats = f["Applicable Categories"];
-        const catList = Array.isArray(cats) ? cats.map(String) : [];
-        const categoryCode =
-          catList.length === 0 || catList.includes("All") ? null : catList[0];
 
         const res = await rpc("prompt_publish", {
           p_prompt_code:         promptCode,
           p_marketplace_code:    mpCode,
-          p_category_code:       categoryCode,
+          p_category_code:       null,
           p_system_prompt:            String(f["System Prompt"] ?? ""),
           p_optimization_preferences: String(f["Optimization Preferences"] ?? ""),
           p_user_template:            String(f["User Template"] ?? ""),
@@ -194,7 +200,7 @@ Deno.serve(async () => {
             response_format: "json_schema",
             schema_name: "listing_content",
           },
-          p_notes: `由 Airtable 发布`,
+          p_notes: "Published from Airtable",
         });
 
         const cur = (await rpc("prompt_current", { p_prompt_code: promptCode }))[0];
@@ -202,8 +208,10 @@ Deno.serve(async () => {
         await atPatch(rec.id, {
           ...liveFields(
             cur,
-            `已发布 v${res.version} 并生效 · ${res.rules_repointed} 条映射规则改指向` +
-            (unused.length ? `\n注意: 白名单里有卡槽没用到 — ${unused.join(", ")}` : ""),
+            `Published v${res.version} and made live · ${res.rules_repointed} mapping rule(s) repointed` +
+            (unused.length
+              ? `\nNote: these are whitelisted but never used in the template — ${unused.join(", ")}`
+              : ""),
           ),
           "Publish": false,
         });
@@ -219,15 +227,15 @@ Deno.serve(async () => {
       } else {
         await atPatch(rec.id, {
           "Live Status": "Not Published",
-          "Last Synced": new Date().toISOString(),
-          "Live Info": `Supabase 里还没有 ${promptCode} 的生效版本。填好内容后勾 Publish 发布第一版。`,
+          "Synced At": new Date().toISOString(),
+          "Live Info": `No live version of ${promptCode} in Supabase yet. Fill in the fields above, then tick Publish.`,
         });
       }
     } catch (err) {
       await atPatch(rec.id, {
         "Live Status": "Failed",
-        "Last Synced": new Date().toISOString(),
-        "Live Info": `发布失败，Supabase 里的版本没有变化：\n\n${
+        "Synced At": new Date().toISOString(),
+        "Live Info": `Publish failed. The live version in Supabase is unchanged.\n\n${
           String(err instanceof Error ? err.message : err)
         }`.slice(0, 5000),
         "Publish": false,
@@ -239,6 +247,19 @@ Deno.serve(async () => {
   return new Response(JSON.stringify({ prompts: report }, null, 2), {
     headers: { "content-type": "application/json" },
   });
+ } catch (err) {
+  // Anything that escapes the per-record handler used to surface as a bare
+  // 500 with no body, which says nothing about what actually broke. The
+  // most common cause is the handler in the catch block failing on its own
+  // Airtable write, so the original error would be lost twice over.
+  return new Response(
+    JSON.stringify({
+      error: err instanceof Error ? err.message : String(err),
+      stack: err instanceof Error ? err.stack?.split("\n").slice(0, 6) : undefined,
+    }, null, 2),
+    { status: 500, headers: { "content-type": "application/json" } },
+  );
+ }
 });
 
 // -------------------------------------------------------------
