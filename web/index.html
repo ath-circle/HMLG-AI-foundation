@@ -74,6 +74,14 @@
   .hidden{display:none}
   a{color:var(--accent)}
   .foot{color:var(--muted);font-size:12.5px;margin-top:22px}
+  /* Same shape as the Generate button so the finished state has an obvious
+     next step rather than a sentence the eye slides past. */
+  .btn-link{
+    display:inline-block; font-weight:600; font-size:15px; text-decoration:none;
+    padding:11px 22px; border-radius:7px;
+    background:var(--accent); color:var(--accent-ink);
+  }
+  .btn-link:hover{filter:brightness(1.08)}
 </style>
 </head>
 <body>
@@ -143,6 +151,9 @@
 const SUPABASE_URL = "https://hblbiephzplhcjiyhugd.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhibGJpZXBoenBsaGNqaXlodWdkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODcyNTAzMDcsImV4cCI6MjEwMjgyNjMwN30.qFMwXYfLrJHy3sEGJL5qQsN4lBF7YrvdO0Jh3U4GAcA";
 const API = SUPABASE_URL + "/functions/v1/listing-api";
+
+// Shared Airtable view holding the generated rows, opened once a batch finishes.
+const REVIEW_URL = "https://airtable.com/app22cYroH3sMU0e7/shr4jeXkhuiZWvvSp";
 
 // Every poll is one Edge Function invocation, so this is deliberately slow.
 // A 3 minute batch costs ~18 calls at this interval; the work itself costs
@@ -267,8 +278,10 @@ function render(st) {
   if (st.pending === 0) {
     $("progressTitle").textContent = "Generation complete";
     $("doneFoot").innerHTML =
-      "Open Airtable to review and edit the copy. " +
-      "Every cell is editable, and your edits are kept separately from the original AI output.";
+      '<a class="btn-link" href="' + REVIEW_URL + '" target="_blank" rel="noopener">' +
+      "Open results in Airtable</a>" +
+      '<div style="margin-top:12px">Every cell is editable there. Your edits are kept ' +
+      "separately from the original AI output, so re-running a batch will not overwrite them.</div>";
     return true;
   }
   return false;
