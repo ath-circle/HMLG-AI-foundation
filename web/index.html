@@ -759,9 +759,18 @@ $("syncPrompts").addEventListener("click", async () => {
   try {
     const data = await call({ action: "sync_prompts", marketplace: $("mp").value });
     const rows = data.prompts ?? [];
-    $("syncPromptsLine").textContent = rows.length
+    const line = rows.length
       ? rows.map((r) => `${r.promptCode}: ${r.action}${r.version ? " v" + r.version : ""}${r.error ? " — " + r.error : ""}`).join(" · ")
       : `No Prompt Manager row for ${$("mp").value} yet.`;
+    // Still ACTIVE in Supabase under a Prompt Code no Airtable row has any
+    // more — a rename or deleted row leaves this behind, still live, still
+    // holding its scope, invisible until it silently blocks something else.
+    const orphans = data.orphans ?? [];
+    const orphanLine = orphans.length
+      ? " · ⚠ live but no Airtable row: " +
+        orphans.map((o) => `${o.prompt_code} v${o.version} (${o.scope})`).join(", ")
+      : "";
+    $("syncPromptsLine").textContent = line + orphanLine;
   } catch (e) {
     $("syncPromptsLine").textContent = "";
     $("formErr").textContent = e.message;

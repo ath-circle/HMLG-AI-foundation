@@ -185,10 +185,17 @@ Deno.serve(async (req) => {
   const report: Record<string, unknown>[] = [];
   const list = await atFetch(encodeURIComponent(T_PROMPTS));
 
+  // Every Prompt Code actually seen in the table, across every marketplace -
+  // gathered regardless of the onlyMarketplace filter below, since a code
+  // seen under any row is not an orphan no matter which marketplace this
+  // particular run is scoped to.
+  const seenCodes = new Set<string>();
+
   for (const rec of list.records ?? []) {
     const f = rec.fields as Record<string, unknown>;
     const promptCode = String(f["Prompt Code"] ?? "").trim();
     if (!promptCode) continue;
+    seenCodes.add(promptCode);
 
     const marketplace = String(f["Marketplace"] ?? "Wayfair");
     if (onlyMarketplace && marketplace !== onlyMarketplace) continue;
@@ -287,7 +294,24 @@ Deno.serve(async (req) => {
     }
   }
 
-  return new Response(JSON.stringify({ prompts: report }, null, 2), {
+  // Anything ACTIVE in Supabase whose prompt_code no one in Airtable is
+  // holding any more - orphaned by a Prompt Code rename or a deleted row,
+  // still live, still occupying whatever scope it was last published with,
+  // and otherwise invisible until it silently blocks some other prompt's
+  // publish. Scoped to onlyMarketplace when the caller passed one, same as
+  // everything else in this run, so a per-marketplace sync doesn't report
+  // on marketplaces it wasn't asked about.
+  const activeMpCode = onlyMarketplace ? (MARKETPLACE_CODE[onlyMarketplace] ?? null) : null;
+  const active = await rpc("prompt_active_scopes", { p_marketplace_code: activeMpCode }) as
+    { prompt_code: string; marketplace_code: string; version: number; scope: string }[];
+  const orphans = (active ?? [])
+    .filter((a) => !seenCodes.has(a.prompt_code))
+    .map((a) => ({
+      prompt_code: a.prompt_code, marketplace_code: a.marketplace_code,
+      version: a.version, scope: a.scope,
+    }));
+
+  return new Response(JSON.stringify({ prompts: report, orphans }, null, 2), {
     headers: { "content-type": "application/json" },
   });
  } catch (err) {
