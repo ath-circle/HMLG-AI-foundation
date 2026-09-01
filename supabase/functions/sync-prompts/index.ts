@@ -148,8 +148,19 @@ function liveFields(cur: PromptCurrent, extraNote?: string): Record<string, unkn
 }
 
 // -------------------------------------------------------------
-Deno.serve(async () => {
+Deno.serve(async (req) => {
  try {
+  // Optional filter: only touch rows for one marketplace (the web form's
+  // Generate tab passes whichever one is selected there, so "Sync now" next
+  // to Generate only syncs what that button run is actually about). No body,
+  // or an unrecognised value, falls back to every row - the original
+  // behaviour, still used when this is called with nothing.
+  let payload: Record<string, unknown> = {};
+  try { payload = await req.json(); } catch { /* no body */ }
+  const onlyMarketplace = typeof payload.marketplace === "string" && payload.marketplace
+    ? payload.marketplace
+    : null;
+
   const report: Record<string, unknown>[] = [];
   const list = await atFetch(encodeURIComponent(T_PROMPTS));
 
@@ -159,6 +170,7 @@ Deno.serve(async () => {
     if (!promptCode) continue;
 
     const marketplace = String(f["Marketplace"] ?? "Wayfair");
+    if (onlyMarketplace && marketplace !== onlyMarketplace) continue;
     const mpCode = MARKETPLACE_CODE[marketplace] ?? "WFAIR";
 
     try {

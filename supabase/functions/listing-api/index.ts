@@ -587,11 +587,15 @@ Deno.serve(async (req) => {
     // built to be called by something server-side, not a browser — so this
     // calls it with the service role key (a valid JWT for this project) and
     // relays the JSON straight back. Same passcode gate as every other
-    // action here; this is the only new thing it exposes.
+    // action here; this is the only new thing it exposes. An optional
+    // `marketplace` (e.g. "Wayfair") scopes it to that marketplace's rows
+    // only — the Generate tab's Sync button passes whichever one is
+    // selected there.
     if (action === "sync_prompts") {
       const resp = await fetch(`${SB_URL}/functions/v1/sync-prompts`, {
         method: "POST",
-        headers: { Authorization: `Bearer ${SB_KEY}` },
+        headers: { Authorization: `Bearer ${SB_KEY}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ marketplace: payload.marketplace ?? null }),
       });
       const text = await resp.text();
       let data: unknown;
