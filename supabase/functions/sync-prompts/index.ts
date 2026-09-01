@@ -56,9 +56,12 @@ async function atFetch(path: string, init: RequestInit = {}) {
   return resp.json();
 }
 
-// 只允许写这四个字段 + Publish 复选框的复位。
+// 只允许写这三个字段 + Publish 复选框的复位。
 // 白名单式实现——就算将来有人往 patch 里塞别的键也写不进去。
-const WRITABLE = new Set(["Version Live", "Live Status", "Live Info", "Synced At", "Publish"]);
+// "Version Live" 曾经也在这里，2026-09-01 这个字段被删掉了（版本号已经在
+// Live Info 的文字里出现，不缺这个字段）；如果又想加回一个专门放版本号
+// 的字段，在这里加回来就行，不用改别的地方。
+const WRITABLE = new Set(["Live Status", "Live Info", "Synced At", "Publish"]);
 
 // Some fields in this base reject every API write with INVALID_PERMISSIONS
 // even though their type and config match fields that work — four of the
@@ -90,8 +93,16 @@ async function atPatch(id: string, fields: Record<string, unknown>) {
         body: JSON.stringify({ fields: safe, typecast: true }),
       });
     } catch (err) {
+      // Two distinct Airtable errors name a field this way: permission-
+      // denied ("...write cell values in field X (fldXXX)") and the field
+      // no longer existing at all ("Unknown field name: \"X\"") - the
+      // second one is exactly what happens right after a field gets
+      // renamed or deleted in the base, which the WRITABLE list here
+      // cannot know about until it happens. Both are handled the same way:
+      // drop that field, keep the rest.
       const msg = err instanceof Error ? err.message : String(err);
-      const blocked = msg.match(/write cell values in field ([^(]+)\(/);
+      const blocked = msg.match(/write cell values in field ([^(]+)\(/)
+        ?? msg.match(/Unknown field name: "([^"]+)"/);
       if (!blocked) throw err;
       const name = blocked[1].trim();
       if (!(name in safe)) throw err;
@@ -151,7 +162,6 @@ function liveFields(cur: PromptCurrent, extraNote?: string): Record<string, unkn
   ].filter(Boolean).join("\n");
 
   return {
-    "Version Live": cur.version,
     "Live Status": "Active",
     "Synced At": new Date().toISOString(),
     "Live Info": `${header}\n\n${cur.assembled_preview ?? ""}`.slice(0, 90_000),
