@@ -408,6 +408,8 @@ async function handleProcess(payload: ProcessPayload) {
         p_batch_item_id: item.batch_item_id,
         p_raw_text: raw,
         p_parsed: parsed,
+        p_sent_system: item.prompt.system_prompt,
+        p_sent_user: userMsg,
       });
 
       if (airtableBatchId) {
@@ -565,6 +567,21 @@ Deno.serve(async (req) => {
       return json(await rpc("wf2_batch_status", { p_batch_id: payload.batch_id }));
     }
     if (action === "diag") return await handleDiag();
+    // Admin-only, read-only lookups for the payload viewer. Same passcode
+    // gate as everything else - nothing new is exposed, just a way to see
+    // what a past call actually sent and received.
+    if (action === "list_batches") {
+      return json(await rpc("wf2_list_batches", { p_limit: Number(payload.limit ?? 20) }));
+    }
+    if (action === "item_detail") {
+      if (!payload.batch_id || !payload.model_number) {
+        return json({ error: "batch_id and model_number are required" }, 400);
+      }
+      return json(await rpc("wf2_item_detail", {
+        p_batch_id: payload.batch_id,
+        p_model_number: payload.model_number,
+      }));
+    }
     return json({ error: `Unknown action: ${action}` }, 400);
   } catch (err) {
     return json({ error: err instanceof Error ? err.message : String(err) }, 500);

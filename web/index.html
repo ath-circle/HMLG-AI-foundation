@@ -82,6 +82,21 @@
     background:var(--accent); color:var(--accent-ink);
   }
   .btn-link:hover{filter:brightness(1.08)}
+  .tabs{display:flex;gap:6px;margin:22px 0 -1px;max-width:760px}
+  .tab-btn{
+    font:inherit;font-weight:600;font-size:13.5px;padding:9px 16px;
+    border:1px solid var(--line);border-bottom:none;border-radius:8px 8px 0 0;
+    background:var(--bg);color:var(--muted);cursor:pointer;
+  }
+  .tab-btn.active{background:var(--panel);color:var(--ink)}
+  .detail-meta{margin-bottom:14px}
+  .payload{
+    background:var(--bg);border:1px solid var(--line);border-radius:7px;
+    padding:12px 14px;font-family:ui-monospace,Menlo,Consolas,monospace;
+    font-size:12.5px;white-space:pre-wrap;word-break:break-word;
+    max-height:280px;overflow-y:auto;margin:0 0 16px;
+  }
+  td.overridden{color:var(--warn)}
 </style>
 </head>
 <body>
@@ -138,6 +153,44 @@
 
     <div class="warn hidden" id="warn"></div>
     <div class="foot" id="doneFoot"></div>
+  </div>
+
+  <div class="tabs hidden" id="tabs">
+    <button class="tab-btn active" id="tabGenerate" type="button">Generate</button>
+    <button class="tab-btn" id="tabAdmin" type="button">Payload Viewer</button>
+  </div>
+
+  <div class="card hidden" id="adminCard">
+    <label for="batchPick">Batch <span class="hint">— pick a recent one</span></label>
+    <div class="row">
+      <div style="flex:1"><select id="batchPick"></select></div>
+      <div style="padding-bottom:0"><button id="refreshBatches" type="button">Refresh</button></div>
+    </div>
+
+    <label for="itemPick">Item <span class="hint">— every model in that batch</span></label>
+    <select id="itemPick" style="margin-bottom:16px"></select>
+
+    <div id="adminEmpty" class="hint">Pick a batch to see what was actually sent to OpenAI for each model.</div>
+
+    <div id="adminDetail" class="hidden">
+      <div class="detail-meta hint" id="detailMeta"></div>
+
+      <label>System Prompt</label>
+      <pre class="payload" id="pSystem"></pre>
+
+      <label>User Message <span class="hint">— real product data, as sent</span></label>
+      <pre class="payload" id="pUser"></pre>
+
+      <label>Raw Response</label>
+      <pre class="payload" id="pRaw"></pre>
+
+      <label>Fields Written</label>
+      <table>
+        <thead><tr><th>Field</th><th>Value</th><th></th></tr></thead>
+        <tbody id="pFields"></tbody>
+      </table>
+    </div>
+    <div id="adminErr" class="err hidden" style="margin-top:14px"></div>
   </div>
 
 </div>
@@ -204,6 +257,7 @@ function showGate(msg) {
 function showForm() {
   $("gateCard").classList.add("hidden");
   $("formCard").classList.remove("hidden");
+  $("tabs").classList.remove("hidden");
   $("models").focus();
 }
 
@@ -246,6 +300,82 @@ $("pass").addEventListener("keydown", (e) => {
 
 // Already unlocked on this device? Go straight to the form.
 if (passcode) { showForm(); } else { showGate(); }
+
+// ---------------------------------------------------------------
+// Payload Viewer tab — read-only, so nothing here writes anything. It exists
+// to answer one question: what exactly did we send to OpenAI for this
+// model, and what did it hand back. list_batches / item_detail are the same
+// passcode-gated Edge Function, just two more read-only actions on it.
+// ---------------------------------------------------------------
+$("tabGenerate").addEventListener("click", () => {
+  $("tabGenerate").classList.add("active");
+  $("tabAdmin").classList.remove("active");
+  $("formCard").classList.remove("hidden");
+  $("progressCard").classList.toggle("hidden", !$("batchCode").textContent);
+  $("adminCard").classList.add("hidden");
+});
+$("tabAdmin").addEventListener("click", () => {
+  $("tabAdmin").classList.add("active");
+  $("tabGenerate").classList.remove("active");
+  $("formCard").classList.add("hidden");
+  $("progressCard").classList.add("hidden");
+  $("adminCard").classList.remove("hidden");
+  if (!$("batchPick").options.length) loadBatches();
+});
+
+async function loadBatches() {
+  $("adminErr").classList.add("hidden");
+  try {
+    const batches = await call({ action: "list_batches", limit: 25 });
+    $("batchPick").innerHTML = batches.map((b) =>
+      `<option value="${b.batch_id}">${esc(b.batch_code)} — ${b.item_count} item(s)</option>`
+    ).join("");
+    if (batches.length) await loadItems(batches[0].batch_id);
+  } catch (e) {
+    $("adminErr").textContent = e.message;
+    $("adminErr").classList.remove("hidden");
+  }
+}
+
+async function loadItems(batchId) {
+  const id = batchId || $("batchPick").value;
+  const { items } = await call({ action: "status", batch_id: id });
+  $("itemPick").innerHTML = (items || []).map((it) =>
+    `<option value="${esc(it.model_number)}">${esc(it.model_number)} — ${it.status}${it.selection ? " · " + it.selection : ""}</option>`
+  ).join("");
+  $("itemPick").dataset.batchId = id;
+  if (items && items.length) await showItemDetail(id, items[0].model_number);
+  else { $("adminDetail").classList.add("hidden"); $("adminEmpty").textContent = "This batch has no items."; $("adminEmpty").classList.remove("hidden"); }
+}
+
+async function showItemDetail(batchId, modelNumber) {
+  $("adminErr").classList.add("hidden");
+  $("adminEmpty").classList.add("hidden");
+  try {
+    const d = await call({ action: "item_detail", batch_id: batchId, model_number: modelNumber });
+    if (!d || !d.batch_item_id) { $("adminEmpty").textContent = "No record for this model."; $("adminEmpty").classList.remove("hidden"); $("adminDetail").classList.add("hidden"); return; }
+    $("adminDetail").classList.remove("hidden");
+    $("detailMeta").textContent =
+      `${d.model_number}  ·  ${d.category || "?"} | ${d.item_type || "?"}  ·  prompt ${d.prompt_code || "?"} v${d.prompt_version || "?"}  ·  called ${d.called_at ? new Date(d.called_at).toLocaleString() : "?"}`;
+    $("pSystem").textContent = d.sent_system_prompt || "(not recorded — generated before this viewer existed)";
+    $("pUser").textContent = d.sent_user_message || "(not recorded — generated before this viewer existed)";
+    $("pRaw").textContent = d.raw_response || "(none)";
+    $("pFields").innerHTML = (d.field_values || []).map((f) =>
+      `<tr><td class="mono">${esc(f.field_key)}${f.instance > 1 ? "#" + f.instance : ""}</td>` +
+      `<td>${esc(String(f.final_value ?? ""))}</td>` +
+      `<td>${f.overridden ? '<span class="tag t-wait">edited</span>' : ""}</td></tr>`
+    ).join("") || "<tr><td colspan='3' class='hint'>No fields written.</td></tr>";
+  } catch (e) {
+    $("adminErr").textContent = e.message;
+    $("adminErr").classList.remove("hidden");
+  }
+}
+
+$("refreshBatches").addEventListener("click", loadBatches);
+$("batchPick").addEventListener("change", () => loadItems($("batchPick").value));
+$("itemPick").addEventListener("change", (e) => {
+  showItemDetail($("itemPick").dataset.batchId, e.target.value);
+});
 
 $("models").addEventListener("input", () => {
   const n = parseModels($("models").value).length;
