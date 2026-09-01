@@ -30,11 +30,20 @@ sql/          Schema and functions, applied in numeric order
 scripts/      PowerShell: data import and test harness (Management API)
 supabase/     Edge Functions
 web/          Single-page form
-context*.md   Design history, oldest to newest
+docs/         Reference docs for working in this repo
+context*.md   Design history, oldest to newest — superseded, see below
 ```
 
-`context-v5-core-schema.md` is the current schema design document;
-`airtable-context.md` covers the Airtable side.
+**`docs/SCHEMA.md` is the current schema reference** — table purposes, what
+writes what, and a cookbook of common queries (find a product's bundle
+components, its attributes, which prompt applies, what was actually sent to
+OpenAI...). It's generated from live database introspection, not from the
+`sql/*.sql` files, specifically because this repo has hit real drift
+between the two more than once.
+
+The `context-v*.md` files predate the split-first taxonomy pivot and the
+prompt-scope rework — treat them as history, not as current design.
+`airtable-context.md` covers the Airtable side and is still current.
 
 Published diagrams:
 [table relationships](https://claude.ai/code/artifact/4df2f75b-22d6-42a1-93f4-6fda601ec24c) ·

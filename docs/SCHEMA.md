@@ -1,0 +1,365 @@
+# Supabase schema context
+
+This is the current, verified state of the database — pulled from live
+introspection (`information_schema`, `pg_proc`, `pg_views`), not from the
+`sql/*.sql` files. Those files are the change history and are the right
+place to see *why* something is shaped the way it is, but this session
+found real drift twice: a documented `NOT NULL` that didn't exist on the
+live table, and a function believed dead that turned out to still be
+writing to a column every run. **Read this for what's true today. Read
+`sql/*.sql` in order for why.** If the two disagree, the live database is
+right and this file needs updating — not the other way around.
+
+Superseded `context-v*.md` design docs at the repo root predate the
+split-first taxonomy pivot (`sql/26_split_first_taxonomy.sql` onward) and
+the prompt-scope rework (`sql/32`–`sql/33`). Don't treat them as current.
+
+---
+
+## The shape of the data, in one paragraph
+
+One product = one row in `product_info_master`, keyed by `model_number`
+(unique, enforced) with a surrogate `id` (uuid) that everything else hangs
+off. A product's facts fan out into satellite tables — `product_attributes`
+(numeric/boolean specs), `product_identifiers` (per-marketplace SKUs/ASINs),
+`product_assets` (images), `product_relations` (bundle components). A
+*prompt* (`prompt_versions`) is scoped to zero or more `(category, item_type)`
+pairs via `prompt_version_scopes` and picked per-product by
+`resolve_prompt_version()`. A *mapping rule* (`mapping_rules`) says which
+template field a value goes into and where it comes from — a canonical fact,
+a static string, or a prompt's JSON output. A *batch* (`batches` →
+`batch_items` → `batch_field_values`) is one run of that machinery over a
+list of models, and it's the only place AI output and human edits actually
+meet: `system_value` is what the model said, `override_value` is what a
+person changed it to, and nothing ever lets the former clobber the latter.
+
+---
+
+## Tables
+
+### Product data
+
+**`product_info_master`** — one row per model. `model_number` is the real
+identity (`uk_pim_model`, unique); `id` is a surrogate key that seven other
+tables' foreign keys point at, so a model can be renamed without a
+cascading update across all of them.
+
+Columns split by where they come from:
+- **Website Export** (the file you upload from the web form's Upload
+  Catalog tab): `description`, `long_description`, `internal_category_raw`,
+  `collection_name`, `setup_size_raw`, `carton_dimension_raw`, `cbf`,
+  `gross_weight`, `net_weight`, `pcs_raw`, `freight_type_raw`, `features`,
+  the `fabric_*` columns, `country_of_origin`, pricing (`unit_price`,
+  `promo_price`, `promo_expire_on`, `oversea_direct_price`),
+  `availability_raw`/`confirmed_raw`/`estimated_raw`, `product_url`,
+  `upc`, `master_upc`.
+- **Derived from the above**, not written directly by the importer's
+  column list: `internal_category`, `internal_item_type` (split from
+  `internal_category_raw` by `derive_product_taxonomy()`, called at the end
+  of every import).
+- **ERP catalog files** (`Catalog - by model.xlsx`, `Catalog - by
+  master.xlsx`, the old Product Info Sheet) — only ever run at small-scale
+  validation, never full production volume: `mbs_type`, `homelegance_item_no`,
+  `factory_item_no`, `port_of_origin`, `product_style`, `product_type`,
+  `pieces_per_carton`, `case_pack`, `product_packing`, `packing_material`,
+  `packing_standard`, `carton_burst_strength`, `variant_group_key`. Expect
+  these mostly empty until someone runs those imports at full scale.
+- **`upc` vs `master_upc`** — mutually exclusive by design, not by
+  coincidence. `upc` is a normal single barcode. `master_upc` (a plain
+  `text[]`) holds every carton barcode for a multi-piece set — no
+  uniqueness rule on its contents, because two different composite SKUs
+  can legitimately share a physical carton (two sizes of the same bed
+  sharing a footboard-storage box, for instance). Never assume exactly one
+  of the two is set without checking — a row with neither means this
+  product's UPC cell was blank in every import so far.
+- **`internal_category_code`** — dead weight, not dead code: still written
+  by `wf0_import_website_export`'s crosswalk-alignment step and still
+  selected by `v_product_for_ai`/`v_product_public`, but nothing downstream
+  branches on it any more (`resolve_prompt_version` uses
+  `internal_category`/`internal_item_type` instead). Don't build anything
+  new on it. The same-named column was already dropped from
+  `selection_rules` for being fully unreferenced there.
+- **`internal_only_info`** (jsonb) — the AI-visibility boundary.
+  `v_product_for_ai` physically does not `SELECT` this column, so a prompt
+  cannot see it no matter what a whitelist says. Nothing currently writes
+  to it (the script that would have — `import_06_product_info.ps1` — was
+  deleted; its role is meant to be replaced by a converter that reshapes
+  the Product Info Sheet into Website Export format and feeds it through
+  the same import path, not yet built).
+- **`additional_product_info`** (jsonb) has two keys in practice:
+  `component_dimensions` (unrecognised Additional Dimension labels from
+  Website Export, zero-loss fallback) and `pi_extra` (leftover from the
+  now-deleted Product Info Sheet importer, 5 rows only).
+- **`data_version`** increments on every write via `wf0_import_website_export`
+  — a churn counter, not a meaningful version number on its own.
+
+**`product_attributes`** — one row per `(product, canonical_field)`, numeric
+specs (seat height, weight capacity...) plus the `assembly_required`/`swivel`
+booleans. `unique(product_id, canonical_field_id)` — a product has at most
+one value per field. Populated from two paths: Website Export's Additional
+Dimension columns matched against `attribute_label_aliases`, and a
+regex pull of "Weight capacity: N lbs" out of the Features text (only when
+the Additional Dimension parse didn't already provide one for that
+product+field).
+
+**`attribute_label_aliases`** — the lookup Website Export's free-text
+Additional Dimension labels ("seat height", "weight capacity/seat"...) are
+matched against to land on a `canonical_fields` row. Edit this table, not a
+hardcoded copy in an import script, to teach the importer a new label —
+`wf0_import_website_export` reads it live.
+
+**`canonical_fields`** — the field dictionary. `field_code` is what you
+join on (`seat_height`, `weight_capacity`, `assembly_required`, `swivel`,
+...).
+
+**`product_identifiers`** — real per-marketplace identifiers only (ASIN,
+SKU, UPC as registered on a specific channel), one row per
+`(product, marketplace, identifier_type)`. The website's own UPC does
+**not** live here any more — that's `product_info_master.upc`/`master_upc`
+now (see above). Only 73 rows exist today, all from a small validation
+run of the ERP by-master file; the Wayfair/Amazon/Overstock/WMDV imports
+have not been run at production scale.
+
+**`product_assets`** — images, one row per `(product, sequence_no)`,
+`asset_type = 'PRODUCT'` for essentially all 60,591 current rows. Written
+by `import_02_images.ps1` (a local PowerShell script) — **there is no web
+upload path for this yet.** Don't run any bulk clear against
+`product_info_master` without checking this table's `ON DELETE CASCADE`
+first; it will silently take every image down with it.
+
+**`product_relations`** — bundle/component structure. `parent_product_id`
+cascades on delete (deleting a bundle head deletes its component links);
+`child_product_id` is `RESTRICT` (a component can't be deleted while still
+referenced). This asymmetry means a bulk delete across
+`product_info_master` can fail outright if it hits a child row, not just
+cascade unexpectedly.
+
+### Prompts and generation config
+
+**`prompt_versions`** — one row per published version of a prompt.
+`marketplace_id` is `NOT NULL` (every other config table already was; this
+one had drifted). `status IN ('DRAFT','ACTIVE','RETIRED')`; a trigger
+(`guard_active_config`) blocks editing anything on an `ACTIVE` row except
+`status`/`updated_at`/`retired_at` — publish a new version instead
+(`prompt_publish()`), don't `UPDATE` a live prompt directly.
+`optimization_preferences` and `system_prompt` are assembled together at
+generation time by `assemble_system_message()` — call that function, don't
+concatenate them yourself, or the Airtable preview and the real call can
+say different things.
+
+**`prompt_version_scopes`** — which products a prompt version applies to.
+One prompt can have several scope rows (an Airtable linked-record field is
+naturally multi-select). A row with both `internal_category` and
+`internal_item_type` null is the **ALL** catch-all — that's a real,
+intentional row you pick, not "forgot to fill this in". No rows at all
+means the prompt applies to nothing.
+
+**`mapping_sets`** / **`mapping_rules`** — mapping rules say which
+template field (`target_field_key` + `target_sheet` + `target_field_instance`)
+gets which value, and where that value comes from
+(`source_type`: `CANONICAL` / `GENERATED` / `STATIC` / ...). A `GENERATED`
+rule's `output_path` (`$.product_name`, `$.feature_bullets[2]`) is a JSON
+pointer into the prompt's response — this is the contract
+`wf2_check_prompt_contract()` verifies isn't broken by a prompt swap.
+`effective_mapping_rules()` resolves a mapping set's own rules plus its
+parent's (`parent_mapping_set_id`), child overriding parent.
+
+**`value_mappings`** — controlled-vocabulary translation (internal value →
+marketplace's allowed value) for a mapping set.
+
+**`template_versions`** / **`marketplace_fields`** — the destination
+template's shape: which sheets, which columns, which are required. Only
+one exists today (`WFAIR_ACCENT_CHAIR`).
+
+**`marketplace_categories`** — an older, largely retired categorisation
+concept (1 row total). `prompt_publish()`/`prompt_current()` still touch
+it, but `sync-prompts` always calls with `p_category_code: null` now — in
+practice this pathway is inert. Don't build new logic on it;
+`internal_category`/`internal_item_type` + `prompt_version_scopes` is the
+live system.
+
+**`selection_rules`** — Wayfair Selection Guide rules, keyed on
+`(internal_category, internal_item_type)` (website vocabulary, remapped
+from the original Selection Guide wording — see
+`scripts/setup_19_remap_selection_rules.ps1`). `selection_mode` is
+`ADD_ALL` / `DO_NOT_ADD` / `QUALIFIED_ONLY`. The `*_condition` jsonb columns
+hold the raw guide text (e.g. `"3A or C: 250LBS and Above"`) — **not
+evaluated**; a `QUALIFIED_ONLY` match always lands as `NEEDS_REVIEW` for a
+person. This is a stated boundary, and also currently unavoidable: fewer
+than 5 products in the whole catalog have both `packing_standard` and
+`weight_capacity` populated, so there usually isn't data to evaluate the
+condition against even if the logic existed.
+
+### Batches (the generation pipeline's own state)
+
+**`batches`** → **`batch_items`** → **`batch_field_values`**, plus
+**`batch_issues`** for anything that went wrong along the way.
+`batch_field_values.system_value` (what the model produced) and
+`.override_value` (what a person changed it to) are separate columns
+specifically so re-running generation can refresh the former without ever
+touching the latter — every write path checks `override_value is not
+null` before deciding whether to overwrite `final_value`.
+
+**`source_files`** / **`source_records`** — provenance. Every import run
+registers a `source_files` row (dedup'd on `file_hash`); `source_records`
+is the staging table for the two workflows that actually use it (New
+Arrival → Workflow 1, and manual web-form pastes). The catalog-family
+imports (Website Export, Catalog by Model/Master) write straight to their
+target tables and never touch `source_records` — its being nearly empty
+for those source types is normal, not a failed import.
+
+### Views
+
+- **`v_product_for_ai`** — the *only* view a prompt-assembly function should
+  read from. Deliberately excludes `internal_only_info`, `unit_price`,
+  `promo_price`, `oversea_direct_price`, `factory_item_no`, `port_of_origin`
+  — physically absent from the `SELECT`, not filtered by convention.
+- **`v_product_public`** — a wider export view; also excludes
+  `internal_only_info` but does include pricing.
+- **`v_product_facts`** — one row per product, all its `product_attributes`
+  collapsed into a single jsonb object keyed by `field_code`. What
+  `wf2_next_items` actually joins against for the AI payload's fact set.
+- **`v_product_upc`** — pivots `product_identifiers` into one column per
+  marketplace (`upc_hmlg`, `upc_ovstk`, ...). **Stale**: `upc_hmlg` reads
+  the marketplace-null UPC slot in `product_identifiers`, which
+  `wf0_import_website_export` stopped writing to as of
+  `sql/41_upc_two_columns.sql` — that data is in
+  `product_info_master.upc`/`master_upc` now. This view hasn't been
+  updated to match; don't trust `upc_hmlg` from it.
+
+---
+
+## Cookbook: how to find things
+
+### "What's in this product's master/bundle set?"
+
+```sql
+-- Everything under a bundle head (e.g. a 3-carton bed)
+select child.model_number, r.relation_type, r.quantity
+from product_relations r
+join product_info_master parent on parent.id = r.parent_product_id
+join product_info_master child  on child.id  = r.child_product_id
+where parent.model_number = '1303K-1CK*'
+  and r.active;
+
+-- Which bundle(s) is this component part of?
+select parent.model_number
+from product_relations r
+join product_info_master parent on parent.id = r.parent_product_id
+join product_info_master child  on child.id  = r.child_product_id
+where child.model_number = '<component model>' and r.active;
+```
+
+`product_relations` comes from `import_05_catalog_master.ps1` (ERP
+Catalog by Master) — only run at small-scale validation so far (31 rows'
+worth of products), not the full catalog. `mbs_type` on
+`product_info_master` (`M`/`B`/`S`) is the cheaper signal when you don't
+need the actual relation graph: Master / Bundle-component / Single.
+
+A multi-carton item's barcodes are simpler to reach directly, without the
+relation graph, via `product_info_master.master_upc` (see below) — that's
+populated for every multi-carton row Website Export has ever listed, at
+full catalog scale, independent of whether Catalog by Master has been run.
+
+### "What are this product's attributes / specs?"
+
+```sql
+-- Everything, via the view (one row, all fields as jsonb)
+select * from v_product_facts where model_number = '4208BLK-1';
+
+-- One specific field
+select pa.value_number, pa.unit
+from product_attributes pa
+join canonical_fields cf on cf.id = pa.canonical_field_id
+join product_info_master p on p.id = pa.product_id
+where p.model_number = '4208BLK-1' and cf.field_code = 'weight_capacity';
+```
+
+### "Which prompt applies to this product, and why?"
+
+```sql
+select resolve_prompt_version('WFAIR', 'Seating', 'Accent Chairs');
+-- returns a prompt_version_id, or null if nothing is scoped for it
+
+-- Human-readable: every scope a given prompt version carries
+select prompt_scope_label(id) from prompt_versions where prompt_code = 'WFAIR_ACCENT_CHAIR_LISTING' and status = 'ACTIVE';
+```
+
+Resolution order: `marketplace_id` is a hard filter (never ranked, never
+falls back cross-marketplace), then inside that marketplace: item-type
+scope beats category scope beats the ALL catch-all; ties within a level go
+to the newest `version`.
+
+### "What did we actually send to OpenAI for a given generation?"
+
+```sql
+select wf2_item_detail('<batch_id>', '<model_number>');
+```
+
+Returns the real `sent_system_prompt` / `sent_user_message` (post-template-
+fill, real product data) alongside the raw and parsed response and every
+field it wrote — this is what the web form's Payload Viewer tab calls.
+Only populated for batches run after `sql/36_store_sent_payload.sql`
+(2026-09-01) landed; earlier batches only have the response, not the
+request.
+
+To preview what a prompt *would* send without running a batch:
+
+```sql
+select prompt_current('WFAIR_ACCENT_CHAIR_LISTING');
+-- ->'assembled_preview' has the slot-templated (not fact-filled) version
+```
+
+### "Is this model actually being generated, and what happened?"
+
+```sql
+select wf2_batch_status('<batch_id>');          -- progress + per-item status/notes
+select wf2_claim_failed_items('<batch_id>');    -- why each failed item failed
+```
+
+### "What does the Selection Guide say about this product type?"
+
+```sql
+select selection_mode, size_condition, package_condition, other_condition
+from selection_rules
+where internal_category = 'Seating' and internal_item_type = 'Accent Chairs'
+  and marketplace_id = (select id from marketplaces where marketplace_code = 'WFAIR')
+  and status = 'ACTIVE';
+```
+
+Remember: `QUALIFIED_ONLY` conditions are text, not evaluated logic. A
+match there always means "flag for a person," never an automatic verdict.
+
+### "I need to re-run the catalog import / add a new label alias"
+
+- New Website Export file → the web form's **Upload Catalog** tab, or
+  directly: `select wf0_import_website_export(p_rows, p_file_name,
+  p_file_hash)` with `p_rows` as the jsonb array shape the Edge Function
+  builds (see `supabase/functions/import-catalog/index.ts` for the exact
+  keys). Chunk to ≤500 rows per call — the `authenticator` role has an 8s
+  `statement_timeout`, a platform limit, and one call for a 5000-row file
+  will not fit.
+- New Additional Dimension label → insert into `attribute_label_aliases`
+  directly; no code change needed, `wf0_import_website_export` reads it
+  live on the next run.
+- New prompt / prompt edit → Airtable Prompt Manager, tick Publish; the
+  `sync-prompts` Edge Function calls `prompt_publish()`. Never `UPDATE
+  prompt_versions` directly on an `ACTIVE` row — the guard trigger blocks
+  everything except status transitions.
+
+---
+
+## Known drift / things worth re-verifying before relying on them
+
+- `v_product_upc.upc_hmlg` is stale (see Views, above).
+- `marketplace_categories` / `*.marketplace_category_id` is technically
+  live code but not actually driving any decision — confirm before adding
+  to it.
+- `product_info_master.internal_category_code`,
+  `batch_items.internal_category_code` — written or historical, not read
+  for any decision. `batch_items`' copy in particular is frozen from
+  before the taxonomy pivot (old codes like `UPH_ACCENT_CHAIR`), not
+  produced by any current function.
+- Row counts in this file are a snapshot (2026-09-01). Check
+  `pg_stat_user_tables.n_live_tup` for current numbers rather than trusting
+  the ones written down here as they age.
