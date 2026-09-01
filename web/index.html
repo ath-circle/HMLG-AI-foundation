@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Listing Generator</title>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
 <style>
   :root{
     --bg:#fbfaf9; --panel:#fff; --ink:#1f1d1b; --muted:#6b6560;
@@ -158,6 +159,7 @@
   <div class="tabs hidden" id="tabs">
     <button class="tab-btn active" id="tabGenerate" type="button">Generate</button>
     <button class="tab-btn" id="tabAdmin" type="button">Payload Viewer</button>
+    <button class="tab-btn" id="tabUpload" type="button">Upload Catalog</button>
   </div>
 
   <div class="card hidden" id="adminCard">
@@ -193,6 +195,33 @@
     <div id="adminErr" class="err hidden" style="margin-top:14px"></div>
   </div>
 
+  <div class="card hidden" id="uploadCard">
+    <label for="catalogFile">Website Export file <span class="hint">— the .xlsx from the website dashboard, "Catalog" sheet</span></label>
+    <input type="file" id="catalogFile" accept=".xlsx">
+    <div class="hint" style="margin-top:8px">
+      Parsed in this browser tab, then sent for writing. Existing values are never blanked by an
+      empty cell in the file — a column left blank here simply leaves the current value alone.
+    </div>
+
+    <div style="margin-top:16px"><button id="parseFile" type="button">Read file</button></div>
+
+    <div id="uploadPreview" class="hidden" style="margin-top:18px">
+      <div class="detail-meta hint" id="uploadSummary"></div>
+      <div style="margin-top:10px">
+        <button id="runImport" type="button">Import all rows</button>
+        <button id="runImportSample" type="button" style="margin-left:8px;background:var(--panel);color:var(--ink);border:1px solid var(--line)">Try 25 rows first</button>
+      </div>
+    </div>
+
+    <div id="uploadProgress" class="hidden" style="margin-top:16px">
+      <div class="bar"><i id="uploadBarFill"></i></div>
+      <div class="hint" id="uploadLine">Writing…</div>
+    </div>
+
+    <div id="uploadResult" class="hidden" style="margin-top:16px"></div>
+    <div id="uploadErr" class="err hidden" style="margin-top:14px"></div>
+  </div>
+
 </div>
 
 <script>
@@ -204,6 +233,7 @@
 const SUPABASE_URL = "https://hblbiephzplhcjiyhugd.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhibGJpZXBoenBsaGNqaXlodWdkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODcyNTAzMDcsImV4cCI6MjEwMjgyNjMwN30.qFMwXYfLrJHy3sEGJL5qQsN4lBF7YrvdO0Jh3U4GAcA";
 const API = SUPABASE_URL + "/functions/v1/listing-api";
+const IMPORT_API = SUPABASE_URL + "/functions/v1/import-catalog";
 
 // Shared Airtable view holding the generated rows, opened once a batch finishes.
 const REVIEW_URL = "https://airtable.com/app22cYroH3sMU0e7/shr4jeXkhuiZWvvSp";
@@ -307,21 +337,19 @@ if (passcode) { showForm(); } else { showGate(); }
 // model, and what did it hand back. list_batches / item_detail are the same
 // passcode-gated Edge Function, just two more read-only actions on it.
 // ---------------------------------------------------------------
-$("tabGenerate").addEventListener("click", () => {
-  $("tabGenerate").classList.add("active");
-  $("tabAdmin").classList.remove("active");
-  $("formCard").classList.remove("hidden");
-  $("progressCard").classList.toggle("hidden", !$("batchCode").textContent);
-  $("adminCard").classList.add("hidden");
-});
-$("tabAdmin").addEventListener("click", () => {
-  $("tabAdmin").classList.add("active");
-  $("tabGenerate").classList.remove("active");
-  $("formCard").classList.add("hidden");
-  $("progressCard").classList.add("hidden");
-  $("adminCard").classList.remove("hidden");
-  if (!$("batchPick").options.length) loadBatches();
-});
+const TAB_BTNS = { generate: $("tabGenerate"), admin: $("tabAdmin"), upload: $("tabUpload") };
+const TAB_CARDS = { generate: null, admin: $("adminCard"), upload: $("uploadCard") };
+function selectTab(name) {
+  Object.entries(TAB_BTNS).forEach(([k, btn]) => btn.classList.toggle("active", k === name));
+  $("formCard").classList.toggle("hidden", name !== "generate");
+  $("progressCard").classList.toggle("hidden", name !== "generate" || !$("batchCode").textContent);
+  $("adminCard").classList.toggle("hidden", name !== "admin");
+  $("uploadCard").classList.toggle("hidden", name !== "upload");
+  if (name === "admin" && !$("batchPick").options.length) loadBatches();
+}
+$("tabGenerate").addEventListener("click", () => selectTab("generate"));
+$("tabAdmin").addEventListener("click", () => selectTab("admin"));
+$("tabUpload").addEventListener("click", () => selectTab("upload"));
 
 async function loadBatches() {
   $("adminErr").classList.add("hidden");
@@ -487,6 +515,143 @@ $("go").addEventListener("click", async () => {
     $("go").textContent = "Generate";
   }
 });
+
+// ---------------------------------------------------------------
+// Upload Catalog tab — parses the Website Export .xlsx in this tab (a
+// browser has no CPU budget problem; an earlier version parsed it in the
+// Edge Function and hit its compute limit on the real ~3 MB file), then
+// sends plain rows to import-catalog, which only forwards them to the
+// database function that does the actual writing. Same column names and
+// the same never-blank-a-value-with-an-empty-cell rule as the PowerShell
+// script this replaces — see sql/38_import_website_export.sql for the rules.
+// ---------------------------------------------------------------
+let parsedCatalogRows = null;
+let parsedFileMeta = null;
+
+function xlsxCell(row, idx) {
+  if (idx === undefined || idx === -1) return null;
+  const v = row[idx];
+  if (v === null || v === undefined) return null;
+  const s = String(v).trim();
+  return s === "" ? null : s;
+}
+
+async function sha256Hex(buf) {
+  const digest = await crypto.subtle.digest("SHA-256", buf);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+$("parseFile").addEventListener("click", async () => {
+  $("uploadErr").classList.add("hidden");
+  $("uploadPreview").classList.add("hidden");
+  const file = $("catalogFile").files[0];
+  if (!file) {
+    $("uploadErr").textContent = "Choose a file first.";
+    $("uploadErr").classList.remove("hidden");
+    return;
+  }
+  $("parseFile").disabled = true;
+  $("parseFile").textContent = "Reading…";
+  try {
+    const buf = await file.arrayBuffer();
+    const fileHash = await sha256Hex(buf);
+    const wb = XLSX.read(buf, { type: "array" });
+    if (!wb.SheetNames.includes("Catalog")) {
+      throw new Error(`This file has no "Catalog" sheet. Sheets found: ${wb.SheetNames.join(", ")}`);
+    }
+    const raw = XLSX.utils.sheet_to_json(wb.Sheets["Catalog"], { header: 1, defval: null, blankrows: true });
+    if (raw.length < 2) throw new Error("Catalog sheet has no data rows.");
+
+    const header = raw[0].map((h) => String(h ?? "").replace(/\s+/g, " ").trim());
+    const col = (name) => header.indexOf(name);
+    const H = {
+      model: col("Model"), description: col("Description"), longDesc: col("Long Description"),
+      categories: col("Categories"), upc: col("UPC Code"), setupSize: col("Setup Size"),
+      cartonDim: col("Carton Dimension"), cbf: col("CBF"), grossW: col("Gross Weight"),
+      netW: col("Net Weight"), pcs: col("PCS"), freight: col("Freight Type"),
+      collection: col("Collection Name"), fabColor: col("Fabric Color"),
+      fabContent: col("Fabric Content"), fabClean: col("Fabric Cleaning Code"),
+      fabType: col("Fabric Type"), country: col("COUNTRY OF ORIGIN"),
+      price: col("UNIT PRICE"), promo: col("PROMO PRICE"), promoExp: col("Promo Expire On"),
+      oversea: col("OVERSEA DIRECT PRICE"), avail: col("AVAILABILITY"),
+      confirmed: col("CONFIRMED"), estimated: col("ESTIMATED?"), url: col("URL"),
+    };
+    if (H.model === -1) throw new Error(`No "Model" column found. Headers seen: ${header.join(", ")}`);
+    const featureCols = Array.from({ length: 10 }, (_, i) => col(`Feature ${i + 1}`));
+    const dimCols = Array.from({ length: 10 }, (_, i) => col(`Additional Dimension ${i + 1}`));
+
+    const rows = [];
+    for (const r of raw.slice(1)) {
+      const model = xlsxCell(r, H.model);
+      if (!model) continue;
+      const features = featureCols.map((c) => xlsxCell(r, c)).filter(Boolean);
+      const dims = dimCols.map((c) => xlsxCell(r, c)).filter(Boolean);
+      rows.push({
+        model, description: xlsxCell(r, H.description), long_description: xlsxCell(r, H.longDesc),
+        categories: xlsxCell(r, H.categories), upc: xlsxCell(r, H.upc),
+        setup_size: xlsxCell(r, H.setupSize), carton_dimension: xlsxCell(r, H.cartonDim),
+        cbf: xlsxCell(r, H.cbf), gross_weight: xlsxCell(r, H.grossW), net_weight: xlsxCell(r, H.netW),
+        pcs: xlsxCell(r, H.pcs), freight: xlsxCell(r, H.freight), collection: xlsxCell(r, H.collection),
+        fabric_color: xlsxCell(r, H.fabColor), fabric_content: xlsxCell(r, H.fabContent),
+        fabric_cleaning_code: xlsxCell(r, H.fabClean), fabric_type: xlsxCell(r, H.fabType),
+        country: xlsxCell(r, H.country), unit_price: xlsxCell(r, H.price), promo_price: xlsxCell(r, H.promo),
+        promo_expire_on: xlsxCell(r, H.promoExp), oversea_direct_price: xlsxCell(r, H.oversea),
+        availability: xlsxCell(r, H.avail), confirmed: xlsxCell(r, H.confirmed), estimated: xlsxCell(r, H.estimated),
+        url: xlsxCell(r, H.url), features, additional_dimensions: dims,
+      });
+    }
+    if (rows.length === 0) throw new Error("No rows had a Model value.");
+
+    parsedCatalogRows = rows;
+    parsedFileMeta = { file_name: file.name, file_hash: fileHash };
+    $("uploadSummary").textContent = `${rows.length} products read from "${file.name}". Nothing has been written yet.`;
+    $("uploadPreview").classList.remove("hidden");
+  } catch (e) {
+    $("uploadErr").textContent = e.message;
+    $("uploadErr").classList.remove("hidden");
+  } finally {
+    $("parseFile").disabled = false;
+    $("parseFile").textContent = "Read file";
+  }
+});
+
+async function runCatalogImport(rows) {
+  $("uploadErr").classList.add("hidden");
+  $("uploadResult").classList.add("hidden");
+  $("uploadProgress").classList.remove("hidden");
+  $("uploadBarFill").style.width = "40%";
+  $("uploadLine").textContent = `Writing ${rows.length} row(s)…`;
+  $("runImport").disabled = true;
+  $("runImportSample").disabled = true;
+  try {
+    const resp = await fetch(IMPORT_API, {
+      method: "POST",
+      headers: { Authorization: "Bearer " + SUPABASE_ANON_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ rows, ...parsedFileMeta, passcode }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (resp.status === 401) { showGate("Passcode rejected. Please enter it again."); return; }
+    if (!resp.ok) throw new Error(data.error || ("HTTP " + resp.status));
+
+    $("uploadBarFill").style.width = "100%";
+    $("uploadLine").textContent = "Done.";
+    $("uploadResult").innerHTML =
+      `<strong>Import complete.</strong><br>` +
+      `${data.products_written} product(s) written &middot; ${data.upc_written} UPC(s) &middot; ` +
+      `${data.attributes_written} attribute value(s) &middot; ${data.products_with_extra_dims} product(s) got unrecognised dimension labels.`;
+    $("uploadResult").classList.remove("hidden");
+  } catch (e) {
+    $("uploadErr").textContent = e.message;
+    $("uploadErr").classList.remove("hidden");
+  } finally {
+    $("uploadProgress").classList.add("hidden");
+    $("runImport").disabled = false;
+    $("runImportSample").disabled = false;
+  }
+}
+
+$("runImport").addEventListener("click", () => { if (parsedCatalogRows) runCatalogImport(parsedCatalogRows); });
+$("runImportSample").addEventListener("click", () => { if (parsedCatalogRows) runCatalogImport(parsedCatalogRows.slice(0, 25)); });
 </script>
 </body>
 </html>
