@@ -135,7 +135,7 @@ function liveFields(cur: PromptCurrent, extraNote?: string): Record<string, unkn
   const header = [
     extraNote,
     `v${cur.version} · ${cfg.provider ?? "?"}/${cfg.model ?? "?"}`,
-    `Applies to: ${cur.scope ?? "all categories"}`,
+    `Applies to: ${cur.scope ?? "nothing"}`,
     `${cur.rules_using} mapping rule(s) · versions ${(cur.available_versions ?? []).join(", ")}`,
   ].filter(Boolean).join("\n");
 
@@ -165,32 +165,30 @@ Deno.serve(async () => {
       if (f["Publish"] === true) {
         await atPatch(rec.id, { "Live Status": "Publishing" });
 
-        // One Scope link covers all three levels: the Taxonomy row itself says
-        // whether it is an Item Type, a Category, or All, so there is no way
-        // to pick two scopes that contradict each other.
+        // Scope is a linked-record field, so Airtable lets you attach as many
+        // taxonomy rows as the prompt should cover. Every one of them is sent;
+        // an earlier version read scopeIds[0] and dropped the rest silently,
+        // which meant a prompt tagged for five categories served one - and not
+        // reliably the one you clicked first, since link order is Airtable's.
         //
-        // Level "All" is the catch-all, and it exists as a real row on purpose.
-        // Leaving Scope empty means the same thing to the resolver, but the two
-        // are indistinguishable in the grid: an empty cell reads as "not filled
-        // in yet" just as easily as "deliberately applies to everything". A row
-        // you have to pick makes the fallback an explicit choice.
+        // Each row says its own level, so the levels cannot contradict: an
+        // Item Type row narrows to that type, a Category row covers the whole
+        // category, and the ALL row is the catch-all. Reading Level rather
+        // than the blank cells means a stray value typed into the ALL row
+        // cannot silently narrow the fallback.
         const scopeIds = (f["Scope"] as string[]) ?? [];
-        let scopeCategory: string | null = null;
-        let scopeItemType: string | null = null;
+        const scopes: { category: string | null; item_type: string | null }[] = [];
 
-        if (scopeIds.length > 0) {
-          const t = await atFetch(`${encodeURIComponent(T_TAXONOMY)}/${scopeIds[0]}`);
-          const level = String(t.fields["Level"] ?? "").trim();
-          if (level !== "All") {
-            scopeCategory = String(t.fields["Category"] ?? "") || null;
-            // Only an Item Type row narrows the scope; a Category row leaves
-            // item type null so it applies to the whole category.
-            scopeItemType = String(t.fields["Item Type"] ?? "") || null;
+        for (const id of scopeIds) {
+          const t = await atFetch(`${encodeURIComponent(T_TAXONOMY)}/${id}`);
+          if (String(t.fields["Level"] ?? "").trim() === "All") {
+            scopes.push({ category: null, item_type: null });
+          } else {
+            scopes.push({
+              category:  String(t.fields["Category"] ?? "") || null,
+              item_type: String(t.fields["Item Type"] ?? "") || null,
+            });
           }
-          // Level "All" falls through with both null, which is what
-          // resolve_prompt_version() reads as the untagged catch-all. Reading
-          // Level rather than the blank cells means a stray value typed into
-          // the ALL row's Category cannot silently narrow the fallback.
         }
 
         const res = await rpc("prompt_publish", {
@@ -203,8 +201,7 @@ Deno.serve(async () => {
           p_fact_whitelist:      linesToArray(f["Fact Whitelist"]),
           p_attribute_whitelist: linesToArray(f["Attribute Whitelist"]),
           p_required_any_of:     linesToArray(f["Required Any Of"]),
-          p_internal_category:   scopeCategory,
-          p_internal_item_type:  scopeItemType,
+          p_scopes:              scopes,
           p_output_schema:       parseJsonOr(f["Output Schema"], {}),
           p_model_config: {
             provider: "openai",
@@ -221,7 +218,7 @@ Deno.serve(async () => {
         await atPatch(rec.id, {
           ...liveFields(
             cur,
-            `Published v${res.version} and made live · ${res.rules_repointed} mapping rule(s) repointed` +
+            `Published v${res.version} and made live · ${res.scope_count} scope(s) · ${res.rules_repointed} mapping rule(s) repointed` +
             (unused.length
               ? `\nNote: these are whitelisted but never used in the template — ${unused.join(", ")}`
               : ""),
@@ -293,6 +290,5 @@ interface PromptCurrent {
   rules_using: number;
   assembled_preview: string;
   scope: string;
-  internal_category: string | null;
-  internal_item_type: string | null;
+  scopes: { category: string | null; item_type: string | null }[];
 }
