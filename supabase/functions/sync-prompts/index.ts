@@ -61,18 +61,29 @@ async function atFetch(path: string, init: RequestInit = {}) {
 const WRITABLE = new Set(["Version Live", "Live Status", "Live Info", "Synced At", "Publish"]);
 
 // Some fields in this base reject every API write with INVALID_PERMISSIONS
-// even though their type and config match fields that work — three so far,
-// and there is nothing in the schema that distinguishes them. Rather than
-// discovering each one by having a sync fail, drop the offending field and
-// retry with the rest: a status that is missing one column is far better
-// than a sync that does not run.
+// even though their type and config match fields that work — four of the
+// five WRITABLE fields, as of 2026-09-01, and there is nothing in the schema
+// that distinguishes them (this is an Airtable-side field permission, not
+// something this code controls - see docs/SCHEMA.md or ask the base owner
+// to check each field's "who can edit" setting). Rather than discovering
+// each one by having a sync fail, drop the offending field and retry with
+// the rest: a status that is missing several columns is still far better
+// than a sync that silently writes nothing at all.
+//
+// The retry budget must exceed WRITABLE.size: each blocked field costs one
+// attempt to discover and strip, and the (now-clean) set still needs one
+// more attempt to actually be sent. A fixed budget smaller than that always
+// undercounts once enough fields break - which is exactly what happened
+// here: four blocked fields left no attempt free to send the one that
+// wasn't (Publish), so nothing was written at all, including on that field.
 async function atPatch(id: string, fields: Record<string, unknown>) {
   const safe: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(fields)) {
     if (WRITABLE.has(k)) safe[k] = v;
   }
 
-  for (let attempt = 0; attempt < 4; attempt++) {
+  const maxAttempts = WRITABLE.size + 1;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
     try {
       return await atFetch(`${encodeURIComponent(T_PROMPTS)}/${id}`, {
         method: "PATCH",
