@@ -582,6 +582,22 @@ Deno.serve(async (req) => {
         p_model_number: payload.model_number,
       }));
     }
+    // Runs sync-prompts on demand instead of waiting for whatever polls it.
+    // sync-prompts has verify_jwt on and no passcode of its own — it was
+    // built to be called by something server-side, not a browser — so this
+    // calls it with the service role key (a valid JWT for this project) and
+    // relays the JSON straight back. Same passcode gate as every other
+    // action here; this is the only new thing it exposes.
+    if (action === "sync_prompts") {
+      const resp = await fetch(`${SB_URL}/functions/v1/sync-prompts`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${SB_KEY}` },
+      });
+      const text = await resp.text();
+      let data: unknown;
+      try { data = JSON.parse(text); } catch { data = { raw: text }; }
+      return json(data, resp.status);
+    }
     return json({ error: `Unknown action: ${action}` }, 400);
   } catch (err) {
     return json({ error: err instanceof Error ? err.message : String(err) }, 500);

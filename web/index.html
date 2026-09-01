@@ -160,6 +160,7 @@
     <button class="tab-btn active" id="tabGenerate" type="button">Generate</button>
     <button class="tab-btn" id="tabAdmin" type="button">Payload Viewer</button>
     <button class="tab-btn" id="tabUpload" type="button">Upload Catalog</button>
+    <button class="tab-btn" id="tabPrompts" type="button">Prompts</button>
   </div>
 
   <div class="card hidden" id="adminCard">
@@ -222,6 +223,24 @@
 
     <div id="uploadResult" class="hidden" style="margin-top:16px"></div>
     <div id="uploadErr" class="err hidden" style="margin-top:14px"></div>
+  </div>
+
+  <div class="card hidden" id="promptsCard">
+    <label>Sync Prompt Manager <span class="hint">— ticking Publish in Airtable doesn't take effect until this runs. Nothing polls it automatically yet, so run it here instead of waiting.</span></label>
+    <div class="hint" style="margin-top:8px">
+      Publishes any row with Publish ticked, then refreshes every row's Live Status /
+      Version Live / Live Info from Supabase. Safe to run any time, including with
+      nothing to publish — it's the same read-only refresh either way.
+    </div>
+    <div style="margin-top:16px"><button id="runSyncPrompts" type="button">Sync now</button></div>
+
+    <div id="syncResult" class="hidden" style="margin-top:16px">
+      <table>
+        <thead><tr><th>Prompt Code</th><th>Action</th><th>Version</th></tr></thead>
+        <tbody id="syncRows"></tbody>
+      </table>
+    </div>
+    <div id="syncErr" class="err hidden" style="margin-top:14px"></div>
   </div>
 
 </div>
@@ -339,19 +358,20 @@ if (passcode) { showForm(); } else { showGate(); }
 // model, and what did it hand back. list_batches / item_detail are the same
 // passcode-gated Edge Function, just two more read-only actions on it.
 // ---------------------------------------------------------------
-const TAB_BTNS = { generate: $("tabGenerate"), admin: $("tabAdmin"), upload: $("tabUpload") };
-const TAB_CARDS = { generate: null, admin: $("adminCard"), upload: $("uploadCard") };
+const TAB_BTNS = { generate: $("tabGenerate"), admin: $("tabAdmin"), upload: $("tabUpload"), prompts: $("tabPrompts") };
 function selectTab(name) {
   Object.entries(TAB_BTNS).forEach(([k, btn]) => btn.classList.toggle("active", k === name));
   $("formCard").classList.toggle("hidden", name !== "generate");
   $("progressCard").classList.toggle("hidden", name !== "generate" || !$("batchCode").textContent);
   $("adminCard").classList.toggle("hidden", name !== "admin");
   $("uploadCard").classList.toggle("hidden", name !== "upload");
+  $("promptsCard").classList.toggle("hidden", name !== "prompts");
   if (name === "admin" && !$("batchPick").options.length) loadBatches();
 }
 $("tabGenerate").addEventListener("click", () => selectTab("generate"));
 $("tabAdmin").addEventListener("click", () => selectTab("admin"));
 $("tabUpload").addEventListener("click", () => selectTab("upload"));
+$("tabPrompts").addEventListener("click", () => selectTab("prompts"));
 
 async function loadBatches() {
   $("adminErr").classList.add("hidden");
@@ -742,6 +762,30 @@ async function runFullImport(sample) {
 
 $("runImport").addEventListener("click", () => { if (parsedCatalogRows) runFullImport(false); });
 $("runImportSample").addEventListener("click", () => { if (parsedCatalogRows) runFullImport(true); });
+
+// Prompts tab — nothing polls sync-prompts automatically today (see the tab's
+// own hint), so this calls it on demand and shows exactly what it did,
+// instead of the previous "tick Publish and hope" wait.
+$("runSyncPrompts").addEventListener("click", async () => {
+  $("syncErr").classList.add("hidden");
+  $("syncResult").classList.add("hidden");
+  $("runSyncPrompts").disabled = true;
+  $("runSyncPrompts").textContent = "Syncing…";
+  try {
+    const data = await call({ action: "sync_prompts" });
+    const rows = data.prompts ?? [];
+    $("syncRows").innerHTML = rows.length
+      ? rows.map((r) => `<tr><td>${esc(r.promptCode)}</td><td>${esc(r.action)}${r.error ? ": " + esc(r.error) : ""}</td><td>${r.version ?? ""}</td></tr>`).join("")
+      : `<tr><td colspan="3">No rows in Prompt Manager.</td></tr>`;
+    $("syncResult").classList.remove("hidden");
+  } catch (e) {
+    $("syncErr").textContent = e.message;
+    $("syncErr").classList.remove("hidden");
+  } finally {
+    $("runSyncPrompts").disabled = false;
+    $("runSyncPrompts").textContent = "Sync now";
+  }
+});
 </script>
 </body>
 </html>
