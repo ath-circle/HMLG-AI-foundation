@@ -196,11 +196,13 @@
   </div>
 
   <div class="card hidden" id="uploadCard">
-    <label for="catalogFile">Website Export file <span class="hint">— the .xlsx from the website dashboard, "Catalog" sheet</span></label>
+    <label for="catalogFile">Website Export file <span class="hint">— the .xlsx from the website dashboard. Reads the "Catalog" sheet (required), plus "Bundle" and "Image Link" if present.</span></label>
     <input type="file" id="catalogFile" accept=".xlsx">
     <div class="hint" style="margin-top:8px">
       Parsed in this browser tab, then sent for writing. Existing values are never blanked by an
       empty cell in the file — a column left blank here simply leaves the current value alone.
+      "Bundle" rows write component relations; "Image Link" rows write product images. Both are
+      skipped (not an error) if the sheet isn't in the file.
     </div>
 
     <div style="margin-top:16px"><button id="parseFile" type="button">Read file</button></div>
@@ -523,9 +525,12 @@ $("go").addEventListener("click", async () => {
 // sends plain rows to import-catalog, which only forwards them to the
 // database function that does the actual writing. Same column names and
 // the same never-blank-a-value-with-an-empty-cell rule as the PowerShell
-// script this replaces — see sql/38_import_website_export.sql for the rules.
+// scripts this replaces — see sql/42_fix_upc_mutual_exclusion.sql (Catalog)
+// and sql/44_import_bundle_and_images.sql (Bundle, Image Link) for the rules.
 // ---------------------------------------------------------------
 let parsedCatalogRows = null;
+let parsedBundleRows = null;
+let parsedImageRows = null;
 let parsedFileMeta = null;
 
 function xlsxCell(row, idx) {
@@ -539,6 +544,55 @@ function xlsxCell(row, idx) {
 async function sha256Hex(buf) {
   const digest = await crypto.subtle.digest("SHA-256", buf);
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// Bundle sheet: a "Master" cell opens a new bundle group; subsequent rows
+// with a "Single" cell (and no Master) are that group's components. Same
+// structure import_03_bundle.ps1 relies on, validated against real data.
+function parseBundleSheet(wb) {
+  if (!wb.SheetNames.includes("Bundle")) return null;
+  const raw = XLSX.utils.sheet_to_json(wb.Sheets["Bundle"], { header: 1, defval: null, blankrows: true });
+  if (raw.length < 2) return [];
+  const header = raw[0].map((h) => String(h ?? "").replace(/\s+/g, " ").trim());
+  const col = (name) => header.indexOf(name);
+  const H = { master: col("Master"), single: col("Single"), qty: col("QTY") };
+  const rows = [];
+  let currentMaster = null;
+  for (const r of raw.slice(1)) {
+    const master = xlsxCell(r, H.master);
+    const single = xlsxCell(r, H.single);
+    const qty = xlsxCell(r, H.qty);
+    if (master) { currentMaster = master; continue; }
+    if (single && currentMaster) rows.push({ master: currentMaster, single, qty: qty ?? "1" });
+  }
+  return rows;
+}
+
+// Image Link sheet: one row per model, up to 61 "Image Link N" columns.
+// Flattened here into one row per (model, sequence, url) so the database
+// function (sql/44_import_bundle_and_images.sql) can write it set-based,
+// same shape import_02_images.ps1 sends.
+function parseImageSheet(wb) {
+  if (!wb.SheetNames.includes("Image Link")) return null;
+  const raw = XLSX.utils.sheet_to_json(wb.Sheets["Image Link"], { header: 1, defval: null, blankrows: true });
+  if (raw.length < 2) return [];
+  const header = raw[0].map((h) => String(h ?? "").replace(/\s+/g, " ").trim());
+  const col = (name) => header.indexOf(name);
+  const modelCol = col("Model");
+  const linkCols = Array.from({ length: 61 }, (_, i) => col(`Image Link ${i + 1}`));
+  const rows = [];
+  for (const r of raw.slice(1)) {
+    const model = xlsxCell(r, modelCol);
+    if (!model) continue;
+    let seq = 0;
+    for (const c of linkCols) {
+      const url = xlsxCell(r, c);
+      if (!url) continue;
+      seq++;
+      rows.push({ model, seq, url });
+    }
+  }
+  return rows;
 }
 
 $("parseFile").addEventListener("click", async () => {
@@ -603,8 +657,14 @@ $("parseFile").addEventListener("click", async () => {
     if (rows.length === 0) throw new Error("No rows had a Model value.");
 
     parsedCatalogRows = rows;
+    parsedBundleRows = parseBundleSheet(wb);
+    parsedImageRows = parseImageSheet(wb);
     parsedFileMeta = { file_name: file.name, file_hash: fileHash };
-    $("uploadSummary").textContent = `${rows.length} products read from "${file.name}". Nothing has been written yet.`;
+
+    const parts = [`${rows.length} product(s) in "Catalog"`];
+    parts.push(parsedBundleRows === null ? `no "Bundle" sheet` : `${parsedBundleRows.length} component relation(s) in "Bundle"`);
+    parts.push(parsedImageRows === null ? `no "Image Link" sheet` : `${parsedImageRows.length} image(s) in "Image Link"`);
+    $("uploadSummary").textContent = `${parts.join(" · ")}, from "${file.name}". Nothing has been written yet.`;
     $("uploadPreview").classList.remove("hidden");
   } catch (e) {
     $("uploadErr").textContent = e.message;
@@ -615,34 +675,64 @@ $("parseFile").addEventListener("click", async () => {
   }
 });
 
-async function runCatalogImport(rows) {
+// One call to import-catalog for one sheet's worth of rows. `kind` tells
+// the Edge Function which database function to forward to (see
+// supabase/functions/import-catalog/index.ts). Returns the parsed response;
+// throws on any failure (including a rejected passcode, which also shows
+// the gate since the stored passcode has stopped working).
+async function runImportKind(kind, rows) {
+  const resp = await fetch(IMPORT_API, {
+    method: "POST",
+    headers: { Authorization: "Bearer " + SUPABASE_ANON_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({ kind, rows, ...parsedFileMeta, passcode }),
+  });
+  const data = await resp.json().catch(() => ({}));
+  if (resp.status === 401) { showGate("Passcode rejected. Please enter it again."); throw new Error("unauthorized"); }
+  if (!resp.ok) throw new Error(data.error || ("HTTP " + resp.status));
+  return data;
+}
+
+function summarizeImportResult(data) {
+  return Object.entries(data)
+    .filter(([k, v]) => typeof v === "number" && k !== "rows_sent")
+    .map(([k, v]) => `${v} ${k.replace(/_/g, " ")}`)
+    .join(" &middot; ");
+}
+
+// Runs Catalog (required), then Bundle and Image Link if that sheet was
+// present in the file. Catalog goes first so component/image rows can find
+// the product_info_master rows they join against, including ones the same
+// upload is about to create.
+async function runFullImport(sample) {
   $("uploadErr").classList.add("hidden");
   $("uploadResult").classList.add("hidden");
   $("uploadProgress").classList.remove("hidden");
-  $("uploadBarFill").style.width = "40%";
-  $("uploadLine").textContent = `Writing ${rows.length} row(s)…`;
   $("runImport").disabled = true;
   $("runImportSample").disabled = true;
-  try {
-    const resp = await fetch(IMPORT_API, {
-      method: "POST",
-      headers: { Authorization: "Bearer " + SUPABASE_ANON_KEY, "Content-Type": "application/json" },
-      body: JSON.stringify({ rows, ...parsedFileMeta, passcode }),
-    });
-    const data = await resp.json().catch(() => ({}));
-    if (resp.status === 401) { showGate("Passcode rejected. Please enter it again."); return; }
-    if (!resp.ok) throw new Error(data.error || ("HTTP " + resp.status));
 
+  const stages = [["catalog", parsedCatalogRows]];
+  if (parsedBundleRows && parsedBundleRows.length > 0) stages.push(["bundle", parsedBundleRows]);
+  if (parsedImageRows && parsedImageRows.length > 0) stages.push(["images", parsedImageRows]);
+
+  const summaries = [];
+  try {
+    for (let i = 0; i < stages.length; i++) {
+      const [kind, allRows] = stages[i];
+      const rows = sample ? allRows.slice(0, 25) : allRows;
+      $("uploadBarFill").style.width = `${Math.round(((i + 0.5) / stages.length) * 100)}%`;
+      $("uploadLine").textContent = `Writing ${kind} (${rows.length} row(s))…`;
+      const data = await runImportKind(kind, rows);
+      summaries.push(`<strong>${kind}:</strong> ${summarizeImportResult(data)}`);
+    }
     $("uploadBarFill").style.width = "100%";
     $("uploadLine").textContent = "Done.";
-    $("uploadResult").innerHTML =
-      `<strong>Import complete.</strong><br>` +
-      `${data.products_written} product(s) written &middot; ${data.upc_written} UPC(s) &middot; ` +
-      `${data.attributes_written} attribute value(s) &middot; ${data.products_with_extra_dims} product(s) got unrecognised dimension labels.`;
+    $("uploadResult").innerHTML = summaries.join("<br>");
     $("uploadResult").classList.remove("hidden");
   } catch (e) {
-    $("uploadErr").textContent = e.message;
-    $("uploadErr").classList.remove("hidden");
+    if (e.message !== "unauthorized") {
+      $("uploadErr").textContent = e.message;
+      $("uploadErr").classList.remove("hidden");
+    }
   } finally {
     $("uploadProgress").classList.add("hidden");
     $("runImport").disabled = false;
@@ -650,8 +740,8 @@ async function runCatalogImport(rows) {
   }
 }
 
-$("runImport").addEventListener("click", () => { if (parsedCatalogRows) runCatalogImport(parsedCatalogRows); });
-$("runImportSample").addEventListener("click", () => { if (parsedCatalogRows) runCatalogImport(parsedCatalogRows.slice(0, 25)); });
+$("runImport").addEventListener("click", () => { if (parsedCatalogRows) runFullImport(false); });
+$("runImportSample").addEventListener("click", () => { if (parsedCatalogRows) runFullImport(true); });
 </script>
 </body>
 </html>

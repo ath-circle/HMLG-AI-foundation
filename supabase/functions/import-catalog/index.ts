@@ -1,22 +1,28 @@
 // =============================================================
-// import-catalog · Website Export (Catalog sheet) → product_info_master
+// import-catalog · Website Export sheets → product_info_master /
+// product_relations / product_assets
 //
 // Parsing the .xlsx happens in the browser (web/index.html), not here: a
 // first version parsed it in this function and hit the Edge Function's CPU
 // limit on the ~3 MB real file (WORKER_RESOURCE_LIMIT) — a browser tab has
 // no such budget, so the parsing moved there. This function's only job now
 // is forwarding the already-parsed rows to the database function that does
-// the actual writing (sql/41_upc_two_columns.sql, which is the file to
-// read for what happens to the data) using the service role key, which
-// must never reach the browser.
+// the actual writing, using the service role key, which must never reach
+// the browser.
+//
+// `kind` picks which sheet's rows these are and which database function
+// writes them — "catalog" (sql/42_fix_upc_mutual_exclusion.sql), "bundle"
+// or "images" (sql/44_import_bundle_and_images.sql). All three take the
+// same (p_rows, p_file_name, p_file_hash) shape and return a jsonb object
+// of counts, so one function forwards for all three instead of one per kind.
 //
 // Sent in chunks, not one call for the whole file: the connection this RPC
 // runs on has a platform-level statement_timeout of 8 seconds (Supabase's
 // authenticator role, which PostgREST holds the session under regardless of
-// which key calls it). A single call for all ~4938 rows sat right at that
-// edge and tipped over the moment the database function did a little more
-// work. Chunking keeps each call comfortably inside the budget no matter how
-// large the file grows, instead of hoping the next one still fits.
+// which key calls it). A single call for all ~4938 catalog rows sat right at
+// that edge and tipped over the moment the database function did a little
+// more work. Chunking keeps each call comfortably inside the budget no
+// matter how large the file grows, instead of hoping the next one still fits.
 // =============================================================
 const SB_URL = Deno.env.get("SB_URL") ?? Deno.env.get("SUPABASE_URL")!;
 const SB_KEY =
@@ -51,20 +57,32 @@ Deno.serve(async (req) => {
     return json({ error: "rows must be a non-empty array." }, 400);
   }
 
+  const RPCS: Record<string, string> = {
+    catalog: "wf0_import_website_export",
+    bundle: "wf0_import_bundle",
+    images: "wf0_import_images",
+  };
+  const kind = typeof payload.kind === "string" ? payload.kind : "catalog";
+  const rpcName = RPCS[kind];
+  if (!rpcName) {
+    return json({ error: `Unknown kind "${kind}". Expected one of: ${Object.keys(RPCS).join(", ")}.` }, 400);
+  }
+
   // Comfortably under the 8s ceiling even for the heaviest chunk (a run full
   // of multi-carton UPC cells and Additional Dimension text). 500 rows of
   // this file's shape ran in ~1-2s in testing, leaving headroom to grow.
   const CHUNK_SIZE = 500;
-  const totals = {
-    products_written: 0, products_with_single_upc: 0, products_with_master_upc: 0,
-    attributes_written: 0, products_with_extra_dims: 0,
-  };
+  // Every database function returns a jsonb object of counts; which keys
+  // depends on `kind` (products_written for catalog, relations_written for
+  // bundle, images_written for images), so totals are summed generically
+  // rather than naming each kind's fields here.
+  const totals: Record<string, number> = {};
   let sourceFileId: unknown = null;
 
   try {
     for (let i = 0; i < rows.length; i += CHUNK_SIZE) {
       const chunk = rows.slice(i, i + CHUNK_SIZE);
-      const resp = await fetch(`${SB_URL}/rest/v1/rpc/wf0_import_website_export`, {
+      const resp = await fetch(`${SB_URL}/rest/v1/rpc/${rpcName}`, {
         method: "POST",
         headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "content-type": "application/json" },
         body: JSON.stringify({
@@ -86,11 +104,10 @@ Deno.serve(async (req) => {
       }
       const result = JSON.parse(text);
       sourceFileId = result.source_file_id ?? sourceFileId;
-      totals.products_written += result.products_written ?? 0;
-      totals.products_with_single_upc += result.products_with_single_upc ?? 0;
-      totals.products_with_master_upc += result.products_with_master_upc ?? 0;
-      totals.attributes_written += result.attributes_written ?? 0;
-      totals.products_with_extra_dims += result.products_with_extra_dims ?? 0;
+      for (const [key, value] of Object.entries(result)) {
+        if (key === "source_file_id" || key === "rows_in_file") continue;
+        if (typeof value === "number") totals[key] = (totals[key] ?? 0) + value;
+      }
     }
     return json({ source_file_id: sourceFileId, rows_sent: rows.length, ...totals });
   } catch (err) {

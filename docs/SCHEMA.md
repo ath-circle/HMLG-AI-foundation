@@ -121,18 +121,29 @@ run of the ERP by-master file; the Wayfair/Amazon/Overstock/WMDV imports
 have not been run at production scale.
 
 **`product_assets`** — images, one row per `(product, sequence_no)`,
-`asset_type = 'PRODUCT'` for essentially all 60,591 current rows. Written
-by `import_02_images.ps1` (a local PowerShell script) — **there is no web
-upload path for this yet.** Don't run any bulk clear against
-`product_info_master` without checking this table's `ON DELETE CASCADE`
-first; it will silently take every image down with it.
+`asset_type = 'PRODUCT'` for essentially all current rows. Written by
+`import_02_images.ps1` (local PowerShell, reads the "Image Link" sheet) and,
+as of `sql/44_import_bundle_and_images.sql`, by the same Upload Catalog tab
+in `web/index.html` that handles the Catalog sheet — it now also reads
+"Image Link" (and "Bundle") from the same workbook if those sheets are
+present, and calls `wf0_import_images` via `import-catalog` with
+`kind: "images"`. Don't run any bulk clear against `product_info_master`
+without checking this table's `ON DELETE CASCADE` first; it will silently
+take every image down with it.
 
 **`product_relations`** — bundle/component structure. `parent_product_id`
 cascades on delete (deleting a bundle head deletes its component links);
 `child_product_id` is `RESTRICT` (a component can't be deleted while still
 referenced). This asymmetry means a bulk delete across
 `product_info_master` can fail outright if it hits a child row, not just
-cascade unexpectedly.
+cascade unexpectedly. Written by `import_03_bundle.ps1` (local, reads the
+"Bundle" sheet), `import_05_catalog_master.ps1` (ERP Catalog by Master), and
+now also the Upload Catalog tab (`wf0_import_bundle`, `kind: "bundle"`) —
+see `product_assets` above for how that path works. A "Single" row whose
+model doesn't exist yet in `product_info_master` is skipped, not an error —
+some bundle components are pure sub-identifiers with no catalog row of
+their own; the RPC reports `singles_not_found`/`masters_not_found` counts
+rather than failing the batch over it.
 
 ### Prompts and generation config
 
@@ -250,9 +261,10 @@ join product_info_master child  on child.id  = r.child_product_id
 where child.model_number = '<component model>' and r.active;
 ```
 
-`product_relations` comes from `import_05_catalog_master.ps1` (ERP
-Catalog by Master) — only run at small-scale validation so far (31 rows'
-worth of products), not the full catalog. `mbs_type` on
+See `product_relations` above for where the data comes from — the Upload
+Catalog tab's "Bundle" path is the one to re-run for a full-scale refresh;
+`import_05_catalog_master.ps1` (ERP Catalog by Master) has only been run at
+small-scale validation (31 rows' worth of products) so far. `mbs_type` on
 `product_info_master` (`M`/`B`/`S`) is the cheaper signal when you don't
 need the actual relation graph: Master / Bundle-component / Single.
 
@@ -332,13 +344,20 @@ match there always means "flag for a person," never an automatic verdict.
 
 ### "I need to re-run the catalog import / add a new label alias"
 
-- New Website Export file → the web form's **Upload Catalog** tab, or
-  directly: `select wf0_import_website_export(p_rows, p_file_name,
-  p_file_hash)` with `p_rows` as the jsonb array shape the Edge Function
-  builds (see `supabase/functions/import-catalog/index.ts` for the exact
-  keys). Chunk to ≤500 rows per call — the `authenticator` role has an 8s
-  `statement_timeout`, a platform limit, and one call for a 5000-row file
-  will not fit.
+- New Website Export file → the web form's **Upload Catalog** tab. One file
+  read covers all three sheets: "Catalog" (required) writes
+  `product_info_master`, "Bundle" and "Image Link" (both optional — skipped,
+  not an error, if absent) write `product_relations` and `product_assets`.
+  The tab imports Catalog first, then Bundle, then Image Link, so component/
+  image rows can join against product rows the same upload just created.
+- Same thing from SQL directly, one call per sheet: `select
+  wf0_import_website_export(p_rows, p_file_name, p_file_hash)`,
+  `wf0_import_bundle(...)`, `wf0_import_images(...)` — `p_rows` is the jsonb
+  array shape the Edge Function builds for that `kind` (see
+  `supabase/functions/import-catalog/index.ts` for the exact keys per kind).
+  Chunk to ≤500 rows per call regardless of which function — the
+  `authenticator` role has an 8s `statement_timeout`, a platform limit, and
+  one call for a 5000-row file will not fit.
 - New Additional Dimension label → insert into `attribute_label_aliases`
   directly; no code change needed, `wf0_import_website_export` reads it
   live on the next run.
