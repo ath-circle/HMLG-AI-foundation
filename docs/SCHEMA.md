@@ -175,6 +175,17 @@ pointer into the prompt's response — this is the contract
 `effective_mapping_rules()` resolves a mapping set's own rules plus its
 parent's (`parent_mapping_set_id`), child overriding parent.
 
+Generation does **not** require a mapping_rule to exist — that changed in
+`sql/45_decouple_generation_from_mapping.sql`. Before it, `wf2_next_items`
+built its candidate list by joining through `effective_mapping_rules()`, so
+a product in a category with a prompt but no mapping_rules would never even
+reach the model. Now it only needs a prompt to resolve
+(`resolve_prompt_version()`); mapping_rules still decide where a value lands
+in an export template, but that's asked separately, later, only when a
+template actually exists for that (marketplace, category). See
+`v_generated_results_latest` below for how to read AI output that has no
+mapping_rules yet.
+
 **`value_mappings`** — controlled-vocabulary translation (internal value →
 marketplace's allowed value) for a mapping set.
 
@@ -237,6 +248,12 @@ for those source types is normal, not a failed import.
   `sql/41_upc_two_columns.sql` — that data is in
   `product_info_master.upc`/`master_upc` now. This view hasn't been
   updated to match; don't trust `upc_hmlg` from it.
+- **`v_generated_results`** / **`v_generated_results_latest`** — every
+  `batch_items` row with `workflow2_status = 'GENERATED'`, flattened out of
+  `ai_responses.last_parsed` and joined to `marketplaces` for
+  `marketplace_code`. Exists independently of mapping_rules or a template —
+  see the cookbook entry below. `_latest` is deduplicated to one row per
+  `(marketplace_code, model_number)`, the most recently generated.
 
 ---
 
@@ -321,6 +338,22 @@ To preview what a prompt *would* send without running a batch:
 select prompt_current('WFAIR_ACCENT_CHAIR_LISTING');
 -- ->'assembled_preview' has the slot-templated (not fact-filled) version
 ```
+
+### "What's the latest generated copy for this marketplace + model, regardless of template/mapping status?"
+
+```sql
+select product_name, romance_copy, feature_bullets, generated_at
+from v_generated_results_latest
+where marketplace_code = 'WFAIR' and model_number = '<model number>';
+```
+
+This is the table to build a "fill in the template later" step against: one
+row per `(marketplace_code, model_number)`, always the most recent
+generation, present whether or not that category has mapping_rules or a
+template yet (as of `sql/45_decouple_generation_from_mapping.sql`,
+generation only needs a resolvable prompt — see the mapping_rules entry
+above). Drop the `_latest` suffix to see every generation, not just the
+newest, e.g. to compare what changed between two runs.
 
 ### "Is this model actually being generated, and what happened?"
 
