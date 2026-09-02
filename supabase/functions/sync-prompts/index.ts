@@ -7,8 +7,15 @@
 //
 //   【你编辑】INPUT_FIELDS —— 本程序永远不写
 //     System Prompt / Optimization Preferences / User Template /
-//     Fact Whitelist / Attribute Whitelist / Required Any Of /
-//     Output Schema / Model / Marketplace / Scope / Prompt Code
+//     Fact for AI / Attributes for AI / Required Any Of 2 /
+//     Output Schema / Model 2 / Marketplace / Scope / Prompt Code
+//
+//   "Fact for AI" / "Attributes for AI" / "Required Any Of 2" are linked
+//   records into the Fact Fields / Attribute Fields reference tables now,
+//   not free text - pick from what's there instead of typing a name that
+//   may or may not match a real column. Blank Required Any Of defaults to
+//   whatever Fact for AI has (see prompt_publish, sql/46); blank User
+//   Template defaults to one paragraph per fact, same place.
 //
 //   【系统写入】OUTPUT_FIELDS —— 只读镜像，反映 Supabase 当前状态
 //     Live Version / Live Status / Live Info / Last Synced
@@ -32,6 +39,8 @@ const SB_KEY =
 
 const T_PROMPTS = "Prompt Manager";
 const T_TAXONOMY = "Taxonomy";
+const T_FACT_FIELDS = "Fact Fields";
+const T_ATTRIBUTE_FIELDS = "Attribute Fields";
 
 const MARKETPLACE_CODE: Record<string, string> = {
   "Wayfair": "WFAIR", "Amazon": "AMZLEX", "Home Depot": "HD",
@@ -135,8 +144,29 @@ async function rpc(fn: string, args: Record<string, unknown>) {
   return text ? JSON.parse(text) : null;
 }
 
-const linesToArray = (s: unknown): string[] =>
-  String(s ?? "").split("\n").map((x) => x.trim()).filter(Boolean);
+// "Fact for AI" / "Attributes for AI" / "Required Any Of" are linked-record
+// fields now (pick from a fixed reference table instead of typing a field
+// name and hoping it matches something real) - Airtable's REST API returns
+// a linked field's value as just an array of record IDs, not names, so
+// those need resolving against the reference table's own rows. Fetched
+// once per run rather than once per prompt row: a handful of API calls
+// instead of one per (row × linked record).
+async function loadFieldNames(table: string): Promise<Map<string, string>> {
+  const map = new Map<string, string>();
+  let offset: string | undefined;
+  do {
+    const page = await atFetch(`${encodeURIComponent(table)}${offset ? `?offset=${offset}` : ""}`);
+    for (const r of page.records ?? []) {
+      const name = String(r.fields?.["Field Name"] ?? "").trim();
+      if (name) map.set(r.id, name);
+    }
+    offset = page.offset;
+  } while (offset);
+  return map;
+}
+
+const resolveLinks = (ids: unknown, names: Map<string, string>): string[] =>
+  ((ids as string[]) ?? []).map((id) => names.get(id)).filter((x): x is string => Boolean(x));
 
 function parseJsonOr(value: unknown, fallback: unknown) {
   const s = String(value ?? "").trim();
@@ -190,7 +220,11 @@ Deno.serve(async (req) => {
     : null;
 
   const report: Record<string, unknown>[] = [];
-  const list = await atFetch(encodeURIComponent(T_PROMPTS));
+  const [list, factFieldNames, attributeFieldNames] = await Promise.all([
+    atFetch(encodeURIComponent(T_PROMPTS)),
+    loadFieldNames(T_FACT_FIELDS),
+    loadFieldNames(T_ATTRIBUTE_FIELDS),
+  ]);
 
   // Every Prompt Code actually seen in the table, across every marketplace -
   // gathered regardless of the onlyMarketplace filter below, since a code
@@ -245,14 +279,14 @@ Deno.serve(async (req) => {
           p_system_prompt:            String(f["System Prompt"] ?? ""),
           p_optimization_preferences: String(f["Optimization Preferences"] ?? ""),
           p_user_template:            String(f["User Template"] ?? ""),
-          p_fact_whitelist:      linesToArray(f["Fact Whitelist"]),
-          p_attribute_whitelist: linesToArray(f["Attribute Whitelist"]),
-          p_required_any_of:     linesToArray(f["Required Any Of"]),
+          p_fact_whitelist:      resolveLinks(f["Fact for AI"], factFieldNames),
+          p_attribute_whitelist: resolveLinks(f["Attributes for AI"], attributeFieldNames),
+          p_required_any_of:     resolveLinks(f["Required Any Of 2"], factFieldNames),
           p_scopes:              scopes,
           p_output_schema:       parseJsonOr(f["Output Schema"], {}),
           p_model_config: {
             provider: "openai",
-            model: String(f["Model"] ?? "gpt-5.4-mini"),
+            model: String(f["Model 2"] ?? "gpt-5.4-mini"),
             max_completion_tokens: 2000,
             response_format: "json_schema",
             schema_name: "listing_content",
