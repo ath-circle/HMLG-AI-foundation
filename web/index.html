@@ -127,6 +127,7 @@
     <div style="margin-top:16px">
       <button id="go">Generate</button>
       <button id="syncPrompts" type="button" style="margin-left:8px;background:var(--panel);color:var(--ink);border:1px solid var(--line)">Sync Prompts</button>
+      <a href="https://airtable.com/app22cYroH3sMU0e7/shr5Ql4KnqKULndH1/tblGj0WbHiRVzbIkl/viwoEakTmp9W4fkKc?blocks=show" target="_blank" rel="noopener" class="btn-link" style="margin-left:8px;background:var(--panel);color:var(--ink);border:1px solid var(--line);font-size:14px;padding:10px 18px">View Table &#8599;</a>
     </div>
     <div class="hint" id="syncPromptsLine" style="margin-top:8px"></div>
     <div id="formErr" class="err hidden" style="margin-top:14px"></div>
@@ -153,6 +154,7 @@
     <button class="tab-btn active" id="tabGenerate" type="button">Generate</button>
     <button class="tab-btn" id="tabAdmin" type="button">Payload Viewer</button>
     <button class="tab-btn" id="tabUpload" type="button">Upload Catalog</button>
+    <a class="tab-btn" href="guide.html" style="text-decoration:none;display:inline-block">Guide</a>
   </div>
 
   <div class="card hidden" id="adminCard">
@@ -696,7 +698,7 @@ $("syncPrompts").addEventListener("click", async () => {
 
   if (!data) {
     $("syncPromptsLine").textContent = "";
-    $("formErr").textContent = lastErr.message;
+    $("formErr").textContent = lastErr.message + " Click Sync Prompts again to retry.";
     $("formErr").classList.remove("hidden");
   } else {
     const rows = data.prompts ?? [];
