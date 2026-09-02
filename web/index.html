@@ -754,14 +754,33 @@ $("runImportSample").addEventListener("click", () => { if (parsedCatalogRows) ru
 $("syncPrompts").addEventListener("click", async () => {
   $("formErr").classList.add("hidden");
   $("syncPrompts").disabled = true;
-  $("syncPrompts").textContent = "Syncing…";
   $("syncPromptsLine").textContent = "";
-  try {
-    const data = await call({ action: "sync_prompts", marketplace: $("mp").value });
+  const marketplace = $("mp").value;
+
+  // One retry, no more: a real config error (bad Output Schema, a scope
+  // clash) fails the same way every time and a second attempt would just
+  // waste a round trip, but a dropped connection or an Airtable/Supabase
+  // hiccup often doesn't repeat — worth one silent extra try before
+  // bothering the user with it.
+  let data, lastErr;
+  for (let attempt = 1; attempt <= 2 && !data; attempt++) {
+    $("syncPrompts").textContent = attempt === 1 ? "Syncing…" : "Retrying…";
+    try {
+      data = await call({ action: "sync_prompts", marketplace });
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+
+  if (!data) {
+    $("syncPromptsLine").textContent = "";
+    $("formErr").textContent = lastErr.message;
+    $("formErr").classList.remove("hidden");
+  } else {
     const rows = data.prompts ?? [];
     const line = rows.length
       ? rows.map((r) => `${r.promptCode}: ${r.action}${r.version ? " v" + r.version : ""}${r.error ? " — " + r.error : ""}`).join(" · ")
-      : `No Prompt Manager row for ${$("mp").value} yet.`;
+      : `No Prompt Manager row for ${marketplace} yet.`;
     // Still ACTIVE in Supabase under a Prompt Code no Airtable row has any
     // more — a rename or deleted row leaves this behind, still live, still
     // holding its scope, invisible until it silently blocks something else.
@@ -771,14 +790,10 @@ $("syncPrompts").addEventListener("click", async () => {
         orphans.map((o) => `${o.prompt_code} v${o.version} (${o.scope})`).join(", ")
       : "";
     $("syncPromptsLine").textContent = line + orphanLine;
-  } catch (e) {
-    $("syncPromptsLine").textContent = "";
-    $("formErr").textContent = e.message;
-    $("formErr").classList.remove("hidden");
-  } finally {
-    $("syncPrompts").disabled = false;
-    $("syncPrompts").textContent = "Sync Prompts";
   }
+
+  $("syncPrompts").disabled = false;
+  $("syncPrompts").textContent = "Sync Prompts";
 });
 </script>
 </body>
