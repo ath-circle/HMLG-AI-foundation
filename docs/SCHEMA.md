@@ -176,13 +176,22 @@ the exact old `prompt_code` (named in the error) to reclaim it, or use
 
 **`prompt_publish()`** — blank `Required Any Of` / `User Template` get
 real defaults now (`sql/46_prompt_publish_defaults.sql`), not "block
-everything" / "no facts reach the model": blank `Required Any Of` mirrors
-`Fact Whitelist` (call the AI if at least one whitelisted fact is present
-— matches every real prompt published so far), blank `User Template`
+everything" / "no facts reach the model": blank `User Template`
 auto-builds one `Existing <field>:\n{field}` paragraph per whitelisted
 fact. Passing an actually-empty array still gets these defaults, since
 empty and "not provided" are the same thing coming from Airtable's linked-
 record fields (see the Airtable-side note below).
+
+Blank `Required Any Of` mirrors `Fact Whitelist` **union** `Attribute
+Whitelist` (`sql/48_required_any_of_includes_attributes.sql`) — call the
+AI if at least one whitelisted fact *or* attribute is present. It started
+out mirroring `Fact Whitelist` alone, but `Required Any Of`'s Airtable
+link target is `Fact Fields` only, so there was structurally no way to
+require an attribute — a prompt whose only real signal was a measured
+attribute (e.g. "Seat Height") could never satisfy it and sat in Missing
+Info forever. Leave the field empty; this default is what every prompt
+actually wants unless you're deliberately narrowing which fact must be
+present to fire.
 
 **`prompt_retire(p_prompt_code)`** — the opposite of `prompt_publish()`:
 retires whatever is currently `ACTIVE` for a code, no new version. Exists
