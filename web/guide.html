@@ -442,6 +442,7 @@
       <div>
         <p class="fdesc" data-zh="这个 prompt 管哪些品类。选一个具体品类（如 <code>Seating | Accent Chairs</code>），或者选 <code>ALL — every category (fallback)</code> 当兜底。">Which categories this prompt covers. Pick a specific category (e.g. <code>Seating | Accent Chairs</code>), or pick <code>ALL — every category (fallback)</code> as the catch-all.</p>
         <div class="fval">Seating | Accent Chairs</div>
+        <div class="side-note" data-zh="<b>命中顺序：</b>&nbsp;Item Type（最具体）&gt; Category &gt; ALL（兜底）。一个商品有多个 prompt 可能命中时，系统按这个顺序自动挑最具体的那个 —— 不用自己去判断，也不需要手动排序。同一顺位内，版本号新的赢。两个<b>不同</b> prompt 不能同时占用同一 marketplace 下重叠的 scope，发布时系统会直接拒绝重复的那个。"><b>Resolution order:</b>&nbsp;Item Type (most specific) &gt; Category &gt; ALL (catch-all). When more than one prompt could match a product, the system automatically picks the most specific one in that order — nothing to configure or rank yourself. Ties at the same level go to the newer version. Two <b>different</b> prompts can never hold an overlapping scope for the same marketplace — publishing the second one gets rejected outright.</div>
         <div class="side-note" data-zh="<b>想退休而不是发布：</b>&nbsp;这里选 <code>REMOVE — retire this prompt</code>，再 Publish + Sync（见下方）。"><b>To retire instead of publish:</b>&nbsp;pick <code>REMOVE — retire this prompt</code> here, then Publish + Sync (see below).</div>
       </div>
     </div>
