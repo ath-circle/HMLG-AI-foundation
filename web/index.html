@@ -106,17 +106,6 @@
   <h1>Listing Generator</h1>
   <p class="sub">Paste model numbers, pick a marketplace, and the AI writes the listing copy. Results land in Airtable for review.</p>
 
-  <div class="card" id="gateCard">
-    <label for="pass">Passcode</label>
-    <div class="row" style="margin-bottom:0">
-      <div style="flex:0 0 220px">
-        <input type="password" id="pass" autocomplete="current-password" placeholder="Enter passcode">
-      </div>
-      <div style="padding-bottom:0"><button id="unlock">Unlock</button></div>
-    </div>
-    <div id="gateErr" class="err hidden" style="margin-top:14px"></div>
-  </div>
-
   <div class="card hidden" id="formCard">
     <div class="row">
       <div>
@@ -251,12 +240,6 @@ const POLL_MS = 10000;
 
 const $ = (id) => document.getElementById(id);
 
-// The passcode is checked server-side, so it is never written into this file.
-// It is remembered per browser so the gate is a one-time step per device.
-const PASS_KEY = "listing_generator_passcode";
-let passcode = "";
-try { passcode = localStorage.getItem(PASS_KEY) || ""; } catch { /* private mode */ }
-
 function call(payload) {
   return fetch(API, {
     method: "POST",
@@ -264,84 +247,31 @@ function call(payload) {
       Authorization: "Bearer " + SUPABASE_ANON_KEY,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ ...payload, passcode }),
+    body: JSON.stringify(payload),
   }).then(async (r) => {
     const data = await r.json().catch(() => ({}));
-    if (r.status === 401) {
-      // A stored passcode that stopped working (it was changed) should send
-      // the user back to the gate rather than looking like a broken app.
-      try { localStorage.removeItem(PASS_KEY); } catch { /* ignore */ }
-      const e = new Error("Passcode rejected. Please enter it again.");
-      e.unauthorized = true;
-      throw e;
-    }
     if (!r.ok) throw new Error(data.error || ("HTTP " + r.status));
     return data;
   });
 }
 
-function showGate(msg) {
-  $("gateCard").classList.remove("hidden");
-  $("formCard").classList.add("hidden");
-  if (msg) {
-    $("gateErr").textContent = msg;
-    $("gateErr").classList.remove("hidden");
-  }
-  $("pass").focus();
-}
-
 function showForm() {
-  $("gateCard").classList.add("hidden");
   $("formCard").classList.remove("hidden");
   $("tabs").classList.remove("hidden");
   $("models").focus();
-}
-
-async function tryUnlock(candidate) {
-  $("gateErr").classList.add("hidden");
-  $("unlock").disabled = true;
-  $("unlock").textContent = "Checking…";
-  const previous = passcode;
-  passcode = candidate;
-  try {
-    // A status call on a non-existent batch is the cheapest way to ask the
-    // server "is this passcode good?" — it touches no data and starts no work.
-    await call({ action: "status", batch_id: "00000000-0000-0000-0000-000000000000" });
-    try { localStorage.setItem(PASS_KEY, candidate); } catch { /* ignore */ }
-    showForm();
-  } catch (e) {
-    if (e.unauthorized) {
-      passcode = previous;
-      showGate("That passcode is not right.");
-    } else {
-      // Any other error means the passcode was accepted and something else
-      // went wrong, so let the user through rather than blocking on it.
-      try { localStorage.setItem(PASS_KEY, candidate); } catch { /* ignore */ }
-      showForm();
-    }
-  } finally {
-    $("unlock").disabled = false;
-    $("unlock").textContent = "Unlock";
-  }
 }
 
 function parseModels(text) {
   return [...new Set(text.split(/[\n,;\t]/).map((s) => s.trim()).filter(Boolean))];
 }
 
-$("unlock").addEventListener("click", () => tryUnlock($("pass").value.trim()));
-$("pass").addEventListener("keydown", (e) => {
-  if (e.key === "Enter") tryUnlock($("pass").value.trim());
-});
-
-// Already unlocked on this device? Go straight to the form.
-if (passcode) { showForm(); } else { showGate(); }
+showForm();
 
 // ---------------------------------------------------------------
 // Payload Viewer tab — read-only, so nothing here writes anything. It exists
 // to answer one question: what exactly did we send to OpenAI for this
 // model, and what did it hand back. list_batches / item_detail are the same
-// passcode-gated Edge Function, just two more read-only actions on it.
+// Edge Function, just two more read-only actions on it.
 // ---------------------------------------------------------------
 const TAB_BTNS = { generate: $("tabGenerate"), admin: $("tabAdmin"), upload: $("tabUpload") };
 function selectTab(name) {
@@ -510,12 +440,8 @@ $("go").addEventListener("click", async () => {
     tick();
 
   } catch (e) {
-    if (e.unauthorized) {
-      showGate(e.message);
-    } else {
-      $("formErr").textContent = e.message;
-      $("formErr").classList.remove("hidden");
-    }
+    $("formErr").textContent = e.message;
+    $("formErr").classList.remove("hidden");
     $("go").disabled = false;
     $("go").textContent = "Generate";
   }
@@ -681,16 +607,14 @@ $("parseFile").addEventListener("click", async () => {
 // One call to import-catalog for one sheet's worth of rows. `kind` tells
 // the Edge Function which database function to forward to (see
 // supabase/functions/import-catalog/index.ts). Returns the parsed response;
-// throws on any failure (including a rejected passcode, which also shows
-// the gate since the stored passcode has stopped working).
+// throws on any failure.
 async function runImportKind(kind, rows) {
   const resp = await fetch(IMPORT_API, {
     method: "POST",
     headers: { Authorization: "Bearer " + SUPABASE_ANON_KEY, "Content-Type": "application/json" },
-    body: JSON.stringify({ kind, rows, ...parsedFileMeta, passcode }),
+    body: JSON.stringify({ kind, rows, ...parsedFileMeta }),
   });
   const data = await resp.json().catch(() => ({}));
-  if (resp.status === 401) { showGate("Passcode rejected. Please enter it again."); throw new Error("unauthorized"); }
   if (!resp.ok) throw new Error(data.error || ("HTTP " + resp.status));
   return data;
 }
@@ -732,10 +656,8 @@ async function runFullImport(sample) {
     $("uploadResult").innerHTML = summaries.join("<br>");
     $("uploadResult").classList.remove("hidden");
   } catch (e) {
-    if (e.message !== "unauthorized") {
-      $("uploadErr").textContent = e.message;
-      $("uploadErr").classList.remove("hidden");
-    }
+    $("uploadErr").textContent = e.message;
+    $("uploadErr").classList.remove("hidden");
   } finally {
     $("uploadProgress").classList.add("hidden");
     $("runImport").disabled = false;
