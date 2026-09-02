@@ -42,6 +42,10 @@ const T_TAXONOMY = "Taxonomy";
 const T_FACT_FIELDS = "Fact Fields";
 const T_ATTRIBUTE_FIELDS = "Attribute Fields";
 
+// Linking this Taxonomy row as Scope and ticking Publish retires the prompt
+// instead of publishing a new version - see sql/47_prompt_retire.sql.
+const RETIRE_MARKER = "REMOVE — retire this prompt (no new version)";
+
 const MARKETPLACE_CODE: Record<string, string> = {
   "Wayfair": "WFAIR", "Amazon": "AMZLEX", "Home Depot": "HD",
   "Overstock": "OVSTK", "Wayfair LA": "WFAIR_LA",
@@ -259,9 +263,19 @@ Deno.serve(async (req) => {
         // cannot silently narrow the fallback.
         const scopeIds = (f["Scope"] as string[]) ?? [];
         const scopes: { category: string | null; item_type: string | null }[] = [];
+        let retireRequested = false;
 
         for (const id of scopeIds) {
           const t = await atFetch(`${encodeURIComponent(T_TAXONOMY)}/${id}`);
+          // Not a real scope - the designated "take this prompt down" row.
+          // Its own Level is left blank rather than added as a fourth choice
+          // (the update_field tool this base is managed through can only
+          // rename/describe a select field, not touch its choice list), so
+          // detection is by the row's own name instead.
+          if (String(t.fields["Scope"] ?? "").trim() === RETIRE_MARKER) {
+            retireRequested = true;
+            break;
+          }
           if (String(t.fields["Level"] ?? "").trim() === "All") {
             scopes.push({ category: null, item_type: null });
           } else {
@@ -270,6 +284,18 @@ Deno.serve(async (req) => {
               item_type: String(t.fields["Item Type"] ?? "") || null,
             });
           }
+        }
+
+        if (retireRequested) {
+          const ret = await rpc("prompt_retire", { p_prompt_code: promptCode });
+          await atPatch(rec.id, {
+            "Live Status": "Not Published",
+            "Live Info": `Retired v${ret.version} (was scoped to ${ret.scope}). No version of ${promptCode} is live now - this prompt applies to nothing until something new is published for it.`,
+            "Synced At": new Date().toISOString(),
+            "Publish": false,
+          });
+          report.push({ promptCode, action: "retire", version: ret.version });
+          continue;
         }
 
         const res = await rpc("prompt_publish", {
