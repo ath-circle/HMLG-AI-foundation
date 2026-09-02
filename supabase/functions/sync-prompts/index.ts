@@ -152,6 +152,14 @@ function parseJsonOr(value: unknown, fallback: unknown) {
 // 只有一份拼装实现，预览才不会说谎。
 // 卡槽保持 {slot_name} 未填充：每个型号填进去的值不同，
 // 卡槽名本身才是这一版 prompt 的稳定内容。
+//
+// Deliberately doesn't touch "Synced At" - that field means "last time a
+// publish from this row actually succeeded", not "last time this function
+// looked at this row". A passive refresh (no Publish ticked) calls this too,
+// and would otherwise move Synced At on every sync run whether or not
+// anything happened, making it useless for telling "did my last Publish
+// actually land" apart from "someone clicked Sync". Only the publish-success
+// call site below sets it.
 function liveFields(cur: PromptCurrent, extraNote?: string): Record<string, unknown> {
   const cfg = cur.model_config ?? {};
   const header = [
@@ -163,7 +171,6 @@ function liveFields(cur: PromptCurrent, extraNote?: string): Record<string, unkn
 
   return {
     "Live Status": "Active",
-    "Synced At": new Date().toISOString(),
     "Live Info": `${header}\n\n${cur.assembled_preview ?? ""}`.slice(0, 90_000),
   };
 }
@@ -263,6 +270,8 @@ Deno.serve(async (req) => {
               ? `\nNote: these are whitelisted but never used in the template — ${unused.join(", ")}`
               : ""),
           ),
+          // The one place Synced At moves: a publish that actually succeeded.
+          "Synced At": new Date().toISOString(),
           "Publish": false,
         });
         report.push({ promptCode, action: "publish", version: res.version });
@@ -277,14 +286,12 @@ Deno.serve(async (req) => {
       } else {
         await atPatch(rec.id, {
           "Live Status": "Not Published",
-          "Synced At": new Date().toISOString(),
           "Live Info": `No live version of ${promptCode} in Supabase yet. Fill in the fields above, then tick Publish.`,
         });
       }
     } catch (err) {
       await atPatch(rec.id, {
         "Live Status": "Failed",
-        "Synced At": new Date().toISOString(),
         "Live Info": `Publish failed. The live version in Supabase is unchanged.\n\n${
           String(err instanceof Error ? err.message : err)
         }`.slice(0, 5000),
