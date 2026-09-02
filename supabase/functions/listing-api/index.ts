@@ -424,6 +424,7 @@ async function handleProcess(payload: ProcessPayload) {
             "Romance Copy": String(parsed?.["romance_copy"] ?? ""),
             "Feature Bullets": Array.isArray(bullets) ? bullets.join("\n") : "",
             "Raw AI Output": raw.slice(0, 100_000),
+            "Prompt Used": `${item.prompt.prompt_code} v${item.prompt.version}`,
             "Supabase Item ID": item.batch_item_id,
             // Just the link. An attachment field would make Airtable download
             // and store each photo, and these run 2-5 MB apiece.

@@ -370,6 +370,7 @@ Deno.serve(async (req) => {
           "Romance Copy": String(parsed?.["romance_copy"] ?? ""),
           "Feature Bullets": Array.isArray(bullets) ? bullets.join("\n") : "",
           "Raw AI Output": raw.slice(0, 100_000),
+          "Prompt Used": `${item.prompt.prompt_code} v${item.prompt.version}`,
           "Supabase Item ID": item.batch_item_id,
           Notes: parsed
             ? `Wrote ${written} template field(s) using ${item.prompt.prompt_code} v${item.prompt.version}`
