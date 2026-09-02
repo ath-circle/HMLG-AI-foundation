@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Listing Pipeline Guide</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;600;700&family=Noto+Sans+SC:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
   :root{
     --bg:#faf8f4; --surface:#ffffff; --sidebar:#211d16; --ink:#211d16; --muted:#6f6656;
@@ -29,6 +29,7 @@
   }
 
   *{box-sizing:border-box}
+  html[lang="zh"] body{font-family:"Noto Sans SC","Source Sans 3",-apple-system,"Segoe UI",sans-serif}
   body{
     margin:0; background:var(--bg); color:var(--ink);
     font-family:"Source Sans 3",-apple-system,"Segoe UI",sans-serif;
@@ -41,16 +42,27 @@
   .rail{
     flex:none; width:230px; background:var(--sidebar); color:var(--side-ink);
     position:sticky; top:0; height:100vh; overflow-y:auto;
-    padding:28px 20px; display:flex; flex-direction:column; gap:26px;
+    padding:28px 20px; display:flex; flex-direction:column; gap:18px;
   }
   .rail-brand .kicker{color:#8fb894; margin-bottom:6px}
   .rail-brand strong{
     font-family:"Fraunces",Georgia,serif; font-weight:600; font-size:19px;
     display:block; line-height:1.2; text-wrap:balance;
   }
+  html[lang="zh"] .rail-brand strong{font-family:"Noto Sans SC",sans-serif}
+  .rail-top{display:flex; align-items:center; justify-content:space-between; gap:10px}
+  .lang-toggle{
+    flex:none; display:inline-flex; border:1px solid var(--side-line); border-radius:20px;
+    overflow:hidden; font-family:"JetBrains Mono",monospace; font-size:11px; font-weight:500;
+  }
+  .lang-toggle button{
+    border:0; background:transparent; color:var(--side-muted); padding:5px 9px; cursor:pointer;
+    font:inherit;
+  }
+  .lang-toggle button.on{background:rgba(127,166,131,.22); color:var(--side-ink)}
   .rail-back{
     display:inline-flex; align-items:center; gap:6px; font-size:12.5px; font-weight:600;
-    color:var(--side-muted); text-decoration:none; margin-top:-8px;
+    color:var(--side-muted); text-decoration:none;
   }
   .rail-back:hover{color:var(--side-ink)}
   .rail nav{display:flex; flex-direction:column; gap:2px}
@@ -80,6 +92,9 @@
     font-family:"Fraunces",Georgia,serif; font-weight:600;
     font-size:clamp(28px,4vw,38px); line-height:1.1; letter-spacing:-.01em;
     margin:0 0 16px; text-wrap:balance;
+  }
+  html[lang="zh"] h1, html[lang="zh"] h2, html[lang="zh"] .chapter-num, html[lang="zh"] .rail-brand strong{
+    font-family:"Noto Sans SC",sans-serif;
   }
   .lede{color:var(--muted); font-size:17px; max-width:56ch; margin:0 0 48px}
   .lede b{color:var(--ink); font-weight:600}
@@ -203,7 +218,7 @@
     .layout{flex-direction:column}
     .rail{position:relative; width:100%; height:auto; flex-direction:row; flex-wrap:wrap; align-items:center}
     .rail-brand{margin-right:auto}
-    .rail-back{margin-top:0}
+    .rail-top{width:100%}
     .rail nav{flex-direction:row; flex-wrap:wrap}
     .rail-foot{display:none}
     .main{padding:36px 20px 70px}
@@ -214,34 +229,40 @@
 <div class="layout">
 
   <aside class="rail">
-    <div class="rail-brand">
-      <p class="kicker">Operator's Guide</p>
-      <strong>Listing Pipeline</strong>
+    <div class="rail-top">
+      <div class="rail-brand">
+        <p class="kicker" data-zh="操作手册">Operator's Guide</p>
+        <strong data-zh="上架流水线">Listing Pipeline</strong>
+      </div>
+      <div class="lang-toggle">
+        <button type="button" id="langEn" class="on">EN</button>
+        <button type="button" id="langZh">中文</button>
+      </div>
     </div>
-    <a class="rail-back" href="index.html">&larr; Back to the app</a>
+    <a class="rail-back" href="/"><span>&larr;</span><span data-zh="返回首页">Back to Home</span></a>
     <nav>
-      <a href="#generate" class="active"><span class="n">01</span>Generate copy</a>
-      <a href="#catalog"><span class="n">02</span>Update catalog data</a>
-      <a href="#sync"><span class="n">03</span>Sync prompts</a>
-      <a href="#prompt"><span class="n">04</span>Edit / retire a prompt</a>
+      <a href="#generate" class="active"><span class="n">01</span><span data-zh="生成文案">Generate copy</span></a>
+      <a href="#catalog"><span class="n">02</span><span data-zh="更新目录数据">Update catalog data</span></a>
+      <a href="#sync"><span class="n">03</span><span data-zh="同步 Prompt">Sync prompts</span></a>
+      <a href="#prompt"><span class="n">04</span><span data-zh="改 / 退休 Prompt">Edit / retire a prompt</span></a>
     </nav>
-    <p class="rail-foot">Reflects the system as of 2026-09-02. If the live app or Airtable looks different, trust what's actually there over this page.</p>
+    <p class="rail-foot" data-zh="内容按 2026-09-02 的实际系统状态整理。如果网页版或 Airtable 界面有变动，以实际界面为准。">Reflects the system as of 2026-09-02. If the live app or Airtable looks different, trust what's actually there over this page.</p>
   </aside>
 
   <div class="main">
   <div class="page">
 
-  <p class="kicker">Listing Automation</p>
-  <h1>How to run the AI listing pipeline</h1>
-  <p class="lede">
+  <p class="kicker" data-zh="上架自动化">Listing Automation</p>
+  <h1 data-zh="怎么用这套 AI 上架文案流水线">How to run the AI listing pipeline</h1>
+  <p class="lede" data-zh="型号丢进去，<b>AI 写文案</b>，结果自动进 <b>Airtable</b> 给人审。这份指南只讲操作，不讲原理——四件事：生成文案、更新目录数据、同步 prompt、改 prompt。">
     Drop in model numbers, <b>the AI writes the copy</b>, results land in <b>Airtable</b> for review.
     This guide only covers operation, not the internals — four things: generating copy,
     updating catalog data, syncing prompts, editing prompts.
   </p>
 
   <section class="chapter" id="generate">
-    <div class="chapter-head"><span class="chapter-num">01</span><h2>Generate copy</h2></div>
-    <p class="chapter-sub">The web form's Generate tab — paste model numbers, pick a marketplace, one click.</p>
+    <div class="chapter-head"><span class="chapter-num">01</span><h2 data-zh="生成文案">Generate copy</h2></div>
+    <p class="chapter-sub" data-zh="网页版 Generate 页——贴型号，选 marketplace，一键生成。">The web form's Generate tab — paste model numbers, pick a marketplace, one click.</p>
 
     <div class="screen-frame">
       <div class="screen-chrome"><i></i><i></i><i></i><span>hmlg-ai-foundation.pages.dev</span></div>
@@ -273,21 +294,21 @@
     </div>
 
     <ol class="steps">
-      <li><span class="n">1</span><span class="t">Pick the right <b>Marketplace</b> (only <code>Wayfair</code> has a real prompt configured today — check Section 4 before generating for anything else).</span></li>
-      <li><span class="n">2</span><span class="t"><b>Model Numbers</b> — one per line, paste directly, no commas needed.</span></li>
-      <li><span class="n">3</span><span class="t">Click <code>Generate</code>. The page polls progress on its own; no need to watch it, it usually finishes in a few minutes.</span></li>
-      <li><span class="n">4</span><span class="t">Results land automatically in <b>Airtable's Generation Items table</b> — that's where people review, edit, and override.</span></li>
+      <li><span class="n">1</span><span class="t" data-zh="选对应的 <b>Marketplace</b>（现在只有 <code>Wayfair</code> 真的配了 prompt，其他市场生成前先看第 4 节）。">Pick the right <b>Marketplace</b> (only <code>Wayfair</code> has a real prompt configured today — check Section 4 before generating for anything else).</span></li>
+      <li><span class="n">2</span><span class="t" data-zh="<b>Model Numbers</b> 一行一个型号，直接粘贴，不用逗号分隔。"><b>Model Numbers</b> — one per line, paste directly, no commas needed.</span></li>
+      <li><span class="n">3</span><span class="t" data-zh="点 <code>Generate</code>。页面会自动轮询进度，不用守着，一般几分钟就跑完。">Click <code>Generate</code>. The page polls progress on its own; no need to watch it, it usually finishes in a few minutes.</span></li>
+      <li><span class="n">4</span><span class="t" data-zh="跑完之后结果自动进 <b>Airtable 的 Generation Items 表</b>，人在那边审、改、覆盖。">Results land automatically in <b>Airtable's Generation Items table</b> — that's where people review, edit, and override.</span></li>
     </ol>
-    <div class="callout">
+    <div class="callout" data-zh="<b>常见失败</b>：某个型号显示 <code>Category Not Set Up</code>，意思是这个品类目前没有配 prompt——去 Airtable Prompt Manager 补一个（见第 4 节），不是型号本身的问题。">
       <b>Common failure</b>: a model shows <code>Category Not Set Up</code> — that means no prompt is configured for this category yet. Go add one in Airtable Prompt Manager (Section 4); it's not a problem with the model number itself.
     </div>
   </section>
 
   <section class="chapter" id="catalog">
-    <div class="chapter-head"><span class="chapter-num">02</span><h2>Update catalog data</h2></div>
-    <p class="chapter-sub">Only needed when product facts are missing or stale — grab the latest export, then upload it.</p>
+    <div class="chapter-head"><span class="chapter-num">02</span><h2 data-zh="更新目录数据">Update catalog data</h2></div>
+    <p class="chapter-sub" data-zh="只有商品信息缺失或过期时才需要——下载最新导出文件，再上传。">Only needed when product facts are missing or stale — grab the latest export, then upload it.</p>
 
-    <p style="font-weight:600;font-size:14.5px;margin-bottom:10px">First, get the latest file from the Homelegance dashboard —</p>
+    <p style="font-weight:600;font-size:14.5px;margin-bottom:10px" data-zh="第一步，从 Homelegance 后台下载最新文件——">First, get the latest file from the Homelegance dashboard —</p>
     <div class="dash-frame">
       <div class="dash-top"><b>HOMELEGANCE</b> &nbsp; dealer dashboard</div>
       <div class="dash-body">
@@ -323,19 +344,19 @@
     </div>
 
     <ol class="steps">
-      <li><span class="n">1</span><span class="t">In the Homelegance dashboard: <b>Item</b> &rsaquo; <b>Product Downloads</b> &rsaquo; click <code>Product Sheet Download</code> to get the latest export.</span></li>
-      <li><span class="n">2</span><span class="t">On the web form's <b>Upload Catalog</b> tab, click <code>Choose File</code> and pick that file, then <code>Read file</code> — this only parses it in the browser, nothing is written yet.</span></li>
-      <li><span class="n">3</span><span class="t">Check the row count shown below, and whether a <code>Bundle</code> / <code>Image Link</code> sheet was found, then click <code>Import all rows</code>.</span></li>
-      <li><span class="n">4</span><span class="t">For a large file, try <code>Try 25 rows first</code> on a small batch before running the full one.</span></li>
+      <li><span class="n">1</span><span class="t" data-zh="在 Homelegance 后台：<b>Item</b> &rsaquo; <b>Product Downloads</b> &rsaquo; 点 <code>Product Sheet Download</code> 拿到最新导出文件。">In the Homelegance dashboard: <b>Item</b> &rsaquo; <b>Product Downloads</b> &rsaquo; click <code>Product Sheet Download</code> to get the latest export.</span></li>
+      <li><span class="n">2</span><span class="t" data-zh="网页版 <b>Upload Catalog</b> 标签页，点 <code>Choose File</code> 选那份文件，再点 <code>Read file</code>——这一步只是在浏览器里解析，还没写数据。">On the web form's <b>Upload Catalog</b> tab, click <code>Choose File</code> and pick that file, then <code>Read file</code> — this only parses it in the browser, nothing is written yet.</span></li>
+      <li><span class="n">3</span><span class="t" data-zh="确认下面显示的行数、以及有没有识别到 <code>Bundle</code> / <code>Image Link</code> 这两个 sheet，然后点 <code>Import all rows</code>。">Check the row count shown below, and whether a <code>Bundle</code> / <code>Image Link</code> sheet was found, then click <code>Import all rows</code>.</span></li>
+      <li><span class="n">4</span><span class="t" data-zh="文件大的话，先点 <code>Try 25 rows first</code> 小范围试一遍，没问题再跑全量。">For a large file, try <code>Try 25 rows first</code> on a small batch before running the full one.</span></li>
     </ol>
-    <div class="callout">
+    <div class="callout" data-zh="文件里某一格是空的，<b>不会</b>把 Supabase 里已有的值清空——只有真的填了新值才会覆盖。可以放心重复上传同一份文件。">
       A blank cell in the file <b>never</b> clears an existing value in Supabase — only a cell that actually has something in it overwrites. Safe to re-upload the same file as often as you like.
     </div>
   </section>
 
   <section class="chapter" id="sync">
-    <div class="chapter-head"><span class="chapter-num">03</span><h2>Sync prompts</h2></div>
-    <p class="chapter-sub">Editing a prompt in Airtable doesn't take effect until someone syncs it.</p>
+    <div class="chapter-head"><span class="chapter-num">03</span><h2 data-zh="同步 Prompt">Sync prompts</h2></div>
+    <p class="chapter-sub" data-zh="在 Airtable 改完 prompt，必须手动点一下才会真的生效。">Editing a prompt in Airtable doesn't take effect until someone syncs it.</p>
 
     <div class="screen-frame">
       <div class="screen-chrome"><i></i><i></i><i></i><span>hmlg-ai-foundation.pages.dev</span></div>
@@ -359,26 +380,26 @@
     </div>
 
     <ol class="steps">
-      <li><span class="n">1</span><span class="t">After editing something in Airtable (whether or not <code>Publish</code> is ticked), first set the <b>Marketplace</b> dropdown here to match.</span></li>
-      <li><span class="n">2</span><span class="t">Click <code>Sync Prompts</code>. It only touches prompts for <b>the selected marketplace</b> — nothing else moves.</span></li>
-      <li><span class="n">3</span><span class="t">The line under the button is the result: <code>promptCode: publish vN</code> means it actually published; <code>refresh</code> means that row wasn't ticked for Publish and only its display got refreshed.</span></li>
-      <li><span class="n">4</span><span class="t">A failure retries once automatically; if it still fails, click <code>Sync Prompts</code> again — the error text usually names the field that's wrong.</span></li>
+      <li><span class="n">1</span><span class="t" data-zh="在 Airtable 改完内容（不管有没有勾 Publish），先把这里的 <b>Marketplace</b> 下拉框切到对应的市场。">After editing something in Airtable (whether or not <code>Publish</code> is ticked), first set the <b>Marketplace</b> dropdown here to match.</span></li>
+      <li><span class="n">2</span><span class="t" data-zh="点 <code>Sync Prompts</code>。这一步<b>只处理选中市场</b>的 prompt，不会动别的市场。">Click <code>Sync Prompts</code>. It only touches prompts for <b>the selected marketplace</b> — nothing else moves.</span></li>
+      <li><span class="n">3</span><span class="t" data-zh="按钮下方那行文字就是结果：<code>promptCode: publish v几</code> 表示真的发布成功了；<code>refresh</code> 表示这行没勾 Publish，只是刷新了显示状态。">The line under the button is the result: <code>promptCode: publish vN</code> means it actually published; <code>refresh</code> means that row wasn't ticked for Publish and only its display got refreshed.</span></li>
+      <li><span class="n">4</span><span class="t" data-zh="失败会自动重试一次；两次都失败才会报错——如果还是不行，再点一次 <code>Sync Prompts</code>，错误文字里通常直接写了哪个字段有问题。">A failure retries once automatically; if it still fails, click <code>Sync Prompts</code> again — the error text usually names the field that's wrong.</span></li>
     </ol>
-    <div class="callout">
+    <div class="callout" data-zh="<b>没有任何东西会自动跑这一步。</b>勾了 Airtable 的 <code>Publish</code> 之后，如果没人来点 Sync Prompts，它会一直停在“待发布”——这是现在唯一的触发方式。">
       <b>Nothing runs this on its own.</b> Ticking <code>Publish</code> in Airtable does nothing by itself — until someone clicks Sync Prompts, it just sits there waiting. This button is currently the only trigger.
     </div>
   </section>
 
   <section class="chapter" id="prompt">
-    <div class="chapter-head"><span class="chapter-num">04</span><h2>Edit / retire a prompt</h2></div>
-    <p class="chapter-sub">All done in Airtable's <span class="pill">Prompt Manager</span> table — sync it (Section 3) once you're done. The web form's <code>View Table</code> button opens it directly.</p>
+    <div class="chapter-head"><span class="chapter-num">04</span><h2 data-zh="改 / 退休 Prompt">Edit / retire a prompt</h2></div>
+    <p class="chapter-sub" data-zh="全部在 Airtable 的 <span class=&quot;pill&quot;>Prompt Manager</span> 表里操作，改完记得回第 3 节点 Sync。网页版的 <code>View Table</code> 按钮能直接打开它。">All done in Airtable's <span class="pill">Prompt Manager</span> table — sync it (Section 3) once you're done. The web form's <code>View Table</code> button opens it directly.</p>
 
-    <p style="margin-bottom:14px;font-weight:600;font-size:14.5px">Create or edit a row, filling in these fields in order —</p>
+    <p style="margin-bottom:14px;font-weight:600;font-size:14.5px" data-zh="新建或编辑一行，按顺序填这几个字段——">Create or edit a row, filling in these fields in order —</p>
 
     <div class="field-card">
       <div class="fname">Prompt Name</div>
       <div>
-        <p class="fdesc">Just a label for the row — this is what you see in the list, it isn't sent anywhere.</p>
+        <p class="fdesc" data-zh="只是这一行的名字，方便自己认——不会被发送到任何地方。">Just a label for the row — this is what you see in the list, it isn't sent anywhere.</p>
         <div class="fval">Wayfair Accent Chair Listing</div>
       </div>
     </div>
@@ -386,7 +407,7 @@
     <div class="field-card system">
       <div class="fname">System Prompt</div>
       <div>
-        <p class="fdesc">The core instructions for the AI: role, task, hard rules.</p>
+        <p class="fdesc" data-zh="给 AI 的核心指令：角色、任务、硬性规则。">The core instructions for the AI: role, task, hard rules.</p>
         <div class="fval">You are an e-commerce copywriter for Homelegance...</div>
       </div>
     </div>
@@ -394,7 +415,7 @@
     <div class="field-card">
       <div class="fname">Fact for AI</div>
       <div>
-        <p class="fdesc">Which product fields the AI is allowed to see — <b>pick from a list</b>, not typed by hand, so picking wrong isn't possible.</p>
+        <p class="fdesc" data-zh="商品的哪些字段允许给 AI 看——<b>从列表里选</b>，不是手打，选错不可能发生。">Which product fields the AI is allowed to see — <b>pick from a list</b>, not typed by hand, so picking wrong isn't possible.</p>
         <div class="fval">features · long_description</div>
       </div>
     </div>
@@ -402,7 +423,7 @@
     <div class="field-card">
       <div class="fname">User Template</div>
       <div>
-        <p class="fdesc">Fine to leave blank — it auto-builds a simple default template from Fact for AI.</p>
+        <p class="fdesc" data-zh="留空也没关系——会按 Fact for AI 自动生成一段最简单的模板。">Fine to leave blank — it auto-builds a simple default template from Fact for AI.</p>
         <div class="fval">Existing features:
 {features}</div>
       </div>
@@ -411,7 +432,7 @@
     <div class="field-card">
       <div class="fname">Model</div>
       <div>
-        <p class="fdesc">Which OpenAI model this prompt calls.</p>
+        <p class="fdesc" data-zh="这个 prompt 调用哪个 OpenAI 模型。">Which OpenAI model this prompt calls.</p>
         <div class="fval">gpt-5.4-mini</div>
       </div>
     </div>
@@ -419,33 +440,54 @@
     <div class="field-card">
       <div class="fname">Scope</div>
       <div>
-        <p class="fdesc">Which categories this prompt covers. Pick a specific category (e.g. <code>Seating | Accent Chairs</code>), or pick <code>ALL — every category (fallback)</code> as the catch-all.</p>
+        <p class="fdesc" data-zh="这个 prompt 管哪些品类。选一个具体品类（如 <code>Seating | Accent Chairs</code>），或者选 <code>ALL — every category (fallback)</code> 当兜底。">Which categories this prompt covers. Pick a specific category (e.g. <code>Seating | Accent Chairs</code>), or pick <code>ALL — every category (fallback)</code> as the catch-all.</p>
         <div class="fval">Seating | Accent Chairs</div>
-        <div class="side-note"><b>To retire instead of publish:</b>&nbsp;pick <code>REMOVE — retire this prompt</code> here, then Publish + Sync (see below).</div>
+        <div class="side-note" data-zh="<b>想退休而不是发布：</b>&nbsp;这里选 <code>REMOVE — retire this prompt</code>，再 Publish + Sync（见下方）。"><b>To retire instead of publish:</b>&nbsp;pick <code>REMOVE — retire this prompt</code> here, then Publish + Sync (see below).</div>
       </div>
     </div>
 
     <div class="field-card">
       <div class="fname">Publish</div>
       <div>
-        <p class="fdesc">Ticked = publish this row. Clears itself automatically once it succeeds — no need to untick it.</p>
+        <p class="fdesc" data-zh="打勾 = 申请发布这一行。发布成功后会自动清空，不用手动取消勾选。">Ticked = publish this row. Clears itself automatically once it succeeds — no need to untick it.</p>
         <div class="fval">☑</div>
-        <div class="side-note warn"><b>Doesn't take effect alone</b> — still needs Sync Prompts (Section 3).</div>
+        <div class="side-note warn" data-zh="<b>光勾没用</b>——还得去第 3 节点 Sync Prompts。"><b>Doesn't take effect alone</b> — still needs Sync Prompts (Section 3).</div>
       </div>
     </div>
 
-    <p style="margin:28px 0 10px;font-weight:600;font-size:14.5px">Once published, go back to <a href="#sync">Section 3</a> and click <code>Sync Prompts</code> on the web form.</p>
+    <p style="margin:28px 0 10px;font-weight:600;font-size:14.5px" data-zh="发布完，回<a href=&quot;#sync&quot;>第 3 节</a>去网页点 <code>Sync Prompts</code>。">Once published, go back to <a href="#sync">Section 3</a> and click <code>Sync Prompts</code> on the web form.</p>
 
-    <div class="callout">
+    <div class="callout" data-zh="<b>想彻底下架某个 prompt</b>：把 <code>Scope</code> 换成 <code>REMOVE — retire this prompt (no new version)</code> 这一行，再勾 <code>Publish</code>，同步一次就退休了，不发布新版本。想撤销想法（改主意了）？去掉这行、填回真正的 Scope 再发布一次就行。">
       <b>To take a prompt down for good</b>: switch its <code>Scope</code> to the <code>REMOVE — retire this prompt (no new version)</code> row, tick <code>Publish</code>, and sync once — it retires with no new version published. Changed your mind? Remove that row, put the real Scope back, and publish again.
     </div>
   </section>
 
   <hr class="div">
-  <footer>Reflects the system's actual state as of 2026-09-02; if the web form's URL or field names have changed since, trust what's actually in Airtable / hmlg-ai-foundation.pages.dev over this page.</footer>
+  <footer data-zh="内容按 2026-09-02 的实际系统状态整理；网页版链接与字段名如有变动，以 Airtable / hmlg-ai-foundation.pages.dev 上的实际界面为准。">Reflects the system's actual state as of 2026-09-02; if the web form's URL or field names have changed since, trust what's actually in Airtable / hmlg-ai-foundation.pages.dev over this page.</footer>
 
   </div>
   </div>
 </div>
+
+<script>
+  // Every element with data-zh caches its original (English) markup the
+  // first time it's toggled, so switching back to EN restores it exactly -
+  // no need to duplicate the English copy in an attribute too.
+  function setLang(zh) {
+    document.querySelectorAll('[data-zh]').forEach((el) => {
+      if (el.dataset.en === undefined) el.dataset.en = el.innerHTML;
+      el.innerHTML = zh ? el.dataset.zh : el.dataset.en;
+    });
+    document.documentElement.lang = zh ? 'zh' : 'en';
+    document.getElementById('langEn').classList.toggle('on', !zh);
+    document.getElementById('langZh').classList.toggle('on', zh);
+    try { localStorage.setItem('guide_lang', zh ? 'zh' : 'en'); } catch { /* private mode */ }
+  }
+  document.getElementById('langEn').addEventListener('click', () => setLang(false));
+  document.getElementById('langZh').addEventListener('click', () => setLang(true));
+  let saved = '';
+  try { saved = localStorage.getItem('guide_lang') || ''; } catch { /* private mode */ }
+  if (saved === 'zh') setLang(true);
+</script>
 </body>
 </html>
