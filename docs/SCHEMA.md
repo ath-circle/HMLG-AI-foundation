@@ -163,7 +163,31 @@ One prompt can have several scope rows (an Airtable linked-record field is
 naturally multi-select). A row with both `internal_category` and
 `internal_item_type` null is the **ALL** catch-all — that's a real,
 intentional row you pick, not "forgot to fill this in". No rows at all
-means the prompt applies to nothing.
+means the prompt applies to nothing. Two different `prompt_code`s can
+never hold an overlapping ACTIVE scope for the same marketplace —
+`prompt_publish()` checks this and rejects the second one outright
+(`"Prompt X is already live for one of these scopes"`), so resolution
+never has to arbitrate between two live candidates. Republishing under
+the *same* `prompt_code` is exempt — that's a new version replacing its
+own history, not a conflict — which is also the fix when a scope is
+stuck behind a prompt whose Airtable row got renamed away from it: retype
+the exact old `prompt_code` (named in the error) to reclaim it, or use
+`prompt_retire()` (below) if nothing should hold that scope any more.
+
+**`prompt_publish()`** — blank `Required Any Of` / `User Template` get
+real defaults now (`sql/46_prompt_publish_defaults.sql`), not "block
+everything" / "no facts reach the model": blank `Required Any Of` mirrors
+`Fact Whitelist` (call the AI if at least one whitelisted fact is present
+— matches every real prompt published so far), blank `User Template`
+auto-builds one `Existing <field>:\n{field}` paragraph per whitelisted
+fact. Passing an actually-empty array still gets these defaults, since
+empty and "not provided" are the same thing coming from Airtable's linked-
+record fields (see the Airtable-side note below).
+
+**`prompt_retire(p_prompt_code)`** — the opposite of `prompt_publish()`:
+retires whatever is currently `ACTIVE` for a code, no new version. Exists
+so freeing a scope doesn't require direct database access — see the
+Airtable-side note below for how it's triggered.
 
 **`mapping_sets`** / **`mapping_rules`** — mapping rules say which
 template field (`target_field_key` + `target_sheet` + `target_field_instance`)
@@ -185,6 +209,35 @@ in an export template, but that's asked separately, later, only when a
 template actually exists for that (marketplace, category). See
 `v_generated_results_latest` below for how to read AI output that has no
 mapping_rules yet.
+
+**Airtable's Prompt Manager table** is the editing surface `sync-prompts`
+reads to build the `prompt_publish()` call above — not itself a Supabase
+table, but worth documenting here since the two sides drift if only one
+of them is. `Fact for AI` / `Attributes for AI` / `Required Any Of` are
+linked-record fields into two small reference tables (`Fact Fields`,
+`Attribute Fields` — each just a `Field Name` per valid whitelist value,
+rebuilt from `v_product_for_ai` columns and from `canonical_fields` codes
+that actually have measured `product_attributes` data), not free text —
+picking wrong is structurally impossible, unlike the old text fields they
+replaced. `Model` is a select (`gpt-5.4-mini` / `gpt-5.5`) for the same
+reason: `sync-prompts` always sets `provider: "openai"`, so a non-OpenAI
+model name would just fail at OpenAI, not do anything useful.
+
+Retiring a prompt (freeing whatever scope it holds) is self-service from
+Airtable: link the Taxonomy row **"REMOVE — retire this prompt (no new
+version)"** as `Scope` and tick `Publish`. `sync-prompts` recognizes that
+row by name (not by `Level` — the field-update tool this base is managed
+through can rename/describe a select field but can't touch its choice
+list, so there's no fourth `Level` value for it) and calls
+`prompt_retire()` instead of `prompt_publish()`.
+
+The four fields these superseded — `Fact Whitelist`, `Attribute
+Whitelist`, `Required Any Of`, `Model` (all free text) — are still in the
+Airtable base, unused by `sync-prompts`, same reason `Version Live` sat
+around for a while: this connector can rename/describe a field but can't
+delete one, so retiring a field means leaving it inert until a human
+deletes it by hand. If you're reading old context that mentions these by
+name, it's stale — use the reference-table versions.
 
 **`value_mappings`** — controlled-vocabulary translation (internal value →
 marketplace's allowed value) for a mapping set.
@@ -394,10 +447,19 @@ match there always means "flag for a person," never an automatic verdict.
 - New Additional Dimension label → insert into `attribute_label_aliases`
   directly; no code change needed, `wf0_import_website_export` reads it
   live on the next run.
-- New prompt / prompt edit → Airtable Prompt Manager, tick Publish; the
-  `sync-prompts` Edge Function calls `prompt_publish()`. Never `UPDATE
+- New prompt / prompt edit → Airtable Prompt Manager, tick Publish, then
+  actually run the sync — nothing polls `sync-prompts` automatically (no
+  cron job exists for it, and Airtable's own Automation can't make an
+  outbound HTTP call through this connector). The web form's Generate tab
+  has a **Sync Prompts** button next to Generate for this, scoped to
+  whichever marketplace is selected there; calling `sync-prompts` directly
+  works the same way (optional `{"marketplace": "Wayfair"}` body limits it
+  to one marketplace's rows, no body syncs every row). Never `UPDATE
   prompt_versions` directly on an `ACTIVE` row — the guard trigger blocks
-  everything except status transitions.
+  everything except status transitions; use `prompt_publish()` for a new
+  version or `prompt_retire()` to take one down (see the Airtable-side
+  note under `prompt_versions` above for how to trigger either from
+  Airtable without direct database access).
 
 ---
 
@@ -415,3 +477,14 @@ match there always means "flag for a person," never an automatic verdict.
 - Row counts in this file are a snapshot (2026-09-01). Check
   `pg_stat_user_tables.n_live_tup` for current numbers rather than trusting
   the ones written down here as they age.
+- The web form (`web/index.html`) has no passcode gate as of 2026-09-02 —
+  it and the Edge Functions behind it (`listing-api`, `import-catalog`)
+  are open to anyone with the URL. This was a deliberate request, not an
+  oversight; if that changes, the gate logic is straightforward to restore
+  (git history has the removed version) and `APP_PASSCODE` just needs a
+  real value set again in Supabase secrets.
+- Airtable's Prompt Manager still has four unused free-text fields (`Fact
+  Whitelist`, `Attribute Whitelist`, `Required Any Of`, `Model`) sitting
+  next to the linked-record/select fields that replaced them — this
+  connector can't delete Airtable fields, so they're inert, not gone.
+  Don't be misled by their names into thinking they're still read.
