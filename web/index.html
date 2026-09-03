@@ -235,10 +235,10 @@ const IMPORT_API = SUPABASE_URL + "/functions/v1/import-catalog";
 // Shared Airtable view holding the generated rows, opened once a batch finishes.
 const REVIEW_URL = "https://airtable.com/app22cYroH3sMU0e7/shr4jeXkhuiZWvvSp";
 
-// Every poll is one Edge Function invocation, so this is deliberately slow.
-// A 3 minute batch costs ~18 calls at this interval; the work itself costs
-// far more than the checking does.
-const POLL_MS = 10000;
+// Every poll is one Edge Function invocation. A 3 minute batch costs ~36
+// calls at this interval; the work itself still costs far more than the
+// checking does.
+const POLL_MS = 5000;
 
 const $ = (id) => document.getElementById(id);
 
