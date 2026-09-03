@@ -386,7 +386,20 @@ function esc(s) {
   return String(s).replace(/[&<>"]/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;" }[c]));
 }
 
+// Tracks whether #go is in its post-batch "Generate another batch" state.
+// The button reuses one element and one listener for both states rather
+// than layering a second handler (assigning .onclick on top of an existing
+// addEventListener never replaces it - both fire on click, which used to
+// mean "Generate another batch" submitted a second, identical batch with
+// whatever was still in #models *and* reloaded the page).
+let batchDone = false;
+
 $("go").addEventListener("click", async () => {
+  if (batchDone) {
+    location.reload();
+    return;
+  }
+
   const models = parseModels($("models").value);
   $("formErr").classList.add("hidden");
 
@@ -431,7 +444,7 @@ $("go").addEventListener("click", async () => {
           $("go").textContent = "Generate another batch";
           $("models").disabled = false;
           $("mp").disabled = false;
-          $("go").onclick = () => location.reload();
+          batchDone = true;
           return;
         }
       } catch (e) {
