@@ -1,0 +1,250 @@
+# Architecture & tech stack
+
+For a new engineer picking this up. `README.md` is the 2-minute pitch,
+`docs/SCHEMA.md` is the database reference; this is the "how is this thing
+actually built, and where do I go to change X" doc. Written 2026-09-03 by
+walking every deployed function and the live Supabase project directly —
+not from the design docs, which have drifted from reality before (see
+`docs/SCHEMA.md`'s own warning about that).
+
+---
+
+## 1. Tech stack
+
+| Layer | Technology | Notes |
+|---|---|---|
+| Database | **PostgreSQL**, hosted by Supabase | All business logic that must not depend on client code lives here as `plpgsql` functions (`sql/*.sql`), called over Postgres RPC. |
+| Serverless compute | **Supabase Edge Functions** — Deno runtime, TypeScript, no framework | Just `Deno.serve(...)` per function. No Express, no router library, no npm dependencies — everything is `fetch()` and the Deno standard library. |
+| Frontend | **Vanilla HTML/CSS/JS**, no build step, no framework | `web/index.html` (the form) and `web/guide.html` (a static walkthrough page) are single files each — open them and read top to bottom, there's no bundler output to untangle. [SheetJS](https://sheetjs.com) is pulled from a CDN client-side to parse the uploaded Website Export `.xlsx` in-browser before it's sent to `import-catalog`. |
+| Low-code / review layer | **Airtable** | Base name "AEO copy". Two jobs: (1) `Prompt Manager` table is the editing surface for prompt config, synced into Supabase by `sync-prompts`; (2) `Batches`/`Generation Items` are where a human reviews and edits AI output after `listing-api` writes it there. |
+| AI | **OpenAI Chat Completions API** | Structured Outputs (`response_format: json_schema`, `strict: true`) so a malformed response is a hard API error, not silent type drift. Vision input (`image_url` content blocks) added 2026-09-03 — see `docs/SCHEMA.md`'s `product_assets` section. |
+| Ops / scripting | **PowerShell** (`scripts/*.ps1`) | Windows-native, talks to Supabase over its **Management API** directly (`scripts/lib_supabase.ps1`), not the CLI or a Postgres client library — that's a deliberate choice, see §5. |
+| Deployment tooling | **Supabase CLI** for Edge Functions, **Supabase Management API** for SQL, **Wrangler / Cloudflare Pages** for the web form | Three different mechanisms for three different artifact types — see §5, this trips people up. |
+| Version control | **Git + GitHub** | `ath-circle/HMLG-AI-foundation`. No CI configured — deploys are manual, run from whoever's machine has `.env` and the Supabase CLI. |
+
+No JS framework, no ORM, no test framework, no CI/CD pipeline anywhere in
+this stack. That's intentional for a project this size, not an oversight —
+don't introduce one without a real justification against a real pain point.
+
+---
+
+## 2. Data flow
+
+```
+                          ┌─────────────────────────┐
+                          │   Airtable "AEO copy"    │
+                          │  Prompt Manager (edit)   │
+                          └────────────┬─────────────┘
+                                       │ Publish ticked
+                                       ▼
+                          ┌─────────────────────────┐
+                          │   sync-prompts (Edge Fn) │──▶ prompt_publish() (SQL)
+                          │   Airtable → Supabase    │◀── writes prompt_versions,
+                          └─────────────────────────┘    validates User Template
+                                       ▲
+                                       │ nothing polls this — see §4
+                                       │
+┌──────────────┐   paste model#s   ┌──┴──────────────────┐
+│ web/index.html│ ─────────────────▶│  listing-api (Edge)  │
+│ (Cloudflare   │                   │  action=start/process │
+│  Pages)       │                   └──────────┬───────────┘
+└──────────────┘                              │
+      │  upload Website Export .xlsx           │ wf2_next_items() → facts +
+      ▼                                        │ attributes + rendered prompt
+┌──────────────┐                               ▼
+│ import-catalog│                     ┌──────────────────┐
+│  (Edge Fn)    │                     │  OpenAI Chat API  │
+│  → wf0_import_*()                   │  (+ vision input) │
+└──────┬────────┘                     └─────────┬─────────┘
+       ▼                                        │ parsed JSON
+┌──────────────────────────┐                    ▼
+│ Postgres (Supabase)       │◀── wf2_write_result()
+│ product_info_master,      │
+│ product_attributes,       │──▶ Airtable "Generation Items"
+│ prompt_versions,          │    (human review / edit / final copy)
+│ batches, batch_items, ... │
+└──────────────────────────┘
+```
+
+`generate-listing-batch` (see §7) is a fourth deployed Edge Function that
+predates this diagram and isn't part of the current flow — don't treat it
+as a second orchestrator without checking first.
+
+---
+
+## 3. Where things live
+
+```
+sql/                        Schema + plpgsql functions, apply in numeric order.
+  00_README.md                 The ORIGINAL design doc (tables 01-11 only) —
+                                historical, superseded by docs/SCHEMA.md.
+  NN_*.sql                     One migration per file, never edit an already-
+                                applied one in place — add a new number instead.
+  ALL_IN_ONE.sql                Concatenation of everything, for a from-scratch setup.
+
+supabase/
+  config.toml                  Local Supabase CLI project config.
+  functions/
+    listing-api/index.ts         THE orchestrator. web form → here → OpenAI →
+                                  Supabase + Airtable. verify_jwt=false (the
+                                  web form only holds the anon key).
+    sync-prompts/index.ts        Airtable Prompt Manager → prompt_publish()/
+                                  prompt_retire(). verify_jwt=true.
+    import-catalog/index.ts      Website Export .xlsx (parsed client-side) →
+                                  wf0_import_website_export/_bundle/_images().
+                                  verify_jwt=false.
+    generate-listing-batch/      Legacy orchestrator, still deployed — see §7.
+      index.ts
+
+web/
+  index.html                   The form: Generate / Payload Viewer / Upload
+                                Catalog tabs. No build step — edit and deploy
+                                the file directly (§5).
+  guide.html                   Static prose walkthrough of the whole pipeline,
+                                meant for a human reading it in a browser.
+
+scripts/                     PowerShell. Three families:
+  lib_supabase.ps1              Shared helper: reads .env, calls the Supabase
+                                Management API (Get-SbEnv, Invoke-SbSql).
+  lib_xlsx.ps1                  Shared helper for reading local .xlsx files.
+  import_*.ps1                  One-off / repeatable local data imports
+                                (ERP catalog files, images, bundles...).
+  setup_*.ps1 / test_*.ps1      Prompt-pipeline setup and end-to-end test
+                                harnesses — test_wf2_generate.ps1 in particular
+                                re-implements listing-api's renderTemplate()
+                                logic in PowerShell so you can dry-run a
+                                generation without deploying anything.
+
+docs/
+  SCHEMA.md                     Database reference: tables, functions, the
+                                template-slot mechanism, a cookbook of common
+                                queries. Kept in sync with live introspection,
+                                not with sql/*.sql — read its own header.
+  ARCHITECTURE.md               This file.
+
+context*.md, airtable-context.md   Design history, oldest to newest. Superseded
+                                by README.md/docs/SCHEMA.md for anything they
+                                disagree on — see README's own note.
+
+Partial Raferance/            Source ERP workbooks (~29MB), gitignored,
+                                local-only.
+```
+
+---
+
+## 4. The three (four) Edge Functions
+
+| Function | Trigger | `verify_jwt` | Job |
+|---|---|---|---|
+| `listing-api` | POST from `web/index.html`, or an admin PowerShell/curl call | `false` | Everything the web form does: start a batch, self-chain (`action=process`) until done, payload-viewer lookups, and proxies a `sync_prompts` action to `sync-prompts` on the service-role key so the browser never needs it. |
+| `sync-prompts` | **Nothing polls this automatically.** Called by `listing-api`'s `sync_prompts` action (the Generate tab's "Sync Prompts" button), or directly. | `true` | Reads every Airtable `Prompt Manager` row; a `Publish`-ticked row calls `prompt_publish()`/`prompt_retire()`, everything else gets a read-only mirror refresh (`Live Status`/`Live Info`). |
+| `import-catalog` | POST from `web/index.html`'s Upload Catalog tab | `false` | Takes the client-parsed Website Export sheets and calls `wf0_import_website_export`/`_bundle`/`_images` in ≤500-row chunks (the `authenticator` role's 8s `statement_timeout` forces the chunking). |
+| `generate-listing-batch` | An Airtable Automation script (per its own header comment) | `true` | **Legacy** — see §7. Deployed and `ACTIVE`, not part of the flow described above or in README. |
+
+**Ticking "Publish" in Airtable does not, by itself, do anything** — it's a
+flag `sync-prompts` reads on its next invocation, and nothing invokes
+`sync-prompts` on a timer. If a prompt edit isn't showing up, the fix is
+almost always "actually call sync-prompts," not "wait longer."
+
+---
+
+## 5. How to deploy a change
+
+Three different artifact types, three different mechanisms — mixing these
+up is the most common way to think a fix landed when it didn't.
+
+**A SQL change** (new function, altered function, new table):
+```powershell
+. .\scripts\lib_supabase.ps1
+$envMap = Get-SbEnv
+Invoke-SbSql -SqlText (Get-Content -Raw "sql\NN_your_migration.sql") -EnvMap $envMap
+```
+This hits the Supabase **Management API** (`api.supabase.com`), not `supabase
+db push` — there is no local Postgres shadow DB in this setup, `.env`'s
+`ACCESS_TOKEN` is a personal access token, not a DB password. `supabase db
+push` will not work here without first `supabase link`-ing the project, and
+nobody has set that up. Add a new numbered file; don't edit an already-run
+one and assume it'll re-apply itself — the file existing in the repo is not
+proof the same code is what's running (this bit twice in one week: `sql/48`
+sat unapplied for days, see `docs/SCHEMA.md`).
+
+**An Edge Function change** (any `supabase/functions/*/index.ts`):
+```bash
+ACCESS_TOKEN=$(grep -E "^ACCESS_TOKEN=" .env | cut -d= -f2-)
+export SUPABASE_ACCESS_TOKEN="$ACCESS_TOKEN"
+supabase functions deploy <function-name> --project-ref hblbiephzplhcjiyhugd
+```
+Editing the `.ts` file changes nothing live until this runs. This also bit
+twice in one week — `listing-api` was missing a field write that had been
+sitting in the checked-out source for a while, because nobody had redeployed
+since it was added.
+
+**A web form change** (`web/index.html`, `web/guide.html`): deployed to
+Cloudflare Pages via Wrangler (`.wrangler/` holds its local cache — see
+`CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID` in `.env.example`). No build
+step; the file you edit is the file that ships.
+
+**A prompt content change** (System Prompt, User Template, Fact/Attribute
+whitelists, Output Schema): edit in Airtable's `Prompt Manager`, tick
+`Publish`, then trigger `sync-prompts` — either the web form's "Sync
+Prompts" button, or directly:
+```powershell
+Invoke-WebRequest -Uri "https://hblbiephzplhcjiyhugd.supabase.co/functions/v1/sync-prompts" `
+  -Method Post -Headers @{ Authorization = "Bearer $anonKey" } `
+  -ContentType "application/json" -Body "{}"
+```
+Check the result: a failed publish shows up in that row's `Live Info`, not
+as an error anywhere else you'd naturally look.
+
+**After any of the above**, verify with a real generation rather than
+trusting that the deploy succeeded — `scripts/test_wf2_generate.ps1` runs
+one item through the real Supabase functions and a real OpenAI call without
+needing a browser, or use `listing-api`'s `action: "start"` directly against
+one model number.
+
+---
+
+## 6. Concepts worth internalizing before changing prompt config
+
+These are covered in depth in `docs/SCHEMA.md` and `README.md` — this is
+just the index so you know they exist:
+
+- **Fact whitelisting is a SQL-enforced security boundary**, not an
+  application-code convention (README, "Things worth knowing").
+- **Active config is immutable** — publish a new version, don't `UPDATE` a
+  live row (`docs/SCHEMA.md`, `prompt_versions`).
+- **Four kinds of User Template slot** — a fact's own name, its
+  `{existing_*}` alias, `{attributes}`, `{additional_verified_facts}` —
+  each with different maintenance properties (`docs/SCHEMA.md`,
+  `prompt_publish()` section). Get this wrong and a whitelisted fact is
+  silently never sent to the model, with no error anywhere.
+- **`system_prompt` is never slot-filled** — only `user_template` is. A
+  `{something}` typed into System Prompt reaches OpenAI as literal text.
+- **`sent_system_prompt`/`sent_user_message` in `wf2_item_detail()`** show
+  you exactly what a past call actually sent — the fastest way to confirm
+  a slot rendered correctly instead of guessing from the template source.
+
+---
+
+## 7. Known legacy / cleanup candidates
+
+- **`generate-listing-batch`** — deployed (`ACTIVE`, confirmed via
+  `supabase functions list`), older than every other function
+  (`created_at` predates `listing-api`), and not mentioned anywhere in
+  README's or SCHEMA.md's description of the current pipeline. Its own
+  header comment says it's triggered by "an Airtable automation script,"
+  which — if still wired up on the Airtable side — would make it a second,
+  independent code path capable of writing the same tables `listing-api`
+  writes. Before editing either `listing-api` or this function, confirm
+  whether any live Airtable Automation still calls it; if not, it's a
+  deploy-and-delete candidate, not a place to add new logic.
+- **The four free-text Airtable fields** (`Fact Whitelist`, `Attribute
+  Whitelist`, `Required Any Of`, `Model`, all superseded by linked-record/
+  select equivalents) — can't be deleted through this connector, listed in
+  `docs/SCHEMA.md`'s "Known drift" section.
+- **`sync-prompts/index.ts` reads `f["Required Any Of 2"]` / `f["Model 2"]`**
+  — those Airtable fields have since been renamed to `Required Any Of` /
+  `Model` (no `2`), so both reads always come back `undefined`. Currently
+  harmless (blank is the recommended value for the first; the second just
+  silently keeps the hardcoded default model) but not fixed — see
+  `docs/SCHEMA.md`'s "Known drift" section before relying on either field.

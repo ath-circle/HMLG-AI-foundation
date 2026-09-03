@@ -52,11 +52,23 @@ foreach ($item in $items) {
   }
   $attrText = $attrParts -join "; "
 
+  $factParts = @()
+  foreach ($p in $item.facts.PSObject.Properties) {
+    if ($p.Name -eq 'features' -or $p.Name -eq 'long_description') { continue }
+    if ($null -eq $p.Value) { continue }
+    $v = if ($p.Value -is [array]) { $p.Value -join '; ' } else { $p.Value }
+    $factParts += "$($p.Name): $v"
+  }
+  $factBundleText = $factParts -join "; "
+
   $userMsg = $item.prompt.user_template
   $userMsg = [regex]::Replace($userMsg, '\{(\w+)\}', {
     param($m)
     $key = $m.Groups[1].Value
     if ($key -eq 'attributes') { return $attrText }
+    if ($key -eq 'additional_verified_facts') { return $factBundleText }
+    if ($key -eq 'existing_features') { $key = 'features' }
+    if ($key -eq 'existing_long_description') { $key = 'long_description' }
     $prop = $item.facts.PSObject.Properties[$key]
     if (-not $prop -or $null -eq $prop.Value) { return "(not provided)" }
     $v = $prop.Value

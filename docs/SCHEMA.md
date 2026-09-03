@@ -216,6 +216,47 @@ again, re-run this file's own logic against a real prompt afterward and
 check `input_schema.required_any_of` in `prompt_versions` — the function
 existing in `sql/*.sql` is not proof it's the version actually running.
 
+**User Template rendering (`listing-api`'s `renderTemplate()`, not SQL)** —
+`prompt_publish()` only validates that a template's `{slot}`s are legal; the
+actual `{slot}` → real-data substitution happens client-side in the Edge
+Function, on `user_template` only. `system_prompt` never goes through this —
+`assemble_system_message()` is a plain `concat_ws()`, so a `{slot}`-looking
+string typed into System Prompt is never filled in and reaches OpenAI
+verbatim as literal curly braces. Four kinds of slot exist in a User
+Template, and mixing them up is the single easiest way to silently drop a
+fact:
+- **A real fact's own name** (`{features}`, `{fabric_type}`, ...) — renders
+  that fact's value, or the literal text `(not provided)` if it's null for
+  this product.
+- **`{existing_features}` / `{existing_long_description}`** —
+  aliases for `features`/`long_description` (`sql/50_existing_field_aliases.sql`,
+  2026-09-03). Added because every System Prompt's own prose calls these
+  "Existing Features"/"Existing Long Description", so templates drafted
+  directly in Airtable naturally reached for those names instead of the
+  real column names. `prompt_publish()`'s validator resolves the alias back
+  to the real name before checking Fact Whitelist — whitelisting `features`
+  is still required, the alias doesn't bypass that.
+- **`{attributes}`** — packs every whitelisted Attribute into one line,
+  `field: value unit; field2: value2 unit2`, `(none)` if the whitelist is
+  empty. Zero-maintenance: adding or removing an Attribute for AI entry
+  never requires touching the template.
+- **`{additional_verified_facts}`** (`sql/49_additional_verified_facts_slot.sql`,
+  2026-09-03) — the Fact-side equivalent of `{attributes}`: packs every
+  whitelisted fact **except** `features`/`long_description` into one
+  `field: value; field2: value2` line, same zero-maintenance property. Those
+  two are excluded on purpose — they're long-form (an array, a paragraph)
+  and every System Prompt gives them field-specific instructions ("FACT
+  SOURCE ONLY - do not reuse its wording") that a packed one-liner can't
+  carry, so they keep their own named (or aliased) slot instead.
+
+`prompt_publish()`'s returned `unused_whitelist` diagnostic (surfaced in
+Airtable's Live Info) knows about all four kinds as of `sql/50` — a fact
+counts as "used" if its literal name, its alias, or the bundle keyword
+appears in the template. Before that fix, the instant a template stopped
+giving every fact its own explicit `{field}` slot, this flagged every
+single whitelisted fact as unused (technically true of the literal string,
+actively misleading about what the model actually received).
+
 **`prompt_retire(p_prompt_code)`** — the opposite of `prompt_publish()`:
 retires whatever is currently `ACTIVE` for a code, no new version. Exists
 so freeing a scope doesn't require direct database access — see the

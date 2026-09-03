@@ -43,6 +43,12 @@ OpenAI...). It's generated from live database introspection, not from the
 `sql/*.sql` files, specifically because this repo has hit real drift
 between the two more than once.
 
+**New to this repo? Start with `docs/ARCHITECTURE.md`** — tech stack, data
+flow diagram, a file-by-file map of where things live, and exactly how to
+deploy each type of change (SQL vs Edge Function vs web form vs Airtable
+prompt content all use different mechanisms, and mixing them up is the
+easiest way to think a fix landed when it didn't).
+
 The `context-v*.md` files predate the split-first taxonomy pivot and the
 prompt-scope rework — treat them as history, not as current design.
 `airtable-context.md` covers the Airtable side and is still current.

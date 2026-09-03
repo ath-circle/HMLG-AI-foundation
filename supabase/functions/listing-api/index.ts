@@ -242,8 +242,27 @@ function renderTemplate(
   const attrText = Object.entries(attributes)
     .map(([k, a]) => `${k}: ${a.v ?? a.n ?? ""}${a.u ? " " + a.u : ""}`)
     .join("; ");
-  return tpl.replace(/\{(\w+)\}/g, (_m, key: string) => {
-    if (key === "attributes") return attrText || "(none)";
+  // Mirrors {attributes} above: every whitelisted fact except features/
+  // long_description (those two keep their own named slot — prompts give
+  // them field-specific instructions a packed line can't carry) packed
+  // into one line, so a new Fact for AI never requires a template edit.
+  const factBundleText = Object.entries(facts)
+    .filter(([k, v]) => k !== "features" && k !== "long_description" && v !== null && v !== undefined)
+    .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join("; ") : v}`)
+    .join("; ");
+  // System Prompts across all four marketplaces call these "Existing
+  // Features" / "Existing Long Description" throughout, so templates
+  // drafted straight in Airtable naturally reach for these names instead
+  // of the real fact_whitelist keys — resolved the same way prompt_publish()
+  // resolves them for the whitelist check (sql/50).
+  const FIELD_ALIASES: Record<string, string> = {
+    existing_features: "features",
+    existing_long_description: "long_description",
+  };
+  return tpl.replace(/\{(\w+)\}/g, (_m, rawKey: string) => {
+    if (rawKey === "attributes") return attrText || "(none)";
+    if (rawKey === "additional_verified_facts") return factBundleText || "(none)";
+    const key = FIELD_ALIASES[rawKey] ?? rawKey;
     const v = facts[key];
     if (v === undefined || v === null) return "(not provided)";
     if (Array.isArray(v)) return "\n" + v.map((x) => `  - ${x}`).join("\n");
