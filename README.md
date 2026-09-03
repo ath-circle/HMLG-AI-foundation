@@ -83,6 +83,14 @@ consistent; separate rows keep review and overrides per-field.
 `override_value` what a person changed it to. Re-running generation refreshes
 `system_value` but never overwrites an existing override.
 
+**Generation can see the product photo, not just text.** When a product has
+a matching image, `listing-api` sends it to OpenAI as a vision input
+alongside the usual facts — it's a real additional source (visible color,
+silhouette, stitching...), not just a sanity check, per every current
+System Prompt's `SOURCE PRECEDENCE` section. It still can't be a source for
+a number: dimensions, materials, and weight capacity always have to come
+from text.
+
 ## Not committed here
 
 `.env` (secrets) and `Partial Raferance/` (source workbooks, ~29 MB of company

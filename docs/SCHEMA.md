@@ -131,6 +131,17 @@ present, and calls `wf0_import_images` via `import-catalog` with
 without checking this table's `ON DELETE CASCADE` first; it will silently
 take every image down with it.
 
+The best-matching image (`wf2_next_items()`'s pick, same ranking logic
+either way) is not just metadata any more — as of 2026-09-03 `listing-api`
+attaches it to the OpenAI call as a vision input whenever one exists
+(`callLLM(..., item.image_url)`, `detail: "low"` to bound cost), and every
+current system prompt lists "the Product Photo (when provided)" as a real
+Product Truth source alongside `features`/`long_description`/facts — not
+merely a verification aid, per the `SOURCE PRECEDENCE` section of each
+prompt (tier 4, never allowed to override a conflicting text fact, never a
+source for a number). A product with no matching row simply generates
+text-only, same as before.
+
 **`product_relations`** — bundle/component structure. `parent_product_id`
 cascades on delete (deleting a bundle head deletes its component links);
 `child_product_id` is `RESTRICT` (a component can't be deleted while still
@@ -192,6 +203,18 @@ attribute (e.g. "Seat Height") could never satisfy it and sat in Missing
 Info forever. Leave the field empty; this default is what every prompt
 actually wants unless you're deliberately narrowing which fact must be
 present to fire.
+
+`sql/48` had been sitting in the repo unapplied for a while — the live
+database was still running `sql/46`'s function body (blank defaulting to
+`Fact Whitelist` alone), so every prompt with an attribute whitelisted but
+no facts present was silently never calling the AI, with nothing in
+Airtable showing that anything was wrong. Reconciled 2026-09-03 by
+re-running `sql/48` directly against the live database; all four
+marketplace prompts republished afterward so their stored
+`required_any_of` actually reflects the union. If you edit `prompt_publish()`
+again, re-run this file's own logic against a real prompt afterward and
+check `input_schema.required_any_of` in `prompt_versions` — the function
+existing in `sql/*.sql` is not proof it's the version actually running.
 
 **`prompt_retire(p_prompt_code)`** — the opposite of `prompt_publish()`:
 retires whatever is currently `ACTIVE` for a code, no new version. Exists
@@ -497,3 +520,22 @@ match there always means "flag for a person," never an automatic verdict.
   next to the linked-record/select fields that replaced them — this
   connector can't delete Airtable fields, so they're inert, not gone.
   Don't be misled by their names into thinking they're still read.
+- `supabase/functions/sync-prompts/index.ts` reads `f["Required Any Of 2"]`
+  and `f["Model 2"]`, but the live Airtable base has renamed those fields to
+  `Required Any Of` and `Model` (no `2`). Both reads silently come back
+  `undefined` — `Required Any Of` always resolves to `[]` (currently
+  harmless, since blank is the documented recommendation anyway) and
+  `Model` always falls back to the hardcoded `"gpt-5.4-mini"` default
+  regardless of what's actually selected in Airtable's `Model` column. Not
+  fixed as of 2026-09-03 because both are currently no-ops; fix the two
+  field names in that file (and redeploy) before relying on either field
+  actually doing something.
+- Edge Function deployments can lag behind this repo silently — nothing
+  flags it. `listing-api` was missing a `Generation Items."Prompt Used"`
+  write that had been in the checked-out source for a while (found
+  2026-09-03: every row had the same "prompt_code vN" string sitting in
+  `Notes` but never in `Prompt Used`, across old *and* new rows, which only
+  makes sense if the deployed function predated that line). Fixed by
+  `supabase functions deploy listing-api`. If a written field or an SQL
+  function's behavior doesn't match what the checked-out file says it
+  should do, suspect a stale deploy before suspecting the code.

@@ -169,12 +169,23 @@ async function rpc(fn: string, args: Record<string, unknown>) {
 // -------------------------------------------------------------
 async function callLLM(
   system: string, user: string, cfg: PromptModelConfig, outputSchema: unknown,
+  imageUrl?: string | null,
 ): Promise<string> {
+  // Vision input: the photo is a genuine additional fact source (see the
+  // "PRODUCT TRUTH" / "SOURCE PRECEDENCE" sections of the system prompts),
+  // not just a sanity check — so it's attached whenever one is available,
+  // not gated behind a separate opt-in.
+  const userContent = imageUrl
+    ? [
+        { type: "text", text: user },
+        { type: "image_url", image_url: { url: imageUrl, detail: "low" } },
+      ]
+    : user;
   const body: Record<string, unknown> = {
     model: cfg.model,
     messages: [
       { role: "system", content: system },
-      { role: "user", content: user },
+      { role: "user", content: userContent },
     ],
   };
 
@@ -396,6 +407,7 @@ async function handleProcess(payload: ProcessPayload) {
           raw = await callLLM(
             item.prompt.system_prompt, userMsg,
             item.prompt.model_config ?? {}, item.prompt.output_schema,
+            item.image_url,
           );
           parsed = extractJson(raw);
         } catch (err) {
