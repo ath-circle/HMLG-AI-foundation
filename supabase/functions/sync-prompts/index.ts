@@ -37,10 +37,16 @@ const SB_URL = Deno.env.get("SB_URL") ?? Deno.env.get("SUPABASE_URL")!;
 const SB_KEY =
   Deno.env.get("SB_SERVICE_ROLE_KEY") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
-const T_PROMPTS = "Prompt Manager";
-const T_TAXONOMY = "Taxonomy";
-const T_FACT_FIELDS = "Fact Fields";
-const T_ATTRIBUTE_FIELDS = "Attribute Fields";
+// Table IDs, not names: names get a " (view only)" suffix appended by
+// whoever manages the base from time to time (already happened once to all
+// three reference tables below), and the Airtable REST API takes a table
+// name as a literal string match — a renamed table 404s as
+// INVALID_PERMISSIONS_OR_MODEL_NOT_FOUND, indistinguishable from an actual
+// permission problem. IDs don't change on rename.
+const T_PROMPTS = "tblGj0WbHiRVzbIkl";          // Prompt Manager
+const T_TAXONOMY = "tblSPlmguMuf86EHa";         // Taxonomy Fields
+const T_FACT_FIELDS = "tblHX9i8TwnZniS7n";      // Fact Fields
+const T_ATTRIBUTE_FIELDS = "tbl42Byx18eheyC0N"; // Attribute Fields
 
 // Linking this Taxonomy row as Scope and ticking Publish retires the prompt
 // instead of publishing a new version - see sql/47_prompt_retire.sql.
