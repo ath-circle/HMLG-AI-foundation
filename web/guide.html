@@ -242,10 +242,11 @@
     <a class="rail-back" href="/"><span>&larr;</span><span data-zh="返回首页">Back to Home</span></a>
     <nav>
       <a href="#generate" class="active"><span class="n">01</span><span data-zh="生成文案">Generate copy</span></a>
-      <a href="#prompt"><span class="n">02</span><span data-zh="改 / 新增 Prompt">Edit / add a prompt</span></a>
-      <a href="#sync"><span class="n">03</span><span data-zh="同步 Prompt">Sync prompts</span></a>
-      <a href="#retire"><span class="n">04</span><span data-zh="退休 Prompt">Retire a prompt</span></a>
-      <a href="#catalog"><span class="n">05</span><span data-zh="更新目录数据">Update catalog data</span></a>
+      <a href="#airtable"><span class="n">02</span><span data-zh="逛一逛 Airtable">Around the Airtable base</span></a>
+      <a href="#prompt"><span class="n">03</span><span data-zh="改 / 新增 Prompt">Edit / add a prompt</span></a>
+      <a href="#sync"><span class="n">04</span><span data-zh="同步 Prompt">Sync prompts</span></a>
+      <a href="#retire"><span class="n">05</span><span data-zh="退休 Prompt">Retire a prompt</span></a>
+      <a href="#catalog"><span class="n">06</span><span data-zh="更新目录数据">Update catalog data</span></a>
     </nav>
     <p class="rail-foot" data-zh="内容按 2026-09-02 的实际系统状态整理。如果网页版或 Airtable 界面有变动，以实际界面为准。">Reflects the system as of 2026-09-02. If the live app or Airtable looks different, trust what's actually there over this page.</p>
   </aside>
@@ -255,10 +256,11 @@
 
   <p class="kicker" data-zh="上架自动化">Listing Automation</p>
   <h1 data-zh="怎么用这套 AI 上架文案流水线">How to run the AI listing pipeline</h1>
-  <p class="lede" data-zh="型号丢进去，<b>AI 写文案</b>，结果自动进 <b>Airtable</b> 给人审。这份指南只讲操作，不讲原理——五件事：生成文案、改/新增 prompt、同步 prompt、退休 prompt、更新目录数据。">
+  <p class="lede" data-zh="型号丢进去，<b>AI 写文案</b>，结果自动进 <b>Airtable</b> 给人审。这份指南只讲操作，不讲原理——六件事：生成文案、逛一逛 Airtable、改/新增 prompt、同步 prompt、退休 prompt、更新目录数据。">
     Drop in model numbers, <b>the AI writes the copy</b>, results land in <b>Airtable</b> for review.
-    This guide only covers operation, not the internals — five things: generating copy,
-    editing/adding a prompt, syncing prompts, retiring a prompt, updating catalog data.
+    This guide only covers operation, not the internals — six things: generating copy,
+    getting around the Airtable base, editing/adding a prompt, syncing prompts, retiring a
+    prompt, updating catalog data.
   </p>
 
   <section class="chapter" id="generate">
@@ -295,19 +297,54 @@
     </div>
 
     <ol class="steps">
-      <li><span class="n">1</span><span class="t" data-zh="选对应的 <b>Marketplace</b>（现在只有 <code>Wayfair</code> 真的配了 prompt，其他市场生成前先看第 2 节）。">Pick the right <b>Marketplace</b> (only <code>Wayfair</code> has a real prompt configured today — check Section 2 before generating for anything else).</span></li>
+      <li><span class="n">1</span><span class="t" data-zh="选对应的 <b>Marketplace</b>（现在只有 <code>Wayfair</code> 真的配了 prompt，其他市场生成前先看第 3 节）。">Pick the right <b>Marketplace</b> (only <code>Wayfair</code> has a real prompt configured today — check Section 3 before generating for anything else).</span></li>
       <li><span class="n">2</span><span class="t" data-zh="<b>Model Numbers</b> 一行一个型号，直接粘贴，不用逗号分隔。"><b>Model Numbers</b> — one per line, paste directly, no commas needed.</span></li>
       <li><span class="n">3</span><span class="t" data-zh="点 <code>Generate</code>。页面会自动轮询进度，不用守着，一般几分钟就跑完。">Click <code>Generate</code>. The page polls progress on its own; no need to watch it, it usually finishes in a few minutes.</span></li>
       <li><span class="n">4</span><span class="t" data-zh="跑完之后结果自动进 <b>Airtable 的 Generation Items 表</b>，人在那边审、改、覆盖。">Results land automatically in <b>Airtable's Generation Items table</b> — that's where people review, edit, and override.</span></li>
     </ol>
-    <div class="callout" data-zh="<b>常见失败</b>：某个型号显示 <code>Category Not Set Up</code>，意思是这个品类目前没有配 prompt——去 Airtable Prompt Manager 补一个（见第 2 节），不是型号本身的问题。">
-      <b>Common failure</b>: a model shows <code>Category Not Set Up</code> — that means no prompt is configured for this category yet. Go add one in Airtable Prompt Manager (Section 2); it's not a problem with the model number itself.
+    <div class="callout" data-zh="<b>常见失败</b>：某个型号显示 <code>Category Not Set Up</code>，意思是这个品类目前没有配 prompt——去 Airtable Prompt Manager 补一个（见第 3 节），不是型号本身的问题。">
+      <b>Common failure</b>: a model shows <code>Category Not Set Up</code> — that means no prompt is configured for this category yet. Go add one in Airtable Prompt Manager (Section 3); it's not a problem with the model number itself.
     </div>
   </section>
 
+  <section class="chapter" id="airtable">
+    <div class="chapter-head"><span class="chapter-num">02</span><h2 data-zh="逛一逛 Airtable">Around the Airtable base</h2></div>
+    <p class="chapter-sub" data-zh="改 prompt、审文案都在这个 base 里操作——先认一下里面有什么，后面几节才看得懂。">Editing prompts and reviewing copy both happen in this base — worth a quick tour before the sections that use it.</p>
+
+    <p style="margin-bottom:14px;font-weight:600;font-size:14.5px" data-zh="顶上一排是 5 张表——">Along the top are 5 tables —</p>
+
+    <div class="field-card system">
+      <div class="fname">Prompt Manager</div>
+      <div>
+        <p class="fdesc" data-zh="真正会动手改的两张表之一——新增/改 prompt 在这张表里操作，见第 3 节。">One of the two tables you actually edit — adding or editing a prompt happens here (Section 3).</p>
+      </div>
+    </div>
+
+    <div class="field-card system">
+      <div class="fname">Generation Items</div>
+      <div>
+        <p class="fdesc" data-zh="另一张会动手改的表——AI 生成的每一条文案都落在这里，人在这张表里审核、改字、覆盖。">The other table you edit — every AI-generated listing lands here, and this is where people review, edit, and override the copy.</p>
+      </div>
+    </div>
+
+    <div class="field-card">
+      <div class="fname">Taxonomy / Fact / Attribute Fields <span class="pill" style="font-size:11px;padding:2px 8px">view only</span></div>
+      <div>
+        <p class="fdesc" data-zh="剩下三张表名字都带 <code>(view only)</code>——从 Supabase 自动同步过来的参照清单，只是给 Prompt Manager 里的 <code>Fact for AI</code> / <code>Attributes for AI</code> / <code>Scope</code> 这些字段挑选用的。不要手动改这三张表，改了也会被下次同步覆盖。">The remaining three all have <code>(view only)</code> in their name — reference lists synced automatically from Supabase, there only so Prompt Manager's <code>Fact for AI</code> / <code>Attributes for AI</code> / <code>Scope</code> fields have something to pick from. Don't edit these by hand; the next sync overwrites whatever you changed.</p>
+      </div>
+    </div>
+
+    <p style="margin:26px 0 14px;font-weight:600;font-size:14.5px" data-zh="Generation Items 这张表左边栏还有两件顺手的事——">Two more things worth knowing on the left sidebar of Generation Items —</p>
+
+    <ol class="steps">
+      <li><span class="n">1</span><span class="t" data-zh="左边栏的 <b>view 列表</b>可以切——点 <code>Wayfair</code> / <code>THD</code> / <code>Amazon</code> / <code>Overstock</code> 这几个 view，就只看那一个 marketplace 的数据，不用每次自己筛选。"><b>The view list on the left</b> switches what you're looking at — click <code>Wayfair</code> / <code>THD</code> / <code>Amazon</code> / <code>Overstock</code> to see only that marketplace's rows, no manual filtering needed.</span></li>
+      <li><span class="n">2</span><span class="t" data-zh="想直观地人工检查图文效果，把左边栏切到 <code>ALL cards</code>（或者某个 marketplace 的 <code>... cards</code>）——变成一张一张卡片，产品图和文案并排显示，比表格视图更适合最终人工审核。">For a visual once-over, switch the left sidebar to <code>ALL cards</code> (or a marketplace's own <code>... cards</code> view) — it turns into a card layout with the product photo next to the copy, easier for a final human check than the grid view.</span></li>
+    </ol>
+  </section>
+
   <section class="chapter" id="prompt">
-    <div class="chapter-head"><span class="chapter-num">02</span><h2 data-zh="改 / 新增 Prompt">Edit / add a prompt</h2></div>
-    <p class="chapter-sub" data-zh="全部在 Airtable 的 <span class=&quot;pill&quot;>Prompt Manager</span> 表里操作，改完记得回第 3 节点 Sync。网页版的 <code>View Table</code> 按钮能直接打开它。">All done in Airtable's <span class="pill">Prompt Manager</span> table — sync it (Section 3) once you're done. The web form's <code>View Table</code> button opens it directly.</p>
+    <div class="chapter-head"><span class="chapter-num">03</span><h2 data-zh="改 / 新增 Prompt">Edit / add a prompt</h2></div>
+    <p class="chapter-sub" data-zh="全部在 Airtable 的 <span class=&quot;pill&quot;>Prompt Manager</span> 表里操作，改完记得回第 4 节点 Sync。网页版的 <code>View Table</code> 按钮能直接打开它。">All done in Airtable's <span class="pill">Prompt Manager</span> table — sync it (Section 4) once you're done. The web form's <code>View Table</code> button opens it directly.</p>
 
     <div class="callout" data-zh="<b>不用从零开始填。</b>如果同一个 marketplace 已经有别的 prompt 了，去 Prompt Manager 复制一行现有的（优先选范围是 <code>ALL</code> 或某个 <code>Category</code> 的通用行），在这份复制出来的行上改字段，比空白新建更不容易漏填、格式也更不容易错。">
       <b>Don't start from a blank row.</b> If the same marketplace already has another prompt, duplicate an existing row in Prompt Manager — ideally one scoped broadly (<code>ALL</code> or a whole <code>Category</code>) — and edit the fields on that copy. It's harder to miss a field or get the format wrong than building one from nothing.
@@ -362,7 +399,7 @@
         <p class="fdesc" data-zh="这个 prompt 管哪些品类。选一个具体品类（如 <code>Seating | Accent Chairs</code>），或者选 <code>ALL — every category (fallback)</code> 当兜底。">Which categories this prompt covers. Pick a specific category (e.g. <code>Seating | Accent Chairs</code>), or pick <code>ALL — every category (fallback)</code> as the catch-all.</p>
         <div class="fval">Seating | Accent Chairs</div>
         <div class="side-note" data-zh="<b>命中顺序：</b>&nbsp;Item Type（最具体）&gt; Category &gt; ALL（兜底）。一个商品有多个 prompt 可能命中时，系统按这个顺序自动挑最具体的那个 —— 不用自己去判断，也不需要手动排序。同一顺位内，版本号新的赢。两个<b>不同</b> prompt 不能同时占用同一 marketplace 下重叠的 scope，发布时系统会直接拒绝重复的那个。"><b>Resolution order:</b>&nbsp;Item Type (most specific) &gt; Category &gt; ALL (catch-all). When more than one prompt could match a product, the system automatically picks the most specific one in that order — nothing to configure or rank yourself. Ties at the same level go to the newer version. Two <b>different</b> prompts can never hold an overlapping scope for the same marketplace — publishing the second one gets rejected outright.</div>
-        <div class="side-note" data-zh="<b>想退休而不是发布：</b>&nbsp;这里别选 Category，去<a href=&quot;#retire&quot;>第 4 节</a>看怎么退休。"><b>Want to retire instead of publish?</b>&nbsp;Don't pick a category here — see <a href="#retire">Section 4</a>.</div>
+        <div class="side-note" data-zh="<b>想退休而不是发布：</b>&nbsp;这里别选 Category，去<a href=&quot;#retire&quot;>第 5 节</a>看怎么退休。"><b>Want to retire instead of publish?</b>&nbsp;Don't pick a category here — see <a href="#retire">Section 5</a>.</div>
       </div>
     </div>
 
@@ -371,15 +408,17 @@
       <div>
         <p class="fdesc" data-zh="打勾 = 申请发布这一行。发布成功后会自动清空，不用手动取消勾选。">Ticked = publish this row. Clears itself automatically once it succeeds — no need to untick it.</p>
         <div class="fval">☑</div>
-        <div class="side-note warn" data-zh="<b>光勾没用</b>——还得去第 3 节点 Sync Prompts。"><b>Doesn't take effect alone</b> — still needs Sync Prompts (Section 3).</div>
+        <div class="side-note warn" data-zh="<b>光勾没用</b>——还得去第 4 节点 Sync Prompts。"><b>Doesn't take effect alone</b> — still needs Sync Prompts (Section 4).</div>
       </div>
     </div>
 
-    <p style="margin:28px 0 10px;font-weight:600;font-size:14.5px" data-zh="发布完，回<a href=&quot;#sync&quot;>第 3 节</a>去网页点 <code>Sync Prompts</code>。">Once published, go back to <a href="#sync">Section 3</a> and click <code>Sync Prompts</code> on the web form.</p>
+    <ol class="steps" style="margin-top:20px">
+      <li><span class="n">→</span><span class="t" data-zh="发布完，回<a href=&quot;#sync&quot;>第 4 节</a>，点网页表单上的 <span style=&quot;display:inline-flex;align-items:center;padding:4px 12px;font-size:12.5px;font-weight:600;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);vertical-align:middle&quot;>Sync Prompts</span> 按钮，才会真的生效。">Once published, go to <a href="#sync">Section 4</a> and click the <span style="display:inline-flex;align-items:center;padding:4px 12px;font-size:12.5px;font-weight:600;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);vertical-align:middle">Sync Prompts</span> button on the web form — that's what actually makes it live.</span></li>
+    </ol>
   </section>
 
   <section class="chapter" id="sync">
-    <div class="chapter-head"><span class="chapter-num">03</span><h2 data-zh="同步 Prompt">Sync prompts</h2></div>
+    <div class="chapter-head"><span class="chapter-num">04</span><h2 data-zh="同步 Prompt">Sync prompts</h2></div>
     <p class="chapter-sub" data-zh="在 Airtable 改完 prompt，必须手动点一下才会真的生效。">Editing a prompt in Airtable doesn't take effect until someone syncs it.</p>
 
     <div class="screen-frame">
@@ -415,14 +454,14 @@
   </section>
 
   <section class="chapter" id="retire">
-    <div class="chapter-head"><span class="chapter-num">04</span><h2 data-zh="退休 Prompt">Retire a prompt</h2></div>
+    <div class="chapter-head"><span class="chapter-num">05</span><h2 data-zh="退休 Prompt">Retire a prompt</h2></div>
     <p class="chapter-sub" data-zh="把某个 prompt 彻底下架，不发布新版本，也在 Airtable 的 <span class=&quot;pill&quot;>Prompt Manager</span> 表里操作。">Taking a prompt down for good, with no new version published — also done in Airtable's <span class="pill">Prompt Manager</span> table.</p>
 
     <ol class="steps">
       <li><span class="n">1</span><span class="t" data-zh="在 Prompt Manager 里找到要退休的那一行。">Find the row you want to retire in Prompt Manager.</span></li>
       <li><span class="n">2</span><span class="t" data-zh="把它的 <b>Scope</b> 换成 <code>REMOVE — retire this prompt (no new version)</code> 这一行。">Switch its <b>Scope</b> to the <code>REMOVE — retire this prompt (no new version)</code> row.</span></li>
       <li><span class="n">3</span><span class="t" data-zh="勾选 <b>Publish</b>。">Tick <b>Publish</b>.</span></li>
-      <li><span class="n">4</span><span class="t" data-zh="回<a href=&quot;#sync&quot;>第 3 节</a>，选对 Marketplace，点 <code>Sync Prompts</code> ——退休才真正生效。">Go to <a href="#sync">Section 3</a>, pick the right Marketplace, and click <code>Sync Prompts</code> — the retire doesn't take effect until this runs.</span></li>
+      <li><span class="n">4</span><span class="t" data-zh="回<a href=&quot;#sync&quot;>第 4 节</a>，选对 Marketplace，点 <code>Sync Prompts</code> ——退休才真正生效。">Go to <a href="#sync">Section 4</a>, pick the right Marketplace, and click <code>Sync Prompts</code> — the retire doesn't take effect until this runs.</span></li>
     </ol>
 
     <div class="callout" data-zh="退休后这个 prompt 不再命中任何 scope，也不会发布新版本。想撤销想法（改主意了）？去掉 <code>REMOVE</code> 这一行、填回真正的 Scope，再发布 + 同步一次就行。">
@@ -431,7 +470,7 @@
   </section>
 
   <section class="chapter" id="catalog">
-    <div class="chapter-head"><span class="chapter-num">05</span><h2 data-zh="更新目录数据">Update catalog data</h2></div>
+    <div class="chapter-head"><span class="chapter-num">06</span><h2 data-zh="更新目录数据">Update catalog data</h2></div>
     <p class="chapter-sub" data-zh="只有商品信息缺失或过期时才需要——下载最新导出文件，再上传。">Only needed when product facts are missing or stale — grab the latest export, then upload it.</p>
 
     <p style="font-weight:600;font-size:14.5px;margin-bottom:10px" data-zh="第一步，从 Homelegance 后台下载最新文件——">First, get the latest file from the Homelegance dashboard —</p>
