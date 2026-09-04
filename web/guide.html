@@ -17,7 +17,7 @@
     color-scheme: light;
   }
   @media (prefers-color-scheme: dark){
-    :root{
+    :root:not([data-theme="light"]){
       --bg:#16140f; --surface:#1e1b15; --sidebar:#100e0a; --ink:#eee8db; --muted:#a89e88;
       --line:#332e23; --line-strong:#463f2e;
       --accent:#7fa683; --accent-ink:#14211a; --accent-soft:#22301f;
@@ -26,6 +26,15 @@
       --side-ink:#eee8db; --side-muted:#8d8571; --side-line:#2b271e;
       color-scheme: dark;
     }
+  }
+  :root[data-theme="dark"]{
+    --bg:#16140f; --surface:#1e1b15; --sidebar:#100e0a; --ink:#eee8db; --muted:#a89e88;
+    --line:#332e23; --line-strong:#463f2e;
+    --accent:#7fa683; --accent-ink:#14211a; --accent-soft:#22301f;
+    --warn:#d4b25c; --warn-soft:#332c17;
+    --code-bg:#211d16;
+    --side-ink:#eee8db; --side-muted:#8d8571; --side-line:#2b271e;
+    color-scheme: dark;
   }
 
   *{box-sizing:border-box}
@@ -238,6 +247,10 @@
         <button type="button" id="langEn" class="on">EN</button>
         <button type="button" id="langZh">中文</button>
       </div>
+    </div>
+    <div class="lang-toggle" id="themeToggle" style="align-self:flex-start">
+      <button type="button" id="themeLight">Light</button>
+      <button type="button" id="themeDark">Dark</button>
     </div>
     <a class="rail-back" href="/"><span>&larr;</span><span data-zh="返回首页">Back to Home</span></a>
     <nav>
@@ -567,6 +580,22 @@
   let saved = '';
   try { saved = localStorage.getItem('guide_lang') || ''; } catch { /* private mode */ }
   if (saved === 'zh') setLang(true);
+
+  // Appearance toggle. Defaults to whatever prefers-color-scheme already gave
+  // the page (no flash, CSS already applied it before this ran) — an explicit
+  // click overrides that via [data-theme] and remembers the choice.
+  function setTheme(dark) {
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    document.getElementById('themeLight').classList.toggle('on', !dark);
+    document.getElementById('themeDark').classList.toggle('on', dark);
+    try { localStorage.setItem('guide_theme', dark ? 'dark' : 'light'); } catch { /* private mode */ }
+  }
+  document.getElementById('themeLight').addEventListener('click', () => setTheme(false));
+  document.getElementById('themeDark').addEventListener('click', () => setTheme(true));
+  let savedTheme = '';
+  try { savedTheme = localStorage.getItem('guide_theme') || ''; } catch { /* private mode */ }
+  const systemPrefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  setTheme(savedTheme ? savedTheme === 'dark' : systemPrefersDark);
 </script>
 </body>
 </html>

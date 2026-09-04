@@ -11,14 +11,32 @@
     --line:#e4e0db; --accent:#3a5a40; --accent-ink:#fff;
     --ok:#3a5a40; --warn:#8a6d1f; --bad:#9b3232;
     --radius:10px;
+    color-scheme: light;
   }
   @media (prefers-color-scheme: dark){
-    :root{
+    :root:not([data-theme="light"]){
       --bg:#171615; --panel:#201f1d; --ink:#efece8; --muted:#9c948c;
       --line:#332f2c; --accent:#7fa683; --accent-ink:#14211a;
       --ok:#7fa683; --warn:#d4b25c; --bad:#d98080;
+      color-scheme: dark;
     }
   }
+  :root[data-theme="dark"]{
+    --bg:#171615; --panel:#201f1d; --ink:#efece8; --muted:#9c948c;
+    --line:#332f2c; --accent:#7fa683; --accent-ink:#14211a;
+    --ok:#7fa683; --warn:#d4b25c; --bad:#d98080;
+    color-scheme: dark;
+  }
+  .theme-toggle{
+    position:fixed; top:18px; right:20px; display:inline-flex;
+    border:1px solid var(--line); border-radius:20px; overflow:hidden;
+    font-size:12px; font-weight:600; background:var(--panel);
+  }
+  .theme-toggle button{
+    border:0; background:transparent; color:var(--muted); padding:6px 12px; cursor:pointer;
+    font:inherit;
+  }
+  .theme-toggle button.on{background:var(--accent); color:var(--accent-ink)}
   *{box-sizing:border-box}
   body{
     margin:0; padding:32px 20px 64px; background:var(--bg); color:var(--ink);
@@ -101,6 +119,10 @@
 </style>
 </head>
 <body>
+<div class="theme-toggle" id="themeToggle">
+  <button type="button" id="themeLight">Light</button>
+  <button type="button" id="themeDark">Dark</button>
+</div>
 <div class="wrap">
 
   <h1>Listing Generator</h1>
@@ -241,6 +263,23 @@ const REVIEW_URL = "https://airtable.com/app22cYroH3sMU0e7/shr4jeXkhuiZWvvSp";
 const POLL_MS = 5000;
 
 const $ = (id) => document.getElementById(id);
+
+// Appearance toggle. Defaults to whatever prefers-color-scheme already gave
+// the page (no flash, since CSS applied it before any JS ran) — an explicit
+// click overrides that via [data-theme] and remembers the choice, same
+// pattern as the guide page's language toggle.
+function applyTheme(mode) {
+  document.documentElement.setAttribute("data-theme", mode);
+  $("themeLight").classList.toggle("on", mode === "light");
+  $("themeDark").classList.toggle("on", mode === "dark");
+  try { localStorage.setItem("theme", mode); } catch { /* private mode */ }
+}
+$("themeLight").addEventListener("click", () => applyTheme("light"));
+$("themeDark").addEventListener("click", () => applyTheme("dark"));
+let savedTheme = "";
+try { savedTheme = localStorage.getItem("theme") || ""; } catch { /* private mode */ }
+const systemPrefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+applyTheme(savedTheme || (systemPrefersDark ? "dark" : "light"));
 
 function call(payload) {
   return fetch(API, {
