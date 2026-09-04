@@ -143,12 +143,12 @@ foreach ($item in $items) {
 
   if ($null -eq $parsedJson) {
     Write-Host "  JSON 解析失败" -ForegroundColor Red
-    Invoke-SbSql -SqlText "select wf2_write_result($(SqlStr $item.batch_item_id)::uuid, $(SqlStr $raw), null);" -EnvMap $envMap | Out-Null
+    Invoke-SbSql -SqlText "select wf2_write_result($(SqlStr $item.batch_item_id)::uuid, $(SqlStr $raw), null, null, null, $(SqlStr $item.prompt.prompt_version_id)::uuid);" -EnvMap $envMap | Out-Null
     continue
   }
 
   $parsedCompact = $parsedJson | ConvertTo-Json -Depth 8 -Compress
-  $r2 = Invoke-SbSql -SqlText "select wf2_write_result($(SqlStr $item.batch_item_id)::uuid, $(SqlStr $raw), $(SqlStr $parsedCompact)::jsonb) as written;" -EnvMap $envMap
+  $r2 = Invoke-SbSql -SqlText "select wf2_write_result($(SqlStr $item.batch_item_id)::uuid, $(SqlStr $raw), $(SqlStr $parsedCompact)::jsonb, null, null, $(SqlStr $item.prompt.prompt_version_id)::uuid) as written;" -EnvMap $envMap
   if ($r2.ok) {
     Write-Host "  写入 $($r2.data[0].written) 个字段值" -ForegroundColor Green
   } else {

@@ -441,6 +441,7 @@ async function handleProcess(payload: ProcessPayload) {
         p_parsed: parsed,
         p_sent_system: item.prompt.system_prompt,
         p_sent_user: userMsg,
+        p_prompt_version_id: item.prompt.prompt_version_id,
       });
 
       if (airtableBatchId) {

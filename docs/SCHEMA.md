@@ -348,6 +348,22 @@ specifically so re-running generation can refresh the former without ever
 touching the latter — every write path checks `override_value is not
 null` before deciding whether to overwrite `final_value`.
 
+**`batch_items.prompt_version_id` / `.prompt_code` / `.prompt_version`**
+(`sql/51_batch_items_prompt_tracking.sql`, 2026-09-04) — which exact prompt
+version produced this item's last generated content, set unconditionally by
+`wf2_write_result()`. Exists because `batch_field_values.prompt_version_id`
+only gets a row when `effective_mapping_rules()` finds a mapping_set +
+template_version for that marketplace/category — true for very little of
+the catalog today — so most generated content had no stored link back to
+its prompt version at all before this. `prompt_code`/`prompt_version` are a
+denormalized snapshot (looked up once, at write time) alongside the FK, so
+a query against `batch_items` alone — no join to `prompt_versions` needed —
+already tells you which prompt wrote it. This is the foundation for any
+future "which prompt version, on which product, drove what outcome"
+analysis (e.g. against marketplace sales data) — that data itself isn't
+tracked anywhere in this schema yet, this only closes the prompt-attribution
+half.
+
 **`source_files`** / **`source_records`** — provenance. Every import run
 registers a `source_files` row (dedup'd on `file_hash`); `source_records`
 is the staging table for the two workflows that actually use it (New
