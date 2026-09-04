@@ -313,6 +313,11 @@
 
     <p style="margin-bottom:14px;font-weight:600;font-size:14.5px" data-zh="顶上一排是 5 张表——">Along the top are 5 tables —</p>
 
+    <div class="screen-frame">
+      <div class="screen-chrome"><i></i><i></i><i></i><span>airtable.com — AEO copy</span></div>
+      <img src="images/airtable-tables-overview.png" alt="Airtable base top bar showing Prompt Manager, Generation Items, and three (view only) reference tables" style="display:block;width:100%">
+    </div>
+
     <div class="field-card system">
       <div class="fname">Prompt Manager</div>
       <div>
@@ -336,8 +341,19 @@
 
     <p style="margin:26px 0 14px;font-weight:600;font-size:14.5px" data-zh="Generation Items 这张表左边栏还有两件顺手的事——">Two more things worth knowing on the left sidebar of Generation Items —</p>
 
+    <div class="screen-frame">
+      <div class="screen-chrome"><i></i><i></i><i></i><span>airtable.com — AEO copy</span></div>
+      <img src="images/airtable-marketplace-views.png" alt="Generation Items left sidebar with a view per marketplace: Wayfair, THD, Amazon, Overstock" style="display:block;width:100%">
+    </div>
     <ol class="steps">
       <li><span class="n">1</span><span class="t" data-zh="左边栏的 <b>view 列表</b>可以切——点 <code>Wayfair</code> / <code>THD</code> / <code>Amazon</code> / <code>Overstock</code> 这几个 view，就只看那一个 marketplace 的数据，不用每次自己筛选。"><b>The view list on the left</b> switches what you're looking at — click <code>Wayfair</code> / <code>THD</code> / <code>Amazon</code> / <code>Overstock</code> to see only that marketplace's rows, no manual filtering needed.</span></li>
+    </ol>
+
+    <div class="screen-frame">
+      <div class="screen-chrome"><i></i><i></i><i></i><span>airtable.com — AEO copy</span></div>
+      <img src="images/airtable-cards-view.png" alt="Generation Items in Cards view, showing product photo, name, and copy per card" style="display:block;width:100%">
+    </div>
+    <ol class="steps">
       <li><span class="n">2</span><span class="t" data-zh="想直观地人工检查图文效果，把左边栏切到 <code>ALL cards</code>（或者某个 marketplace 的 <code>... cards</code>）——变成一张一张卡片，产品图和文案并排显示，比表格视图更适合最终人工审核。">For a visual once-over, switch the left sidebar to <code>ALL cards</code> (or a marketplace's own <code>... cards</code> view) — it turns into a card layout with the product photo next to the copy, easier for a final human check than the grid view.</span></li>
     </ol>
   </section>
@@ -412,9 +428,15 @@
       </div>
     </div>
 
-    <ol class="steps" style="margin-top:20px">
-      <li><span class="n">→</span><span class="t" data-zh="发布完，回<a href=&quot;#sync&quot;>第 4 节</a>，点网页表单上的 <span style=&quot;display:inline-flex;align-items:center;padding:4px 12px;font-size:12.5px;font-weight:600;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);vertical-align:middle&quot;>Sync Prompts</span> 按钮，才会真的生效。">Once published, go to <a href="#sync">Section 4</a> and click the <span style="display:inline-flex;align-items:center;padding:4px 12px;font-size:12.5px;font-weight:600;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);vertical-align:middle">Sync Prompts</span> button on the web form — that's what actually makes it live.</span></li>
-    </ol>
+    <div class="field-card system">
+      <div class="fname">Then: Sync</div>
+      <div>
+        <p class="fdesc" data-zh="发布完，回<a href=&quot;#sync&quot;>第 4 节</a>，点网页表单上的这个按钮——才会真的生效。">Once published, go to <a href="#sync">Section 4</a> and click this button on the web form — that's what actually makes it live.</p>
+        <div class="fval" style="background:none;padding:0">
+          <span style="display:inline-flex;align-items:center;padding:5px 14px;font-size:13px;font-weight:600;border-radius:7px;border:1px solid var(--line);background:var(--surface);color:var(--ink)">Sync Prompts</span>
+        </div>
+      </div>
+    </div>
   </section>
 
   <section class="chapter" id="sync">
