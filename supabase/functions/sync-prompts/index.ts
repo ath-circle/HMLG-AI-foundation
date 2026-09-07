@@ -9,7 +9,8 @@
 //     System Prompt / Optimization Preferences / User Template /
 //     Fact for AI / Attributes for AI / Required Any Of 2 /
 //     Output Schema / Model 2 / Marketplace / Scope / Prompt Code /
-//     Call 2 System Prompt / Call 2 User Template / Call 2 Output Schema
+//     Call 2 System Prompt / Call 2 User Template / Call 2 Output Schema /
+//     Validation Rules
 //
 //   "Fact for AI" / "Attributes for AI" / "Required Any Of 2" are linked
 //   records into the Fact Fields / Attribute Fields reference tables now,
@@ -34,6 +35,13 @@
 //     (`<code>-select` / `<code>-write`, sql/54) that never surface here -
 //     that split is exactly the kind of internal wiring meant to stay
 //     invisible to whoever is editing this table.
+//
+//   ★ "Validation Rules" (sql/55) is Call 2 / WRITE only - deterministic
+//     content rules (word-count ranges etc.) checked against the parsed
+//     WRITE output after the call, separate from Output Schema (which only
+//     checks the JSON is shaped right). Passed through as JSON, unparsed
+//     validation here - same parseJsonOr() used for both Output Schema
+//     fields, defaulting to {} (no validation) on blank or invalid JSON.
 //
 //   【系统写入】OUTPUT_FIELDS —— 只读镜像，反映 Supabase 当前状态
 //     Live Version / Live Status / Live Info / Last Synced
@@ -369,6 +377,7 @@ Deno.serve(async (req) => {
           p_call2_output_schema: parseJsonOr(f["Call 2 Output Schema"], {}),
           p_model_config: modelConfig,
           p_notes: "Published from Airtable",
+          p_call2_validation_config: parseJsonOr(f["Validation Rules"], {}),
         });
 
         const cur = await currentPair(promptCode);
@@ -463,6 +472,7 @@ interface PromptCurrent {
   input_schema: { fact_whitelist?: string[]; attribute_whitelist?: string[]; required_any_of?: string[] };
   output_schema: unknown;
   model_config: { provider?: string; model?: string };
+  validation_config: unknown;
   status: string;
   activated_at: string | null;
   available_versions: number[];

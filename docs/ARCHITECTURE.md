@@ -228,6 +228,14 @@ just the index so you know they exist:
   entry covers the mechanics; the short version is that a WRITE template
   referencing `{content_plan}` is committing to two-stage-only — it fails
   outright rather than degrading if no matching SELECT prompt exists.
+- **`output_schema` checks structure; `validation_config` checks content.**
+  Strict `json_schema` can guarantee a WRITE response is valid JSON shaped
+  right; it cannot express "13-25 words". `validation_config` (Call 2 /
+  WRITE only, Airtable's "Validation Rules" field) is a code-side word-count
+  check run after parsing — on failure, `listing-api` retries only the
+  specific field(s)/item(s) that failed, once, then saves either way and
+  flags the outcome in Airtable Notes + `ai_responses.last_validation`. See
+  `docs/SCHEMA.md`'s `prompt_versions.validation_config` entry.
 - **One Airtable row, one Publish, both calls, or neither.** Two-stage
   generation is still two `prompt_versions` rows under the hood
   (`stage = 'SELECT'` / `'WRITE'`, derived `prompt_code`s `<code>-select` /

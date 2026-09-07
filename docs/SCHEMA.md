@@ -240,6 +240,57 @@ row per stage) is superseded but the `Stage` field itself was left in
 place in Airtable (the connector can't delete fields) — it's vestigial
 and no longer read by `sync-prompts.ts`.
 
+**`prompt_versions.validation_config`** (`sql/55_write_validation_config.sql`,
+2026-09-07) — WRITE-only deterministic *content* validation, distinct from
+`output_schema`'s *structural* validation: `output_schema` (OpenAI strict
+`json_schema`) guarantees the response is valid JSON shaped the way it was
+asked (right keys, right types, an array's item count) but cannot express
+"13-25 words" — that requirement lived entirely in System Prompt prose
+("REQUIRED LENGTH: ... revise until satisfied"), enforced only by the
+model's own claim to have checked. `validation_config` is a second,
+code-side check of the same rule, keyed by output field name:
+```json
+{
+  "product_name": { "min_words": 13, "max_words": 25 },
+  "romance_copy": { "min_words": 138, "max_words": 188,
+                     "target_min_words": 155, "target_max_words": 165 },
+  "feature_bullets": { "exact_items": 5,
+                        "item_min_words": 15, "item_max_words": 25,
+                        "total_min_words": 88, "total_max_words": 113,
+                        "target_item_min_words": 18, "target_item_max_words": 22 }
+}
+```
+`min_words`/`max_words`/`exact_items`/`item_*`/`total_*` are hard PASS/FAIL;
+`target_*` are generation guidance only — never checked, only used to phrase
+a failed field's retry request tighter than the bare legal range. Empty
+object (the default) means no content validation, always PASS — this is a
+no-op for every prompt that hasn't opted in.
+
+Authored in Airtable as the new **Validation Rules** field, Call 2 (WRITE)
+only, plain JSON text like the two Output Schema fields. Synced through
+`prompt_publish_pair()`'s `p_call2_validation_config` param (Call 1/SELECT
+always publishes with `'{}'::jsonb` — a Content Plan has nothing to
+validate against a word-count contract). `prompt_current()`'s
+`assembled_preview` shows it under a `VALIDATION RULES` heading for any
+WRITE-stage row, so Airtable's Live Info reflects what's actually being
+enforced without a separate lookup.
+
+Enforcement lives in `listing-api`, not SQL — `validateListingOutput()`
+runs after a WRITE call parses successfully; on failure `targetedRetry()`
+does **one** retry round, rewriting only the field(s) (or, for an array
+field, only the specific flagged item(s)) that actually failed — never the
+whole listing, never re-running SELECT. A scalar field retry asks for
+plain revised text (`callLLM`'s new `plainText` param skips
+`response_format` entirely, since forcing `json_schema` there would make
+the model invent the *other* fields too); an array field failing on count
+or a *total*-words rule (not localizable to one item) regenerates the
+whole array via a small ad hoc schema. The result is re-validated once and
+saved either way — validation gates *visibility* (a `— VALIDATION: still
+failing after retry: ...` suffix on the Airtable Notes, plus the full
+`{valid, errors}` result in `ai_responses.last_validation`), not whether
+the item saves at all, since every generated item already goes through
+human review in Airtable.
+
 **`prompt_version_scopes`** — which products a prompt version applies to.
 One prompt can have several scope rows (an Airtable linked-record field is
 naturally multi-select). A row with both `internal_category` and

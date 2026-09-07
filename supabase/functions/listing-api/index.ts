@@ -170,6 +170,11 @@ async function rpc(fn: string, args: Record<string, unknown>) {
 async function callLLM(
   system: string, user: string, cfg: PromptModelConfig, outputSchema: unknown,
   imageUrl?: string | null,
+  // Targeted retry (see targetedRetry() below) asks for one rewritten
+  // field as plain prose, not a full structured object — strict json_schema
+  // mode would force it to invent the *other* fields too. Every existing
+  // call site omits this and gets today's behavior unchanged.
+  plainText = false,
 ): Promise<string> {
   // Vision input: the photo is a genuine additional fact source (see the
   // "PRODUCT TRUTH" / "SOURCE PRECEDENCE" sections of the system prompts),
@@ -192,7 +197,9 @@ async function callLLM(
   // Strict structured outputs. Plain json_object mode only guarantees valid
   // JSON; in testing it still produced type drift and duplicate keys, which
   // corrupt results without raising an error anywhere.
-  if (cfg.response_format === "json_schema") {
+  if (plainText) {
+    // no response_format at all — a plain chat completion, free-form text.
+  } else if (cfg.response_format === "json_schema") {
     body.response_format = {
       type: "json_schema",
       json_schema: { name: cfg.schema_name ?? "output", strict: true, schema: outputSchema },
@@ -280,6 +287,195 @@ function renderTemplate(
     if (Array.isArray(v)) return "\n" + v.map((x) => `  - ${x}`).join("\n");
     return String(v);
   });
+}
+
+// -------------------------------------------------------------
+// Deterministic content validation for a WRITE response (sql/55).
+//
+// output_schema (OpenAI strict json_schema) already guarantees the shape —
+// right keys, right types, an array's item count when minItems/maxItems is
+// set. It cannot express "13-25 words": that was living entirely in System
+// Prompt prose ("REQUIRED LENGTH: ... revise until satisfied"), enforced
+// only by the model's own claim to have checked. validation_config is a
+// second, code-side check of the same word-count rules the prompts already
+// describe — see prompt_versions.validation_config for the exact shape.
+//
+// Deliberately generic: reads whichever field names validation_config
+// happens to name, so the same function works for every marketplace's
+// WRITE output without a code change — only the Airtable JSON differs.
+function countWords(value: unknown): number {
+  if (typeof value !== "string") return 0;
+  const m = value.trim().match(/\S+/g);
+  return m ? m.length : 0;
+}
+
+interface FieldValidationRule {
+  min_words?: number; max_words?: number;
+  target_min_words?: number; target_max_words?: number;
+  exact_items?: number;
+  item_min_words?: number; item_max_words?: number;
+  target_item_min_words?: number; target_item_max_words?: number;
+  total_min_words?: number; total_max_words?: number;
+}
+type ValidationConfig = Record<string, FieldValidationRule>;
+
+interface ValidationError {
+  field: string; index?: number; rule: string; expected: number; actual: number;
+}
+interface ValidationResult { valid: boolean; errors: ValidationError[] }
+
+function validateListingOutput(
+  parsed: Record<string, unknown>, config: ValidationConfig | undefined | null,
+): ValidationResult {
+  const errors: ValidationError[] = [];
+  if (!config) return { valid: true, errors };
+
+  for (const [field, rule] of Object.entries(config)) {
+    const value = parsed[field];
+    const isArrayRule = rule.exact_items !== undefined || rule.item_min_words !== undefined
+      || rule.item_max_words !== undefined || rule.total_min_words !== undefined
+      || rule.total_max_words !== undefined;
+
+    if (isArrayRule) {
+      const arr = Array.isArray(value) ? value : [];
+      if (rule.exact_items !== undefined && arr.length !== rule.exact_items) {
+        errors.push({ field, rule: "exact_items", expected: rule.exact_items, actual: arr.length });
+      }
+      let total = 0;
+      arr.forEach((item, index) => {
+        const n = countWords(item);
+        total += n;
+        if (rule.item_min_words !== undefined && n < rule.item_min_words) {
+          errors.push({ field, index, rule: "item_min_words", expected: rule.item_min_words, actual: n });
+        }
+        if (rule.item_max_words !== undefined && n > rule.item_max_words) {
+          errors.push({ field, index, rule: "item_max_words", expected: rule.item_max_words, actual: n });
+        }
+      });
+      if (rule.total_min_words !== undefined && total < rule.total_min_words) {
+        errors.push({ field, rule: "total_min_words", expected: rule.total_min_words, actual: total });
+      }
+      if (rule.total_max_words !== undefined && total > rule.total_max_words) {
+        errors.push({ field, rule: "total_max_words", expected: rule.total_max_words, actual: total });
+      }
+    } else {
+      const n = countWords(value);
+      if (rule.min_words !== undefined && n < rule.min_words) {
+        errors.push({ field, rule: "min_words", expected: rule.min_words, actual: n });
+      }
+      if (rule.max_words !== undefined && n > rule.max_words) {
+        errors.push({ field, rule: "max_words", expected: rule.max_words, actual: n });
+      }
+    }
+  }
+  return { valid: errors.length === 0, errors };
+}
+
+// A validation failure never re-runs SELECT or the whole WRITE call — only
+// the specific field (or, for an array, the specific item) that actually
+// failed, so a good Title never gets rewritten because a Bullet ran short.
+// One retry round only (see the pipeline comment at the call site): rewrite
+// the flagged field(s) once, re-validate, and accept whatever comes back
+// either way — validation gates visibility (Notes / trace), not whether
+// the item saves at all, since every generated item already goes through
+// human review in Airtable.
+async function targetedRetry(
+  writePrompt: PromptCtx, writeUserMsg: string, parsed: Record<string, unknown>,
+  errors: ValidationError[], config: ValidationConfig,
+): Promise<Record<string, unknown>> {
+  const merged: Record<string, unknown> = { ...parsed };
+  const byField = new Map<string, ValidationError[]>();
+  for (const e of errors) {
+    if (!byField.has(e.field)) byField.set(e.field, []);
+    byField.get(e.field)!.push(e);
+  }
+
+  const rangeLine = (min?: number, max?: number, target?: [number | undefined, number | undefined]) => {
+    const parts = [`Required range: ${min ?? "-"}–${max ?? "-"} words.`];
+    if (target?.[0] !== undefined || target?.[1] !== undefined) {
+      parts.push(`Target range: ${target[0] ?? "-"}–${target[1] ?? "-"} words.`);
+    }
+    return parts.join("\n");
+  };
+
+  for (const [field, fieldErrors] of byField) {
+    const rule = config[field] ?? {};
+    const currentValue = merged[field];
+    const isArrayField = Array.isArray(currentValue);
+    const indices = [...new Set(fieldErrors.filter((e) => e.index !== undefined).map((e) => e.index!))];
+    const hasAggregateError = fieldErrors.some((e) => e.index === undefined);
+
+    if (isArrayField && indices.length > 0 && !hasAggregateError) {
+      // Localized: rewrite only the flagged item(s), one call per item, and
+      // merge each one back into its own array slot.
+      const arr = [...(currentValue as unknown[])];
+      for (const idx of indices) {
+        const current = String(arr[idx] ?? "");
+        const n = countWords(current);
+        const retryMsg = `${writeUserMsg}\n\n---\nThe previous ${field}[${idx + 1}] contains ${n} words.\n` +
+          `${rangeLine(rule.item_min_words, rule.item_max_words, [rule.target_item_min_words, rule.target_item_max_words])}\n\n` +
+          `Rewrite ONLY this one item using the same approved Content Plan/context above.\n` +
+          `Preserve the same approved facts and benefits. Do not introduce new facts, benefits, use cases, or product claims.\n` +
+          `Current text: "${current}"\n\n` +
+          `Return only the revised text — no labels, no quotation marks, no commentary.`;
+        try {
+          const text = await callLLM(writePrompt.system_prompt, retryMsg, writePrompt.model_config ?? {}, null, undefined, true);
+          const cleaned = text.trim().replace(/^"|"$/g, "");
+          if (cleaned) arr[idx] = cleaned;
+        } catch { /* keep the original item on a retry failure */ }
+      }
+      merged[field] = arr;
+    } else if (isArrayField) {
+      // Not localizable to one item (wrong item count, or a total-words
+      // rule that spans the whole array) — regenerate the whole array
+      // together, still without re-running SELECT or the rest of WRITE.
+      const exact = rule.exact_items ?? (currentValue as unknown[]).length;
+      const schema = {
+        type: "object",
+        properties: { [field]: { type: "array", items: { type: "string" }, minItems: exact, maxItems: exact } },
+        required: [field],
+        additionalProperties: false,
+      };
+      const errSummary = fieldErrors.map((e) => `${e.rule}: expected ${e.expected}, got ${e.actual}`).join("; ");
+      const retryMsg = `${writeUserMsg}\n\n---\nThe previous ${field} did not meet requirements (${errSummary}).\n` +
+        `Rewrite the full ${field} array (exactly ${exact} items) using the same approved Content Plan/context above.\n` +
+        `Preserve the same approved facts and benefits. Do not introduce new facts, benefits, use cases, or product claims.\n` +
+        `Return only JSON matching the schema.`;
+      try {
+        const raw = await callLLM(
+          writePrompt.system_prompt, retryMsg,
+          { ...(writePrompt.model_config ?? {}), response_format: "json_schema", schema_name: `${field}_retry` },
+          schema,
+        );
+        const result = extractJson(raw);
+        if (result && Array.isArray(result[field])) merged[field] = result[field];
+      } catch { /* keep the original array on a retry failure */ }
+    } else {
+      // Scalar field — rewrite it whole, as plain text.
+      const current = String(currentValue ?? "");
+      const n = countWords(current);
+      const retryMsg = `${writeUserMsg}\n\n---\nThe previous ${field} contains ${n} words.\n` +
+        `${rangeLine(rule.min_words, rule.max_words, [rule.target_min_words, rule.target_max_words])}\n\n` +
+        `Rewrite ONLY ${field} using the same approved Content Plan/context above.\n` +
+        `Preserve the same approved facts and benefits. Do not introduce new facts, benefits, use cases, or product claims.\n\n` +
+        `Return only the revised ${field} as plain text — no labels, no quotation marks, no commentary.`;
+      try {
+        const text = await callLLM(writePrompt.system_prompt, retryMsg, writePrompt.model_config ?? {}, null, undefined, true);
+        const cleaned = text.trim().replace(/^"|"$/g, "");
+        if (cleaned) merged[field] = cleaned;
+      } catch { /* keep the original value on a retry failure */ }
+    }
+  }
+  return merged;
+}
+
+function validationNote(validation: ValidationResult | null): string {
+  if (!validation) return "";
+  if (validation.valid) return "";
+  const detail = validation.errors
+    .map((e) => `${e.field}${e.index !== undefined ? `[${e.index + 1}]` : ""}.${e.rule} (expected ${e.expected}, got ${e.actual})`)
+    .join("; ");
+  return ` — VALIDATION: still failing after retry: ${detail}`;
 }
 
 // -------------------------------------------------------------
@@ -504,6 +700,25 @@ async function handleProcess(payload: ProcessPayload) {
           }
         }
 
+        // Deterministic content validation + one targeted-retry round
+        // (sql/55) — see validateListingOutput()/targetedRetry() above.
+        // Never re-runs SELECT or the whole WRITE call; only the field(s)
+        // that actually failed. A validation config the row has none of
+        // (validation_config === {}) always reports valid, so this is a
+        // no-op for any prompt that hasn't opted in yet.
+        let validation: ValidationResult | null = null;
+        if (parsed) {
+          validation = validateListingOutput(parsed, item.write_prompt.validation_config);
+          if (!validation.valid) {
+            const retried = await targetedRetry(
+              item.write_prompt, writeUserMsg, parsed, validation.errors,
+              item.write_prompt.validation_config ?? {},
+            );
+            parsed = retried;
+            validation = validateListingOutput(parsed, item.write_prompt.validation_config);
+          }
+        }
+
         const written = await rpc("wf2_write_result", {
           p_batch_item_id: item.batch_item_id,
           p_raw_text: raw,
@@ -516,6 +731,7 @@ async function handleProcess(payload: ProcessPayload) {
           p_selection_parsed: selParsed,
           p_selection_sent_system: item.select_prompt.system_prompt,
           p_selection_sent_user: selUserMsg,
+          p_validation: validation,
         });
 
         if (airtableBatchId) {
@@ -535,7 +751,7 @@ async function handleProcess(payload: ProcessPayload) {
               "Image URL": item.image_url ?? "",
               ...(item.selection_result ? { "Selection Result": SELECTION_LABEL[item.selection_result] ?? item.selection_result } : {}),
               Notes: parsed
-                ? `Wrote ${written} template field(s) using select ${item.select_prompt!.prompt_code} v${item.select_prompt!.version} -> write ${item.write_prompt.prompt_code} v${item.write_prompt.version}`
+                ? `Wrote ${written} template field(s) using select ${item.select_prompt!.prompt_code} v${item.select_prompt!.version} -> write ${item.write_prompt.prompt_code} v${item.write_prompt.version}${validationNote(validation)}`
                 : "The writing (WRITE) stage response could not be read as JSON, even after a retry.",
             }]));
         }
@@ -615,6 +831,22 @@ async function handleProcess(payload: ProcessPayload) {
         }
       }
 
+      // Same deterministic content validation + one targeted-retry round as
+      // the two-stage path (sql/55) — see validateListingOutput()/
+      // targetedRetry() above.
+      let legacyValidation: ValidationResult | null = null;
+      if (parsed) {
+        legacyValidation = validateListingOutput(parsed, item.write_prompt.validation_config);
+        if (!legacyValidation.valid) {
+          const retried = await targetedRetry(
+            item.write_prompt, userMsg, parsed, legacyValidation.errors,
+            item.write_prompt.validation_config ?? {},
+          );
+          parsed = retried;
+          legacyValidation = validateListingOutput(parsed, item.write_prompt.validation_config);
+        }
+      }
+
       const written = await rpc("wf2_write_result", {
         p_batch_item_id: item.batch_item_id,
         p_raw_text: raw,
@@ -622,6 +854,7 @@ async function handleProcess(payload: ProcessPayload) {
         p_sent_system: item.write_prompt.system_prompt,
         p_sent_user: userMsg,
         p_prompt_version_id: item.write_prompt.prompt_version_id,
+        p_validation: legacyValidation,
       });
 
       if (airtableBatchId) {
@@ -645,7 +878,7 @@ async function handleProcess(payload: ProcessPayload) {
             // next to the copy so a reviewer sees both at once.
             ...(item.selection_result ? { "Selection Result": SELECTION_LABEL[item.selection_result] ?? item.selection_result } : {}),
             Notes: parsed
-              ? `Wrote ${written} template field(s) using ${item.write_prompt.prompt_code} v${item.write_prompt.version}`
+              ? `Wrote ${written} template field(s) using ${item.write_prompt.prompt_code} v${item.write_prompt.version}${validationNote(legacyValidation)}`
               : "The AI response could not be read as JSON, even after a retry.",
           }]));
       }
@@ -838,6 +1071,8 @@ interface PromptCtx {
   system_prompt: string; user_template: string;
   input_schema?: unknown;
   output_schema: unknown; model_config: PromptModelConfig;
+  // WRITE-only (sql/55); undefined/empty on a SELECT-stage PromptCtx.
+  validation_config?: ValidationConfig;
   applies_to?: string;
 }
 interface ItemCtx {
