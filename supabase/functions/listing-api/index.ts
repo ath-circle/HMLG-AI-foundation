@@ -317,7 +317,29 @@ interface FieldValidationRule {
   target_item_min_words?: number; target_item_max_words?: number;
   total_min_words?: number; total_max_words?: number;
 }
-type ValidationConfig = Record<string, FieldValidationRule>;
+// max_retries is the one reserved, non-field key (a number, everything
+// else is a field name -> FieldValidationRule). Kept in the same object
+// rather than a sibling column so one Airtable JSON field still describes
+// the whole validation contract for a prompt version.
+interface ValidationConfig {
+  max_retries?: number;
+  [field: string]: FieldValidationRule | number | undefined;
+}
+
+function fieldRules(config: ValidationConfig | undefined | null): [string, FieldValidationRule][] {
+  if (!config) return [];
+  return Object.entries(config).filter((e): e is [string, FieldValidationRule] => e[0] !== "max_retries");
+}
+
+// Bounds the retry loop — the one thing standing between "targeted retry"
+// and an accidental infinite loop if a rule is simply unreachable (e.g. a
+// total_min_words higher than item_max_words * exact_items can ever sum
+// to). Defaults to 1 for any config that predates this field, preserving
+// the original one-round behavior.
+function getMaxRetries(config: ValidationConfig | undefined | null): number {
+  const n = config?.max_retries;
+  return typeof n === "number" && Number.isFinite(n) && n >= 0 ? Math.floor(n) : 1;
+}
 
 interface ValidationError {
   field: string; index?: number; rule: string; expected: number; actual: number;
@@ -330,7 +352,7 @@ function validateListingOutput(
   const errors: ValidationError[] = [];
   if (!config) return { valid: true, errors };
 
-  for (const [field, rule] of Object.entries(config)) {
+  for (const [field, rule] of fieldRules(config)) {
     const value = parsed[field];
     const isArrayRule = rule.exact_items !== undefined || rule.item_min_words !== undefined
       || rule.item_max_words !== undefined || rule.total_min_words !== undefined
@@ -374,11 +396,19 @@ function validateListingOutput(
 // A validation failure never re-runs SELECT or the whole WRITE call — only
 // the specific field (or, for an array, the specific item) that actually
 // failed, so a good Title never gets rewritten because a Bullet ran short.
-// One retry round only (see the pipeline comment at the call site): rewrite
-// the flagged field(s) once, re-validate, and accept whatever comes back
-// either way — validation gates visibility (Notes / trace), not whether
-// the item saves at all, since every generated item already goes through
-// human review in Airtable.
+// Every retry message carries the same five things: the original Content
+// Plan/context (via writeUserMsg, prepended), the previous failed value
+// verbatim (so the model has something concrete to expand/trim rather than
+// free-associating a new draft from scratch), the actual measured count,
+// the hard required range, and — when configured — the target range with
+// an explicit instruction to land inside it. A rewrite that only repeats
+// "the previous one was short" without showing the previous text tends to
+// produce another short one: the model has no anchor for how much more is
+// needed, or where it's safe to add without duplicating what's already
+// there — see docs/SCHEMA.md's validation_config entry for the live
+// example this fixed (a 111-word romance_copy retried into 123, still
+// short, because the first version of this function never showed the
+// model its own previous draft).
 async function targetedRetry(
   writePrompt: PromptCtx, writeUserMsg: string, parsed: Record<string, unknown>,
   errors: ValidationError[], config: ValidationConfig,
@@ -390,16 +420,24 @@ async function targetedRetry(
     byField.get(e.field)!.push(e);
   }
 
-  const rangeLine = (min?: number, max?: number, target?: [number | undefined, number | undefined]) => {
-    const parts = [`Required range: ${min ?? "-"}–${max ?? "-"} words.`];
-    if (target?.[0] !== undefined || target?.[1] !== undefined) {
-      parts.push(`Target range: ${target[0] ?? "-"}–${target[1] ?? "-"} words.`);
+  const rangeBlock = (n: number, min?: number, max?: number, target?: [number | undefined, number | undefined]) => {
+    const direction = min !== undefined && n < min ? "too short" : max !== undefined && n > max ? "too long" : "out of range";
+    const lines = [`Currently ${n} words (${direction}).`, `Required range: ${min ?? "-"}–${max ?? "-"} words.`];
+    const hasTarget = target?.[0] !== undefined || target?.[1] !== undefined;
+    if (hasTarget) {
+      lines.push(`Target range: ${target![0] ?? "-"}–${target![1] ?? "-"} words — aim for this range, not just the legal minimum/maximum.`);
     }
-    return parts.join("\n");
+    return lines.join("\n");
   };
 
+  const EXPAND_GUIDANCE =
+    "Stay strictly within the same approved Content Plan/context above — do not introduce new facts, benefits, " +
+    "use cases, or product claims. To change the length, elaborate on (or trim back) the facts already used — " +
+    "what a feature is, why it matters, how it benefits the shopper, how it relates to other features — rather " +
+    "than adding or removing which facts are covered.";
+
   for (const [field, fieldErrors] of byField) {
-    const rule = config[field] ?? {};
+    const rule = config[field] as FieldValidationRule | undefined ?? {};
     const currentValue = merged[field];
     const isArrayField = Array.isArray(currentValue);
     const indices = [...new Set(fieldErrors.filter((e) => e.index !== undefined).map((e) => e.index!))];
@@ -412,24 +450,30 @@ async function targetedRetry(
       for (const idx of indices) {
         const current = String(arr[idx] ?? "");
         const n = countWords(current);
-        const retryMsg = `${writeUserMsg}\n\n---\nThe previous ${field}[${idx + 1}] contains ${n} words.\n` +
-          `${rangeLine(rule.item_min_words, rule.item_max_words, [rule.target_item_min_words, rule.target_item_max_words])}\n\n` +
-          `Rewrite ONLY this one item using the same approved Content Plan/context above.\n` +
-          `Preserve the same approved facts and benefits. Do not introduce new facts, benefits, use cases, or product claims.\n` +
-          `Current text: "${current}"\n\n` +
-          `Return only the revised text — no labels, no quotation marks, no commentary.`;
+        const retryMsg = `${writeUserMsg}\n\n---\nVALIDATION RETRY — only ${field}[${idx + 1}] needs revision; every other item is unchanged.\n\n` +
+          `Previous ${field}[${idx + 1}]:\n"${current}"\n\n` +
+          `${rangeBlock(n, rule.item_min_words, rule.item_max_words, [rule.target_item_min_words, rule.target_item_max_words])}\n\n` +
+          `${EXPAND_GUIDANCE}\n\n` +
+          `Return only the revised text for this one item — no labels, no quotation marks, no commentary.`;
         try {
           const text = await callLLM(writePrompt.system_prompt, retryMsg, writePrompt.model_config ?? {}, null, undefined, true);
           const cleaned = text.trim().replace(/^"|"$/g, "");
           if (cleaned) arr[idx] = cleaned;
-        } catch { /* keep the original item on a retry failure */ }
+          else console.error(`[validation-retry] ${field}[${idx}]: empty response, keeping original`);
+        } catch (err) {
+          console.error(`[validation-retry] ${field}[${idx}] call failed, keeping original:`, err instanceof Error ? err.message : err);
+        }
       }
       merged[field] = arr;
     } else if (isArrayField) {
       // Not localizable to one item (wrong item count, or a total-words
       // rule that spans the whole array) — regenerate the whole array
       // together, still without re-running SELECT or the rest of WRITE.
-      const exact = rule.exact_items ?? (currentValue as unknown[]).length;
+      // The current items are shown so the model edits/expands what's
+      // there instead of inventing a fresh set of five.
+      const currentArr = currentValue as unknown[];
+      const exact = rule.exact_items ?? currentArr.length;
+      const total = currentArr.reduce((sum, item) => sum + countWords(item), 0);
       const schema = {
         type: "object",
         properties: { [field]: { type: "array", items: { type: "string" }, minItems: exact, maxItems: exact } },
@@ -437,10 +481,16 @@ async function targetedRetry(
         additionalProperties: false,
       };
       const errSummary = fieldErrors.map((e) => `${e.rule}: expected ${e.expected}, got ${e.actual}`).join("; ");
-      const retryMsg = `${writeUserMsg}\n\n---\nThe previous ${field} did not meet requirements (${errSummary}).\n` +
-        `Rewrite the full ${field} array (exactly ${exact} items) using the same approved Content Plan/context above.\n` +
-        `Preserve the same approved facts and benefits. Do not introduce new facts, benefits, use cases, or product claims.\n` +
-        `Return only JSON matching the schema.`;
+      const currentList = currentArr.map((item, i) => `${i + 1}. "${String(item)}"`).join("\n");
+      const totalTarget = rule.target_item_min_words !== undefined || rule.target_item_max_words !== undefined
+        ? `Target per item: ${rule.target_item_min_words ?? "-"}–${rule.target_item_max_words ?? "-"} words.`
+        : "";
+      const retryMsg = `${writeUserMsg}\n\n---\nVALIDATION RETRY — ${field} did not meet requirements (${errSummary}).\n\n` +
+        `Previous ${field} (${total} words total across ${currentArr.length} item(s)):\n${currentList}\n\n` +
+        `Required: exactly ${exact} items, ${rule.item_min_words ?? "-"}–${rule.item_max_words ?? "-"} words each, ` +
+        `${rule.total_min_words ?? "-"}–${rule.total_max_words ?? "-"} words total. ${totalTarget}\n\n` +
+        `${EXPAND_GUIDANCE}\n\n` +
+        `Rewrite the full ${field} array. Return only JSON matching the schema.`;
       try {
         const raw = await callLLM(
           writePrompt.system_prompt, retryMsg,
@@ -449,33 +499,68 @@ async function targetedRetry(
         );
         const result = extractJson(raw);
         if (result && Array.isArray(result[field])) merged[field] = result[field];
-      } catch { /* keep the original array on a retry failure */ }
+        else console.error(`[validation-retry] ${field}: response did not parse to an array, keeping original`, raw.slice(0, 500));
+      } catch (err) {
+        console.error(`[validation-retry] ${field} call failed, keeping original:`, err instanceof Error ? err.message : err);
+      }
     } else {
       // Scalar field — rewrite it whole, as plain text.
       const current = String(currentValue ?? "");
       const n = countWords(current);
-      const retryMsg = `${writeUserMsg}\n\n---\nThe previous ${field} contains ${n} words.\n` +
-        `${rangeLine(rule.min_words, rule.max_words, [rule.target_min_words, rule.target_max_words])}\n\n` +
-        `Rewrite ONLY ${field} using the same approved Content Plan/context above.\n` +
-        `Preserve the same approved facts and benefits. Do not introduce new facts, benefits, use cases, or product claims.\n\n` +
+      const retryMsg = `${writeUserMsg}\n\n---\nVALIDATION RETRY — only ${field} needs revision; every other field is unchanged.\n\n` +
+        `Previous ${field}:\n"${current}"\n\n` +
+        `${rangeBlock(n, rule.min_words, rule.max_words, [rule.target_min_words, rule.target_max_words])}\n\n` +
+        `${EXPAND_GUIDANCE}\n\n` +
         `Return only the revised ${field} as plain text — no labels, no quotation marks, no commentary.`;
       try {
         const text = await callLLM(writePrompt.system_prompt, retryMsg, writePrompt.model_config ?? {}, null, undefined, true);
         const cleaned = text.trim().replace(/^"|"$/g, "");
         if (cleaned) merged[field] = cleaned;
-      } catch { /* keep the original value on a retry failure */ }
+        else console.error(`[validation-retry] ${field}: empty response, keeping original`);
+      } catch (err) {
+        console.error(`[validation-retry] ${field} call failed, keeping original:`, err instanceof Error ? err.message : err);
+      }
     }
   }
   return merged;
 }
 
-function validationNote(validation: ValidationResult | null): string {
-  if (!validation) return "";
-  if (validation.valid) return "";
-  const detail = validation.errors
+// Trace shape saved to ai_responses.last_validation and summarized into
+// Airtable Notes — retries/max_retries make "did this actually get a
+// second attempt, and was the budget the bottleneck" answerable without
+// re-deriving it from the raw prompt config.
+interface ValidationTrace {
+  valid: boolean; errors: ValidationError[]; retries: number; max_retries: number;
+}
+
+// The one loop that can call targetedRetry more than once. Bounded by
+// getMaxRetries(config) — a config with no max_retries behaves exactly as
+// the original one-round design did; Wayfair's max_retries: 2 gets two
+// rounds. There is no path that re-checks without incrementing retries
+// first, so this always terminates in at most maxRetries+1 validation
+// passes regardless of how the model responds.
+async function runValidationWithRetries(
+  writePrompt: PromptCtx, writeUserMsg: string, parsed: Record<string, unknown>,
+): Promise<{ parsed: Record<string, unknown>; trace: ValidationTrace }> {
+  const config = writePrompt.validation_config ?? {};
+  const maxRetries = getMaxRetries(config);
+  let current = parsed;
+  let validation = validateListingOutput(current, config);
+  let retries = 0;
+  while (!validation.valid && retries < maxRetries) {
+    current = await targetedRetry(writePrompt, writeUserMsg, current, validation.errors, config);
+    retries++;
+    validation = validateListingOutput(current, config);
+  }
+  return { parsed: current, trace: { valid: validation.valid, errors: validation.errors, retries, max_retries: maxRetries } };
+}
+
+function validationNote(trace: ValidationTrace | null): string {
+  if (!trace || trace.valid) return "";
+  const detail = trace.errors
     .map((e) => `${e.field}${e.index !== undefined ? `[${e.index + 1}]` : ""}.${e.rule} (expected ${e.expected}, got ${e.actual})`)
     .join("; ");
-  return ` — VALIDATION: still failing after retry: ${detail}`;
+  return ` — VALIDATION_FAILED after ${trace.retries}/${trace.max_retries} retr${trace.retries === 1 ? "y" : "ies"}: ${detail}`;
 }
 
 // -------------------------------------------------------------
@@ -700,23 +785,18 @@ async function handleProcess(payload: ProcessPayload) {
           }
         }
 
-        // Deterministic content validation + one targeted-retry round
-        // (sql/55) — see validateListingOutput()/targetedRetry() above.
-        // Never re-runs SELECT or the whole WRITE call; only the field(s)
-        // that actually failed. A validation config the row has none of
+        // Deterministic content validation + a bounded number of targeted
+        // retries (sql/55, max_retries in validation_config) — see
+        // runValidationWithRetries()/targetedRetry() above. Never re-runs
+        // SELECT or the whole WRITE call; only the field(s) that actually
+        // failed. A validation config the row has none of
         // (validation_config === {}) always reports valid, so this is a
         // no-op for any prompt that hasn't opted in yet.
-        let validation: ValidationResult | null = null;
+        let validation: ValidationTrace | null = null;
         if (parsed) {
-          validation = validateListingOutput(parsed, item.write_prompt.validation_config);
-          if (!validation.valid) {
-            const retried = await targetedRetry(
-              item.write_prompt, writeUserMsg, parsed, validation.errors,
-              item.write_prompt.validation_config ?? {},
-            );
-            parsed = retried;
-            validation = validateListingOutput(parsed, item.write_prompt.validation_config);
-          }
+          const outcome = await runValidationWithRetries(item.write_prompt, writeUserMsg, parsed);
+          parsed = outcome.parsed;
+          validation = outcome.trace;
         }
 
         const written = await rpc("wf2_write_result", {
@@ -831,20 +911,14 @@ async function handleProcess(payload: ProcessPayload) {
         }
       }
 
-      // Same deterministic content validation + one targeted-retry round as
-      // the two-stage path (sql/55) — see validateListingOutput()/
+      // Same deterministic content validation + bounded targeted retries as
+      // the two-stage path (sql/55) — see runValidationWithRetries()/
       // targetedRetry() above.
-      let legacyValidation: ValidationResult | null = null;
+      let legacyValidation: ValidationTrace | null = null;
       if (parsed) {
-        legacyValidation = validateListingOutput(parsed, item.write_prompt.validation_config);
-        if (!legacyValidation.valid) {
-          const retried = await targetedRetry(
-            item.write_prompt, userMsg, parsed, legacyValidation.errors,
-            item.write_prompt.validation_config ?? {},
-          );
-          parsed = retried;
-          legacyValidation = validateListingOutput(parsed, item.write_prompt.validation_config);
-        }
+        const outcome = await runValidationWithRetries(item.write_prompt, userMsg, parsed);
+        parsed = outcome.parsed;
+        legacyValidation = outcome.trace;
       }
 
       const written = await rpc("wf2_write_result", {
