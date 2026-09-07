@@ -194,7 +194,18 @@
     <div id="adminDetail" class="hidden">
       <div class="detail-meta hint" id="detailMeta"></div>
 
-      <label>System Prompt</label>
+      <div id="selectionDetail" class="hidden">
+        <label>Content Plan <span class="hint">— from the SELECT (content-planning) stage, before copy was written</span></label>
+        <pre class="payload" id="pPlan"></pre>
+
+        <label>Selection System Prompt</label>
+        <pre class="payload" id="pSelSystem"></pre>
+
+        <label>Selection User Message</label>
+        <pre class="payload" id="pSelUser"></pre>
+      </div>
+
+      <label>System Prompt <span class="hint" id="writeLabelHint"></span></label>
       <pre class="payload" id="pSystem"></pre>
 
       <label>User Message <span class="hint">— real product data, as sent</span></label>
@@ -359,8 +370,26 @@ async function showItemDetail(batchId, modelNumber) {
     const d = await call({ action: "item_detail", batch_id: batchId, model_number: modelNumber });
     if (!d || !d.batch_item_id) { $("adminEmpty").textContent = "No record for this model."; $("adminEmpty").classList.remove("hidden"); $("adminDetail").classList.add("hidden"); return; }
     $("adminDetail").classList.remove("hidden");
+    const promptLabel = d.selection_prompt_code
+      ? `select ${d.selection_prompt_code} v${d.selection_prompt_version || "?"} → write ${d.prompt_code || "?"} v${d.prompt_version || "?"}`
+      : `prompt ${d.prompt_code || "?"} v${d.prompt_version || "?"}`;
     $("detailMeta").textContent =
-      `${d.model_number}  ·  ${d.category || "?"} | ${d.item_type || "?"}  ·  prompt ${d.prompt_code || "?"} v${d.prompt_version || "?"}  ·  called ${d.called_at ? new Date(d.called_at).toLocaleString() : "?"}`;
+      `${d.model_number}  ·  ${d.category || "?"} | ${d.item_type || "?"}  ·  ${promptLabel}  ·  called ${d.called_at ? new Date(d.called_at).toLocaleString() : "?"}`;
+
+    // Two-stage: a SELECT (content-planning) call ran before WRITE.
+    if (d.selection_prompt_code) {
+      $("selectionDetail").classList.remove("hidden");
+      $("pPlan").textContent = d.selection_parsed_response
+        ? JSON.stringify(d.selection_parsed_response, null, 2)
+        : (d.selection_raw_response || "(SELECT stage did not return valid JSON)");
+      $("pSelSystem").textContent = d.selection_sent_system_prompt || "(not recorded)";
+      $("pSelUser").textContent = d.selection_sent_user_message || "(not recorded)";
+      $("writeLabelHint").textContent = "— receives the Content Plan above, not raw product facts";
+    } else {
+      $("selectionDetail").classList.add("hidden");
+      $("writeLabelHint").textContent = "";
+    }
+
     $("pSystem").textContent = d.sent_system_prompt || "(not recorded — generated before this viewer existed)";
     $("pUser").textContent = d.sent_user_message || "(not recorded — generated before this viewer existed)";
     $("pRaw").textContent = d.raw_response || "(none)";
