@@ -169,6 +169,42 @@ generation time by `assemble_system_message()` — call that function, don't
 concatenate them yourself, or the Airtable preview and the real call can
 say different things.
 
+**`prompt_versions.stage`** (`sql/52_two_stage_generation.sql`, 2026-09-07)
+— `'SELECT'` or `'WRITE'` (default `'WRITE'`, so every prompt that existed
+before this column shipped is correctly one automatically). Generation for
+a given `(marketplace, category, item_type)` scope can run as two chained
+LLM calls instead of one:
+- **SELECT** (content planning) — takes the same raw facts/attributes/photo
+  a single-stage prompt would, and produces a structured Content Plan
+  (ranked selling points, which facts ground which output field) — no
+  ecommerce copy.
+- **WRITE** (copywriting) — takes that Content Plan (not raw facts — see
+  the `{content_plan}` slot below) and turns it into final marketplace
+  copy. Does not redo the merchandising selection SELECT already did.
+
+A SELECT prompt is not a parallel system — it's a normal `prompt_versions`
+row: its own `prompt_code`, version history, whitelist, User Template,
+Output Schema, model config, publish/retire lifecycle, Live Info preview,
+all unmodified by this feature. The only thing `stage` changes is that
+`prompt_publish()`'s "two prompt_codes can't hold the same live scope"
+clash-check is scoped by `(marketplace_id, stage)` — a SELECT and a WRITE
+prompt are allowed to cover the identical scope simultaneously, since
+they're two different steps of one generation, not two competitors for the
+same step. `resolve_prompt_version()` takes a `p_stage` argument
+(default `'WRITE'`) for the same reason.
+
+Rollout is per-scope and gradual: `wf2_next_items()` resolves SELECT and
+WRITE **separately** (`item.select_prompt` / `item.write_prompt` in the
+payload `listing-api` reads) and deliberately does not union their
+fact/attribute whitelists — `item.select_facts`/`item.select_attributes`
+are a distinct payload, scoped to the SELECT prompt's own whitelist only,
+so that whitelist is the sole gate on what raw Product Truth the Content
+Planner sees. A scope with no SELECT prompt published yet gets
+`select_prompt: null` and runs exactly like before this feature existed
+(the legacy single-stage path, unchanged code). See `listing-api`'s
+`handleProcess` for the three-way branch (two-stage / misconfigured /
+legacy) this drives.
+
 **`prompt_version_scopes`** — which products a prompt version applies to.
 One prompt can have several scope rows (an Airtable linked-record field is
 naturally multi-select). A row with both `internal_category` and
@@ -222,7 +258,7 @@ actual `{slot}` → real-data substitution happens client-side in the Edge
 Function, on `user_template` only. `system_prompt` never goes through this —
 `assemble_system_message()` is a plain `concat_ws()`, so a `{slot}`-looking
 string typed into System Prompt is never filled in and reaches OpenAI
-verbatim as literal curly braces. Four kinds of slot exist in a User
+verbatim as literal curly braces. Five kinds of slot exist in a User
 Template, and mixing them up is the single easiest way to silently drop a
 fact:
 - **A real fact's own name** (`{features}`, `{fabric_type}`, ...) — renders
@@ -248,9 +284,23 @@ fact:
   and every System Prompt gives them field-specific instructions ("FACT
   SOURCE ONLY - do not reuse its wording") that a packed one-liner can't
   carry, so they keep their own named (or aliased) slot instead.
+- **`{content_plan}`** (`sql/52_two_stage_generation.sql`, 2026-09-07) —
+  renders the SELECT stage's parsed Content Plan as pretty-printed JSON,
+  `(none)` if absent. Only meaningful in a WRITE-stage template, and using
+  it there is a declaration: `listing-api` detects a WRITE template
+  referencing this slot (`/\{content_plan\}/.test(...)`) and, if no SELECT
+  prompt resolves for that scope, fails the item outright rather than
+  rendering `(none)` and letting the model write plan-free copy that looks
+  fine but skipped the merchandising-selection step entirely. In the
+  two-stage path WRITE's `facts`/`attributes` are rendered against empty
+  objects on purpose — see `prompt_versions.stage` above — so a two-stage
+  WRITE template should rely on `{content_plan}`, not on the other four
+  slot kinds, for its actual content.
 
 `prompt_publish()`'s returned `unused_whitelist` diagnostic (surfaced in
-Airtable's Live Info) knows about all four kinds as of `sql/50` — a fact
+Airtable's Live Info) knows about all four *fact-whitelist* kinds as of
+`sql/50` (`{content_plan}` isn't a whitelist entry, so it's simply exempted
+from this check the same way `{attributes}` is) — a fact
 counts as "used" if its literal name, its alias, or the bundle keyword
 appears in the template. Before that fix, the instant a template stopped
 giving every fact its own explicit `{field}` slot, this flagged every
@@ -362,7 +412,23 @@ already tells you which prompt wrote it. This is the foundation for any
 future "which prompt version, on which product, drove what outcome"
 analysis (e.g. against marketplace sales data) — that data itself isn't
 tracked anywhere in this schema yet, this only closes the prompt-attribution
-half.
+half. These three columns always describe the **WRITE** stage, whether or
+not a SELECT stage ran too — they weren't renamed when two-stage generation
+was added (`sql/52`), which added a parallel, equally-named set instead:
+
+**`batch_items.selection_prompt_version_id` / `.selection_prompt_code` /
+`.selection_prompt_version`** (`sql/52_two_stage_generation.sql`,
+2026-09-07) — the SELECT-stage counterpart, set the same
+unconditional-and-`coalesce`-safe way, null for any item that ran the
+legacy single-stage path (no SELECT prompt configured for its scope).
+`ai_responses` gets the matching trace fields — `last_selection_raw`,
+`last_selection_parsed`, `last_selection_sent_system`,
+`last_selection_sent_user` — alongside the existing `last_raw`/
+`last_parsed`/`sent_system_prompt`/`sent_user_message`, which continue to
+describe the WRITE call. A failed SELECT call (bad JSON, or a bad Output
+Schema rejected outright by OpenAI) still gets fully recorded this way even
+though WRITE never runs for that item — `workflow2_status` lands on
+`'FAILED'` and `last_raw` explains why in place of real WRITE output.
 
 **`source_files`** / **`source_records`** — provenance. Every import run
 registers a `source_files` row (dedup'd on `file_hash`); `source_records`

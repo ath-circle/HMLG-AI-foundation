@@ -210,13 +210,22 @@ just the index so you know they exist:
   application-code convention (README, "Things worth knowing").
 - **Active config is immutable** — publish a new version, don't `UPDATE` a
   live row (`docs/SCHEMA.md`, `prompt_versions`).
-- **Four kinds of User Template slot** — a fact's own name, its
-  `{existing_*}` alias, `{attributes}`, `{additional_verified_facts}` —
-  each with different maintenance properties (`docs/SCHEMA.md`,
-  `prompt_publish()` section). Get this wrong and a whitelisted fact is
-  silently never sent to the model, with no error anywhere.
+- **Five kinds of User Template slot** — a fact's own name, its
+  `{existing_*}` alias, `{attributes}`, `{additional_verified_facts}`,
+  `{content_plan}` — each with different maintenance properties
+  (`docs/SCHEMA.md`, `prompt_publish()` section). Get this wrong and a
+  whitelisted fact is silently never sent to the model, with no error
+  anywhere.
 - **`system_prompt` is never slot-filled** — only `user_template` is. A
   `{something}` typed into System Prompt reaches OpenAI as literal text.
+- **Generation can be one LLM call or two.** A `(marketplace, category,
+  item_type)` scope with a published SELECT prompt runs content planning
+  first (raw facts → a structured Content Plan) and then copywriting
+  (that plan → final copy); a scope with none still runs the original
+  single-stage path unchanged. `docs/SCHEMA.md`'s `prompt_versions.stage`
+  entry covers the mechanics; the short version is that a WRITE template
+  referencing `{content_plan}` is committing to two-stage-only — it fails
+  outright rather than degrading if no matching SELECT prompt exists.
 - **`sent_system_prompt`/`sent_user_message` in `wf2_item_detail()`** show
   you exactly what a past call actually sent — the fastest way to confirm
   a slot rendered correctly instead of guessing from the template source.

@@ -8,7 +8,7 @@
 //   【你编辑】INPUT_FIELDS —— 本程序永远不写
 //     System Prompt / Optimization Preferences / User Template /
 //     Fact for AI / Attributes for AI / Required Any Of 2 /
-//     Output Schema / Model 2 / Marketplace / Scope / Prompt Code
+//     Output Schema / Model 2 / Marketplace / Scope / Prompt Code / Stage
 //
 //   "Fact for AI" / "Attributes for AI" / "Required Any Of 2" are linked
 //   records into the Fact Fields / Attribute Fields reference tables now,
@@ -16,6 +16,13 @@
 //   may or may not match a real column. Blank Required Any Of defaults to
 //   whatever Fact for AI has (see prompt_publish, sql/46); blank User
 //   Template defaults to one paragraph per fact, same place.
+//
+//   "Stage" (single select: Select / Write, sql/52) is which of the two
+//   generation steps this row is - SELECT decides what the listing should
+//   say (a Content Plan, no copy), WRITE turns a plan (or, for a scope
+//   with no SELECT prompt yet, raw facts directly) into final marketplace
+//   copy. Blank defaults to Write, so every row that existed before this
+//   field was added keeps publishing exactly as it always has.
 //
 //   【系统写入】OUTPUT_FIELDS —— 只读镜像，反映 Supabase 当前状态
 //     Live Version / Live Status / Live Info / Last Synced
@@ -324,6 +331,10 @@ Deno.serve(async (req) => {
             schema_name: "listing_content",
           },
           p_notes: "Published from Airtable",
+          // Single-select "Stage": Select / Write. Blank -> Write, so the
+          // rows that existed before this field was added keep publishing
+          // exactly as they always have, with no bulk edit required.
+          p_stage: String(f["Stage"] ?? "").trim().toUpperCase() === "SELECT" ? "SELECT" : "WRITE",
         });
 
         const cur = (await rpc("prompt_current", { p_prompt_code: promptCode }))[0];

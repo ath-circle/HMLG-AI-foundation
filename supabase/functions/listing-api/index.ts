@@ -238,6 +238,7 @@ function renderTemplate(
   tpl: string,
   facts: Record<string, unknown>,
   attributes: Record<string, { v?: string; n?: number; u?: string }>,
+  contentPlan?: unknown,
 ): string {
   const attrText = Object.entries(attributes)
     .map(([k, a]) => `${k}: ${a.v ?? a.n ?? ""}${a.u ? " " + a.u : ""}`)
@@ -262,6 +263,17 @@ function renderTemplate(
   return tpl.replace(/\{(\w+)\}/g, (_m, rawKey: string) => {
     if (rawKey === "attributes") return attrText || "(none)";
     if (rawKey === "additional_verified_facts") return factBundleText || "(none)";
+    // WRITE-stage slot: the Stage 1 (SELECT) Content Plan, rendered as
+    // readable JSON. In the two-stage path this is what WRITE is driven
+    // by instead of raw facts/attributes (see the SELECT/WRITE split in
+    // handleProcess) - a WRITE template using this slot is declaring
+    // itself two-stage, which is exactly how the fallback guard below
+    // detects a misconfigured WRITE-without-SELECT scope.
+    if (rawKey === "content_plan") {
+      return contentPlan !== undefined && contentPlan !== null
+        ? JSON.stringify(contentPlan, null, 2)
+        : "(none)";
+    }
     const key = FIELD_ALIASES[rawKey] ?? rawKey;
     const v = facts[key];
     if (v === undefined || v === null) return "(not provided)";
@@ -393,8 +405,176 @@ async function handleProcess(payload: ProcessPayload) {
     for (const item of items) {
       if (Date.now() - startedAt > ROUND_BUDGET_MS) break;
 
-      // Not enough source facts. Sending this would only produce invented
-      // content, so it is stopped before the model is called.
+      // A WRITE template that references {content_plan} is declaring
+      // itself two-stage. If no SELECT prompt covers this scope, silently
+      // rendering "(none)" there would produce a plausible-looking but
+      // content-free listing — fail loudly and specifically instead of
+      // guessing.
+      const writeNeedsPlan = /\{content_plan\}/.test(item.write_prompt.user_template);
+
+      // -----------------------------------------------------------
+      // Two-stage path: a SELECT prompt is configured for this scope.
+      // -----------------------------------------------------------
+      if (item.select_prompt) {
+        if (!item.select_has_required_facts) {
+          await rpc("wf2_write_result", {
+            p_batch_item_id: item.batch_item_id,
+            p_raw_text: "SKIPPED: required product facts for content planning are empty",
+            p_parsed: null,
+          });
+          if (airtableBatchId) {
+            await tryAirtable("recording a Missing Info item", () =>
+              atCreate(T_ITEMS, [{
+                "Model Number": item.model_number,
+                Batch: [airtableBatchId],
+                Marketplace: marketplace,
+                Status: "Missing Info",
+                "Supabase Item ID": item.batch_item_id,
+                Notes: "No facts available for the content-planning (SELECT) stage, so nothing was sent to the AI.",
+              }]));
+          }
+          failed++;
+          continue;
+        }
+
+        const selUserMsg = renderTemplate(item.select_prompt.user_template, item.select_facts, item.select_attributes);
+        let selRaw = "", selParsed: Record<string, unknown> | null = null;
+
+        for (let attempt = 0; attempt < 2 && selParsed === null; attempt++) {
+          try {
+            selRaw = await callLLM(
+              item.select_prompt.system_prompt, selUserMsg,
+              item.select_prompt.model_config ?? {}, item.select_prompt.output_schema,
+              item.image_url,
+            );
+            selParsed = extractJson(selRaw);
+          } catch (err) {
+            selRaw = String(err);
+            selParsed = null;
+          }
+        }
+
+        if (selParsed === null) {
+          // Can't write without a plan. Record the SELECT attempt and stop
+          // — WRITE never runs.
+          await rpc("wf2_write_result", {
+            p_batch_item_id: item.batch_item_id,
+            p_raw_text: "SKIPPED: the SELECT stage failed to produce a valid content plan",
+            p_parsed: null,
+            p_selection_prompt_version_id: item.select_prompt.prompt_version_id,
+            p_selection_raw: selRaw,
+            p_selection_parsed: null,
+            p_selection_sent_system: item.select_prompt.system_prompt,
+            p_selection_sent_user: selUserMsg,
+          });
+          if (airtableBatchId) {
+            await tryAirtable("recording a SELECT-stage failure", () =>
+              atCreate(T_ITEMS, [{
+                "Model Number": item.model_number,
+                Batch: [airtableBatchId],
+                Marketplace: marketplace,
+                Status: "Error",
+                "Raw AI Output": selRaw.slice(0, 100_000),
+                "Prompt Used": `select ${item.select_prompt!.prompt_code} v${item.select_prompt!.version}`,
+                "Supabase Item ID": item.batch_item_id,
+                Notes: "The content-planning (SELECT) stage response could not be read as JSON, even after a retry. The writing (WRITE) stage did not run.",
+              }]));
+          }
+          failed++;
+          continue;
+        }
+
+        // Two-stage WRITE is driven by the Content Plan, not raw facts —
+        // empty facts/attributes here is deliberate, not an oversight.
+        // No photo either: SELECT already did the visual grounding: this
+        // call is prose-from-a-plan, not prose-from-a-product.
+        const writeUserMsg = renderTemplate(item.write_prompt.user_template, {}, {}, selParsed);
+        let raw = "", parsed: Record<string, unknown> | null = null;
+
+        for (let attempt = 0; attempt < 2 && parsed === null; attempt++) {
+          try {
+            raw = await callLLM(
+              item.write_prompt.system_prompt, writeUserMsg,
+              item.write_prompt.model_config ?? {}, item.write_prompt.output_schema,
+            );
+            parsed = extractJson(raw);
+          } catch (err) {
+            raw = String(err);
+            parsed = null;
+          }
+        }
+
+        const written = await rpc("wf2_write_result", {
+          p_batch_item_id: item.batch_item_id,
+          p_raw_text: raw,
+          p_parsed: parsed,
+          p_sent_system: item.write_prompt.system_prompt,
+          p_sent_user: writeUserMsg,
+          p_prompt_version_id: item.write_prompt.prompt_version_id,
+          p_selection_prompt_version_id: item.select_prompt.prompt_version_id,
+          p_selection_raw: selRaw,
+          p_selection_parsed: selParsed,
+          p_selection_sent_system: item.select_prompt.system_prompt,
+          p_selection_sent_user: selUserMsg,
+        });
+
+        if (airtableBatchId) {
+          const bullets = parsed?.["feature_bullets"];
+          await tryAirtable("writing a generated result", () =>
+            atCreate(T_ITEMS, [{
+              "Model Number": item.model_number,
+              Batch: [airtableBatchId],
+              Marketplace: marketplace,
+              Status: parsed ? "Needs Review" : "Error",
+              "Product Name": String(parsed?.["product_name"] ?? ""),
+              "Romance Copy": String(parsed?.["romance_copy"] ?? ""),
+              "Feature Bullets": Array.isArray(bullets) ? bullets.join("\n") : "",
+              "Raw AI Output": raw.slice(0, 100_000),
+              "Prompt Used": `select ${item.select_prompt!.prompt_code} v${item.select_prompt!.version} → write ${item.write_prompt.prompt_code} v${item.write_prompt.version}`,
+              "Supabase Item ID": item.batch_item_id,
+              "Image URL": item.image_url ?? "",
+              ...(item.selection_result ? { "Selection Result": SELECTION_LABEL[item.selection_result] ?? item.selection_result } : {}),
+              Notes: parsed
+                ? `Wrote ${written} template field(s) using select ${item.select_prompt!.prompt_code} v${item.select_prompt!.version} -> write ${item.write_prompt.prompt_code} v${item.write_prompt.version}`
+                : "The writing (WRITE) stage response could not be read as JSON, even after a retry.",
+            }]));
+        }
+        parsed ? generated++ : failed++;
+        continue;
+      }
+
+      // -----------------------------------------------------------
+      // No SELECT prompt resolved for this scope.
+      // -----------------------------------------------------------
+      if (writeNeedsPlan) {
+        // Misconfiguration guard: this WRITE prompt requires a content
+        // plan but no SELECT prompt is published for this scope yet.
+        await rpc("wf2_write_result", {
+          p_batch_item_id: item.batch_item_id,
+          p_raw_text: "SKIPPED: write_prompt requires {content_plan} but no SELECT prompt is configured for this scope",
+          p_parsed: null,
+          p_prompt_version_id: item.write_prompt.prompt_version_id,
+        });
+        if (airtableBatchId) {
+          await tryAirtable("recording a missing-SELECT-prompt item", () =>
+            atCreate(T_ITEMS, [{
+              "Model Number": item.model_number,
+              Batch: [airtableBatchId],
+              Marketplace: marketplace,
+              Status: "Error",
+              "Supabase Item ID": item.batch_item_id,
+              "Prompt Used": `write ${item.write_prompt.prompt_code} v${item.write_prompt.version}`,
+              Notes: `The active WRITE prompt (${item.write_prompt.prompt_code} v${item.write_prompt.version}) references {content_plan} but no SELECT prompt is published for this marketplace/category yet. Publish a matching SELECT prompt, or use a WRITE prompt that does not require a content plan.`,
+            }]));
+        }
+        failed++;
+        continue;
+      }
+
+      // -----------------------------------------------------------
+      // Legacy single-stage path — unchanged from before two-stage
+      // generation existed.
+      // -----------------------------------------------------------
       if (!item.has_required_facts) {
         await rpc("wf2_write_result", {
           p_batch_item_id: item.batch_item_id,
@@ -416,7 +596,7 @@ async function handleProcess(payload: ProcessPayload) {
         continue;
       }
 
-      const userMsg = renderTemplate(item.prompt.user_template, item.facts, item.attributes);
+      const userMsg = renderTemplate(item.write_prompt.user_template, item.facts, item.attributes);
       let raw = "", parsed: Record<string, unknown> | null = null;
 
       // One retry. Strict mode makes a parse failure unlikely, but the call
@@ -424,8 +604,8 @@ async function handleProcess(payload: ProcessPayload) {
       for (let attempt = 0; attempt < 2 && parsed === null; attempt++) {
         try {
           raw = await callLLM(
-            item.prompt.system_prompt, userMsg,
-            item.prompt.model_config ?? {}, item.prompt.output_schema,
+            item.write_prompt.system_prompt, userMsg,
+            item.write_prompt.model_config ?? {}, item.write_prompt.output_schema,
             item.image_url,
           );
           parsed = extractJson(raw);
@@ -439,9 +619,9 @@ async function handleProcess(payload: ProcessPayload) {
         p_batch_item_id: item.batch_item_id,
         p_raw_text: raw,
         p_parsed: parsed,
-        p_sent_system: item.prompt.system_prompt,
+        p_sent_system: item.write_prompt.system_prompt,
         p_sent_user: userMsg,
-        p_prompt_version_id: item.prompt.prompt_version_id,
+        p_prompt_version_id: item.write_prompt.prompt_version_id,
       });
 
       if (airtableBatchId) {
@@ -456,7 +636,7 @@ async function handleProcess(payload: ProcessPayload) {
             "Romance Copy": String(parsed?.["romance_copy"] ?? ""),
             "Feature Bullets": Array.isArray(bullets) ? bullets.join("\n") : "",
             "Raw AI Output": raw.slice(0, 100_000),
-            "Prompt Used": `${item.prompt.prompt_code} v${item.prompt.version}`,
+            "Prompt Used": `${item.write_prompt.prompt_code} v${item.write_prompt.version}`,
             "Supabase Item ID": item.batch_item_id,
             // Just the link. An attachment field would make Airtable download
             // and store each photo, and these run 2-5 MB apiece.
@@ -465,7 +645,7 @@ async function handleProcess(payload: ProcessPayload) {
             // next to the copy so a reviewer sees both at once.
             ...(item.selection_result ? { "Selection Result": SELECTION_LABEL[item.selection_result] ?? item.selection_result } : {}),
             Notes: parsed
-              ? `Wrote ${written} template field(s) using ${item.prompt.prompt_code} v${item.prompt.version}`
+              ? `Wrote ${written} template field(s) using ${item.write_prompt.prompt_code} v${item.write_prompt.version}`
               : "The AI response could not be read as JSON, even after a retry.",
           }]));
       }
@@ -653,18 +833,31 @@ interface PromptModelConfig {
   provider?: string; model?: string; max_completion_tokens?: number;
   temperature?: number; response_format?: string; schema_name?: string;
 }
+interface PromptCtx {
+  prompt_version_id: string; prompt_code: string; version: number;
+  system_prompt: string; user_template: string;
+  input_schema?: unknown;
+  output_schema: unknown; model_config: PromptModelConfig;
+  applies_to?: string;
+}
 interface ItemCtx {
   batch_item_id: string;
   model_number: string;
   has_required_facts: boolean;
+  // Null when no SELECT prompt covers this item's scope (legacy path) or
+  // when select_prompt itself doesn't resolve either.
+  select_has_required_facts: boolean | null;
   image_url: string | null;
   selection_result: string | null;
+  // Legacy/WRITE-side payload, scoped to write_prompt's own whitelist -
+  // used by the single-stage fallback path.
   facts: Record<string, unknown>;
   attributes: Record<string, { v?: string; n?: number; u?: string }>;
-  prompt: {
-    prompt_version_id: string; prompt_code: string; version: number;
-    system_prompt: string; user_template: string;
-    output_schema: unknown; model_config: PromptModelConfig;
-  };
+  // SELECT-stage payload, scoped to select_prompt's own whitelist -
+  // deliberately not unioned with facts/attributes above.
+  select_facts: Record<string, unknown>;
+  select_attributes: Record<string, { v?: string; n?: number; u?: string }>;
+  write_prompt: PromptCtx;
+  select_prompt: PromptCtx | null;
   rules: unknown[];
 }
