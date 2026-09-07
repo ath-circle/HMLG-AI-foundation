@@ -8,7 +8,8 @@
 //   【你编辑】INPUT_FIELDS —— 本程序永远不写
 //     System Prompt / Optimization Preferences / User Template /
 //     Fact for AI / Attributes for AI / Required Any Of 2 /
-//     Output Schema / Model 2 / Marketplace / Scope / Prompt Code / Stage
+//     Output Schema / Model 2 / Marketplace / Scope / Prompt Code /
+//     Call 2 System Prompt / Call 2 User Template / Call 2 Output Schema
 //
 //   "Fact for AI" / "Attributes for AI" / "Required Any Of 2" are linked
 //   records into the Fact Fields / Attribute Fields reference tables now,
@@ -17,12 +18,22 @@
 //   whatever Fact for AI has (see prompt_publish, sql/46); blank User
 //   Template defaults to one paragraph per fact, same place.
 //
-//   "Stage" (single select: Select / Write, sql/52) is which of the two
-//   generation steps this row is - SELECT decides what the listing should
-//   say (a Content Plan, no copy), WRITE turns a plan (or, for a scope
-//   with no SELECT prompt yet, raw facts directly) into final marketplace
-//   copy. Blank defaults to Write, so every row that existed before this
-//   field was added keeps publishing exactly as it always has.
+//   ★ One row is one PAIR of LLM calls (sql/54), not one prompt:
+//     Call 1 (SELECT, content planning) is the pre-existing System Prompt/
+//     Optimization Preferences/User Template/Fact for AI/Attributes for AI/
+//     Required Any Of/Output Schema fields, read exactly as before this
+//     changed. Call 2 (WRITE, copywriting) is the three new "Call 2 *"
+//     fields - it has no fact/attribute whitelist of its own, because it's
+//     driven by the Content Plan Call 1 produces, not by raw Product Truth
+//     (see {content_plan} in docs/SCHEMA.md). One Publish tick calls
+//     prompt_publish_pair(), which publishes both halves in one Postgres
+//     function - either both go live together or (on any failure) neither
+//     does, so it's structurally impossible to end up with a SELECT prompt
+//     live for a scope whose paired WRITE prompt hasn't caught up, or vice
+//     versa. The two underlying prompt_versions rows get derived codes
+//     (`<code>-select` / `<code>-write`, sql/54) that never surface here -
+//     that split is exactly the kind of internal wiring meant to stay
+//     invisible to whoever is editing this table.
 //
 //   【系统写入】OUTPUT_FIELDS —— 只读镜像，反映 Supabase 当前状态
 //     Live Version / Live Status / Live Info / Last Synced
@@ -207,19 +218,38 @@ function parseJsonOr(value: unknown, fallback: unknown) {
 // anything happened, making it useless for telling "did my last Publish
 // actually land" apart from "someone clicked Sync". Only the publish-success
 // call site below sets it.
-function liveFields(cur: PromptCurrent, extraNote?: string): Record<string, unknown> {
-  const cfg = cur.model_config ?? {};
+function liveFieldsPair(
+  pair: { call1: PromptCurrent | null; call2: PromptCurrent | null },
+  extraNote?: string,
+): Record<string, unknown> {
+  const { call1: c1, call2: c2 } = pair;
   const header = [
     extraNote,
-    `v${cur.version} · ${cfg.provider ?? "?"}/${cfg.model ?? "?"}`,
-    `Applies to: ${cur.scope ?? "nothing"}`,
-    `${cur.rules_using} mapping rule(s) · versions ${(cur.available_versions ?? []).join(", ")}`,
+    c1
+      ? `Call 1 · SELECT: v${c1.version} · Applies to: ${c1.scope ?? "nothing"} · ${c1.rules_using} mapping rule(s)`
+      : "Call 1 · SELECT: not published yet",
+    c2
+      ? `Call 2 · WRITE: v${c2.version} · Applies to: ${c2.scope ?? "nothing"}`
+      : "Call 2 · WRITE: not published yet",
   ].filter(Boolean).join("\n");
 
+  const body = [
+    "========== CALL 1 · SELECT (content planning) ==========",
+    c1?.assembled_preview ?? "(not published)",
+    "",
+    "========== CALL 2 · WRITE (copywriting) ==========",
+    c2?.assembled_preview ?? "(not published)",
+  ].join("\n");
+
   return {
-    "Live Status": "Active",
-    "Live Info": `${header}\n\n${cur.assembled_preview ?? ""}`.slice(0, 90_000),
+    "Live Status": (c1 || c2) ? "Active" : "Not Published",
+    "Live Info": `${header}\n\n${body}`.slice(0, 90_000),
   };
+}
+
+async function currentPair(promptCode: string): Promise<{ call1: PromptCurrent | null; call2: PromptCurrent | null }> {
+  const pair = await rpc("prompt_current_pair", { p_prompt_code: promptCode });
+  return { call1: pair?.call1 ?? null, call2: pair?.call2 ?? null };
 }
 
 // -------------------------------------------------------------
@@ -300,66 +330,71 @@ Deno.serve(async (req) => {
         }
 
         if (retireRequested) {
-          const ret = await rpc("prompt_retire", { p_prompt_code: promptCode });
+          const ret = await rpc("prompt_retire_pair", { p_prompt_code: promptCode });
           await atPatch(rec.id, {
             "Live Status": "Not Published",
-            "Live Info": `Retired v${ret.version} (was scoped to ${ret.scope}). No version of ${promptCode} is live now - this prompt applies to nothing until something new is published for it.`,
+            "Live Info": `Retired. No version of ${promptCode} (either call) is live now - this prompt applies to nothing until something new is published for it.\n\n` +
+              `Call 1 · SELECT: ${ret.call1?.error ?? `retired v${ret.call1?.version} (was scoped to ${ret.call1?.scope})`}\n` +
+              `Call 2 · WRITE: ${ret.call2?.error ?? `retired v${ret.call2?.version} (was scoped to ${ret.call2?.scope})`}`,
             "Synced At": new Date().toISOString(),
             "Publish": false,
           });
-          report.push({ promptCode, action: "retire", version: ret.version });
+          report.push({ promptCode, action: "retire" });
           continue;
         }
 
-        const res = await rpc("prompt_publish", {
-          p_prompt_code:         promptCode,
-          p_marketplace_code:    mpCode,
-          p_category_code:       null,
-          p_system_prompt:            String(f["System Prompt"] ?? ""),
-          p_optimization_preferences: String(f["Optimization Preferences"] ?? ""),
-          p_user_template:            String(f["User Template"] ?? ""),
-          p_fact_whitelist:      resolveLinks(f["Fact for AI"], factFieldNames),
-          p_attribute_whitelist: resolveLinks(f["Attributes for AI"], attributeFieldNames),
-          p_required_any_of:     resolveLinks(f["Required Any Of 2"], factFieldNames),
-          p_scopes:              scopes,
-          p_output_schema:       parseJsonOr(f["Output Schema"], {}),
-          p_model_config: {
-            provider: "openai",
-            model: String(f["Model 2"] ?? "gpt-5.4-mini"),
-            max_completion_tokens: 2000,
-            response_format: "json_schema",
-            schema_name: "listing_content",
-          },
+        const modelConfig = {
+          provider: "openai",
+          model: String(f["Model 2"] ?? "gpt-5.4-mini"),
+          max_completion_tokens: 2000,
+          response_format: "json_schema",
+          schema_name: "listing_content",
+        };
+
+        const res = await rpc("prompt_publish_pair", {
+          p_prompt_code:      promptCode,
+          p_marketplace_code: mpCode,
+          p_scopes:           scopes,
+          // Call 1 · SELECT — same fields this table always had.
+          p_call1_system_prompt:            String(f["System Prompt"] ?? ""),
+          p_call1_optimization_preferences: String(f["Optimization Preferences"] ?? ""),
+          p_call1_user_template:            String(f["User Template"] ?? ""),
+          p_call1_fact_whitelist:      resolveLinks(f["Fact for AI"], factFieldNames),
+          p_call1_attribute_whitelist: resolveLinks(f["Attributes for AI"], attributeFieldNames),
+          p_call1_required_any_of:     resolveLinks(f["Required Any Of 2"], factFieldNames),
+          p_call1_output_schema:       parseJsonOr(f["Output Schema"], {}),
+          // Call 2 · WRITE — the three new fields.
+          p_call2_system_prompt: String(f["Call 2 System Prompt"] ?? ""),
+          p_call2_user_template: String(f["Call 2 User Template"] ?? ""),
+          p_call2_output_schema: parseJsonOr(f["Call 2 Output Schema"], {}),
+          p_model_config: modelConfig,
           p_notes: "Published from Airtable",
-          // Single-select "Stage": Select / Write. Blank -> Write, so the
-          // rows that existed before this field was added keep publishing
-          // exactly as they always have, with no bulk edit required.
-          p_stage: String(f["Stage"] ?? "").trim().toUpperCase() === "SELECT" ? "SELECT" : "WRITE",
         });
 
-        const cur = (await rpc("prompt_current", { p_prompt_code: promptCode }))[0];
-        const unused = res.unused_whitelist ?? [];
+        const cur = await currentPair(promptCode);
+        const unused = res.call1?.unused_whitelist ?? [];
         await atPatch(rec.id, {
-          ...liveFields(
+          ...liveFieldsPair(
             cur,
-            `Published v${res.version} and made live · ${res.scope_count} scope(s) · ${res.rules_repointed} mapping rule(s) repointed` +
+            `Published and made live · Call 1 v${res.call1?.version} / Call 2 v${res.call2?.version} · ` +
+            `${res.call1?.scope_count ?? 0} scope(s)` +
             (unused.length
-              ? `\nNote: these are whitelisted but never used in the template — ${unused.join(", ")}`
+              ? `\nNote: these are whitelisted on Call 1 but never used in its template — ${unused.join(", ")}`
               : ""),
           ),
           // The one place Synced At moves: a publish that actually succeeded.
           "Synced At": new Date().toISOString(),
           "Publish": false,
         });
-        report.push({ promptCode, action: "publish", version: res.version });
+        report.push({ promptCode, action: "publish", call1_version: res.call1?.version, call2_version: res.call2?.version });
         continue;
       }
 
       // 只回显。绝不触碰编辑区。
-      const rows = await rpc("prompt_current", { p_prompt_code: promptCode });
-      if (rows && rows.length > 0) {
-        await atPatch(rec.id, liveFields(rows[0]));
-        report.push({ promptCode, action: "refresh", version: rows[0].version });
+      const cur = await currentPair(promptCode);
+      if (cur.call1 || cur.call2) {
+        await atPatch(rec.id, liveFieldsPair(cur));
+        report.push({ promptCode, action: "refresh", call1_version: cur.call1?.version, call2_version: cur.call2?.version });
       } else {
         await atPatch(rec.id, {
           "Live Status": "Not Published",
@@ -388,8 +423,11 @@ Deno.serve(async (req) => {
   const activeMpCode = onlyMarketplace ? (MARKETPLACE_CODE[onlyMarketplace] ?? null) : null;
   const active = await rpc("prompt_active_scopes", { p_marketplace_code: activeMpCode }) as
     { prompt_code: string; marketplace_code: string; version: number; scope: string }[];
+  // Active prompt_codes are the derived `<code>-select` / `<code>-write`
+  // (sql/54) - strip that suffix before checking against seenCodes, which
+  // only ever holds the bare Airtable-visible codes.
   const orphans = (active ?? [])
-    .filter((a) => !seenCodes.has(a.prompt_code))
+    .filter((a) => !seenCodes.has(a.prompt_code.replace(/-(select|write)$/, "")))
     .map((a) => ({
       prompt_code: a.prompt_code, marketplace_code: a.marketplace_code,
       version: a.version, scope: a.scope,

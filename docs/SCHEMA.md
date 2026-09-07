@@ -205,6 +205,41 @@ Planner sees. A scope with no SELECT prompt published yet gets
 `handleProcess` for the three-way branch (two-stage / misconfigured /
 legacy) this drives.
 
+**`prompt_publish_pair()` / `prompt_retire_pair()` / `prompt_current_pair()`**
+(`sql/54_prompt_pair_publish.sql`, 2026-09-07) — the Airtable-facing
+authoring layer on top of the two rows described above. Two-stage
+generation shipped (`sql/52`) with one Airtable row per `(marketplace,
+stage)` — a SELECT row and a WRITE row, published independently. That made
+it possible to tick Publish on one without its paired counterpart having
+caught up (or ever existing), which nearly shipped a broken Wayfair
+generation mid-rollout. `sql/54` closes that gap by moving to **one**
+Airtable row per marketplace: the pre-existing fields (System Prompt,
+Optimization Preferences, User Template, Fact for AI, Attributes for AI,
+Required Any Of, Output Schema) are now understood as **Call 1** (SELECT),
+and three new fields — `Call 2 System Prompt`, `Call 2 User Template`,
+`Call 2 Output Schema` — hold **Call 2** (WRITE). Call 2 has no
+fact/attribute whitelist of its own by design; it's driven by
+`{content_plan}`, not raw Product Truth. Both calls share one `Model`
+field. Ticking Publish once calls `prompt_publish_pair()`, which derives
+two internal prompt_codes (`<code>-select` / `<code>-write`, since
+`uk_pv_code_version`'s `UNIQUE(prompt_code, version)` needs distinct codes
+per stage) and calls `prompt_publish()` for each inside one `plpgsql`
+function — an exception on either half raises out of the whole function,
+so Postgres rolls back both and a partial pair is structurally impossible.
+The `-select`/`-write` split is purely internal SQL naming; nobody editing
+Airtable ever sees it. `prompt_retire_pair()` is the matching teardown
+(tolerant of one side already being retired/absent, so it's idempotent).
+`prompt_current_pair()` builds the Live Info preview for both halves from
+the existing `prompt_current()`, unmodified. `sync-prompts/index.ts`'s
+`liveFieldsPair()` renders both halves' `Live Info` into one combined
+string with `========== CALL 1 · SELECT ==========` / `========== CALL 2 ·
+WRITE ==========` headers.
+
+The legacy two-row model (a standalone `Stage` single-select field, one
+row per stage) is superseded but the `Stage` field itself was left in
+place in Airtable (the connector can't delete fields) — it's vestigial
+and no longer read by `sync-prompts.ts`.
+
 **`prompt_version_scopes`** — which products a prompt version applies to.
 One prompt can have several scope rows (an Airtable linked-record field is
 naturally multi-select). A row with both `internal_category` and

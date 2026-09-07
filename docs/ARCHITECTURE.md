@@ -182,9 +182,11 @@ Cloudflare Pages via Wrangler (`.wrangler/` holds its local cache — see
 step; the file you edit is the file that ships.
 
 **A prompt content change** (System Prompt, User Template, Fact/Attribute
-whitelists, Output Schema): edit in Airtable's `Prompt Manager`, tick
-`Publish`, then trigger `sync-prompts` — either the web form's "Sync
-Prompts" button, or directly:
+whitelists, Output Schema — Call 1 fields — and/or `Call 2 System Prompt`
+/ `Call 2 User Template` / `Call 2 Output Schema`): edit in Airtable's
+`Prompt Manager`, tick `Publish` **once** (both calls publish together —
+`prompt_publish_pair()`, `docs/SCHEMA.md`), then trigger `sync-prompts` —
+either the web form's "Sync Prompts" button, or directly:
 ```powershell
 Invoke-WebRequest -Uri "https://hblbiephzplhcjiyhugd.supabase.co/functions/v1/sync-prompts" `
   -Method Post -Headers @{ Authorization = "Bearer $anonKey" } `
@@ -226,6 +228,15 @@ just the index so you know they exist:
   entry covers the mechanics; the short version is that a WRITE template
   referencing `{content_plan}` is committing to two-stage-only — it fails
   outright rather than degrading if no matching SELECT prompt exists.
+- **One Airtable row, one Publish, both calls, or neither.** Two-stage
+  generation is still two `prompt_versions` rows under the hood
+  (`stage = 'SELECT'` / `'WRITE'`, derived `prompt_code`s `<code>-select` /
+  `<code>-write`), but as of `sql/54_prompt_pair_publish.sql` (2026-09-07)
+  Airtable only ever shows **one** row per marketplace with a Call 1
+  (SELECT) and Call 2 (WRITE) field group, published atomically by
+  `prompt_publish_pair()`. This replaced an earlier one-row-per-stage
+  design that made it possible to publish one stage without its paired
+  counterpart — see `docs/SCHEMA.md`'s `prompt_publish_pair()` entry.
 - **`sent_system_prompt`/`sent_user_message` in `wf2_item_detail()`** show
   you exactly what a past call actually sent — the fastest way to confirm
   a slot rendered correctly instead of guessing from the template source.
