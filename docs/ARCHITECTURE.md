@@ -66,10 +66,6 @@ don't introduce one without a real justification against a real pain point.
 └──────────────────────────┘
 ```
 
-`generate-listing-batch` (see §7) is a fourth deployed Edge Function that
-predates this diagram and isn't part of the current flow — don't treat it
-as a second orchestrator without checking first.
-
 ---
 
 ## 3. Where things live
@@ -93,8 +89,6 @@ supabase/
     import-catalog/index.ts      Website Export .xlsx (parsed client-side) →
                                   wf0_import_website_export/_bundle/_images().
                                   verify_jwt=false.
-    generate-listing-batch/      Legacy orchestrator, still deployed — see §7.
-      index.ts
 
 web/
   index.html                   The form: Generate / Payload Viewer / Upload
@@ -132,14 +126,17 @@ Partial Raferance/            Source ERP workbooks (~29MB), gitignored,
 
 ---
 
-## 4. The three (four) Edge Functions
+## 4. The three Edge Functions
 
 | Function | Trigger | `verify_jwt` | Job |
 |---|---|---|---|
 | `listing-api` | POST from `web/index.html`, or an admin PowerShell/curl call | `false` | Everything the web form does: start a batch, self-chain (`action=process`) until done, payload-viewer lookups, and proxies a `sync_prompts` action to `sync-prompts` on the service-role key so the browser never needs it. |
 | `sync-prompts` | **Nothing polls this automatically.** Called by `listing-api`'s `sync_prompts` action (the Generate tab's "Sync Prompts" button), or directly. | `true` | Reads every Airtable `Prompt Manager` row; a `Publish`-ticked row calls `prompt_publish()`/`prompt_retire()`, everything else gets a read-only mirror refresh (`Live Status`/`Live Info`). |
 | `import-catalog` | POST from `web/index.html`'s Upload Catalog tab | `false` | Takes the client-parsed Website Export sheets and calls `wf0_import_website_export`/`_bundle`/`_images` in ≤500-row chunks (the `authenticator` role's 8s `statement_timeout` forces the chunking). |
-| `generate-listing-batch` | An Airtable Automation script (per its own header comment) | `true` | **Legacy** — see §7. Deployed and `ACTIVE`, not part of the flow described above or in README. |
+
+A fourth function, `generate-listing-batch`, existed as an earlier
+orchestrator (predating `listing-api`) and was deleted 2026-09-04 — see §7
+if you find a reference to it in something older than that date.
 
 **Ticking "Publish" in Airtable does not, by itself, do anything** — it's a
 flag `sync-prompts` reads on its next invocation, and nothing invokes
@@ -228,16 +225,22 @@ just the index so you know they exist:
 
 ## 7. Known legacy / cleanup candidates
 
-- **`generate-listing-batch`** — deployed (`ACTIVE`, confirmed via
-  `supabase functions list`), older than every other function
-  (`created_at` predates `listing-api`), and not mentioned anywhere in
-  README's or SCHEMA.md's description of the current pipeline. Its own
-  header comment says it's triggered by "an Airtable automation script,"
-  which — if still wired up on the Airtable side — would make it a second,
-  independent code path capable of writing the same tables `listing-api`
-  writes. Before editing either `listing-api` or this function, confirm
-  whether any live Airtable Automation still calls it; if not, it's a
-  deploy-and-delete candidate, not a place to add new logic.
+- **`generate-listing-batch`** — ~~deployed, older than every other
+  function, not mentioned anywhere in README's or SCHEMA.md's description
+  of the current pipeline~~. Deleted 2026-09-04
+  (`supabase functions delete generate-listing-batch`, source removed from
+  `supabase/functions/`). The repo also had `airtable-automation-script.js`
+  at the root — real setup instructions for an Airtable Automation named
+  **"Start Generation"** (Base "AEO copy" → Automations, triggered when a
+  `Batches` row's `Status` becomes `Generating`) whose script called this
+  function by URL. That's confirmation an automation matching that
+  description may genuinely still exist and be turned on. **If so, it now
+  errors every time it fires** (calling a deleted function's URL) — check
+  Airtable → Automations for "Start Generation" and turn it off if it's
+  there; it isn't part of the current flow (that's `listing-api`'s
+  `action=start` from the web form instead) so disabling it costs nothing.
+  Deleted the setup script alongside the function since it now documents
+  wiring up something that no longer exists.
 - **The four free-text Airtable fields** (`Fact Whitelist`, `Attribute
   Whitelist`, `Required Any Of`, `Model`, all superseded by linked-record/
   select equivalents) — can't be deleted through this connector, listed in
