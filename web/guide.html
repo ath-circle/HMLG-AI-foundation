@@ -286,7 +286,9 @@
         <h3>Listing Generator</h3>
         <p class="a-sub">Paste model numbers, pick a marketplace, and the AI writes the listing copy. Results land in Airtable for review.</p>
         <div class="a-card">
-          <div class="a-row">
+          <label>Your Name</label>
+          <input class="a-input" type="text" value="Jane Smith" style="max-width:200px">
+          <div class="a-row" style="margin-top:16px">
             <div>
               <label>Marketplace</label>
               <select class="a-select"><option>Wayfair</option></select>
@@ -310,10 +312,11 @@
     </div>
 
     <ol class="steps">
-      <li><span class="n">1</span><span class="t" data-zh="选对应的 <b>Marketplace</b>——如果是新加的市场，第一次生成前先去第 3 节确认已经发布过 prompt。">Pick the right <b>Marketplace</b> — if it's a newly added one, check Section 3 first to confirm a prompt has actually been published for it.</span></li>
-      <li><span class="n">2</span><span class="t" data-zh="<b>Model Numbers</b> 一行一个型号，直接粘贴，不用逗号分隔。"><b>Model Numbers</b> — one per line, paste directly, no commas needed.</span></li>
-      <li><span class="n">3</span><span class="t" data-zh="点 <code>Generate</code>。页面会自动轮询进度，不用守着，一般几分钟就跑完。">Click <code>Generate</code>. The page polls progress on its own; no need to watch it, it usually finishes in a few minutes.</span></li>
-      <li><span class="n">4</span><span class="t" data-zh="跑完之后结果自动进 <b>Airtable 的 Generation Items 表</b>，人在那边审、改、覆盖。">Results land automatically in <b>Airtable's Generation Items table</b> — that's where people review, edit, and override.</span></li>
+      <li><span class="n">1</span><span class="t" data-zh="填 <b>Your Name</b>——这个名字会存进 Airtable Generation Items 表每一行的 <code>Created By</code> 字段，方便回头知道这批文案是谁跑的。浏览器会记住上次填的名字，下次自动带出来。">Type <b>Your Name</b> — it's saved into the <code>Created By</code> column on every Generation Items row this batch produces, so it's clear later who ran it. Your browser remembers it for next time.</span></li>
+      <li><span class="n">2</span><span class="t" data-zh="选对应的 <b>Marketplace</b>——如果是新加的市场，第一次生成前先去第 3 节确认已经发布过 prompt。">Pick the right <b>Marketplace</b> — if it's a newly added one, check Section 3 first to confirm a prompt has actually been published for it.</span></li>
+      <li><span class="n">3</span><span class="t" data-zh="<b>Model Numbers</b> 一行一个型号，直接粘贴，不用逗号分隔。"><b>Model Numbers</b> — one per line, paste directly, no commas needed.</span></li>
+      <li><span class="n">4</span><span class="t" data-zh="点 <code>Generate</code>。页面会自动轮询进度，不用守着，一般几分钟就跑完。">Click <code>Generate</code>. The page polls progress on its own; no need to watch it, it usually finishes in a few minutes.</span></li>
+      <li><span class="n">5</span><span class="t" data-zh="跑完之后结果自动进 <b>Airtable 的 Generation Items 表</b>，人在那边审、改、覆盖。">Results land automatically in <b>Airtable's Generation Items table</b> — that's where people review, edit, and override.</span></li>
     </ol>
     <div class="callout" data-zh="<b>常见失败</b>：某个型号显示 <code>Category Not Set Up</code>，意思是这个品类目前没有配 prompt——去 Airtable Prompt Manager 补一个（见第 3 节），不是型号本身的问题。">
       <b>Common failure</b>: a model shows <code>Category Not Set Up</code> — that means no prompt is configured for this category yet. Go add one in Airtable Prompt Manager (Section 3); it's not a problem with the model number itself.
