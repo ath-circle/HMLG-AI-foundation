@@ -260,6 +260,7 @@
       <a href="#sync"><span class="n">04</span><span data-zh="同步 Prompt">Sync prompts</span></a>
       <a href="#retire"><span class="n">05</span><span data-zh="退休 Prompt">Retire a prompt</span></a>
       <a href="#catalog"><span class="n">06</span><span data-zh="更新目录数据">Update catalog data</span></a>
+      <a href="#export"><span class="n">07</span><span data-zh="导出已审核记录">Export reviewed records</span></a>
     </nav>
     <p class="rail-foot" data-zh="内容按 2026-09-09 的实际系统状态整理（含 SELECT/WRITE 两段式发布、批次 Cancel）。如果网页版或 Airtable 界面有变动，以实际界面为准。">Reflects the system as of 2026-09-09 (includes the SELECT/WRITE two-call split and batch Cancel). If the live app or Airtable looks different, trust what's actually there over this page.</p>
   </aside>
@@ -269,11 +270,11 @@
 
   <p class="kicker" data-zh="上架自动化">Listing Automation</p>
   <h1 data-zh="怎么用这套 AI 上架文案流水线">How to run the AI listing pipeline</h1>
-  <p class="lede" data-zh="型号丢进去，<b>AI 写文案</b>，结果自动进 <b>Airtable</b> 给人审。这份指南只讲操作，不讲原理——六件事：生成文案、逛一逛 Airtable、改/新增 prompt、同步 prompt、退休 prompt、更新目录数据。">
+  <p class="lede" data-zh="型号丢进去，<b>AI 写文案</b>，结果自动进 <b>Airtable</b> 给人审。这份指南只讲操作，不讲原理——七件事：生成文案、逛一逛 Airtable、改/新增 prompt、同步 prompt、退休 prompt、更新目录数据、导出已审核记录。">
     Drop in model numbers, <b>the AI writes the copy</b>, results land in <b>Airtable</b> for review.
-    This guide only covers operation, not the internals — six things: generating copy,
+    This guide only covers operation, not the internals — seven things: generating copy,
     getting around the Airtable base, editing/adding a prompt, syncing prompts, retiring a
-    prompt, updating catalog data.
+    prompt, updating catalog data, exporting reviewed records.
   </p>
 
   <section class="chapter" id="generate">
@@ -320,6 +321,10 @@
     </ol>
     <div class="callout" data-zh="<b>常见失败</b>：某个型号显示 <code>Category Not Set Up</code>，意思是这个品类目前没有配 prompt——去 Airtable Prompt Manager 补一个（见第 3 节），不是型号本身的问题。">
       <b>Common failure</b>: a model shows <code>Category Not Set Up</code> — that means no prompt is configured for this category yet. Go add one in Airtable Prompt Manager (Section 3); it's not a problem with the model number itself.
+    </div>
+
+    <div class="callout" data-zh="<b>Marketplace</b> 下拉最后有个 <code>Other&hellip;</code>，用来测新 prompt 又不想动到真正的 Wayfair 之类的 scope。选它之后自己填一个名字（比如 <code>wayfair-xingyuan</code>），这个名字必须已经是 Airtable <b>Generation Items</b> 表 <code>Marketplace</code> 字段里存在的选项——不存在的话先在那边随便一行的 Marketplace 格里手动新建这个选项，再回来提交。发布这个自定义市场的 prompt 时，Prompt Manager 的 <code>Marketplace</code> 字段同理，直接选或新建同一个名字就行。">
+      The <b>Marketplace</b> dropdown's last option is <code>Other&hellip;</code>, for testing a new prompt without touching a real scope like Wayfair's. Type any name (e.g. <code>wayfair-xingyuan</code>) — it must already exist as an option on Airtable <b>Generation Items</b>' <code>Marketplace</code> field first (edit any row's Marketplace cell, type it, accept "Create ...", then come back and submit). When publishing a prompt for that same custom name, pick or create it the same way on Prompt Manager's own <code>Marketplace</code> field.
     </div>
 
     <p style="margin:26px 0 14px;font-weight:600;font-size:14.5px" data-zh="提交错了，或者觉得跑太久像是卡住了——不用干等，中途可以停。">Submitted the wrong thing, or it's been running long enough that it looks stuck — don't just wait it out, you can stop it mid-run.</p>
@@ -659,6 +664,37 @@
     </ol>
     <div class="callout" data-zh="文件里某一格是空的，<b>不会</b>把 Supabase 里已有的值清空——只有真的填了新值才会覆盖。可以放心重复上传同一份文件。">
       A blank cell in the file <b>never</b> clears an existing value in Supabase — only a cell that actually has something in it overwrites. Safe to re-upload the same file as often as you like.
+    </div>
+  </section>
+
+  <section class="chapter" id="export">
+    <div class="chapter-head"><span class="chapter-num">07</span><h2 data-zh="导出已审核记录">Export reviewed records</h2></div>
+    <p class="chapter-sub" data-zh="在 Airtable 审完、改完之后，把这些记录存进 Supabase 备用——目前是 <b>Export Template</b> 这个独立小应用，首页暂时不放出来，直接走 <code>/export-template</code> 这个网址进去。">Once a row is reviewed and edited in Airtable, save it into Supabase for later reuse — this is its own small app, <b>Export Template</b>. It's not linked from the home page yet; go straight to the <code>/export-template</code> URL.</p>
+
+    <div class="screen-frame">
+      <div class="screen-chrome"><i></i><i></i><i></i><span>hmlg-ai-listing.pages.dev/export-template</span></div>
+      <div class="screen-body app">
+        <h3>Export Template</h3>
+        <p class="a-sub">Pick a marketplace, then save every Airtable "Generation Items" row whose Status is Reviewed into Supabase for later reuse.</p>
+        <div class="a-card">
+          <label>Marketplace</label>
+          <select class="a-select"><option>Wayfair</option></select>
+          <div class="a-row" style="margin-top:16px;margin-bottom:0">
+            <span class="a-btn">Save reviewed record</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <ol class="steps">
+      <li><span class="n">1</span><span class="t" data-zh="在 Airtable <b>Generation Items</b> 表里，把审完、改完的那一行 <b>Status</b> 改成 <code>Reviewed</code>。">In Airtable's <b>Generation Items</b> table, set the reviewed-and-edited row's <b>Status</b> to <code>Reviewed</code>.</span></li>
+      <li><span class="n">2</span><span class="t" data-zh="打开 <code>/export-template</code>，选对应的 <b>Marketplace</b>。">Open <code>/export-template</code> and pick the matching <b>Marketplace</b>.</span></li>
+      <li><span class="n">3</span><span class="t" data-zh="点 <code>Save reviewed record</code>。这个 marketplace 下所有 <code>Reviewed</code> 的行会被原样存进 Supabase 的 <code>reviewed_listings</code> 表（字段跟 Airtable 一样，不用去猜对应关系）。">Click <code>Save reviewed record</code>. Every <code>Reviewed</code> row for that marketplace gets copied as-is into Supabase's <code>reviewed_listings</code> table (same field names as Airtable, nothing to map).</span></li>
+      <li><span class="n">4</span><span class="t" data-zh="存完之后，Airtable 那一行的 <b>Status</b> 会自动变成 <code>Exported</code>，所以下次点 Save 不会重复处理同一行。">Afterwards, that row's Airtable <b>Status</b> flips to <code>Exported</code> on its own, so clicking Save again won't reprocess the same row.</span></li>
+    </ol>
+
+    <div class="callout" data-zh="<b>前提</b>：Generation Items 表的 <code>Status</code> 字段要先手动加上 <code>Reviewed</code> 和 <code>Exported</code> 这两个选项（编辑任意一行的 Status 格，输入新值，选 &quot;Create ...&quot;）——这套流程没有权限自动新建选项，得先手动建好一次。">
+      <b>One-time setup</b>: the Status field on Generation Items needs <code>Reviewed</code> and <code>Exported</code> added as choices by hand first (edit any row's Status cell, type the new value, choose "Create ..."). Nothing in this pipeline has permission to create a select option automatically — that first choice has to be added manually.
     </div>
   </section>
 

@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Export Template</title>
+<style>
+  :root{
+    --bg:#fbfaf9; --panel:#fff; --ink:#1f1d1b; --muted:#6b6560;
+    --line:#e4e0db; --accent:#3a5a40; --accent-ink:#fff;
+    --ok:#3a5a40; --bad:#9b3232;
+    --radius:10px;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#171615; --panel:#201f1d; --ink:#efece8; --muted:#9c948c;
+      --line:#332f2c; --accent:#7fa683; --accent-ink:#14211a;
+      --ok:#7fa683; --bad:#d98080;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#171615; --panel:#201f1d; --ink:#efece8; --muted:#9c948c;
+    --line:#332f2c; --accent:#7fa683; --accent-ink:#14211a;
+    --ok:#7fa683; --bad:#d98080;
+    color-scheme: dark;
+  }
+  .theme-toggle{
+    position:fixed; top:18px; right:20px; display:inline-flex;
+    border:1px solid var(--line); border-radius:20px; overflow:hidden;
+    font-size:12px; font-weight:600; background:var(--panel);
+  }
+  .theme-toggle button{
+    border:0; background:transparent; color:var(--muted); padding:6px 12px; cursor:pointer;
+    font:inherit;
+  }
+  .theme-toggle button.on{background:var(--accent); color:var(--accent-ink)}
+  *{box-sizing:border-box}
+  body{
+    margin:0; padding:32px 20px 64px; background:var(--bg); color:var(--ink);
+    font:15px/1.55 ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  .wrap{max-width:640px;margin:0 auto}
+  .home-link{display:inline-block;color:var(--muted);font-size:13px;text-decoration:none;margin-bottom:10px}
+  .home-link:hover{color:var(--ink)}
+  h1{font-size:21px;margin:0 0 4px;letter-spacing:-.01em}
+  .sub{color:var(--muted);font-size:13.5px;margin:0 0 26px}
+  .card{
+    background:var(--panel); border:1px solid var(--line);
+    border-radius:var(--radius); padding:22px; margin-bottom:18px;
+  }
+  label{display:block;font-weight:600;font-size:13px;margin-bottom:7px}
+  .hint{color:var(--muted);font-weight:400;font-size:12.5px}
+  select{
+    width:100%; max-width:280px; padding:10px 12px; font:inherit; color:var(--ink);
+    background:var(--bg); border:1px solid var(--line);
+    border-radius:7px; outline:none;
+  }
+  select:focus{border-color:var(--accent)}
+  button{
+    font:inherit;font-weight:600;padding:11px 22px;border:0;border-radius:7px;
+    background:var(--accent);color:var(--accent-ink);cursor:pointer;
+  }
+  button:disabled{opacity:.5;cursor:not-allowed}
+  .err{
+    background:color-mix(in srgb,var(--bad) 10%,transparent);
+    border:1px solid color-mix(in srgb,var(--bad) 35%,transparent);
+    color:var(--bad); padding:12px 14px; border-radius:7px; font-size:13.5px;
+  }
+  .ok{
+    background:color-mix(in srgb,var(--ok) 10%,transparent);
+    border:1px solid color-mix(in srgb,var(--ok) 35%,transparent);
+    color:var(--ok); padding:12px 14px; border-radius:7px; font-size:13.5px;
+  }
+  .hidden{display:none}
+</style>
+</head>
+<body>
+<div class="theme-toggle" id="themeToggle">
+  <button type="button" id="themeLight">Light</button>
+  <button type="button" id="themeDark">Dark</button>
+</div>
+<div class="wrap">
+
+  <a class="home-link" href="/">&larr; Home</a>
+  <h1>Export Template</h1>
+  <p class="sub">Pick a marketplace, then save every Airtable "Generation Items" row whose Status is Reviewed into Supabase for later reuse.</p>
+
+  <div class="card">
+    <label for="mp">Marketplace</label>
+    <select id="mp">
+      <option>Wayfair</option>
+      <option>Amazon</option>
+      <option>Home Depot</option>
+      <option>Overstock</option>
+      <option>Walmart</option>
+    </select>
+
+    <div style="margin-top:16px">
+      <button id="save" type="button">Save reviewed record</button>
+    </div>
+
+    <div id="result" class="ok hidden" style="margin-top:14px"></div>
+    <div id="err" class="err hidden" style="margin-top:14px"></div>
+  </div>
+
+  <p class="hint">
+    Saving flips each saved row's Airtable Status from Reviewed to Exported, so clicking
+    again only picks up whatever has been marked Reviewed since.
+  </p>
+
+</div>
+
+<script>
+const SUPABASE_URL = "https://hblbiephzplhcjiyhugd.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhibGJpZXBoenBsaGNqaXlodWdkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODcyNTAzMDcsImV4cCI6MjEwMjgyNjMwN30.qFMwXYfLrJHy3sEGJL5qQsN4lBF7YrvdO0Jh3U4GAcA";
+const API = SUPABASE_URL + "/functions/v1/listing-api";
+
+const $ = (id) => document.getElementById(id);
+
+function applyTheme(mode) {
+  document.documentElement.setAttribute("data-theme", mode);
+  $("themeLight").classList.toggle("on", mode === "light");
+  $("themeDark").classList.toggle("on", mode === "dark");
+  try { localStorage.setItem("theme", mode); } catch { /* private mode */ }
+}
+$("themeLight").addEventListener("click", () => applyTheme("light"));
+$("themeDark").addEventListener("click", () => applyTheme("dark"));
+let savedTheme = "";
+try { savedTheme = localStorage.getItem("theme") || ""; } catch { /* private mode */ }
+const systemPrefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+applyTheme(savedTheme || (systemPrefersDark ? "dark" : "light"));
+
+function call(payload) {
+  return fetch(API, {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + SUPABASE_ANON_KEY,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  }).then(async (r) => {
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || ("HTTP " + r.status));
+    return data;
+  });
+}
+
+$("save").addEventListener("click", async () => {
+  $("result").classList.add("hidden");
+  $("err").classList.add("hidden");
+  $("save").disabled = true;
+  $("save").textContent = "Saving…";
+
+  try {
+    const data = await call({ action: "save_reviewed", marketplace: $("mp").value });
+    $("result").textContent = data.saved
+      ? `${data.saved} record(s) saved.`
+      : (data.message || "No Reviewed records found for this marketplace.");
+    if (data.airtable_warning) $("result").textContent += " · " + data.airtable_warning;
+    $("result").classList.remove("hidden");
+  } catch (e) {
+    $("err").textContent = e.message;
+    $("err").classList.remove("hidden");
+  } finally {
+    $("save").disabled = false;
+    $("save").textContent = "Save reviewed record";
+  }
+});
+</script>
+</body>
+</html>

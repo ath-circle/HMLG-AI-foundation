@@ -58,7 +58,7 @@
 // 环境变量：AIRTABLE_API_KEY / AIRTABLE_BASE_ID（SB_* 由平台注入）
 // =============================================================
 
-import { MARKETPLACE_CODE } from "../_shared/marketplaces.ts";
+import { MARKETPLACE_CODE, resolveMarketplaceCode } from "../_shared/marketplaces.ts";
 
 const AIRTABLE_API_KEY = Deno.env.get("AIRTABLE_API_KEY")!;
 const AIRTABLE_BASE_ID = Deno.env.get("AIRTABLE_BASE_ID")!;
@@ -322,15 +322,19 @@ Deno.serve(async (req) => {
 
     try {
       if (f["Publish"] === true) {
-        // A name missing here must fail this row loudly, not fall back to
-        // some other marketplace's code - a silent "?? WFAIR" once made a
-        // Walmart prompt publish as if it were Wayfair, and only failed
-        // because it happened to collide with Wayfair's own live scope.
-        const mpCode = MARKETPLACE_CODE[marketplace];
-        if (!mpCode) {
-          throw new Error(
-            `Unknown marketplace "${marketplace}" - add it to supabase/functions/_shared/marketplaces.ts before publishing this row.`,
-          );
+        // A name missing from MARKETPLACE_CODE used to fail this row loudly
+        // rather than fall back to some other marketplace's code - a silent
+        // "?? WFAIR" once made a Walmart prompt publish as if it were
+        // Wayfair, and only failed because it happened to collide with
+        // Wayfair's own live scope. That safety net still applies to typos
+        // of a *known* name; a genuinely new one (the web form's "Other"
+        // option, or a test value typed straight into this row's Marketplace
+        // cell) is now registered instead of rejected - the Airtable cell
+        // itself is already the "does this exist" check, since Airtable
+        // required picking or creating that choice to get this far.
+        const mpCode = resolveMarketplaceCode(marketplace);
+        if (!(marketplace in MARKETPLACE_CODE)) {
+          await rpc("wf0_ensure_marketplace", { p_marketplace_code: mpCode, p_marketplace_name: marketplace });
         }
 
         await atPatch(rec.id, { "Live Status": "Publishing" });
@@ -467,7 +471,7 @@ Deno.serve(async (req) => {
   // publish. Scoped to onlyMarketplace when the caller passed one, same as
   // everything else in this run, so a per-marketplace sync doesn't report
   // on marketplaces it wasn't asked about.
-  const activeMpCode = onlyMarketplace ? (MARKETPLACE_CODE[onlyMarketplace] ?? null) : null;
+  const activeMpCode = onlyMarketplace ? resolveMarketplaceCode(onlyMarketplace) : null;
   const active = await rpc("prompt_active_scopes", { p_marketplace_code: activeMpCode }) as
     { prompt_code: string; marketplace_code: string; version: number; scope: string }[];
   // Active prompt_codes are the derived `<code>-select` / `<code>-write`

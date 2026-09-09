@@ -93,11 +93,27 @@ supabase/
                                   by listing-api and sync-prompts (both
                                   `import` it — see §7). Add a new
                                   marketplace here, not per-function.
+                                  `resolveMarketplaceCode()` (sql/59's
+                                  `wf0_ensure_marketplace()` pairs with it)
+                                  lets a name outside this map — the web
+                                  form's "Other" option, or a value typed
+                                  straight into an Airtable Marketplace field —
+                                  register itself as its own code instead of
+                                  being rejected, for testing new prompts
+                                  without a real marketplace.
 
 web/
-  index.html                   The form: Generate / Payload Viewer / Upload
-                                Catalog tabs. No build step — edit and deploy
-                                the file directly (§5).
+  index.html                   Home page — links to the apps below (Export
+                                Template is shown disabled, "Coming soon",
+                                until it's ready to expose to everyone; the
+                                page itself is already live at its own path).
+  listing-generator.html       The Listing Generator app: Generate / Payload
+                                Viewer / Upload Catalog tabs. No build step —
+                                edit and deploy the file directly (§5).
+  export-template.html         Export Template app: pick a marketplace, save
+                                every Airtable "Generation Items" row with
+                                Status = Reviewed into reviewed_listings
+                                (sql/60), then flips those rows to Exported.
   guide.html                   Static prose walkthrough of the whole pipeline,
                                 meant for a human reading it in a browser.
 
@@ -134,7 +150,7 @@ Partial Raferance/            Source ERP workbooks (~29MB), gitignored,
 
 | Function | Trigger | `verify_jwt` | Job |
 |---|---|---|---|
-| `listing-api` | POST from `web/index.html`, or an admin PowerShell/curl call | `false` | Everything the web form does: start a batch, self-chain (`action=process`) until done, `action=cancel` to stop a running batch early (`wf2_cancel_batch()`, `docs/SCHEMA.md`; the web form's Cancel button next to the progress bar), payload-viewer lookups, and proxies a `sync_prompts` action to `sync-prompts` on the service-role key so the browser never needs it. |
+| `listing-api` | POST from `web/listing-generator.html` or `web/export-template.html`, or an admin PowerShell/curl call | `false` | Everything the web form does: start a batch, self-chain (`action=process`) until done, `action=cancel` to stop a running batch early (`wf2_cancel_batch()`, `docs/SCHEMA.md`; the web form's Cancel button next to the progress bar), payload-viewer lookups, proxies a `sync_prompts` action to `sync-prompts` on the service-role key so the browser never needs it, and `action=save_reviewed` (Export Template's one button) — pulls Airtable "Generation Items" rows at `Status = Reviewed` for one marketplace into `reviewed_listings` (`wf3_save_reviewed_listings()`, sql/60) and flips them to `Exported`. |
 | `sync-prompts` | **Nothing polls this automatically.** Called by `listing-api`'s `sync_prompts` action (the Generate tab's "Sync Prompts" button), or directly. | `true` | Reads every Airtable `Prompt Manager` row; a `Publish`-ticked row calls `prompt_publish()`/`prompt_retire()`, everything else gets a read-only mirror refresh (`Live Status`/`Live Info`). |
 | `import-catalog` | POST from `web/index.html`'s Upload Catalog tab | `false` | Takes the client-parsed Website Export sheets and calls `wf0_import_website_export`/`_bundle`/`_images` in ≤500-row chunks (the `authenticator` role's 8s `statement_timeout` forces the chunking). |
 

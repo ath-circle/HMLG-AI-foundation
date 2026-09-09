@@ -17,3 +17,13 @@ export const MARKETPLACE_CODE: Record<string, string> = {
   "Wayfair LA": "WFAIR_LA",
   "Walmart": "WMDV",
 };
+
+// A name outside the fixed map above is a test marketplace (the web form's
+// "Other" option, or an ad hoc value typed into Airtable's Marketplace
+// field) — treated as its own code, verbatim, rather than rejected. Whoever
+// types it must use the same string everywhere it appears (Marketplace
+// field, this code, Prompt Manager rows); the caller is responsible for
+// registering the marketplaces row on first use (wf0_ensure_marketplace).
+export function resolveMarketplaceCode(marketplace: string): string {
+  return MARKETPLACE_CODE[marketplace] ?? marketplace.trim();
+}

@@ -32,7 +32,7 @@
 
 import { Image } from "https://deno.land/x/imagescript@1.2.17/mod.ts";
 import { encodeBase64 } from "https://deno.land/std@0.224.0/encoding/base64.ts";
-import { MARKETPLACE_CODE } from "../_shared/marketplaces.ts";
+import { MARKETPLACE_CODE, resolveMarketplaceCode } from "../_shared/marketplaces.ts";
 
 const AIRTABLE_API_KEY = Deno.env.get("AIRTABLE_API_KEY")!;
 const AIRTABLE_BASE_ID = Deno.env.get("AIRTABLE_BASE_ID")!;
@@ -114,6 +114,25 @@ const atPatch = (table: string, id: string, fields: Record<string, unknown>) =>
     method: "PATCH",
     body: JSON.stringify({ fields, typecast: true }),
   });
+
+// A custom ("Other") marketplace must already exist as a choice on Generation
+// Items' Marketplace field before a batch can start. The Airtable token only
+// has schema.bases:read, not write (see the ST_RUNNING/ST_DONE comment above
+// — same limit, same reason), so typecast:true cannot create the option
+// itself; writing one that doesn't exist fails the whole record. Adding it is
+// a one-time manual step in Airtable (edit any Marketplace cell, type the new
+// value, accept "Create ...") — this just turns a forgotten step into a clear
+// error instead of a confusing Airtable write failure later.
+async function fetchMarketplaceChoices(table: string): Promise<string[]> {
+  const resp = await fetch(`https://api.airtable.com/v0/meta/bases/${AIRTABLE_BASE_ID}/tables`, {
+    headers: { Authorization: `Bearer ${AIRTABLE_API_KEY}` },
+  });
+  if (!resp.ok) throw new Error(`Airtable meta GET tables: ${await resp.text()}`);
+  const data = await resp.json();
+  const tbl = (data.tables ?? []).find((t: { name: string }) => t.name === table);
+  const field = tbl?.fields?.find((f: { name: string }) => f.name === "Marketplace");
+  return ((field?.options?.choices ?? []) as { name: string }[]).map((c) => c.name);
+}
 
 // Airtable is the review surface, not the source of truth. Losing a write
 // there means someone cannot see a result yet; it does not mean the work
@@ -689,9 +708,29 @@ function spawnRound(batchId: string, airtableBatchId: string, marketplace: strin
 async function handleStart(payload: StartPayload) {
   const marketplace = String(payload.marketplace ?? "").trim();
   const createdBy = String(payload.created_by ?? "").trim();
-  const mpCode = MARKETPLACE_CODE[marketplace];
-  if (!mpCode) {
-    return json({ error: `Unknown marketplace: "${marketplace}". Pick one from the list.` }, 400);
+  if (!marketplace) {
+    return json({ error: "Marketplace is required." }, 400);
+  }
+
+  const mpCode = resolveMarketplaceCode(marketplace);
+  if (!(marketplace in MARKETPLACE_CODE)) {
+    // Custom ("Other") marketplace: must already be a real choice in Airtable
+    // before anything is created in Supabase, or every item in this batch
+    // would fail to write there with a confusing Airtable error instead.
+    let choices: string[];
+    try {
+      choices = await fetchMarketplaceChoices(T_ITEMS);
+    } catch (err) {
+      return json({
+        error: `Could not check "${marketplace}" against Airtable: ${err instanceof Error ? err.message : String(err)}`,
+      }, 502);
+    }
+    if (!choices.includes(marketplace)) {
+      return json({
+        error: `"${marketplace}" is not a Marketplace option in Airtable yet. Open Generation Items, edit any row's Marketplace cell, type "${marketplace}" and choose "Create ${marketplace}", then try again.`,
+      }, 400);
+    }
+    await rpc("wf0_ensure_marketplace", { p_marketplace_code: mpCode, p_marketplace_name: marketplace });
   }
 
   // Normalise here rather than trusting the browser: split on any common
@@ -1134,6 +1173,60 @@ async function handleCancel(payload: CancelPayload) {
 }
 
 // -------------------------------------------------------------
+// action: save_reviewed
+//
+// Export Template's one button. Airtable is the review surface, not
+// Supabase's own override machinery (system_value/override_value on
+// batch_field_values) - by the time a reviewer sets Status to Reviewed, the
+// Airtable cells already hold whatever they edited, so this just mirrors
+// those cells verbatim into reviewed_listings rather than re-deriving
+// anything from batch_items.
+// -------------------------------------------------------------
+async function handleSaveReviewed(payload: { marketplace?: string }) {
+  const marketplace = String(payload.marketplace ?? "").trim();
+  if (!marketplace) return json({ error: "Marketplace is required." }, 400);
+
+  const escaped = marketplace.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+  const filter = `AND({Marketplace}='${escaped}',{Status}='Reviewed')`;
+  const data = await atFetch(`${encodeURIComponent(T_ITEMS)}?filterByFormula=${encodeURIComponent(filter)}`);
+  const records = (data.records ?? []) as { id: string; fields: Record<string, unknown> }[];
+
+  if (records.length === 0) {
+    return json({ saved: 0, message: `No Reviewed records found for "${marketplace}".` });
+  }
+
+  const rows = records.map((r) => ({
+    airtable_record_id: r.id,
+    batch_item_id: r.fields["Supabase Item ID"] || null,
+    model_number: r.fields["Model Number"] || "",
+    marketplace: r.fields["Marketplace"] || marketplace,
+    created_by: r.fields["Created By"] || null,
+    product_name: r.fields["Product Name"] || null,
+    item_highlight: r.fields["Item Highlight"] || null,
+    romance_copy: r.fields["Romance Copy"] || null,
+    feature_bullets: r.fields["Feature Bullets"] || null,
+    status: r.fields["Status"] || null,
+    selection_result: r.fields["Selection Result"] || null,
+    image_url: r.fields["Image URL"] || null,
+    raw_ai_output: r.fields["Raw AI Output"] || null,
+    notes: r.fields["Notes"] || null,
+    prompt_used: r.fields["Prompt Used"] || null,
+  }));
+
+  const result = await rpc("wf3_save_reviewed_listings", { p_rows: rows }) as { saved: number };
+
+  // Best-effort, same tryAirtable pattern as the rest of this file: a failed
+  // Status flip doesn't lose the Supabase write, it just means this
+  // marketplace's next Save click re-fetches (and harmlessly re-upserts,
+  // since wf3_save_reviewed_listings is keyed on airtable_record_id) the
+  // same rows.
+  await tryAirtable("marking records exported", () =>
+    Promise.all(records.map((r) => atPatch(T_ITEMS, r.id, { Status: "Exported" }))));
+
+  return json({ saved: result.saved ?? rows.length, airtable_warning: airtableWarning });
+}
+
+// -------------------------------------------------------------
 // action: diag
 // Answers "which Airtable identity and which base is this function actually
 // using", so a permissions error can be traced to the real cause instead of
@@ -1252,6 +1345,13 @@ Deno.serve(async (req) => {
       let data: unknown;
       try { data = JSON.parse(text); } catch { data = { raw: text }; }
       return json(data, resp.status);
+    }
+    // Export Template's "Save reviewed record" button. Pulls every Generation
+    // Items row for one marketplace whose Status is Reviewed into
+    // reviewed_listings, then flips Status to Exported so a repeat click
+    // doesn't re-fetch the same rows.
+    if (action === "save_reviewed") {
+      return await handleSaveReviewed(payload as { marketplace?: string });
     }
     return json({ error: `Unknown action: ${action}` }, 400);
   } catch (err) {
