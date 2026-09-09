@@ -133,14 +133,33 @@ take every image down with it.
 
 The best-matching image (`wf2_next_items()`'s pick, same ranking logic
 either way) is not just metadata any more — as of 2026-09-03 `listing-api`
-attaches it to the OpenAI call as a vision input whenever one exists
-(`callLLM(..., item.image_url)`, `detail: "low"` to bound cost), and every
-current system prompt lists "the Product Photo (when provided)" as a real
-Product Truth source alongside `features`/`long_description`/facts — not
-merely a verification aid, per the `SOURCE PRECEDENCE` section of each
+attaches it to the OpenAI call as a vision input whenever one exists, and
+every current system prompt lists "the Product Photo (when provided)" as a
+real Product Truth source alongside `features`/`long_description`/facts —
+not merely a verification aid, per the `SOURCE PRECEDENCE` section of each
 prompt (tier 4, never allowed to override a conflicting text fact, never a
 source for a number). A product with no matching row simply generates
 text-only, same as before.
+
+**How the photo actually gets there has changed twice since.** The source
+images live on a single un-accelerated ERP server and run 2-7MB apiece —
+handing OpenAI the bare URL meant *OpenAI's own fetcher* had to pull a
+multi-megabyte file from that one slow server, which regularly missed
+OpenAI's fetch timeout and failed an otherwise-fine call for a reason that
+had nothing to do with the product or the prompt. `listing-api` now fetches
+and shrinks the image itself (`fetchCompactImageDataUrl()`: an 8s fetch
+timeout, resize to a 1024px max dimension, re-encode as JPEG quality 70)
+and sends the resulting bytes inline as a `data:` URL instead of a remote
+link — a slow/broken source image degrades to "no photo" (logged, not
+thrown) rather than failing the item. Second: as of 2026-09-08, the photo
+is **Call 1 (SELECT) only** — Call 2 (WRITE) never received it in the
+two-stage path to begin with (SELECT already did the visual grounding; see
+the two-stage note above), and Call 1 itself now only attaches it on the
+**first** attempt (`callLLMWithRetries(..., imageAttempts: 1)`, `listing-api`)
+— a retry after a failed first attempt goes text-only rather than paying
+for the download/shrink/vision-token cost twice. Every other
+`callLLMWithRetries` caller keeps the older default (`imageAttempts: 2`,
+photo on both loop attempts before a final text-only fallback).
 
 **`product_relations`** — bundle/component structure. `parent_product_id`
 cascades on delete (deleting a bundle head deletes its component links);
@@ -213,14 +232,20 @@ stage)` — a SELECT row and a WRITE row, published independently. That made
 it possible to tick Publish on one without its paired counterpart having
 caught up (or ever existing), which nearly shipped a broken Wayfair
 generation mid-rollout. `sql/54` closes that gap by moving to **one**
-Airtable row per marketplace: the pre-existing fields (System Prompt,
-Optimization Preferences, User Template, Fact for AI, Attributes for AI,
-Required Any Of, Output Schema) are now understood as **Call 1** (SELECT),
-and three new fields — `Call 2 System Prompt`, `Call 2 User Template`,
-`Call 2 Output Schema` — hold **Call 2** (WRITE). Call 2 has no
-fact/attribute whitelist of its own by design; it's driven by
-`{content_plan}`, not raw Product Truth. Both calls share one `Model`
-field. Ticking Publish once calls `prompt_publish_pair()`, which derives
+Airtable row per marketplace: the pre-existing fields (renamed 2026-09-09
+to `Call 1 System Prompt`, `Call 1 Optimization Preferences`, `Call 1 User
+Template`, `Call 1 Fact for AI`, `Call 1 Attributes for AI`, `Call 1
+Required Any Of`, `Call 1 Output Schema` — no "Call 1" prefix before that
+date, same fields) are **Call 1** (SELECT), and three new fields —
+`Call 2 System Prompt`, `Call 2 User Template`, `Call 2 Output Schema` —
+hold **Call 2** (WRITE). Call 2 has no fact/attribute whitelist of its own
+by design; it's driven by `{content_plan}`, not raw Product Truth. Both
+calls share one `Model` field. A `Call 1 Photo` field (also added
+2026-09-09) controls whether Call 1 attaches the product photo: `Always
+attach`, `First attempt only` (the default when blank — matches behavior
+before this field existed), or `Never attach`; stored as `image_attempts`
+(2/1/0) inside the shared `model_config` and read only by `listing-api`'s
+SELECT-stage call. Ticking Publish once calls `prompt_publish_pair()`, which derives
 two internal prompt_codes (`<code>-select` / `<code>-write`, since
 `uk_pv_code_version`'s `UNIQUE(prompt_code, version)` needs distinct codes
 per stage) and calls `prompt_publish()` for each inside one `plpgsql`
@@ -266,7 +291,8 @@ a failed field's retry request tighter than the bare legal range. Empty
 object (the default) means no content validation, always PASS — this is a
 no-op for every prompt that hasn't opted in.
 
-Authored in Airtable as the new **Validation Rules** field, Call 2 (WRITE)
+Authored in Airtable as the new **Call 2 Validation Rules** field (renamed
+2026-09-09; no `Call 2` prefix before that), Call 2 (WRITE)
 only, plain JSON text like the two Output Schema fields. Synced through
 `prompt_publish_pair()`'s `p_call2_validation_config` param (Call 1/SELECT
 always publishes with `'{}'::jsonb` — a Content Plan has nothing to
@@ -306,6 +332,22 @@ own history, not a conflict — which is also the fix when a scope is
 stuck behind a prompt whose Airtable row got renamed away from it: retype
 the exact old `prompt_code` (named in the error) to reclaim it, or use
 `prompt_retire()` (below) if nothing should hold that scope any more.
+
+This exemption is an exact string match on `prompt_code`, which bit every
+marketplace that migrated from the pre-`sql/54` single-stage scheme:
+`prompt_publish_pair()` publishes under **derived** codes (`<code>-select` /
+`<code>-write`), so a marketplace whose old single-stage prompt was still
+ACTIVE under the bare code (e.g. `"12"`) collided with its own successor
+(`"12-write"`) — different code, same scope, `prompt_publish()` correctly
+refused it. Amazon, Home Depot and Overstock all hit this the same way
+(Wayfair had been migrated manually earlier and didn't). `sql/57_pair_
+publish_retires_legacy_code.sql` closes it: `prompt_publish_pair()` now
+retires any ACTIVE row still sitting on the bare `p_prompt_code` for that
+marketplace *before* publishing the new pair — a no-op for a code that has
+always been published as a pair, and a one-time, invisible migration step
+the first time an old code gets republished after the switch. Nothing to
+do manually for any marketplace still on the legacy path; it self-heals on
+its next publish.
 
 **`prompt_publish()`** — blank `Required Any Of` / `User Template` get
 real defaults now (`sql/46_prompt_publish_defaults.sql`), not "block
@@ -422,15 +464,19 @@ mapping_rules yet.
 **Airtable's Prompt Manager table** is the editing surface `sync-prompts`
 reads to build the `prompt_publish()` call above — not itself a Supabase
 table, but worth documenting here since the two sides drift if only one
-of them is. `Fact for AI` / `Attributes for AI` / `Required Any Of` are
+of them is. `Call 1 Fact for AI` / `Call 1 Attributes for AI` / `Call 1
+Required Any Of` (renamed 2026-09-09, no `Call 1` prefix before that) are
 linked-record fields into two small reference tables (`Fact Fields`,
 `Attribute Fields` — each just a `Field Name` per valid whitelist value,
 rebuilt from `v_product_for_ai` columns and from `canonical_fields` codes
 that actually have measured `product_attributes` data), not free text —
 picking wrong is structurally impossible, unlike the old text fields they
-replaced. `Model` is a select (`gpt-5.4-mini` / `gpt-5.5`) for the same
-reason: `sync-prompts` always sets `provider: "openai"`, so a non-OpenAI
-model name would just fail at OpenAI, not do anything useful.
+replaced. `Model` is a select for the same reason: `sync-prompts` always
+sets `provider: "openai"`, so a non-OpenAI model name would just fail at
+OpenAI, not do anything useful. Its choice list changes as models get
+tried (see the `max_completion_tokens` Known Drift entry below before
+adding a reasoning-family model to it) — don't treat any specific list of
+names here as current, check the live field.
 
 Retiring a prompt (freeing whatever scope it holds) is self-service from
 Airtable: link the Taxonomy row **"REMOVE — retire this prompt (no new
@@ -440,12 +486,11 @@ through can rename/describe a select field but can't touch its choice
 list, so there's no fourth `Level` value for it) and calls
 `prompt_retire()` instead of `prompt_publish()`.
 
-The four fields these superseded — `Fact Whitelist`, `Attribute
-Whitelist`, `Required Any Of`, `Model` (all free text) — are still in the
-Airtable base, unused by `sync-prompts`, same reason `Version Live` sat
-around for a while: this connector can rename/describe a field but can't
-delete one, so retiring a field means leaving it inert until a human
-deletes it by hand. If you're reading old context that mentions these by
+As of 2026-09-09 there are no leftover free-text fields shadowing the
+linked-record/select ones above — an earlier version of this doc warned
+about four such fields (`Fact Whitelist`, `Attribute Whitelist`, `Required
+Any Of`, `Model`, all free text) still sitting in the base; they no longer
+exist. If you're reading old context that mentions these by
 name, it's stale — use the reference-table versions.
 
 **`value_mappings`** — controlled-vocabulary translation (internal value →
@@ -515,6 +560,21 @@ describe the WRITE call. A failed SELECT call (bad JSON, or a bad Output
 Schema rejected outright by OpenAI) still gets fully recorded this way even
 though WRITE never runs for that item — `workflow2_status` lands on
 `'FAILED'` and `last_raw` explains why in place of real WRITE output.
+
+**`wf2_cancel_batch()`** (`sql/56_cancel_batch.sql`, 2026-09-07) — lets the
+web form stop a running batch. There was no way to interrupt one before
+this: `handleProcess()` in `listing-api` self-chains (`spawnRound()`) purely
+by checking `wf2_batch_status()`'s `pending` count, with no cancel flag
+anywhere in that loop, so a batch someone wanted to abandon just kept
+consuming OpenAI calls until every item resolved on its own. `wf2_cancel_
+batch(p_batch_id)` flips every still-`PENDING` `batch_items` row to
+`FAILED` and sets `batches.status = 'CANCELLED'` — the *next* round's
+`wf2_next_items()` then finds nothing, so the chain stops itself within one
+round-trip; anything already `GENERATED` is untouched. `listing-api`'s
+`cancel` action (called from the web form's Cancel button, next to the
+progress bar) calls this and best-effort patches the Airtable batch row's
+`Status`/`Progress Log` to match. There is no "pause and resume" — a
+cancelled batch's un-generated items need resubmitting as a new batch.
 
 **`source_files`** / **`source_records`** — provenance. Every import run
 registers a `source_files` row (dedup'd on `file_hash`); `source_records`
@@ -724,21 +784,16 @@ match there always means "flag for a person," never an automatic verdict.
   oversight; if that changes, the gate logic is straightforward to restore
   (git history has the removed version) and `APP_PASSCODE` just needs a
   real value set again in Supabase secrets.
-- Airtable's Prompt Manager still has four unused free-text fields (`Fact
-  Whitelist`, `Attribute Whitelist`, `Required Any Of`, `Model`) sitting
-  next to the linked-record/select fields that replaced them — this
-  connector can't delete Airtable fields, so they're inert, not gone.
-  Don't be misled by their names into thinking they're still read.
-- `supabase/functions/sync-prompts/index.ts` reads `f["Required Any Of 2"]`
-  and `f["Model 2"]`, but the live Airtable base has renamed those fields to
-  `Required Any Of` and `Model` (no `2`). Both reads silently come back
-  `undefined` — `Required Any Of` always resolves to `[]` (currently
-  harmless, since blank is the documented recommendation anyway) and
-  `Model` always falls back to the hardcoded `"gpt-5.4-mini"` default
-  regardless of what's actually selected in Airtable's `Model` column. Not
-  fixed as of 2026-09-03 because both are currently no-ops; fix the two
-  field names in that file (and redeploy) before relying on either field
-  actually doing something.
+- **Fixed 2026-09-08**: `supabase/functions/sync-prompts/index.ts` used to
+  read `f["Required Any Of 2"]` and `f["Model 2"]`, but the live Airtable
+  base's real fields are `Required Any Of` and `Model` (no `2`) — both reads
+  silently came back `undefined`, so `Required Any Of` always fell through
+  to its default and `Model` always published under the hardcoded
+  `"gpt-5.4-mini"` regardless of what was actually selected in Airtable.
+  Discovered when the base's `Model` column was set to `gpt-5.5` for every
+  marketplace and publishing kept landing on `gpt-5.4-mini` anyway. Both
+  field names are corrected now; a published prompt's `Model` column is
+  what actually ships.
 - Edge Function deployments can lag behind this repo silently — nothing
   flags it. `listing-api` was missing a `Generation Items."Prompt Used"`
   write that had been in the checked-out source for a while (found
@@ -748,3 +803,42 @@ match there always means "flag for a person," never an automatic verdict.
   `supabase functions deploy listing-api`. If a written field or an SQL
   function's behavior doesn't match what the checked-out file says it
   should do, suspect a stale deploy before suspecting the code.
+- **`max_completion_tokens` is a shared budget with a reasoning model's
+  hidden thinking, not just its visible output** — hit 2026-09-08 switching
+  every marketplace's `Model` to `gpt-5.5`. The hardcoded
+  `max_completion_tokens: 2000` in `sync-prompts/index.ts`'s `modelConfig`
+  (same object for both calls) was sized for `gpt-5.4-mini`, a
+  non-reasoning model where every token of that budget becomes visible
+  output. `gpt-5.5` spends part of the same budget on internal reasoning
+  tokens (`usage.completion_tokens_details.reasoning_tokens` in the OpenAI
+  response) *before* writing anything visible — confirmed by replaying a
+  real WRITE call verbatim against `gpt-5.5`: `finish_reason: "length"`,
+  `reasoning_tokens: 2000`, visible `content` **0 characters**. That's a
+  deterministic, 100%-reproducible failure for that prompt/model
+  combination, not a flaky timeout — `listing-api` reports it identically
+  to a real malformed response ("The writing (WRITE) stage response could
+  not be read as JSON, even after a retry.") with nothing in `Raw AI
+  Output`, which looks like a parsing bug rather than an exhausted budget
+  unless you check `usage` on a direct API call. Reverted to
+  `gpt-5.4-mini` the same day; if a reasoning-family model is deliberately
+  chosen again, raise `max_completion_tokens` well past 2000 first and
+  verify with a direct API call (checking `finish_reason` and
+  `reasoning_tokens`) before trusting it against real batches — a slow
+  response and a token-starved one look identical from `listing-api`'s
+  side (both come back as "could not be read as JSON"), but only a longer
+  `OPENAI_FETCH_TIMEOUT_MS` fixes the first, and only a bigger token budget
+  fixes the second.
+- `supabase/functions/listing-api/index.ts` and `sync-prompts/index.ts`
+  used to each keep their own copy of the marketplace-name → code map
+  (`MARKETPLACE_CODE`). Adding `"Walmart": "WMDV"` to one copy but not the
+  other (2026-09-07) meant `sync-prompts` fell through to a hardcoded
+  `?? "WFAIR"` default for any name it didn't recognize — a Walmart prompt
+  publish was silently attempted *as Wayfair*, and only failed because it
+  happened to collide with Wayfair's own live scope (see the
+  `prompt_publish()` scope-clash note above). Both files now import one
+  map from `supabase/functions/_shared/marketplaces.ts`, and the silent
+  `?? "WFAIR"` fallback is gone — an unrecognized marketplace name now
+  fails that Airtable row loudly (`Live Status: Failed`, naming the
+  problem) instead of borrowing another marketplace's code. Add a new
+  marketplace in exactly one place (`_shared/marketplaces.ts`) going
+  forward; there is no longer a second copy to forget.

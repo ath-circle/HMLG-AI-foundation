@@ -30,6 +30,10 @@
 //           SB_URL, SB_SERVICE_ROLE_KEY injected by the platform.
 // =============================================================
 
+import { Image } from "https://deno.land/x/imagescript@1.2.17/mod.ts";
+import { encodeBase64 } from "https://deno.land/std@0.224.0/encoding/base64.ts";
+import { MARKETPLACE_CODE } from "../_shared/marketplaces.ts";
+
 const AIRTABLE_API_KEY = Deno.env.get("AIRTABLE_API_KEY")!;
 const AIRTABLE_BASE_ID = Deno.env.get("AIRTABLE_BASE_ID")!;
 const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY")!;
@@ -66,11 +70,6 @@ const MAX_MODELS_PER_BATCH = 100;
 const ROUND_BUDGET_MS = 25_000;
 const ITEMS_PER_ROUND = 3;
 const MAX_CHAIN = 200;
-
-const MARKETPLACE_CODE: Record<string, string> = {
-  "Wayfair": "WFAIR", "Amazon": "AMZLEX", "Home Depot": "HD",
-  "Overstock": "OVSTK", "Wayfair LA": "WFAIR_LA",
-};
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -166,6 +165,40 @@ async function rpc(fn: string, args: Record<string, unknown>) {
   return text ? JSON.parse(text) : null;
 }
 
+// The product photos live on a single un-accelerated origin server and run
+// 2-7 MB apiece. Handing OpenAI the bare URL means OpenAI's own fetcher has
+// to pull that multi-megabyte file from that one server, and it regularly
+// missed OpenAI's fetch timeout — failing otherwise-fine SELECT/WRITE calls
+// for a reason that has nothing to do with the product or the prompt. So we
+// fetch and shrink the image ourselves and send the bytes inline instead.
+const IMAGE_FETCH_TIMEOUT_MS = 8_000;
+const IMAGE_MAX_DIMENSION = 1024;
+const IMAGE_JPEG_QUALITY = 70;
+
+// A round-trip past this almost certainly means OpenAI itself has stalled,
+// not that the model is just slow to think — normal completions land well
+// under a minute even with an image attached. Bounding it lets a stuck call
+// fail as a normal error instead of eventually taking the whole invocation
+// down with it (see the fetch call below).
+const OPENAI_FETCH_TIMEOUT_MS = 120_000;
+
+async function fetchCompactImageDataUrl(url: string): Promise<string | null> {
+  try {
+    const resp = await fetch(url, { signal: AbortSignal.timeout(IMAGE_FETCH_TIMEOUT_MS) });
+    if (!resp.ok) return null;
+    const image = await Image.decode(new Uint8Array(await resp.arrayBuffer()));
+    const scale = IMAGE_MAX_DIMENSION / Math.max(image.width, image.height);
+    if (scale < 1) image.resize(Math.round(image.width * scale), Math.round(image.height * scale));
+    const encoded = await image.encodeJPEG(IMAGE_JPEG_QUALITY);
+    return `data:image/jpeg;base64,${encodeBase64(encoded)}`;
+  } catch (err) {
+    // A slow/broken source image is not worth failing the item over — the
+    // caller just proceeds without a photo.
+    console.error(`[image] could not fetch/shrink ${url}:`, err instanceof Error ? err.message : err);
+    return null;
+  }
+}
+
 // -------------------------------------------------------------
 async function callLLM(
   system: string, user: string, cfg: PromptModelConfig, outputSchema: unknown,
@@ -180,10 +213,11 @@ async function callLLM(
   // "PRODUCT TRUTH" / "SOURCE PRECEDENCE" sections of the system prompts),
   // not just a sanity check — so it's attached whenever one is available,
   // not gated behind a separate opt-in.
-  const userContent = imageUrl
+  const imageDataUrl = imageUrl ? await fetchCompactImageDataUrl(imageUrl) : null;
+  const userContent = imageDataUrl
     ? [
         { type: "text", text: user },
-        { type: "image_url", image_url: { url: imageUrl, detail: "low" } },
+        { type: "image_url", image_url: { url: imageDataUrl, detail: "low" } },
       ]
     : user;
   const body: Record<string, unknown> = {
@@ -210,10 +244,17 @@ async function callLLM(
   if (cfg.max_completion_tokens) body.max_completion_tokens = cfg.max_completion_tokens;
   if (typeof cfg.temperature === "number") body.temperature = cfg.temperature;
 
+  // Without a bound, a stalled OpenAI request hangs until the platform's own
+  // wall-clock limit kills the whole invocation — not a catchable error, so
+  // the item never gets written (success or failure), spawnRound() never
+  // runs again, and the batch just sits there forever with no trace of what
+  // happened. This turns that into an ordinary thrown error, which the
+  // existing per-item retry loop already knows how to handle.
   const resp = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
     headers: { Authorization: `Bearer ${OPENAI_API_KEY}`, "Content-Type": "application/json" },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(OPENAI_FETCH_TIMEOUT_MS),
   });
   if (!resp.ok) throw new Error(`OpenAI: ${await resp.text()}`);
   const data = await resp.json();
@@ -239,6 +280,44 @@ function extractJson(text: string): Record<string, unknown> | null {
     }
   }
   return null;
+}
+
+// imageAttempts caps how many of the (up to 2) loop attempts still include
+// the photo before it gets dropped — default 2 (both) keeps every existing
+// caller's behavior unchanged; SELECT passes 1 so only the very first try
+// carries the photo and any retry after that goes text-only. Either way, a
+// persistently bad image (still fails to fetch, or the model chokes on it)
+// would otherwise poison every attempt identically; dropping it trades
+// visual grounding for at least getting a result instead of failing the
+// item outright.
+async function callLLMWithRetries(
+  system: string, user: string, cfg: PromptModelConfig, outputSchema: unknown,
+  imageUrl?: string | null, imageAttempts = 2,
+): Promise<{ raw: string; parsed: Record<string, unknown> | null }> {
+  let raw = "", parsed: Record<string, unknown> | null = null;
+  for (let attempt = 0; attempt < 2 && parsed === null; attempt++) {
+    const useImage = imageUrl && attempt < imageAttempts;
+    try {
+      raw = await callLLM(system, user, cfg, outputSchema, useImage ? imageUrl : null);
+      parsed = extractJson(raw);
+    } catch (err) {
+      raw = String(err);
+      parsed = null;
+    }
+  }
+  // Only relevant when every loop attempt above still had the photo
+  // (imageAttempts >= 2) — otherwise the loop's second attempt already ran
+  // without it, so there's nothing left to drop for a third try.
+  if (parsed === null && imageUrl && imageAttempts >= 2) {
+    try {
+      raw = await callLLM(system, user, cfg, outputSchema, null);
+      parsed = extractJson(raw);
+    } catch (err) {
+      raw = String(err);
+      parsed = null;
+    }
+  }
+  return { raw, parsed };
 }
 
 function renderTemplate(
@@ -312,34 +391,35 @@ function countWords(value: unknown): number {
 interface FieldValidationRule {
   min_words?: number; max_words?: number;
   target_min_words?: number; target_max_words?: number;
+  // Character-length check on a scalar field — separate from the word-count
+  // rules above (a field can have either or both), for marketplace fields
+  // with a hard character cap rather than a word-count contract (e.g.
+  // Amazon's Item Highlight, capped at 125 characters).
+  min_chars?: number; max_chars?: number;
   exact_items?: number;
   item_min_words?: number; item_max_words?: number;
   target_item_min_words?: number; target_item_max_words?: number;
   total_min_words?: number; total_max_words?: number;
 }
-// max_retries is the one reserved, non-field key (a number, everything
-// else is a field name -> FieldValidationRule). Kept in the same object
-// rather than a sibling column so one Airtable JSON field still describes
-// the whole validation contract for a prompt version.
+// Every key is a field name -> FieldValidationRule; there's no reserved
+// non-field key any more (max_retries used to live here — see MAX_RETRIES
+// below).
 interface ValidationConfig {
-  max_retries?: number;
-  [field: string]: FieldValidationRule | number | undefined;
+  [field: string]: FieldValidationRule | undefined;
 }
 
 function fieldRules(config: ValidationConfig | undefined | null): [string, FieldValidationRule][] {
   if (!config) return [];
-  return Object.entries(config).filter((e): e is [string, FieldValidationRule] => e[0] !== "max_retries");
+  return Object.entries(config) as [string, FieldValidationRule][];
 }
 
 // Bounds the retry loop — the one thing standing between "targeted retry"
 // and an accidental infinite loop if a rule is simply unreachable (e.g. a
 // total_min_words higher than item_max_words * exact_items can ever sum
-// to). Defaults to 1 for any config that predates this field, preserving
-// the original one-round behavior.
-function getMaxRetries(config: ValidationConfig | undefined | null): number {
-  const n = config?.max_retries;
-  return typeof n === "number" && Number.isFinite(n) && n >= 0 ? Math.floor(n) : 1;
-}
+// to). Used to be configurable per prompt via a "max_retries" key in
+// Airtable's Call 2 Validation Rules JSON; fixed at 1 for every prompt now
+// instead, so it's no longer something to set (or explain) per row.
+const MAX_RETRIES = 1;
 
 interface ValidationError {
   field: string; index?: number; rule: string; expected: number; actual: number;
@@ -381,6 +461,15 @@ function validateListingOutput(
         errors.push({ field, rule: "total_max_words", expected: rule.total_max_words, actual: total });
       }
     } else {
+      if (rule.min_chars !== undefined || rule.max_chars !== undefined) {
+        const len = typeof value === "string" ? value.length : String(value ?? "").length;
+        if (rule.min_chars !== undefined && len < rule.min_chars) {
+          errors.push({ field, rule: "min_chars", expected: rule.min_chars, actual: len });
+        }
+        if (rule.max_chars !== undefined && len > rule.max_chars) {
+          errors.push({ field, rule: "max_chars", expected: rule.max_chars, actual: len });
+        }
+      }
       const n = countWords(value);
       if (rule.min_words !== undefined && n < rule.min_words) {
         errors.push({ field, rule: "min_words", expected: rule.min_words, actual: n });
@@ -420,12 +509,15 @@ async function targetedRetry(
     byField.get(e.field)!.push(e);
   }
 
-  const rangeBlock = (n: number, min?: number, max?: number, target?: [number | undefined, number | undefined]) => {
+  const rangeBlock = (
+    n: number, min?: number, max?: number, target?: [number | undefined, number | undefined],
+    unit: "words" | "characters" = "words",
+  ) => {
     const direction = min !== undefined && n < min ? "too short" : max !== undefined && n > max ? "too long" : "out of range";
-    const lines = [`Currently ${n} words (${direction}).`, `Required range: ${min ?? "-"}–${max ?? "-"} words.`];
+    const lines = [`Currently ${n} ${unit} (${direction}).`, `Required range: ${min ?? "-"}–${max ?? "-"} ${unit}.`];
     const hasTarget = target?.[0] !== undefined || target?.[1] !== undefined;
     if (hasTarget) {
-      lines.push(`Target range: ${target![0] ?? "-"}–${target![1] ?? "-"} words — aim for this range, not just the legal minimum/maximum.`);
+      lines.push(`Target range: ${target![0] ?? "-"}–${target![1] ?? "-"} ${unit} — aim for this range, not just the legal minimum/maximum.`);
     }
     return lines.join("\n");
   };
@@ -506,10 +598,13 @@ async function targetedRetry(
     } else {
       // Scalar field — rewrite it whole, as plain text.
       const current = String(currentValue ?? "");
-      const n = countWords(current);
+      const usesChars = rule.min_chars !== undefined || rule.max_chars !== undefined;
+      const n = usesChars ? current.length : countWords(current);
       const retryMsg = `${writeUserMsg}\n\n---\nVALIDATION RETRY — only ${field} needs revision; every other field is unchanged.\n\n` +
         `Previous ${field}:\n"${current}"\n\n` +
-        `${rangeBlock(n, rule.min_words, rule.max_words, [rule.target_min_words, rule.target_max_words])}\n\n` +
+        (usesChars
+          ? `${rangeBlock(n, rule.min_chars, rule.max_chars, undefined, "characters")}\n\n`
+          : `${rangeBlock(n, rule.min_words, rule.max_words, [rule.target_min_words, rule.target_max_words])}\n\n`) +
         `${EXPAND_GUIDANCE}\n\n` +
         `Return only the revised ${field} as plain text — no labels, no quotation marks, no commentary.`;
       try {
@@ -526,33 +621,30 @@ async function targetedRetry(
 }
 
 // Trace shape saved to ai_responses.last_validation and summarized into
-// Airtable Notes — retries/max_retries make "did this actually get a
-// second attempt, and was the budget the bottleneck" answerable without
-// re-deriving it from the raw prompt config.
+// Airtable Notes — retries makes "did this actually get a second attempt"
+// answerable without re-deriving it from anything else.
 interface ValidationTrace {
-  valid: boolean; errors: ValidationError[]; retries: number; max_retries: number;
+  valid: boolean; errors: ValidationError[]; retries: number;
 }
 
-// The one loop that can call targetedRetry more than once. Bounded by
-// getMaxRetries(config) — a config with no max_retries behaves exactly as
-// the original one-round design did; Wayfair's max_retries: 2 gets two
-// rounds. There is no path that re-checks without incrementing retries
-// first, so this always terminates in at most maxRetries+1 validation
-// passes regardless of how the model responds.
+// The one loop that can call targetedRetry more than once. Bounded by the
+// fixed MAX_RETRIES above, not anything per-prompt — there is no path that
+// re-checks without incrementing retries first, so this always terminates
+// in at most MAX_RETRIES+1 validation passes regardless of how the model
+// responds.
 async function runValidationWithRetries(
   writePrompt: PromptCtx, writeUserMsg: string, parsed: Record<string, unknown>,
 ): Promise<{ parsed: Record<string, unknown>; trace: ValidationTrace }> {
   const config = writePrompt.validation_config ?? {};
-  const maxRetries = getMaxRetries(config);
   let current = parsed;
   let validation = validateListingOutput(current, config);
   let retries = 0;
-  while (!validation.valid && retries < maxRetries) {
+  while (!validation.valid && retries < MAX_RETRIES) {
     current = await targetedRetry(writePrompt, writeUserMsg, current, validation.errors, config);
     retries++;
     validation = validateListingOutput(current, config);
   }
-  return { parsed: current, trace: { valid: validation.valid, errors: validation.errors, retries, max_retries: maxRetries } };
+  return { parsed: current, trace: { valid: validation.valid, errors: validation.errors, retries } };
 }
 
 function validationNote(trace: ValidationTrace | null): string {
@@ -560,7 +652,7 @@ function validationNote(trace: ValidationTrace | null): string {
   const detail = trace.errors
     .map((e) => `${e.field}${e.index !== undefined ? `[${e.index + 1}]` : ""}.${e.rule} (expected ${e.expected}, got ${e.actual})`)
     .join("; ");
-  return ` — VALIDATION_FAILED after ${trace.retries}/${trace.max_retries} retr${trace.retries === 1 ? "y" : "ies"}: ${detail}`;
+  return ` — VALIDATION_FAILED after ${trace.retries}/${MAX_RETRIES} retr${trace.retries === 1 ? "y" : "ies"}: ${detail}`;
 }
 
 // -------------------------------------------------------------
@@ -568,7 +660,7 @@ function validationNote(trace: ValidationTrace | null): string {
 // waitUntil keeps the instance alive long enough for the request to leave;
 // the response is deliberately not awaited so "start" can return at once.
 // -------------------------------------------------------------
-function spawnRound(batchId: string, airtableBatchId: string, marketplace: string, chain: number) {
+function spawnRound(batchId: string, airtableBatchId: string, marketplace: string, chain: number, createdBy: string) {
   if (chain >= MAX_CHAIN) return;
   const req = fetch(`${SB_URL}/functions/v1/listing-api`, {
     method: "POST",
@@ -579,6 +671,7 @@ function spawnRound(batchId: string, airtableBatchId: string, marketplace: strin
       airtable_batch_id: airtableBatchId,
       marketplace,
       chain: chain + 1,
+      created_by: createdBy,
       // Read from this function's own environment, never from the browser.
       passcode: APP_PASSCODE,
     }),
@@ -595,6 +688,7 @@ function spawnRound(batchId: string, airtableBatchId: string, marketplace: strin
 // -------------------------------------------------------------
 async function handleStart(payload: StartPayload) {
   const marketplace = String(payload.marketplace ?? "").trim();
+  const createdBy = String(payload.created_by ?? "").trim();
   const mpCode = MARKETPLACE_CODE[marketplace];
   if (!mpCode) {
     return json({ error: `Unknown marketplace: "${marketplace}". Pick one from the list.` }, 400);
@@ -642,7 +736,7 @@ async function handleStart(payload: StartPayload) {
     }]));
   const airtableBatchId = (created?.records?.[0]?.id as string) ?? "";
 
-  spawnRound(batchId, airtableBatchId, marketplace, 0);
+  spawnRound(batchId, airtableBatchId, marketplace, 0, createdBy);
 
   return json({
     batch_id: batchId,
@@ -663,6 +757,7 @@ async function handleProcess(payload: ProcessPayload) {
   const airtableBatchId = String(payload.airtable_batch_id ?? "");
   const marketplace = String(payload.marketplace ?? "Wayfair");
   const chain = Number(payload.chain ?? 0);
+  const createdBy = String(payload.created_by ?? "").trim();
 
   let generated = 0, failed = 0;
 
@@ -709,6 +804,7 @@ async function handleProcess(payload: ProcessPayload) {
                 "Model Number": item.model_number,
                 Batch: [airtableBatchId],
                 Marketplace: marketplace,
+                "Created By": createdBy,
                 Status: "Missing Info",
                 "Supabase Item ID": item.batch_item_id,
                 Notes: "No facts available for the content-planning (SELECT) stage, so nothing was sent to the AI.",
@@ -719,21 +815,15 @@ async function handleProcess(payload: ProcessPayload) {
         }
 
         const selUserMsg = renderTemplate(item.select_prompt.user_template, item.select_facts, item.select_attributes);
-        let selRaw = "", selParsed: Record<string, unknown> | null = null;
-
-        for (let attempt = 0; attempt < 2 && selParsed === null; attempt++) {
-          try {
-            selRaw = await callLLM(
-              item.select_prompt.system_prompt, selUserMsg,
-              item.select_prompt.model_config ?? {}, item.select_prompt.output_schema,
-              item.image_url,
-            );
-            selParsed = extractJson(selRaw);
-          } catch (err) {
-            selRaw = String(err);
-            selParsed = null;
-          }
-        }
+        // How many attempts still carry the photo is configurable per prompt
+        // in Airtable ("Call 1 Photo") — defaults to 1 (first attempt only,
+        // then a text-only retry) for rows published before that field
+        // existed, same as the previous hardcoded behavior.
+        const { raw: selRaw, parsed: selParsed } = await callLLMWithRetries(
+          item.select_prompt.system_prompt, selUserMsg,
+          item.select_prompt.model_config ?? {}, item.select_prompt.output_schema,
+          item.image_url, item.select_prompt.model_config?.image_attempts ?? 1,
+        );
 
         if (selParsed === null) {
           // Can't write without a plan. Record the SELECT attempt and stop
@@ -747,6 +837,7 @@ async function handleProcess(payload: ProcessPayload) {
             p_selection_parsed: null,
             p_selection_sent_system: item.select_prompt.system_prompt,
             p_selection_sent_user: selUserMsg,
+            p_selection_model_config: item.select_prompt.model_config ?? {},
           });
           if (airtableBatchId) {
             await tryAirtable("recording a SELECT-stage failure", () =>
@@ -754,6 +845,7 @@ async function handleProcess(payload: ProcessPayload) {
                 "Model Number": item.model_number,
                 Batch: [airtableBatchId],
                 Marketplace: marketplace,
+                "Created By": createdBy,
                 Status: "Error",
                 "Raw AI Output": selRaw.slice(0, 100_000),
                 "Prompt Used": `select ${item.select_prompt!.prompt_code} v${item.select_prompt!.version}`,
@@ -786,7 +878,7 @@ async function handleProcess(payload: ProcessPayload) {
         }
 
         // Deterministic content validation + a bounded number of targeted
-        // retries (sql/55, max_retries in validation_config) — see
+        // retries (sql/55, fixed at MAX_RETRIES) — see
         // runValidationWithRetries()/targetedRetry() above. Never re-runs
         // SELECT or the whole WRITE call; only the field(s) that actually
         // failed. A validation config the row has none of
@@ -812,6 +904,8 @@ async function handleProcess(payload: ProcessPayload) {
           p_selection_sent_system: item.select_prompt.system_prompt,
           p_selection_sent_user: selUserMsg,
           p_validation: validation,
+          p_model_config: item.write_prompt.model_config ?? {},
+          p_selection_model_config: item.select_prompt.model_config ?? {},
         });
 
         if (airtableBatchId) {
@@ -821,8 +915,13 @@ async function handleProcess(payload: ProcessPayload) {
               "Model Number": item.model_number,
               Batch: [airtableBatchId],
               Marketplace: marketplace,
+              "Created By": createdBy,
               Status: parsed ? "Needs Review" : "Error",
               "Product Name": String(parsed?.["product_name"] ?? ""),
+              // Only Amazon's output_schema has this key today - every other
+              // marketplace's parsed result simply won't, so this stays
+              // absent (not written as blank) for them.
+              ...(parsed?.["item_highlight"] !== undefined ? { "Item Highlight": String(parsed["item_highlight"]) } : {}),
               "Romance Copy": String(parsed?.["romance_copy"] ?? ""),
               "Feature Bullets": Array.isArray(bullets) ? bullets.join("\n") : "",
               "Raw AI Output": raw.slice(0, 100_000),
@@ -857,6 +956,7 @@ async function handleProcess(payload: ProcessPayload) {
               "Model Number": item.model_number,
               Batch: [airtableBatchId],
               Marketplace: marketplace,
+              "Created By": createdBy,
               Status: "Error",
               "Supabase Item ID": item.batch_item_id,
               "Prompt Used": `write ${item.write_prompt.prompt_code} v${item.write_prompt.version}`,
@@ -883,6 +983,7 @@ async function handleProcess(payload: ProcessPayload) {
               "Model Number": item.model_number,
               Batch: [airtableBatchId],
               Marketplace: marketplace,
+              "Created By": createdBy,
               Status: "Missing Info",
               "Supabase Item ID": item.batch_item_id,
               Notes: "No features and no long description on this product, so nothing was sent to the AI.",
@@ -893,23 +994,16 @@ async function handleProcess(payload: ProcessPayload) {
       }
 
       const userMsg = renderTemplate(item.write_prompt.user_template, item.facts, item.attributes);
-      let raw = "", parsed: Record<string, unknown> | null = null;
-
-      // One retry. Strict mode makes a parse failure unlikely, but the call
-      // itself can still time out or be rate limited.
-      for (let attempt = 0; attempt < 2 && parsed === null; attempt++) {
-        try {
-          raw = await callLLM(
-            item.write_prompt.system_prompt, userMsg,
-            item.write_prompt.model_config ?? {}, item.write_prompt.output_schema,
-            item.image_url,
-          );
-          parsed = extractJson(raw);
-        } catch (err) {
-          raw = String(err);
-          parsed = null;
-        }
-      }
+      // One retry with the photo, then (see callLLMWithRetries) one more
+      // without it if that still fails. Strict mode makes a parse failure
+      // unlikely, but the call itself can still time out or be rate limited.
+      const writeOutcome = await callLLMWithRetries(
+        item.write_prompt.system_prompt, userMsg,
+        item.write_prompt.model_config ?? {}, item.write_prompt.output_schema,
+        item.image_url,
+      );
+      const raw = writeOutcome.raw;
+      let parsed = writeOutcome.parsed;
 
       // Same deterministic content validation + bounded targeted retries as
       // the two-stage path (sql/55) — see runValidationWithRetries()/
@@ -929,6 +1023,7 @@ async function handleProcess(payload: ProcessPayload) {
         p_sent_user: userMsg,
         p_prompt_version_id: item.write_prompt.prompt_version_id,
         p_validation: legacyValidation,
+        p_model_config: item.write_prompt.model_config ?? {},
       });
 
       if (airtableBatchId) {
@@ -938,8 +1033,10 @@ async function handleProcess(payload: ProcessPayload) {
             "Model Number": item.model_number,
             Batch: [airtableBatchId],
             Marketplace: marketplace,
+            "Created By": createdBy,
             Status: parsed ? "Needs Review" : "Error",
             "Product Name": String(parsed?.["product_name"] ?? ""),
+            ...(parsed?.["item_highlight"] !== undefined ? { "Item Highlight": String(parsed["item_highlight"]) } : {}),
             "Romance Copy": String(parsed?.["romance_copy"] ?? ""),
             "Feature Bullets": Array.isArray(bullets) ? bullets.join("\n") : "",
             "Raw AI Output": raw.slice(0, 100_000),
@@ -972,6 +1069,7 @@ async function handleProcess(payload: ProcessPayload) {
           "Model Number": fi.model_number,
           Batch: [airtableBatchId],
           Marketplace: marketplace,
+          "Created By": createdBy,
           Status: fi.reason === "MODEL_NOT_IN_CATALOG"
             ? "Product Not Found"
             : fi.reason === "NO_MAPPING_FOR_CATEGORY"
@@ -998,12 +1096,41 @@ async function handleProcess(payload: ProcessPayload) {
       }));
   }
 
-  if (!done) spawnRound(batchId, airtableBatchId, marketplace, chain);
+  if (!done) spawnRound(batchId, airtableBatchId, marketplace, chain, createdBy);
 
   return json({
     batch_id: batchId, chain, generated, failed, done,
     airtable_warning: airtableWarning,
   });
+}
+
+// -------------------------------------------------------------
+// action: cancel
+//
+// The chain (spawnRound, above) never checks for a "stop" signal - it just
+// keeps re-invoking itself while wf2_batch_status() reports pending items.
+// So cancelling doesn't interrupt anything in flight (whatever round is
+// currently running finishes, up to ROUND_BUDGET_MS): it flips every
+// still-PENDING item to FAILED so the *next* round finds nothing to do and
+// the chain stops itself. Items already GENERATED are kept.
+// -------------------------------------------------------------
+async function handleCancel(payload: CancelPayload) {
+  const batchId = String(payload.batch_id);
+  const result = await rpc("wf2_cancel_batch", { p_batch_id: batchId }) as
+    { cancelled: number; generated: number; total: number };
+
+  const airtableBatchId = String(payload.airtable_batch_id ?? "");
+  if (airtableBatchId) {
+    await tryAirtable("marking the batch cancelled", () =>
+      atPatch(T_BATCHES, airtableBatchId, {
+        Status: ST_DONE,
+        "Progress Log":
+          `Cancelled by user. ${result.generated} generated before stopping, ` +
+          `${result.cancelled} not attempted (of ${result.total} total).`,
+      }));
+  }
+
+  return json({ batch_id: batchId, ...result });
 }
 
 // -------------------------------------------------------------
@@ -1086,6 +1213,10 @@ Deno.serve(async (req) => {
       if (!payload.batch_id) return json({ error: "batch_id is required" }, 400);
       return json(await rpc("wf2_batch_status", { p_batch_id: payload.batch_id }));
     }
+    if (action === "cancel") {
+      if (!payload.batch_id) return json({ error: "batch_id is required" }, 400);
+      return await handleCancel(payload as CancelPayload);
+    }
     if (action === "diag") return await handleDiag();
     // Admin-only, read-only lookups for the payload viewer. Same passcode
     // gate as everything else - nothing new is exposed, just a way to see
@@ -1129,9 +1260,10 @@ Deno.serve(async (req) => {
 });
 
 // -------------------------------------------------------------
-interface StartPayload { marketplace?: string; model_numbers?: string[] | string }
+interface StartPayload { marketplace?: string; model_numbers?: string[] | string; created_by?: string }
+interface CancelPayload { batch_id?: string; airtable_batch_id?: string }
 interface ProcessPayload {
-  batch_id: string; airtable_batch_id?: string; marketplace?: string; chain?: number;
+  batch_id: string; airtable_batch_id?: string; marketplace?: string; chain?: number; created_by?: string;
 }
 interface FailedItem {
   batch_item_id: string; model_number: string; reason: string; message: string;
@@ -1139,6 +1271,10 @@ interface FailedItem {
 interface PromptModelConfig {
   provider?: string; model?: string; max_completion_tokens?: number;
   temperature?: number; response_format?: string; schema_name?: string;
+  // SELECT-stage only — Airtable's "Call 1 Photo" field, read by
+  // callLLMWithRetries()'s imageAttempts param. Absent/undefined on rows
+  // published before this field existed.
+  image_attempts?: number;
 }
 interface PromptCtx {
   prompt_version_id: string; prompt_code: string; version: number;

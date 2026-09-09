@@ -6,25 +6,26 @@
 // ★ 字段分成泾渭分明的两组，这是本文件最重要的约束：
 //
 //   【你编辑】INPUT_FIELDS —— 本程序永远不写
-//     System Prompt / Optimization Preferences / User Template /
-//     Fact for AI / Attributes for AI / Required Any Of 2 /
-//     Output Schema / Model 2 / Marketplace / Scope / Prompt Code /
+//     Call 1 System Prompt / Call 1 Optimization Preferences /
+//     Call 1 User Template / Call 1 Fact for AI / Call 1 Attributes for AI /
+//     Call 1 Required Any Of / Call 1 Output Schema / Call 1 Photo /
+//     Model / Marketplace / Scope / Prompt Code /
 //     Call 2 System Prompt / Call 2 User Template / Call 2 Output Schema /
-//     Validation Rules
+//     Call 2 Validation Rules
 //
-//   "Fact for AI" / "Attributes for AI" / "Required Any Of 2" are linked
-//   records into the Fact Fields / Attribute Fields reference tables now,
-//   not free text - pick from what's there instead of typing a name that
-//   may or may not match a real column. Blank Required Any Of defaults to
-//   whatever Fact for AI has (see prompt_publish, sql/46); blank User
-//   Template defaults to one paragraph per fact, same place.
+//   "Call 1 Fact for AI" / "Call 1 Attributes for AI" / "Call 1 Required Any
+//   Of" are linked records into the Fact Fields / Attribute Fields reference
+//   tables now, not free text - pick from what's there instead of typing a
+//   name that may or may not match a real column. Blank Required Any Of
+//   defaults to whatever Fact for AI has (see prompt_publish, sql/46); blank
+//   User Template defaults to one paragraph per fact, same place.
 //
 //   ★ One row is one PAIR of LLM calls (sql/54), not one prompt:
-//     Call 1 (SELECT, content planning) is the pre-existing System Prompt/
-//     Optimization Preferences/User Template/Fact for AI/Attributes for AI/
-//     Required Any Of/Output Schema fields, read exactly as before this
-//     changed. Call 2 (WRITE, copywriting) is the three new "Call 2 *"
-//     fields - it has no fact/attribute whitelist of its own, because it's
+//     Call 1 (SELECT, content planning) is the "Call 1 *" fields (renamed
+//     2026-09-09 from the pre-existing System Prompt/Optimization
+//     Preferences/User Template/Fact for AI/Attributes for AI/Required Any
+//     Of/Output Schema, to make the pairing explicit in the UI). Call 2
+//     (WRITE, copywriting) is the "Call 2 *" fields - it has no fact/attribute whitelist of its own, because it's
 //     driven by the Content Plan Call 1 produces, not by raw Product Truth
 //     (see {content_plan} in docs/SCHEMA.md). One Publish tick calls
 //     prompt_publish_pair(), which publishes both halves in one Postgres
@@ -36,7 +37,7 @@
 //     that split is exactly the kind of internal wiring meant to stay
 //     invisible to whoever is editing this table.
 //
-//   ★ "Validation Rules" (sql/55) is Call 2 / WRITE only - deterministic
+//   ★ "Call 2 Validation Rules" (sql/55) is Call 2 / WRITE only - deterministic
 //     content rules (word-count ranges etc.) checked against the parsed
 //     WRITE output after the call, separate from Output Schema (which only
 //     checks the JSON is shaped right). Passed through as JSON, unparsed
@@ -56,6 +57,8 @@
 // 触发方式：定时轮询（Airtable 原生 Automation 不支持任意出站 HTTP）。
 // 环境变量：AIRTABLE_API_KEY / AIRTABLE_BASE_ID（SB_* 由平台注入）
 // =============================================================
+
+import { MARKETPLACE_CODE } from "../_shared/marketplaces.ts";
 
 const AIRTABLE_API_KEY = Deno.env.get("AIRTABLE_API_KEY")!;
 const AIRTABLE_BASE_ID = Deno.env.get("AIRTABLE_BASE_ID")!;
@@ -78,10 +81,31 @@ const T_ATTRIBUTE_FIELDS = "tbl42Byx18eheyC0N"; // Attribute Fields
 // instead of publishing a new version - see sql/47_prompt_retire.sql.
 const RETIRE_MARKER = "REMOVE — retire this prompt (no new version)";
 
-const MARKETPLACE_CODE: Record<string, string> = {
-  "Wayfair": "WFAIR", "Amazon": "AMZLEX", "Home Depot": "HD",
-  "Overstock": "OVSTK", "Wayfair LA": "WFAIR_LA",
+// Per-model completion-token budget — shared between a reasoning model's
+// hidden thinking tokens and its visible output (docs/SCHEMA.md's Known
+// Drift entry has the full story: gpt-5.5 spent its entire 2000-token
+// budget on reasoning and wrote zero visible characters). gpt-5.4-mini's
+// reasoning use is near-zero, so it doesn't need as much headroom as a
+// higher-reasoning model; anything not listed here defaults to the larger
+// budget rather than risking a repeat of that failure.
+const DEFAULT_MAX_COMPLETION_TOKENS = 8000;
+const MAX_COMPLETION_TOKENS_BY_MODEL: Record<string, number> = {
+  "gpt-5.4-mini": 5000,
 };
+
+// "Call 1 Photo" (Airtable) -> callLLMWithRetries()'s imageAttempts
+// (listing-api) - how many of the SELECT stage's (up to 2) attempts still
+// carry the product photo before it's dropped. Stored in Call 1's own
+// model_config (not shared with Call 2, which never receives a photo at
+// all) so listing-api can read it back per prompt. Blank/unrecognized
+// defaults to 1 (first attempt only) - today's behavior before this field
+// existed, so existing rows that haven't set it don't change behavior.
+const CALL1_PHOTO_ATTEMPTS: Record<string, number> = {
+  "Always attach": 2,
+  "First attempt only": 1,
+  "Never attach": 0,
+};
+const DEFAULT_CALL1_PHOTO_ATTEMPTS = 1;
 
 // -------------------------------------------------------------
 async function atFetch(path: string, init: RequestInit = {}) {
@@ -180,8 +204,8 @@ async function rpc(fn: string, args: Record<string, unknown>) {
   return text ? JSON.parse(text) : null;
 }
 
-// "Fact for AI" / "Attributes for AI" / "Required Any Of" are linked-record
-// fields now (pick from a fixed reference table instead of typing a field
+// "Call 1 Fact for AI" / "Call 1 Attributes for AI" / "Call 1 Required Any
+// Of" are linked-record fields now (pick from a fixed reference table instead of typing a field
 // name and hoping it matches something real) - Airtable's REST API returns
 // a linked field's value as just an array of record IDs, not names, so
 // those need resolving against the reference table's own rows. Fetched
@@ -234,10 +258,10 @@ function liveFieldsPair(
   const header = [
     extraNote,
     c1
-      ? `Call 1 · SELECT: v${c1.version} · Applies to: ${c1.scope ?? "nothing"} · ${c1.rules_using} mapping rule(s)`
+      ? `Call 1 · SELECT: v${c1.version} · model: ${c1.model_config?.model ?? "?"} · Applies to: ${c1.scope ?? "nothing"} · ${c1.rules_using} mapping rule(s)`
       : "Call 1 · SELECT: not published yet",
     c2
-      ? `Call 2 · WRITE: v${c2.version} · Applies to: ${c2.scope ?? "nothing"}`
+      ? `Call 2 · WRITE: v${c2.version} · model: ${c2.model_config?.model ?? "?"} · Applies to: ${c2.scope ?? "nothing"}`
       : "Call 2 · WRITE: not published yet",
   ].filter(Boolean).join("\n");
 
@@ -295,10 +319,20 @@ Deno.serve(async (req) => {
 
     const marketplace = String(f["Marketplace"] ?? "Wayfair");
     if (onlyMarketplace && marketplace !== onlyMarketplace) continue;
-    const mpCode = MARKETPLACE_CODE[marketplace] ?? "WFAIR";
 
     try {
       if (f["Publish"] === true) {
+        // A name missing here must fail this row loudly, not fall back to
+        // some other marketplace's code - a silent "?? WFAIR" once made a
+        // Walmart prompt publish as if it were Wayfair, and only failed
+        // because it happened to collide with Wayfair's own live scope.
+        const mpCode = MARKETPLACE_CODE[marketplace];
+        if (!mpCode) {
+          throw new Error(
+            `Unknown marketplace "${marketplace}" - add it to supabase/functions/_shared/marketplaces.ts before publishing this row.`,
+          );
+        }
+
         await atPatch(rec.id, { "Live Status": "Publishing" });
 
         // Scope is a linked-record field, so Airtable lets you attach as many
@@ -351,12 +385,16 @@ Deno.serve(async (req) => {
           continue;
         }
 
+        const modelName = String(f["Model"] ?? "gpt-5.4-mini");
         const modelConfig = {
           provider: "openai",
-          model: String(f["Model 2"] ?? "gpt-5.4-mini"),
-          max_completion_tokens: 2000,
+          model: modelName,
+          max_completion_tokens: MAX_COMPLETION_TOKENS_BY_MODEL[modelName] ?? DEFAULT_MAX_COMPLETION_TOKENS,
           response_format: "json_schema",
           schema_name: "listing_content",
+          // Read by listing-api's SELECT-stage call only (Call 2 never gets a
+          // photo, so it just ignores this) - see CALL1_PHOTO_ATTEMPTS above.
+          image_attempts: CALL1_PHOTO_ATTEMPTS[String(f["Call 1 Photo"] ?? "")] ?? DEFAULT_CALL1_PHOTO_ATTEMPTS,
         };
 
         const res = await rpc("prompt_publish_pair", {
@@ -364,20 +402,20 @@ Deno.serve(async (req) => {
           p_marketplace_code: mpCode,
           p_scopes:           scopes,
           // Call 1 · SELECT — same fields this table always had.
-          p_call1_system_prompt:            String(f["System Prompt"] ?? ""),
-          p_call1_optimization_preferences: String(f["Optimization Preferences"] ?? ""),
-          p_call1_user_template:            String(f["User Template"] ?? ""),
-          p_call1_fact_whitelist:      resolveLinks(f["Fact for AI"], factFieldNames),
-          p_call1_attribute_whitelist: resolveLinks(f["Attributes for AI"], attributeFieldNames),
-          p_call1_required_any_of:     resolveLinks(f["Required Any Of 2"], factFieldNames),
-          p_call1_output_schema:       parseJsonOr(f["Output Schema"], {}),
+          p_call1_system_prompt:            String(f["Call 1 System Prompt"] ?? ""),
+          p_call1_optimization_preferences: String(f["Call 1 Optimization Preferences"] ?? ""),
+          p_call1_user_template:            String(f["Call 1 User Template"] ?? ""),
+          p_call1_fact_whitelist:      resolveLinks(f["Call 1 Fact for AI"], factFieldNames),
+          p_call1_attribute_whitelist: resolveLinks(f["Call 1 Attributes for AI"], attributeFieldNames),
+          p_call1_required_any_of:     resolveLinks(f["Call 1 Required Any Of"], factFieldNames),
+          p_call1_output_schema:       parseJsonOr(f["Call 1 Output Schema"], {}),
           // Call 2 · WRITE — the three new fields.
           p_call2_system_prompt: String(f["Call 2 System Prompt"] ?? ""),
           p_call2_user_template: String(f["Call 2 User Template"] ?? ""),
           p_call2_output_schema: parseJsonOr(f["Call 2 Output Schema"], {}),
           p_model_config: modelConfig,
           p_notes: "Published from Airtable",
-          p_call2_validation_config: parseJsonOr(f["Validation Rules"], {}),
+          p_call2_validation_config: parseJsonOr(f["Call 2 Validation Rules"], {}),
         });
 
         const cur = await currentPair(promptCode);

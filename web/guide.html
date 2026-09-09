@@ -261,7 +261,7 @@
       <a href="#retire"><span class="n">05</span><span data-zh="退休 Prompt">Retire a prompt</span></a>
       <a href="#catalog"><span class="n">06</span><span data-zh="更新目录数据">Update catalog data</span></a>
     </nav>
-    <p class="rail-foot" data-zh="内容按 2026-09-02 的实际系统状态整理。如果网页版或 Airtable 界面有变动，以实际界面为准。">Reflects the system as of 2026-09-02. If the live app or Airtable looks different, trust what's actually there over this page.</p>
+    <p class="rail-foot" data-zh="内容按 2026-09-09 的实际系统状态整理（含 SELECT/WRITE 两段式发布、批次 Cancel）。如果网页版或 Airtable 界面有变动，以实际界面为准。">Reflects the system as of 2026-09-09 (includes the SELECT/WRITE two-call split and batch Cancel). If the live app or Airtable looks different, trust what's actually there over this page.</p>
   </aside>
 
   <div class="main">
@@ -281,7 +281,7 @@
     <p class="chapter-sub" data-zh="网页版 Generate 页——贴型号，选 marketplace，一键生成。">The web form's Generate tab — paste model numbers, pick a marketplace, one click.</p>
 
     <div class="screen-frame">
-      <div class="screen-chrome"><i></i><i></i><i></i><span>hmlg-ai-foundation.pages.dev</span></div>
+      <div class="screen-chrome"><i></i><i></i><i></i><span>hmlg-ai-listing.pages.dev</span></div>
       <div class="screen-body app">
         <h3>Listing Generator</h3>
         <p class="a-sub">Paste model numbers, pick a marketplace, and the AI writes the listing copy. Results land in Airtable for review.</p>
@@ -310,13 +310,41 @@
     </div>
 
     <ol class="steps">
-      <li><span class="n">1</span><span class="t" data-zh="选对应的 <b>Marketplace</b>（现在只有 <code>Wayfair</code> 真的配了 prompt，其他市场生成前先看第 3 节）。">Pick the right <b>Marketplace</b> (only <code>Wayfair</code> has a real prompt configured today — check Section 3 before generating for anything else).</span></li>
+      <li><span class="n">1</span><span class="t" data-zh="选对应的 <b>Marketplace</b>——如果是新加的市场，第一次生成前先去第 3 节确认已经发布过 prompt。">Pick the right <b>Marketplace</b> — if it's a newly added one, check Section 3 first to confirm a prompt has actually been published for it.</span></li>
       <li><span class="n">2</span><span class="t" data-zh="<b>Model Numbers</b> 一行一个型号，直接粘贴，不用逗号分隔。"><b>Model Numbers</b> — one per line, paste directly, no commas needed.</span></li>
       <li><span class="n">3</span><span class="t" data-zh="点 <code>Generate</code>。页面会自动轮询进度，不用守着，一般几分钟就跑完。">Click <code>Generate</code>. The page polls progress on its own; no need to watch it, it usually finishes in a few minutes.</span></li>
       <li><span class="n">4</span><span class="t" data-zh="跑完之后结果自动进 <b>Airtable 的 Generation Items 表</b>，人在那边审、改、覆盖。">Results land automatically in <b>Airtable's Generation Items table</b> — that's where people review, edit, and override.</span></li>
     </ol>
     <div class="callout" data-zh="<b>常见失败</b>：某个型号显示 <code>Category Not Set Up</code>，意思是这个品类目前没有配 prompt——去 Airtable Prompt Manager 补一个（见第 3 节），不是型号本身的问题。">
       <b>Common failure</b>: a model shows <code>Category Not Set Up</code> — that means no prompt is configured for this category yet. Go add one in Airtable Prompt Manager (Section 3); it's not a problem with the model number itself.
+    </div>
+
+    <p style="margin:26px 0 14px;font-weight:600;font-size:14.5px" data-zh="提交错了，或者觉得跑太久像是卡住了——不用干等，中途可以停。">Submitted the wrong thing, or it's been running long enough that it looks stuck — don't just wait it out, you can stop it mid-run.</p>
+
+    <div class="screen-frame">
+      <div class="screen-chrome"><i></i><i></i><i></i><span>hmlg-ai-listing.pages.dev</span></div>
+      <div class="screen-body app">
+        <div class="a-card">
+          <div style="display:flex;justify-content:space-between;align-items:baseline">
+            <strong style="font-size:15px">Generating…</strong>
+            <span style="display:flex;align-items:baseline;gap:10px">
+              <span class="a-result" style="margin:0">WF-20260908010827-bs8f</span>
+              <span class="a-btn" style="background:transparent;color:#9b3232;border:1px solid #9b3232;padding:5px 12px;font-size:12.5px">Cancel</span>
+            </span>
+          </div>
+          <div style="height:7px;background:var(--a-line);border-radius:4px;margin:12px 0 8px;overflow:hidden"><i style="display:block;height:100%;width:20%;background:var(--a-accent)"></i></div>
+          <div class="a-sub" style="margin:0">3 of 16 done</div>
+        </div>
+      </div>
+    </div>
+
+    <ol class="steps">
+      <li><span class="n">1</span><span class="t" data-zh="点进度条旁边的 <code>Cancel</code>，会弹一个确认框——确认后立刻生效。">Click <code>Cancel</code> next to the progress bar — a confirm dialog pops up, and it takes effect the moment you confirm.</span></li>
+      <li><span class="n">2</span><span class="t" data-zh="已经生成好的型号<b>会保留</b>，不受影响；还没跑到的型号会被标记停止，不会再继续消耗 OpenAI 调用。">Anything already generated <b>is kept</b>, untouched; whatever hasn't run yet gets marked stopped and won't consume any more OpenAI calls.</span></li>
+      <li><span class="n">3</span><span class="t" data-zh="没有&quot;暂停后继续&quot;这回事——取消掉的型号需要当作新批次重新提交一次。">There's no "pause and resume" — cancelled models need to be resubmitted as a new batch.</span></li>
+    </ol>
+    <div class="callout" data-zh="<b>什么时候该点 Cancel：</b>&nbsp;进度条长时间(几分钟以上)完全不动，型号数又不多，大概率是卡住了，不是在正常处理——点 Cancel 比干等更快止损。">
+      <b>When to actually click Cancel:</b>&nbsp;if the progress bar hasn't moved in several minutes on a modest-sized batch, it's more likely stuck than genuinely still working — cancelling is faster than waiting it out.
     </div>
   </section>
 
@@ -379,6 +407,28 @@
       <b>Don't start from a blank row.</b> If the same marketplace already has another prompt, duplicate an existing row in Prompt Manager — ideally one scoped broadly (<code>ALL</code> or a whole <code>Category</code>) — and edit the fields on that copy. It's harder to miss a field or get the format wrong than building one from nothing.
     </div>
 
+    <p style="margin-bottom:14px;font-weight:600;font-size:14.5px" data-zh="现在每一行都是两次 AI 调用，先认一下这两步是干嘛的——">Every row now runs as two AI calls — worth understanding what each one does before touching the fields —</p>
+
+    <div class="field-card system">
+      <div class="fname"><span class="pill" style="font-size:11px;padding:2px 8px">Call 1 · SELECT</span></div>
+      <div>
+        <p class="fdesc" data-zh="内容规划。看真实商品数据（Fact for AI 选中的字段），把最值得说的卖点挑出来、排好优先级，产出一份结构化的 <b>Content Plan</b>——还不是最终文案。">Content planning. Reads the real product data (whatever <code>Fact for AI</code> selects), picks and ranks the facts worth leading with, and produces a structured <b>Content Plan</b> — not the final copy yet.</p>
+      </div>
+    </div>
+
+    <div class="field-card system">
+      <div class="fname"><span class="pill" style="font-size:11px;padding:2px 8px">Call 2 · WRITE</span></div>
+      <div>
+        <p class="fdesc" data-zh="真正写文案。<b>只看 Call 1 产出的 Content Plan</b>，看不到原始商品数据——不会重新做一遍选品判断，只负责把已经排好的卖点写成正式的 marketplace 文案。">The actual copywriting. <b>Only sees the Content Plan Call 1 produced</b> — it never sees the raw product data again, so it can't second-guess the merchandising call. Its only job is turning the already-ranked facts into finished marketplace copy.</p>
+      </div>
+    </div>
+
+    <div class="side-note" data-zh="想看某一条具体是怎么跑的两步？网页版 <b>Payload Viewer</b> 标签页里，选中一个型号，能看到 Call 1 实际收到什么、吐出的 Content Plan 长什么样，以及 Call 2 拿着这份 Plan 写出了什么——两步都摆在一起，不用猜。">Want to see this run for a real item? The web form's <b>Payload Viewer</b> tab, per model number, shows exactly what Call 1 received, the Content Plan it produced, and what Call 2 wrote from that plan — both steps laid out side by side.</div>
+
+    <div class="callout" data-zh="<b>两步是绑在一起发布的。</b>点 Publish 之后，Call 1 和 Call 2 会在同一次操作里一起变成正式版本——要么两个都成功上线，要么（只要有一个报错）两个都不生效、线上版本保持不变。不会出现「Call 1 换了新版本，Call 2 还停在旧版本」这种半吊子状态。">
+      <b>The two calls publish as one unit.</b> Ticking Publish makes Call 1 and Call 2 go live together in a single operation — either both succeed, or (if either one errors) neither takes effect and whatever was live stays live. There's no way to end up with Call 1 on a new version while Call 2 is still on the old one.
+    </div>
+
     <p style="margin-bottom:14px;font-weight:600;font-size:14.5px" data-zh="新建或编辑一行，按顺序填这几个字段——">Create or edit a row, filling in these fields in order —</p>
 
     <div class="field-card">
@@ -390,23 +440,30 @@
     </div>
 
     <div class="field-card system">
-      <div class="fname">System Prompt</div>
+      <div class="fname">Call 1 System Prompt</div>
       <div>
-        <p class="fdesc" data-zh="给 AI 的核心指令：角色、任务、硬性规则。">The core instructions for the AI: role, task, hard rules.</p>
+        <p class="fdesc" data-zh="给 Call 1（SELECT）的核心指令：角色、任务、硬性规则。">The core instructions for Call 1 (SELECT): role, task, hard rules.</p>
         <div class="fval">You are an e-commerce copywriter for Homelegance...</div>
       </div>
     </div>
 
     <div class="field-card">
-      <div class="fname">Fact for AI</div>
+      <div class="fname">Call 1 Fact for AI</div>
       <div>
-        <p class="fdesc" data-zh="商品的哪些字段允许给 AI 看——<b>从列表里选</b>，不是手打，选错不可能发生。">Which product fields the AI is allowed to see — <b>pick from a list</b>, not typed by hand, so picking wrong isn't possible.</p>
+        <p class="fdesc" data-zh="商品的哪些字段允许给 Call 1 看——<b>从列表里选</b>，不是手打，选错不可能发生。Call 2 看不到这些原始字段，只看 Call 1 产出的 Content Plan。">Which product fields Call 1 is allowed to see — <b>pick from a list</b>, not typed by hand, so picking wrong isn't possible. Call 2 never sees these raw fields, only the Content Plan Call 1 produces from them.</p>
         <div class="fval">features · long_description</div>
       </div>
     </div>
 
     <div class="field-card">
-      <div class="fname">User Template</div>
+      <div class="fname">Call 1 Required Any Of</div>
+      <div>
+        <p class="fdesc" data-zh="这些字段里<b>至少要有一个</b>真的有内容，Call 1 才会跑——都是空的话，这一项直接跳过（标记 Missing Info），不会浪费一次 AI 调用去处理没东西可写的商品。留空则默认沿用 Fact for AI 的选择。">At least <b>one</b> of these fields must actually have content before Call 1 runs — if they're all empty, the item is skipped outright (marked Missing Info) instead of wasting an AI call on a product with nothing to write from. Leave blank to default to whatever Fact for AI selects.</p>
+      </div>
+    </div>
+
+    <div class="field-card">
+      <div class="fname">Call 1 User Template</div>
       <div>
         <p class="fdesc" data-zh="留空也没关系——会按 Fact for AI 自动生成一段最简单的模板。">Fine to leave blank — it auto-builds a simple default template from Fact for AI.</p>
         <div class="fval">Existing features:
@@ -415,11 +472,59 @@
     </div>
 
     <div class="field-card">
-      <div class="fname">Model</div>
+      <div class="fname">Call 1 Output Schema</div>
       <div>
-        <p class="fdesc" data-zh="这个 prompt 调用哪个 OpenAI 模型。">Which OpenAI model this prompt calls.</p>
+        <p class="fdesc" data-zh="Content Plan 必须长成什么形状——JSON Schema，逼着 AI 只能吐出符合这个结构的结果，不会跑偏成一段散文。">The shape the Content Plan must come back in — a JSON Schema that forces the AI's output into that exact structure instead of drifting into loose prose.</p>
+      </div>
+    </div>
+
+    <div class="field-card system">
+      <div class="fname">Call 2 System Prompt <span class="pill" style="font-size:10.5px;padding:1px 7px;margin-left:6px">Call 2</span></div>
+      <div>
+        <p class="fdesc" data-zh="给 Call 2（WRITE）的核心指令——这里假设它手上只有 Content Plan，不要在这里假设它能看到原始商品数据。">The core instructions for Call 2 (WRITE) — write these assuming it only has the Content Plan in hand, never assume it can see the raw product data.</p>
+      </div>
+    </div>
+
+    <div class="field-card">
+      <div class="fname">Call 2 User Template <span class="pill" style="font-size:10.5px;padding:1px 7px;margin-left:6px">Call 2</span></div>
+      <div>
+        <p class="fdesc" data-zh="模板里必须放一个 <code>{content_plan}</code> 占位符，Call 1 的结果会填在这里——漏了这个占位符，发布时会直接报错拒绝，不会默默地什么都不塞、写出一段空文案。">The template must include a <code>{content_plan}</code> placeholder — Call 1's result fills in there. Leave it out and publishing fails outright with a clear error, instead of silently rendering nothing and producing empty-feeling copy.</p>
+        <div class="fval">Content Plan:
+{content_plan}</div>
+      </div>
+    </div>
+
+    <div class="field-card">
+      <div class="fname">Call 2 Output Schema <span class="pill" style="font-size:10.5px;padding:1px 7px;margin-left:6px">Call 2</span></div>
+      <div>
+        <p class="fdesc" data-zh="最终文案必须长成什么形状——跟 Output Schema 是同一个道理，只是管的是 Call 2 的输出（比如 product_name / romance_copy / feature_bullets 这些字段）。">The shape the final copy must come back in — same idea as Call 1's Output Schema, just governing Call 2's output (fields like <code>product_name</code> / <code>romance_copy</code> / <code>feature_bullets</code>).</p>
+      </div>
+    </div>
+
+    <div class="field-card">
+      <div class="fname">Call 2 Validation Rules</div>
+      <div>
+        <p class="fdesc" data-zh="留空 = 不做额外检查。填了的话，是对 Call 2 输出的<b>确定性</b>规则检查（字数范围之类，跟 AI 判断无关）——某个字段没通过，系统会针对<b>那一个字段</b>单独重新生成一次，不会推倒整条文案重写。">Blank = no extra checks. If filled in, these are <b>deterministic</b> rules checked against Call 2's output (word-count ranges and the like — nothing that requires AI judgment). A field that fails gets a single targeted retry for <b>just that field</b>, not a full rewrite of the whole item.</p>
+      </div>
+    </div>
+
+    <div class="field-card">
+      <div class="fname">Model <span class="pill" style="font-size:10.5px;padding:1px 7px;margin-left:6px">Shared</span></div>
+      <div>
+        <p class="fdesc" data-zh="这个 prompt 调用哪个 OpenAI 模型——两个 Call 共用同一个模型配置，不能分开设置。换成推理类模型（比如带 reasoning 的型号）之前，先确认后台的 token 预算配置够用，见下面的提醒。">Which OpenAI model this prompt calls — shared by both calls, there's no way to set them separately. Before switching to a reasoning-family model, confirm the backend's token budget is sized for it — see the callout below.</p>
         <div class="fval">gpt-5.4-mini</div>
       </div>
+    </div>
+
+    <div class="field-card">
+      <div class="fname">Call 1 Photo</div>
+      <div>
+        <p class="fdesc" data-zh="Call 1（SELECT）要不要带上产品照片。<b>Always attach</b> = 每次尝试都带；<b>First attempt only</b> = 只有第一次带，重试改纯文字（留空时的默认行为）；<b>Never attach</b> = 完全不带，直接跳过下载/压缩这一步。Call 2（WRITE）从来不会收到照片，这个字段跟它无关。">Whether Call 1 (SELECT) attaches the product photo. <b>Always attach</b> = every attempt; <b>First attempt only</b> = photo on the first try, plain text on any retry (the default when left blank); <b>Never attach</b> = always text-only, skips the download/compress step entirely. Call 2 (WRITE) never receives a photo either way — this field doesn't affect it.</p>
+      </div>
+    </div>
+
+    <div class="callout" data-zh="<b>换更大/更"聪明"的模型之前先想清楚 token 预算。</b>有的模型会把一部分输出配额花在看不见的"内部思考"上，跟真正写出来的文字共用同一个预算——预算给少了，模型可能把配额全花在思考上，最后一个字都没写出来，报错看起来像"AI 回复解析失败"，其实是预算不够。换模型先小批量测一下，确认真的有文字写出来，而不是直接大批量上。">
+      <b>Think about the token budget before switching to a bigger/"smarter" model.</b> Some models spend part of their output budget on invisible "thinking" tokens that share the same budget as the actual visible text — too small a budget and a model can spend the whole thing thinking and write nothing at all, which shows up looking like "the AI's response couldn't be parsed" when the real cause is a starved budget. Test any model switch on a small batch first and confirm real text actually comes back before running it at scale.
     </div>
 
     <div class="field-card">
@@ -427,7 +532,7 @@
       <div>
         <p class="fdesc" data-zh="这个 prompt 管哪些品类。选一个具体品类（如 <code>Seating | Accent Chairs</code>），或者选 <code>ALL — every category (fallback)</code> 当兜底。">Which categories this prompt covers. Pick a specific category (e.g. <code>Seating | Accent Chairs</code>), or pick <code>ALL — every category (fallback)</code> as the catch-all.</p>
         <div class="fval">Seating | Accent Chairs</div>
-        <div class="side-note" data-zh="<b>命中顺序：</b>&nbsp;Item Type（最具体）&gt; Category &gt; ALL（兜底）。一个商品有多个 prompt 可能命中时，系统按这个顺序自动挑最具体的那个 —— 不用自己去判断，也不需要手动排序。同一顺位内，版本号新的赢。两个<b>不同</b> prompt 不能同时占用同一 marketplace 下重叠的 scope，发布时系统会直接拒绝重复的那个。"><b>Resolution order:</b>&nbsp;Item Type (most specific) &gt; Category &gt; ALL (catch-all). When more than one prompt could match a product, the system automatically picks the most specific one in that order — nothing to configure or rank yourself. Ties at the same level go to the newer version. Two <b>different</b> prompts can never hold an overlapping scope for the same marketplace — publishing the second one gets rejected outright.</div>
+        <div class="side-note" data-zh="<b>命中顺序：</b>&nbsp;Item Type（最具体）&gt; Category &gt; ALL（兜底）。一个商品有多个 prompt 可能命中时，系统按这个顺序自动挑最具体的那个 —— 不用自己去判断，也不需要手动排序。同一顺位内，版本号新的赢。两个<b>不同</b> prompt 不能同时占用同一 marketplace 下、<i>同一个 Call</i>（Call 1 和 Call 2 分开检查）重叠的 scope，发布时系统会直接拒绝重复的那个，并报出具体是哪个 prompt 冲突。"><b>Resolution order:</b>&nbsp;Item Type (most specific) &gt; Category &gt; ALL (catch-all). When more than one prompt could match a product, the system automatically picks the most specific one in that order — nothing to configure or rank yourself. Ties at the same level go to the newer version. Two <b>different</b> prompts can never hold an overlapping scope for the same marketplace <i>and the same call</i> (Call 1 and Call 2 are checked separately) — publishing the second one gets rejected outright, naming which existing prompt it clashes with.</div>
         <div class="side-note" data-zh="<b>想退休而不是发布：</b>&nbsp;这里别选 Category，去<a href=&quot;#retire&quot;>第 5 节</a>看怎么退休。"><b>Want to retire instead of publish?</b>&nbsp;Don't pick a category here — see <a href="#retire">Section 5</a>.</div>
       </div>
     </div>
@@ -457,7 +562,7 @@
     <p class="chapter-sub" data-zh="在 Airtable 改完 prompt，必须手动点一下才会真的生效。">Editing a prompt in Airtable doesn't take effect until someone syncs it.</p>
 
     <div class="screen-frame">
-      <div class="screen-chrome"><i></i><i></i><i></i><span>hmlg-ai-foundation.pages.dev</span></div>
+      <div class="screen-chrome"><i></i><i></i><i></i><span>hmlg-ai-listing.pages.dev</span></div>
       <div class="screen-body app">
         <h3>Listing Generator</h3>
         <p class="a-sub">Paste model numbers, pick a marketplace, and the AI writes the listing copy. Results land in Airtable for review.</p>
@@ -472,7 +577,7 @@
             <span class="a-btn">Generate</span>
             <span class="a-btn a-ghost">Sync Prompts</span>
           </div>
-          <div class="a-result">wfr-test-2: refresh v9 &middot; WFAIR_ACCENT_CHAIR_LISTING: refresh v21</div>
+          <div class="a-result">10: publish Call 1 v13 / Call 2 v13</div>
         </div>
       </div>
     </div>
@@ -480,7 +585,7 @@
     <ol class="steps">
       <li><span class="n">1</span><span class="t" data-zh="在 Airtable 改完内容（不管有没有勾 Publish），先把这里的 <b>Marketplace</b> 下拉框切到对应的市场。">After editing something in Airtable (whether or not <code>Publish</code> is ticked), first set the <b>Marketplace</b> dropdown here to match.</span></li>
       <li><span class="n">2</span><span class="t" data-zh="点 <code>Sync Prompts</code>。这一步<b>只处理选中市场</b>的 prompt，不会动别的市场。">Click <code>Sync Prompts</code>. It only touches prompts for <b>the selected marketplace</b> — nothing else moves.</span></li>
-      <li><span class="n">3</span><span class="t" data-zh="按钮下方那行文字就是结果：<code>promptCode: publish v几</code> 表示真的发布成功了；<code>refresh</code> 表示这行没勾 Publish，只是刷新了显示状态。">The line under the button is the result: <code>promptCode: publish vN</code> means it actually published; <code>refresh</code> means that row wasn't ticked for Publish and only its display got refreshed.</span></li>
+      <li><span class="n">3</span><span class="t" data-zh="按钮下方那行文字就是结果：<code>publish Call 1 vX / Call 2 vY</code> 表示两步都真的发布成功了（一起生效，见上面的说明）；<code>refresh</code> 表示这行没勾 Publish，只是刷新了显示状态。">The line under the button is the result: <code>publish Call 1 vX / Call 2 vY</code> means both calls actually published (together, see above); <code>refresh</code> means that row wasn't ticked for Publish and only its display got refreshed.</span></li>
       <li><span class="n">4</span><span class="t" data-zh="失败会自动重试一次；两次都失败才会报错——如果还是不行，再点一次 <code>Sync Prompts</code>，错误文字里通常直接写了哪个字段有问题。">A failure retries once automatically; if it still fails, click <code>Sync Prompts</code> again — the error text usually names the field that's wrong.</span></li>
     </ol>
     <div class="callout" data-zh="<b>没有任何东西会自动跑这一步。</b>勾了 Airtable 的 <code>Publish</code> 之后，如果没人来点 Sync Prompts，它会一直停在“待发布”——这是现在唯一的触发方式。">
@@ -527,7 +632,7 @@
     </div>
 
     <div class="screen-frame">
-      <div class="screen-chrome"><i></i><i></i><i></i><span>hmlg-ai-foundation.pages.dev</span></div>
+      <div class="screen-chrome"><i></i><i></i><i></i><span>hmlg-ai-listing.pages.dev</span></div>
       <div class="screen-body app">
         <div class="a-tabs" style="margin-top:0;margin-bottom:18px">
           <span class="a-tab">Generate</span>
@@ -555,7 +660,7 @@
   </section>
 
   <hr class="div">
-  <footer data-zh="内容按 2026-09-02 的实际系统状态整理；网页版链接与字段名如有变动，以 Airtable / hmlg-ai-foundation.pages.dev 上的实际界面为准。">Reflects the system's actual state as of 2026-09-02; if the web form's URL or field names have changed since, trust what's actually in Airtable / hmlg-ai-foundation.pages.dev over this page.</footer>
+  <footer data-zh="内容按 2026-09-09 的实际系统状态整理；网页版链接与字段名如有变动，以 Airtable / hmlg-ai-listing.pages.dev 上的实际界面为准。">Reflects the system's actual state as of 2026-09-09; if the web form's URL or field names have changed since, trust what's actually in Airtable / hmlg-ai-listing.pages.dev over this page.</footer>
 
   </div>
   </div>

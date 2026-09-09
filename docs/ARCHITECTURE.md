@@ -17,7 +17,7 @@ not from the design docs, which have drifted from reality before (see
 | Serverless compute | **Supabase Edge Functions** — Deno runtime, TypeScript, no framework | Just `Deno.serve(...)` per function. No Express, no router library, no npm dependencies — everything is `fetch()` and the Deno standard library. |
 | Frontend | **Vanilla HTML/CSS/JS**, no build step, no framework | `web/index.html` (the form) and `web/guide.html` (a static walkthrough page) are single files each — open them and read top to bottom, there's no bundler output to untangle. [SheetJS](https://sheetjs.com) is pulled from a CDN client-side to parse the uploaded Website Export `.xlsx` in-browser before it's sent to `import-catalog`. |
 | Low-code / review layer | **Airtable** | Base name "AEO copy". Two jobs: (1) `Prompt Manager` table is the editing surface for prompt config, synced into Supabase by `sync-prompts`; (2) `Batches`/`Generation Items` are where a human reviews and edits AI output after `listing-api` writes it there. |
-| AI | **OpenAI Chat Completions API** | Structured Outputs (`response_format: json_schema`, `strict: true`) so a malformed response is a hard API error, not silent type drift. Vision input (`image_url` content blocks) added 2026-09-03 — see `docs/SCHEMA.md`'s `product_assets` section. |
+| AI | **OpenAI Chat Completions API** | Structured Outputs (`response_format: json_schema`, `strict: true`) so a malformed response is a hard API error, not silent type drift. Vision input added 2026-09-03; as of 2026-09-08 it's fetched/shrunk server-side and sent inline (not a bare URL), Call 1 (SELECT) only, first attempt only — see `docs/SCHEMA.md`'s `product_assets` section. Every OpenAI call has an explicit fetch timeout (`OPENAI_FETCH_TIMEOUT_MS`) since a stalled call with none used to be able to silently kill the whole self-chaining batch — see `docs/SCHEMA.md`'s Known Drift entry on `max_completion_tokens` for a related, easy-to-confuse-with-a-timeout failure mode. |
 | Ops / scripting | **PowerShell** (`scripts/*.ps1`) | Windows-native, talks to Supabase over its **Management API** directly (`scripts/lib_supabase.ps1`), not the CLI or a Postgres client library — that's a deliberate choice, see §5. |
 | Deployment tooling | **Supabase CLI** for Edge Functions, **Supabase Management API** for SQL, **Wrangler / Cloudflare Pages** for the web form | Three different mechanisms for three different artifact types — see §5, this trips people up. |
 | Version control | **Git + GitHub** | `ath-circle/HMLG-AI-foundation`. No CI configured — deploys are manual, run from whoever's machine has `.env` and the Supabase CLI. |
@@ -89,6 +89,10 @@ supabase/
     import-catalog/index.ts      Website Export .xlsx (parsed client-side) →
                                   wf0_import_website_export/_bundle/_images().
                                   verify_jwt=false.
+    _shared/marketplaces.ts      The one marketplace name → code map, shared
+                                  by listing-api and sync-prompts (both
+                                  `import` it — see §7). Add a new
+                                  marketplace here, not per-function.
 
 web/
   index.html                   The form: Generate / Payload Viewer / Upload
@@ -130,7 +134,7 @@ Partial Raferance/            Source ERP workbooks (~29MB), gitignored,
 
 | Function | Trigger | `verify_jwt` | Job |
 |---|---|---|---|
-| `listing-api` | POST from `web/index.html`, or an admin PowerShell/curl call | `false` | Everything the web form does: start a batch, self-chain (`action=process`) until done, payload-viewer lookups, and proxies a `sync_prompts` action to `sync-prompts` on the service-role key so the browser never needs it. |
+| `listing-api` | POST from `web/index.html`, or an admin PowerShell/curl call | `false` | Everything the web form does: start a batch, self-chain (`action=process`) until done, `action=cancel` to stop a running batch early (`wf2_cancel_batch()`, `docs/SCHEMA.md`; the web form's Cancel button next to the progress bar), payload-viewer lookups, and proxies a `sync_prompts` action to `sync-prompts` on the service-role key so the browser never needs it. |
 | `sync-prompts` | **Nothing polls this automatically.** Called by `listing-api`'s `sync_prompts` action (the Generate tab's "Sync Prompts" button), or directly. | `true` | Reads every Airtable `Prompt Manager` row; a `Publish`-ticked row calls `prompt_publish()`/`prompt_retire()`, everything else gets a read-only mirror refresh (`Live Status`/`Live Info`). |
 | `import-catalog` | POST from `web/index.html`'s Upload Catalog tab | `false` | Takes the client-parsed Website Export sheets and calls `wf0_import_website_export`/`_bundle`/`_images` in ≤500-row chunks (the `authenticator` role's 8s `statement_timeout` forces the chunking). |
 
@@ -181,9 +185,10 @@ Cloudflare Pages via Wrangler (`.wrangler/` holds its local cache — see
 `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID` in `.env.example`). No build
 step; the file you edit is the file that ships.
 
-**A prompt content change** (System Prompt, User Template, Fact/Attribute
-whitelists, Output Schema — Call 1 fields — and/or `Call 2 System Prompt`
-/ `Call 2 User Template` / `Call 2 Output Schema`): edit in Airtable's
+**A prompt content change** (`Call 1 System Prompt`, `Call 1 User
+Template`, `Call 1` Fact/Attribute whitelists, `Call 1 Output Schema`,
+`Call 1 Photo` — and/or `Call 2 System Prompt` / `Call 2 User Template` /
+`Call 2 Output Schema`): edit in Airtable's
 `Prompt Manager`, tick `Publish` **once** (both calls publish together —
 `prompt_publish_pair()`, `docs/SCHEMA.md`), then trigger `sync-prompts` —
 either the web form's "Sync Prompts" button, or directly:
@@ -231,7 +236,7 @@ just the index so you know they exist:
 - **`output_schema` checks structure; `validation_config` checks content.**
   Strict `json_schema` can guarantee a WRITE response is valid JSON shaped
   right; it cannot express "13-25 words". `validation_config` (Call 2 /
-  WRITE only, Airtable's "Validation Rules" field) is a code-side word-count
+  WRITE only, Airtable's "Call 2 Validation Rules" field) is a code-side word-count
   check run after parsing — on failure, `listing-api` retries only the
   specific field(s)/item(s) that failed, once, then saves either way and
   flags the outcome in Airtable Notes + `ai_responses.last_validation`. See
@@ -269,13 +274,20 @@ just the index so you know they exist:
   `action=start` from the web form instead) so disabling it costs nothing.
   Deleted the setup script alongside the function since it now documents
   wiring up something that no longer exists.
-- **The four free-text Airtable fields** (`Fact Whitelist`, `Attribute
-  Whitelist`, `Required Any Of`, `Model`, all superseded by linked-record/
-  select equivalents) — can't be deleted through this connector, listed in
-  `docs/SCHEMA.md`'s "Known drift" section.
-- **`sync-prompts/index.ts` reads `f["Required Any Of 2"]` / `f["Model 2"]`**
-  — those Airtable fields have since been renamed to `Required Any Of` /
-  `Model` (no `2`), so both reads always come back `undefined`. Currently
-  harmless (blank is the recommended value for the first; the second just
-  silently keeps the hardcoded default model) but not fixed — see
-  `docs/SCHEMA.md`'s "Known drift" section before relying on either field.
+- **Fixed 2026-09-08** — `sync-prompts/index.ts` used to read
+  `f["Required Any Of 2"]` / `f["Model 2"]`, fields that don't exist in the
+  live Airtable base (the real names have no `2`), so both silently
+  no-opped — a `Model` selection in Airtable was never actually reaching a
+  published prompt. Found because an Airtable-wide switch to `gpt-5.5` kept
+  publishing as `gpt-5.4-mini` regardless. Both field names are corrected
+  now; see `docs/SCHEMA.md`'s "Known drift" section for the full story
+  (including a second, unrelated `gpt-5.5` trap it uncovered — a reasoning
+  model's hidden thinking tokens sharing the same `max_completion_tokens`
+  budget as its visible output).
+- **`_shared/marketplaces.ts`** (2026-09-07) — `listing-api` and
+  `sync-prompts` each used to keep their own copy of the marketplace name →
+  code map. They drifted (`"Walmart"` added to one, not the other) and the
+  stale copy's silent `?? "WFAIR"` fallback nearly published a Walmart
+  prompt as Wayfair's — see `docs/SCHEMA.md`'s "Known drift" section. Both
+  functions now import one map from this file; add a new marketplace there
+  once, not in two places.
