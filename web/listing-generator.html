@@ -133,7 +133,7 @@
 
   <div class="card hidden" id="formCard">
     <label for="createdBy">Your Name</label>
-    <input type="text" id="createdBy" placeholder="e.g. Jane Smith" autocomplete="name" style="max-width:280px">
+    <input type="text" id="createdBy" placeholder="e.g. Xing Yuan" autocomplete="name" style="max-width:280px">
 
     <div class="row" style="margin-top:16px">
       <div>
@@ -150,10 +150,12 @@
         <input type="text" id="mpOther" class="hidden" placeholder="e.g. wayfair-xingyuan" style="margin-top:8px">
         <div class="hint hidden" id="mpOtherHint" style="margin-top:6px;line-height:1.4">Must already exist as a Marketplace option in Airtable</div>
       </div>
-      <div class="count" id="count">0 model numbers</div>
     </div>
 
-    <label for="models">Model Numbers <span class="hint">— one per line</span></label>
+    <div class="row" style="margin-bottom:8px">
+      <label for="models" style="margin-bottom:0">Model Numbers <span class="hint">— one per line</span></label>
+      <div class="count" id="count">0 model numbers</div>
+    </div>
     <textarea id="models" placeholder="1003DGY-1&#10;1003GRN-1&#10;1003DTL-1" spellcheck="false"></textarea>
 
     <div style="margin-top:16px">
