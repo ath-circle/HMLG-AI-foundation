@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Templates · Export Template</title>
+<link rel="stylesheet" href="/export-template/tool.css">
+</head>
+<body data-title-key="tpl.title">
+
+<div class="page">
+  <div class="topbar">
+    <a class="home-link" href="/" data-i18n="home">← Home</a>
+    <h1 data-i18n="tpl.title">Templates</h1>
+    <div class="navtabs">
+      <a href="/export-template" data-i18n="nav.export">Export</a>
+      <a href="/export-template/templates" class="on" data-i18n="nav.templates">Templates</a>
+      <a href="/export-template/mapping" data-i18n="nav.mapping">Field Mapping</a>
+      <a href="/export-template/guide" data-i18n="nav.guide">Guide</a>
+    </div>
+    <div class="spacer"></div>
+    <div class="prefs" id="prefs"></div>
+    <div class="auth" id="auth"></div>
+  </div>
+  <div class="body">
+    <div class="side" id="side"></div>
+    <div class="main" id="main"></div>
+  </div>
+</div>
+
+<script type="module">
+import { sb, $, esc, t, initPrefs, initAuth, toast, copyText, downloadCsv } from '/export-template/shared.js'
+
+const REQS = ['MANDATORY', 'CONDITIONAL', 'RECOMMENDED', 'OPTIONAL']
+const S = { tpls: [], sel: null, fields: [], q: '', req: '', busy: false, err: null }
+
+initPrefs(() => render())
+initAuth(() => {})
+
+async function loadTpls() {
+  const { data, error } = await sb.from('template_versions')
+    .select('id, template_code, file_name, key_strategy, marketplaces(marketplace_code), marketplace_categories(category_name), marketplace_fields(count)')
+    .order('template_code')
+  if (error) { S.err = error.message; return render() }
+  S.tpls = (data ?? []).map(x => ({
+    id: x.id, code: x.template_code, file: x.file_name, key: x.key_strategy,
+    mp: x.marketplaces?.marketplace_code ?? '?',
+    cat: x.marketplace_categories?.category_name ?? null,
+    n: x.marketplace_fields?.[0]?.count ?? 0,
+  }))
+  if (!S.sel && S.tpls.length) S.sel = S.tpls[0].id
+  render()
+  if (S.sel) loadFields()
+}
+
+async function loadFields() {
+  S.busy = true; render()
+  const { data, error } = await sb.from('marketplace_fields')
+    .select('id, sheet_name, column_index, column_letter, field_key, field_instance, display_name, help_text, requirement_level, is_multi_value, allowed_values')
+    .eq('template_version_id', S.sel).order('sheet_name').order('column_index').limit(2000)
+  S.busy = false
+  if (error) { S.err = error.message; return render() }
+  S.fields = data ?? []
+  render()
+}
+
+function visible() {
+  const needle = S.q.trim().toLowerCase()
+  return S.fields.filter(f =>
+    (!S.req || f.requirement_level === S.req) &&
+    (!needle || f.field_key.toLowerCase().includes(needle) || (f.display_name ?? '').toLowerCase().includes(needle)))
+}
+
+const reqLabel = r => r ? t('req.' + r) : ''
+
+function render() {
+  const groups = new Map()
+  for (const x of S.tpls) {
+    if (!groups.has(x.mp)) groups.set(x.mp, [])
+    groups.get(x.mp).push(x)
+  }
+  $('side').innerHTML = [...groups.entries()].map(([mp, list]) =>
+    `<div class="grp">${esc(t('tpl.grp', { mp, n: list.length }))}</div>` +
+    list.map(x => `<div class="item${x.id === S.sel ? ' on' : ''}" data-t="${x.id}">
+      <span>${esc(x.cat ?? x.code)}</span><span class="n">${x.n}</span></div>`).join('')
+  ).join('')
+
+  const cur = S.tpls.find(x => x.id === S.sel)
+  const rows = visible()
+  const mand = S.fields.filter(f => f.requirement_level === 'MANDATORY').length
+  const vals = S.fields.filter(f => f.allowed_values?.length).length
+
+  $('main').innerHTML = `
+    ${S.err ? `<div class="err">${esc(S.err)}</div>` : ''}
+    ${cur ? `<div class="stat">
+      <div><b>${S.fields.length}</b><span>${t('tpl.cells')}</span></div>
+      <div><b>${mand}</b><span>${t('tpl.mand')}</span></div>
+      <div><b>${vals}</b><span>${t('tpl.vals')}</span></div>
+      <div><b style="font-size:14px">${esc(t('key.' + cur.key))}</b><span>${t('tpl.key')}</span></div>
+    </div><div class="hint">${esc(cur.file ?? '')}</div>` : ''}
+    <div class="bar">
+      <input type="text" id="q" placeholder="${t('search')}" value="${esc(S.q)}">
+      <select id="req">
+        <option value="">${t('all')}</option>
+        ${REQS.map(k => `<option value="${k}"${S.req === k ? ' selected' : ''}>${reqLabel(k)}</option>`).join('')}
+      </select>
+      <span class="muted">${rows.length} / ${S.fields.length}</span>
+      <div style="flex:1"></div>
+      <button class="btn ghost" id="copyall">${t('copy_list')}</button>
+      <button class="btn ghost" id="csv">${t('csv')}</button>
+    </div>
+    ${S.busy ? `<div class="empty">${t('loading')}</div>` : `
+    <table><thead><tr>
+      <th style="width:44px">${t('th.col')}</th><th style="width:200px">${t('tpl.th.name')}</th>
+      <th class="mono" style="width:210px">${t('tpl.th.code')}</th><th style="width:96px">${t('th.req')}</th>
+      <th>${t('th.vals')}</th>
+    </tr></thead><tbody>
+    ${rows.map(f => `<tr>
+      <td class="mono">${esc(f.column_letter)}</td>
+      <td>${esc(f.display_name)}${f.is_multi_value ? `<span class="muted" title="${t('tpl.multi')}"> ⧉</span>` : ''}</td>
+      <td class="mono">${esc(f.field_key)}${f.field_instance > 1 ? `<span class="muted"> #${f.field_instance}</span>` : ''}</td>
+      <td>${f.requirement_level ? `<span class="pill ${f.requirement_level}">${reqLabel(f.requirement_level)}</span>` : ''}</td>
+      <td>${f.allowed_values?.length
+        ? `<details class="vals"><summary>${t('vals_summary', { n: f.allowed_values.length })}</summary><div>${esc(f.allowed_values.slice(0, 60).join(' · '))}</div></details>`
+        : `<span class="muted" style="font-size:12px">${esc((f.help_text ?? '').slice(0, 110))}</span>`}</td>
+    </tr>`).join('')}
+    </tbody></table>${rows.length === 0 ? `<div class="empty">${t('tpl.nomatch')}</div>` : ''}`}
+  `
+  wire()
+}
+
+function exportRows() {
+  const cur = S.tpls.find(x => x.id === S.sel)
+  const head = [t('th.col'), t('tpl.th.name'), t('tpl.th.code'), t('th.req'), t('th.vals'), t('tpl.csv.notes')]
+  const body = visible().map(f => [
+    f.column_letter ?? '', f.display_name ?? '',
+    f.field_key + (f.field_instance > 1 ? ' #' + f.field_instance : ''),
+    reqLabel(f.requirement_level),
+    (f.allowed_values ?? []).join(' | '),
+    (f.help_text ?? '').replace(/\s+/g, ' '),
+  ])
+  return { name: (cur?.code ?? 'template') + '.csv', head, body }
+}
+
+function wire() {
+  document.querySelectorAll('[data-t]').forEach(el => el.onclick = () => { S.sel = el.dataset.t; loadFields() })
+  const q = $('q'); if (q) q.oninput = e => { S.q = e.target.value; render(); $('q').focus() }
+  const rq = $('req'); if (rq) rq.onchange = e => { S.req = e.target.value; render() }
+  $('copyall').onclick = async () => {
+    const { head, body } = exportRows()
+    const txt = [head.join('\t'), ...body.map(r => r.join('\t'))].join('\n')
+    if (await copyText(txt) === true) toast(t('copied', { n: body.length }))
+  }
+  $('csv').onclick = () => { const { name, head, body } = exportRows(); downloadCsv(name, [head, ...body]) }
+}
+
+loadTpls()
+</script>
+</body>
+</html>

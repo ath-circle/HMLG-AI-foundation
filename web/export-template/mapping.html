@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Field Mapping · Export Template</title>
+<link rel="stylesheet" href="/export-template/tool.css">
+</head>
+<body data-title-key="map.title">
+
+<div class="page">
+  <div class="topbar">
+    <a class="home-link" href="/" data-i18n="home">← Home</a>
+    <h1 data-i18n="map.title">Field Mapping</h1>
+    <div class="navtabs">
+      <a href="/export-template" data-i18n="nav.export">Export</a>
+      <a href="/export-template/templates" data-i18n="nav.templates">Templates</a>
+      <a href="/export-template/mapping" class="on" data-i18n="nav.mapping">Field Mapping</a>
+      <a href="/export-template/guide" data-i18n="nav.guide">Guide</a>
+    </div>
+    <div class="spacer"></div>
+    <div class="prefs" id="prefs"></div>
+    <div class="auth" id="auth"></div>
+  </div>
+  <div class="body">
+    <div class="side" id="side"></div>
+    <div class="main" id="main"></div>
+  </div>
+</div>
+
+<script type="module">
+import { sb, $, esc, t, lang, initPrefs, initAuth, promptLogin, toast, copyText, downloadCsv } from '/export-template/shared.js'
+
+const SRC = ['CANONICAL', 'STATIC', 'GENERATED', 'ASSET', 'RELATION']
+const TRANS = ['PASSTHROUGH', 'CONSTANT', 'LOOKUP', 'REGEX_EXTRACT', 'TEXT_TEMPLATE',
+               'SPLIT_TO_SLOTS', 'UNIT_CONVERT', 'ARITHMETIC', 'CONCAT_LIST', 'CONDITIONAL']
+
+const S = {
+  sets: [], setSel: null, rows: [], notes: new Map(), canon: [],
+  onlyGaps: true, q: '', editing: null, noting: null, draft: {},
+  err: null, busy: false, signed: false,
+}
+
+initPrefs(() => render())
+initAuth(s => {
+  const was = S.signed
+  S.signed = !!s
+  if (!S.signed) { S.editing = null; S.noting = null }
+  render()
+  if (was !== S.signed && S.setSel) loadRows()
+})
+
+// -------------------------------------------------------------
+async function loadSets() {
+  const { data, error } = await sb.from('mapping_sets')
+    .select('id, mapping_code, marketplace_category_id, marketplaces(marketplace_code), marketplace_categories(category_name)')
+    .eq('status', 'ACTIVE').order('mapping_code')
+  if (error) { S.err = error.message; return render() }
+  const list = []
+  for (const s of data ?? []) {
+    let tv = null
+    if (s.marketplace_category_id) {
+      const r = await sb.from('template_versions').select('id')
+        .eq('marketplace_category_id', s.marketplace_category_id).eq('status', 'ACTIVE').limit(1)
+      tv = r.data?.[0]?.id ?? null
+    }
+    list.push({
+      id: s.id, code: s.mapping_code, tv,
+      mp: s.marketplaces?.marketplace_code ?? '',
+      cat: s.marketplace_categories?.category_name ?? null,
+    })
+  }
+  S.sets = list
+  if (!S.setSel) S.setSel = list.find(x => x.tv)?.id ?? list[0]?.id ?? null
+  const c = await sb.from('canonical_fields').select('field_code, display_name').eq('active', true).order('field_code')
+  S.canon = c.data ?? []
+  render()
+  if (S.setSel) loadRows()
+}
+
+async function loadRows() {
+  const set = S.sets.find(x => x.id === S.setSel)
+  if (!set?.tv) { S.rows = []; return render() }
+  S.busy = true; render()
+  const [flds, eff, notes] = await Promise.all([
+    sb.from('marketplace_fields')
+      .select('id, sheet_name, column_index, column_letter, field_key, field_instance, display_name, requirement_level, help_text, allowed_values')
+      .eq('template_version_id', set.tv).order('sheet_name').order('column_index').limit(2000),
+    sb.rpc('effective_mapping_rules', { p_mapping_set_id: S.setSel }),
+    sb.from('mapping_review_notes').select('*').eq('mapping_set_id', S.setSel).eq('status', 'OPEN'),
+  ])
+  S.busy = false
+  if (flds.error || eff.error) { S.err = (flds.error ?? eff.error).message; return render() }
+  const byKey = new Map()
+  for (const r of eff.data ?? []) byKey.set(r.target_field_key + '|' + r.target_field_instance, r)
+  S.notes = new Map()
+  for (const n of notes.data ?? []) S.notes.set(n.target_field_key + '|' + n.target_field_instance, n)
+  S.rows = (flds.data ?? []).map(f => ({ ...f, rule: byKey.get(f.field_key + '|' + f.field_instance) ?? null }))
+  render()
+}
+
+// -------------------------------------------------------------
+function visible() {
+  const needle = S.q.trim().toLowerCase()
+  return S.rows.filter(r => {
+    if (S.onlyGaps && r.rule) return false
+    if (S.onlyGaps && !['MANDATORY', 'CONDITIONAL'].includes(r.requirement_level)) return false
+    if (!needle) return true
+    return r.field_key.toLowerCase().includes(needle) || (r.display_name ?? '').toLowerCase().includes(needle)
+  })
+}
+
+const reqLabel = r => r ? t('req.' + r) : ''
+
+// 内部字段在中文界面显示「中文名（码）」，英文界面只显示码（中文名对英文用户没意义）
+const canonLabel = c => lang() === 'zh' ? `${c.display_name}（${c.field_code}）` : c.field_code
+
+function ruleText(rule) {
+  if (!rule) return ''
+  if (rule.source_type === 'STATIC') return t('rule.static', { v: rule.static_value ?? '' })
+  if (rule.source_type === 'GENERATED') return t('rule.gen', { p: rule.output_path ?? '' })
+  if (rule.source_type === 'ASSET') return t('rule.asset')
+  const src = t('src.' + rule.source_type)
+  const refs = (rule.source_refs ?? []).join(lang() === 'zh' ? '、' : ', ')
+  return rule.transform_code === 'PASSTHROUGH'
+    ? t('rule.canon', { src, refs })
+    : t('rule.canon_t', { src, refs, t: t('tr.' + rule.transform_code) })
+}
+
+function ruleCell(r) {
+  if (S.editing === r.id) {
+    const d = S.draft
+    let body = `<select class="d" data-k="source_type">
+      ${SRC.map(s => `<option value="${s}"${d.source_type === s ? ' selected' : ''}>${t('src.' + s)}</option>`).join('')}
+    </select>`
+    if (d.source_type === 'CANONICAL') {
+      body += `<select class="d" data-k="ref"><option value="">${t('ed.pick_canon')}</option>
+        ${S.canon.map(c => `<option value="${esc(c.field_code)}"${d.source_refs?.[0] === c.field_code ? ' selected' : ''}>${esc(canonLabel(c))}</option>`).join('')}
+        </select>
+        <select class="d" data-k="transform_code">
+        ${TRANS.map(x => `<option value="${x}"${d.transform_code === x ? ' selected' : ''}>${t('tr.' + x)}</option>`).join('')}
+        </select>`
+    } else if (d.source_type === 'STATIC') {
+      body += r.allowed_values?.length
+        ? `<select class="d" data-k="static_value"><option value="">${t('ed.pick_static')}</option>
+            ${r.allowed_values.map(v => `<option${d.static_value === v ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select>`
+        : `<input class="d" data-k="static_value" type="text" placeholder="${t('ed.static_ph')}" value="${esc(d.static_value ?? '')}">`
+    } else if (d.source_type === 'GENERATED') {
+      body += `<input class="d" data-k="output_path" type="text" placeholder="$.product_name / $.feature_bullets[0]" value="${esc(d.output_path ?? '')}">`
+    }
+    return `<div class="editor">${body}
+      <div style="display:flex;gap:6px">
+        <button class="btn" data-save="${r.id}">${t('save')}</button>
+        <button class="btn ghost" data-cancel="1">${t('cancel')}</button>
+      </div></div>`
+  }
+  if (r.rule) {
+    return `<div data-edit="${r.id}" style="cursor:pointer">
+      <span class="pill done">${t('map.set')}</span> ${esc(ruleText(r.rule))}
+      ${r.rule.inherited ? `<span class="muted" style="font-size:11px">${t('map.inherited')}</span>` : ''}
+    </div>`
+  }
+  // 未登录也保持可点：点了会提示去登录，而不是灰掉没反应让人以为坏了
+  return `<button class="btn ghost" data-edit="${r.id}">${t('map.unset')}</button>`
+}
+
+function noteCell(r) {
+  const n = S.notes.get(r.field_key + '|' + r.field_instance)
+  if (S.noting === r.id) {
+    return `<div class="editor">
+      <input id="notetext" type="text" placeholder="${t('note.ph')}" value="${esc(n?.note ?? '')}">
+      <div style="display:flex;gap:6px">
+        <button class="btn" data-savenote="${r.id}">${t('note.save')}</button>
+        <button class="btn ghost" data-cancelnote="1">${t('cancel')}</button>
+      </div></div>`
+  }
+  if (n) {
+    return `<div class="note">${esc(n.note)}
+      <button data-note="${r.id}">${t('note.edit')}</button>
+      <button data-delnote="${n.id}">${t('note.del')}</button></div>`
+  }
+  return `<button class="btn ghost" data-note="${r.id}">${t('note.add')}</button>`
+}
+
+function render() {
+  const set = S.sets.find(x => x.id === S.setSel)
+  $('side').innerHTML = `<div class="grp">${t('map.pick')}</div>` + S.sets.map(s =>
+    `<div class="item${s.id === S.setSel ? ' on' : ''}" data-set="${s.id}">
+       <span>${esc(s.cat ?? s.code)}</span><span class="n">${s.tv ? esc(s.mp) : t('map.notpl')}</span></div>`).join('')
+
+  const rows = visible()
+  const mand = S.rows.filter(r => r.requirement_level === 'MANDATORY')
+  const mandDone = mand.filter(r => r.rule).length
+  const gap = mand.length - mandDone
+
+  $('main').innerHTML = `
+    ${S.err ? `<div class="err">${esc(S.err)}</div>` : ''}
+    ${!S.signed ? `<div class="hint">${t('map.readonly')}</div>` : ''}
+    ${set && !set.tv ? `<div class="empty">${t('map.no_tv')}</div>` : `
+      <div class="stat">
+        <div><b>${S.rows.filter(r => r.rule).length} / ${S.rows.length}</b><span>${t('map.s.ruled')}</span></div>
+        <div><b>${mandDone} / ${mand.length}</b><span>${t('map.s.mand')}</span></div>
+        <div><b style="color:${gap ? 'var(--bad)' : 'var(--ok)'}">${gap}</b><span>${t('map.s.gap')}</span></div>
+        <div><b>${S.notes.size}</b><span>${t('map.s.notes')}</span></div>
+      </div>
+      <div class="bar">
+        <input type="text" id="q" placeholder="${t('search')}" value="${esc(S.q)}">
+        <label><input type="checkbox" id="gaps"${S.onlyGaps ? ' checked' : ''}> ${t('map.gaps')}</label>
+        <span class="muted">${t('map.rows', { n: rows.length })}</span>
+        <div style="flex:1"></div>
+        <button class="btn ghost" id="copyall">${t('copy_list')}</button>
+        <button class="btn ghost" id="csv">${t('csv')}</button>
+      </div>
+      ${S.busy ? `<div class="empty">${t('loading')}</div>` : `
+      <table><thead><tr>
+        <th style="width:44px">${t('th.col')}</th>
+        <th style="width:170px">${t('map.th.field')}</th>
+        <th style="width:96px">${t('th.req')}</th>
+        <th style="width:270px">${t('map.th.rule')}</th>
+        <th style="width:190px">${t('map.th.note')}</th>
+        <th>${t('th.vals')}</th>
+      </tr></thead><tbody>
+      ${rows.map(r => `<tr>
+        <td class="mono">${esc(r.column_letter)}</td>
+        <td>${esc(r.display_name)}<div class="mono muted">${esc(r.field_key)}${r.field_instance > 1 ? ' #' + r.field_instance : ''}</div></td>
+        <td>${r.requirement_level ? `<span class="pill ${r.requirement_level}">${reqLabel(r.requirement_level)}</span>` : ''}</td>
+        <td>${ruleCell(r)}</td>
+        <td>${noteCell(r)}</td>
+        <td>${r.allowed_values?.length
+          ? `<details class="vals"><summary>${t('vals_summary', { n: r.allowed_values.length })}</summary><div>${esc(r.allowed_values.slice(0, 50).join(' · '))}</div></details>`
+          : `<span class="muted" style="font-size:12px">${esc((r.help_text ?? '').slice(0, 100))}</span>`}</td>
+      </tr>`).join('')}
+      </tbody></table>${rows.length === 0 ? `<div class="empty">${t('map.nomatch')}</div>` : ''}`}
+    `}`
+  wire()
+}
+
+// -------------------------------------------------------------
+function exportRows() {
+  const set = S.sets.find(x => x.id === S.setSel)
+  const head = [t('th.col'), t('map.th.field'), t('tpl.th.code'), t('th.req'), t('map.th.rule'), t('map.th.note'), t('th.vals')]
+  const body = visible().map(r => [
+    r.column_letter ?? '',
+    r.display_name ?? '',
+    r.field_key + (r.field_instance > 1 ? ' #' + r.field_instance : ''),
+    reqLabel(r.requirement_level),
+    r.rule ? ruleText(r.rule) : t('map.csv.unset'),
+    S.notes.get(r.field_key + '|' + r.field_instance)?.note ?? '',
+    (r.allowed_values ?? []).join(' | '),
+  ])
+  return { name: (set?.code ?? 'mapping') + '.csv', head, body }
+}
+
+function wire() {
+  document.querySelectorAll('[data-set]').forEach(el => el.onclick = () => {
+    S.setSel = el.dataset.set; S.editing = null; S.noting = null; loadRows()
+  })
+  const q = $('q'); if (q) q.oninput = e => { S.q = e.target.value; render(); $('q').focus() }
+  const g = $('gaps'); if (g) g.onchange = e => { S.onlyGaps = e.target.checked; render() }
+
+  const cp = $('copyall'); if (cp) cp.onclick = async () => {
+    const { head, body } = exportRows()
+    const txt = [head.join('\t'), ...body.map(r => r.join('\t'))].join('\n')
+    if (await copyText(txt) === true) toast(t('copied', { n: body.length }))
+  }
+  const cs = $('csv'); if (cs) cs.onclick = () => {
+    const { name, head, body } = exportRows()
+    downloadCsv(name, [head, ...body])
+  }
+
+  document.querySelectorAll('[data-edit]').forEach(el => el.onclick = () => {
+    if (!S.signed) return promptLogin()
+    const row = S.rows.find(r => r.id === el.dataset.edit)
+    S.noting = null
+    S.editing = row.id
+    S.draft = row.rule
+      ? { source_type: row.rule.source_type, source_refs: row.rule.source_refs ?? [],
+          transform_code: row.rule.transform_code, static_value: row.rule.static_value,
+          output_path: row.rule.output_path }
+      : { source_type: 'CANONICAL', transform_code: 'PASSTHROUGH', source_refs: [] }
+    render()
+  })
+  document.querySelectorAll('.d').forEach(el => el.onchange = e => {
+    const k = el.dataset.k
+    if (k === 'ref') S.draft.source_refs = [e.target.value]
+    else S.draft[k] = e.target.value
+    if (k === 'static_value') S.draft.transform_code = 'CONSTANT'
+    render()
+  })
+  document.querySelectorAll('[data-save]').forEach(el => el.onclick = () =>
+    saveRule(S.rows.find(r => r.id === el.dataset.save)))
+  document.querySelectorAll('[data-cancel]').forEach(el => el.onclick = () => { S.editing = null; render() })
+
+  document.querySelectorAll('[data-note]').forEach(el => el.onclick = () => {
+    if (!S.signed) return promptLogin()
+    S.editing = null; S.noting = el.dataset.note; render(); $('notetext')?.focus()
+  })
+  document.querySelectorAll('[data-cancelnote]').forEach(el => el.onclick = () => { S.noting = null; render() })
+  document.querySelectorAll('[data-savenote]').forEach(el => el.onclick = () =>
+    saveNote(S.rows.find(r => r.id === el.dataset.savenote)))
+  document.querySelectorAll('[data-delnote]').forEach(el => el.onclick = async () => {
+    if (!S.signed) return promptLogin()
+    const { error } = await sb.from('mapping_review_notes').delete().eq('id', el.dataset.delnote)
+    if (error) { S.err = error.message; return render() }
+    loadRows()
+  })
+}
+
+async function saveRule(row) {
+  const primary = S.rows[0]?.sheet_name
+  const payload = {
+    mapping_set_id: S.setSel,
+    target_sheet: row.sheet_name === primary ? 'PRIMARY' : row.sheet_name,
+    target_field_key: row.field_key,
+    target_field_instance: row.field_instance,
+    source_type: S.draft.source_type,
+    source_refs: S.draft.source_refs ?? [],
+    transform_code: S.draft.transform_code ?? 'PASSTHROUGH',
+    static_value: S.draft.source_type === 'STATIC' ? (S.draft.static_value ?? null) : null,
+    output_path: S.draft.source_type === 'GENERATED' ? (S.draft.output_path ?? null) : null,
+  }
+  S.busy = true; S.err = null; render()
+  // 继承来的规则不能改父集那一条，要在当前这套里新建一条覆盖它
+  const own = row.rule && !row.rule.inherited && row.rule.from_set_id === S.setSel
+  const { error } = own
+    ? await sb.from('mapping_rules').update(payload).eq('id', row.rule.rule_id)
+    : await sb.from('mapping_rules').insert(payload)
+  S.busy = false
+  if (error) { S.err = error.message; return render() }
+  S.editing = null
+  toast(t('saved'))
+  loadRows()
+}
+
+async function saveNote(row) {
+  const text = $('notetext').value.trim()
+  const existing = S.notes.get(row.field_key + '|' + row.field_instance)
+  if (!text) { S.noting = null; return render() }
+  const { error } = existing
+    ? await sb.from('mapping_review_notes').update({ note: text }).eq('id', existing.id)
+    : await sb.from('mapping_review_notes').insert({
+        mapping_set_id: S.setSel, target_field_key: row.field_key,
+        target_field_instance: row.field_instance, note: text,
+      })
+  if (error) { S.err = error.message; return render() }
+  S.noting = null
+  toast(t('note.saved'))
+  loadRows()
+}
+
+loadSets()
+</script>
+</body>
+</html>
