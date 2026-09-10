@@ -147,7 +147,8 @@
           <option>Walmart</option>
           <option value="__other__">Other&hellip;</option>
         </select>
-        <input type="text" id="mpOther" class="hidden" placeholder="Must match an existing Marketplace option in Airtable" style="margin-top:8px">
+        <input type="text" id="mpOther" class="hidden" placeholder="e.g. wayfair-xingyuan" style="margin-top:8px">
+        <div class="hint hidden" id="mpOtherHint" style="margin-top:6px;line-height:1.4">Must already exist as a Marketplace option in Airtable</div>
       </div>
       <div class="count" id="count">0 model numbers</div>
     </div>
@@ -340,6 +341,7 @@ function parseModels(text) {
 $("mp").addEventListener("change", () => {
   const isOther = $("mp").value === "__other__";
   $("mpOther").classList.toggle("hidden", !isOther);
+  $("mpOtherHint").classList.toggle("hidden", !isOther);
   if (isOther) $("mpOther").focus();
 });
 function selectedMarketplace() {
