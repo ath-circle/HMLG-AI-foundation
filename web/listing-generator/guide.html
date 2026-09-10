@@ -252,14 +252,15 @@
       <button type="button" id="themeLight">Light</button>
       <button type="button" id="themeDark">Dark</button>
     </div>
-    <a class="rail-back" href="/"><span>&larr;</span><span data-zh="返回首页">Back to Home</span></a>
+    <a class="rail-back" href="/listing-generator"><span>&larr;</span><span data-zh="返回 Listing Generator">Back to Listing Generator</span></a>
     <nav>
       <a href="#generate" class="active"><span class="n">01</span><span data-zh="生成文案">Generate copy</span></a>
       <a href="#airtable"><span class="n">02</span><span data-zh="逛一逛 Airtable">Around the Airtable base</span></a>
       <a href="#prompt"><span class="n">03</span><span data-zh="改 / 新增 Prompt">Edit / add a prompt</span></a>
       <a href="#sync"><span class="n">04</span><span data-zh="同步 Prompt">Sync prompts</span></a>
-      <a href="#retire"><span class="n">05</span><span data-zh="退休 Prompt">Retire a prompt</span></a>
-      <a href="#catalog"><span class="n">06</span><span data-zh="更新目录数据">Update catalog data</span></a>
+      <a href="#other-marketplace"><span class="n">05</span><span data-zh="测试自定义 Marketplace">Test a custom marketplace</span></a>
+      <a href="#retire"><span class="n">06</span><span data-zh="退休 Prompt">Retire a prompt</span></a>
+      <a href="#catalog"><span class="n">07</span><span data-zh="更新目录数据">Update catalog data</span></a>
     </nav>
     <p class="rail-foot" data-zh="内容按 2026-09-09 的实际系统状态整理（含 SELECT/WRITE 两段式发布、批次 Cancel）。如果网页版或 Airtable 界面有变动，以实际界面为准。">Reflects the system as of 2026-09-09 (includes the SELECT/WRITE two-call split and batch Cancel). If the live app or Airtable looks different, trust what's actually there over this page.</p>
   </aside>
@@ -269,11 +270,11 @@
 
   <p class="kicker" data-zh="上架自动化">Listing Automation</p>
   <h1 data-zh="怎么用这套 AI 上架文案流水线">How to run the AI listing pipeline</h1>
-  <p class="lede" data-zh="型号丢进去，<b>AI 写文案</b>，结果自动进 <b>Airtable</b> 给人审。这份指南只讲操作，不讲原理——六件事：生成文案、逛一逛 Airtable、改/新增 prompt、同步 prompt、退休 prompt、更新目录数据。">
+  <p class="lede" data-zh="型号丢进去，<b>AI 写文案</b>，结果自动进 <b>Airtable</b> 给人审。这份指南只讲操作，不讲原理——七件事：生成文案、逛一逛 Airtable、改/新增 prompt、同步 prompt、测试自定义 marketplace、退休 prompt、更新目录数据。">
     Drop in model numbers, <b>the AI writes the copy</b>, results land in <b>Airtable</b> for review.
-    This guide only covers operation, not the internals — six things: generating copy,
-    getting around the Airtable base, editing/adding a prompt, syncing prompts, retiring a
-    prompt, updating catalog data.
+    This guide only covers operation, not the internals — seven things: generating copy,
+    getting around the Airtable base, editing/adding a prompt, syncing prompts, testing a
+    custom marketplace, retiring a prompt, updating catalog data.
   </p>
 
   <section class="chapter" id="generate">
@@ -313,21 +314,13 @@
 
     <ol class="steps">
       <li><span class="n">1</span><span class="t" data-zh="填 <b>Your Name</b>——这个名字会存进 Airtable Generation Items 表每一行的 <code>Created By</code> 字段，方便回头知道这批文案是谁跑的。浏览器会记住上次填的名字，下次自动带出来。">Type <b>Your Name</b> — it's saved into the <code>Created By</code> column on every Generation Items row this batch produces, so it's clear later who ran it. Your browser remembers it for next time.</span></li>
-      <li><span class="n">2</span><span class="t" data-zh="选对应的 <b>Marketplace</b>——如果是新加的市场，第一次生成前先去第 3 节确认已经发布过 prompt。">Pick the right <b>Marketplace</b> — if it's a newly added one, check Section 3 first to confirm a prompt has actually been published for it.</span></li>
+      <li><span class="n">2</span><span class="t" data-zh="选对应的 <b>Marketplace</b>——如果是新加的市场，第一次生成前先去第 3 节确认已经发布过 prompt。想测新 prompt 又不想动到真正的市场，用 <code>Other&hellip;</code>，见第 5 节。">Pick the right <b>Marketplace</b> — if it's a newly added one, check Section 3 first to confirm a prompt has actually been published for it. To test a new prompt without touching a real marketplace, use <code>Other&hellip;</code> — see Section 5.</span></li>
       <li><span class="n">3</span><span class="t" data-zh="<b>Model Numbers</b> 一行一个型号，直接粘贴，不用逗号分隔。"><b>Model Numbers</b> — one per line, paste directly, no commas needed.</span></li>
       <li><span class="n">4</span><span class="t" data-zh="点 <code>Generate</code>。页面会自动轮询进度，不用守着，一般几分钟就跑完。">Click <code>Generate</code>. The page polls progress on its own; no need to watch it, it usually finishes in a few minutes.</span></li>
       <li><span class="n">5</span><span class="t" data-zh="跑完之后结果自动进 <b>Airtable 的 Generation Items 表</b>，人在那边审、改、覆盖。">Results land automatically in <b>Airtable's Generation Items table</b> — that's where people review, edit, and override.</span></li>
     </ol>
     <div class="callout" data-zh="<b>常见失败</b>：某个型号显示 <code>Category Not Set Up</code>，意思是这个品类目前没有配 prompt——去 Airtable Prompt Manager 补一个（见第 3 节），不是型号本身的问题。">
       <b>Common failure</b>: a model shows <code>Category Not Set Up</code> — that means no prompt is configured for this category yet. Go add one in Airtable Prompt Manager (Section 3); it's not a problem with the model number itself.
-    </div>
-
-    <div class="callout" data-zh="<b>Marketplace</b> 下拉最后有个 <code>Other&hellip;</code>，用来测新 prompt 又不想动到真正的 Wayfair 之类的 scope。要用一个像 <code>Wayfair-xingyuan</code> 这样的自定义名字，三个地方都要建、而且拼写要一字不差：<br><br>1) <b>Prompt Manager</b>：新建/复制一行，<b>Marketplace 字段本身</b>（不是 Prompt Name 那个标签！）改成新名字——第一次输入 Airtable 会提示 &quot;Create ...&quot;，或者点字段表头 &rsaquo; Edit field &rsaquo; Add option 手动加。光把 Prompt Name 写成这个名字是不够的，Marketplace 字段没改，系统还是会把它当成真正的 Wayfair。<br>2) <b>Generation Items</b>：这张表自己有一份独立的 Marketplace 选项列表，同样要把这个新名字加进去（点字段表头 &rsaquo; Edit field &rsaquo; Add option）——生成结果要写进这张表，找不到选项会报错。<br>3) 网页表单：Generate 和 Sync Prompts 都选 <code>Other&hellip;</code>，填一模一样的名字。<br><br>三处名字对上之后，Sync Prompts 会显示类似 <code>24: publish Call 1 v1 / Call 2 v1</code>，就说明这个独立 scope 发布成功了，跟正式 Wayfair 完全不相关。">
-      The <b>Marketplace</b> dropdown's last option is <code>Other&hellip;</code>, for testing a new prompt without touching a real scope like Wayfair's. A custom name like <code>Wayfair-xingyuan</code> needs setting up in three places, spelled identically in each:<br><br>
-      1) <b>Prompt Manager</b>: create or duplicate a row, then set that row's <b>Marketplace field itself</b> (not the Prompt Name label!) to the new name — typing it in offers "Create ..." the first time, or use the field header &rsaquo; Edit field &rsaquo; Add option. Renaming Prompt Name alone isn't enough — if Marketplace still says Wayfair, the system treats it as the real Wayfair.<br>
-      2) <b>Generation Items</b>: this table keeps its own separate list of Marketplace options — add the same new name there too (field header &rsaquo; Edit field &rsaquo; Add option). Generated results get written into this table, and a missing option fails that write.<br>
-      3) The web form: pick <code>Other&hellip;</code> for both Generate and Sync Prompts, and type the exact same name.<br><br>
-      Once all three match, Sync Prompts reports something like <code>24: publish Call 1 v1 / Call 2 v1</code> — that scope is now live, fully separate from real Wayfair.
     </div>
 
     <p style="margin:26px 0 14px;font-weight:600;font-size:14.5px" data-zh="提交错了，或者觉得跑太久像是卡住了——不用干等，中途可以停。">Submitted the wrong thing, or it's been running long enough that it looks stuck — don't just wait it out, you can stop it mid-run.</p>
@@ -367,7 +360,7 @@
 
     <div class="screen-frame">
       <div class="screen-chrome"><i></i><i></i><i></i><span>airtable.com — AEO copy</span></div>
-      <img src="images/airtable-tables-overview.png" alt="Airtable base top bar showing Prompt Manager, Generation Items, and three (view only) reference tables" style="display:block;width:100%">
+      <img src="/images/airtable-tables-overview.png" alt="Airtable base top bar showing Prompt Manager, Generation Items, and three (view only) reference tables" style="display:block;width:100%">
     </div>
 
     <div class="field-card system">
@@ -395,7 +388,7 @@
 
     <div class="screen-frame">
       <div class="screen-chrome"><i></i><i></i><i></i><span>airtable.com — AEO copy</span></div>
-      <img src="images/airtable-marketplace-views.png" alt="Generation Items left sidebar with a view per marketplace: Wayfair, THD, Amazon, Overstock" style="display:block;width:100%">
+      <img src="/images/airtable-marketplace-views.png" alt="Generation Items left sidebar with a view per marketplace: Wayfair, THD, Amazon, Overstock" style="display:block;width:100%">
     </div>
     <ol class="steps">
       <li><span class="n">1</span><span class="t" data-zh="左边栏的 <b>view 列表</b>可以切——点 <code>Wayfair</code> / <code>THD</code> / <code>Amazon</code> / <code>Overstock</code> 这几个 view，就只看那一个 marketplace 的数据，不用每次自己筛选。"><b>The view list on the left</b> switches what you're looking at — click <code>Wayfair</code> / <code>THD</code> / <code>Amazon</code> / <code>Overstock</code> to see only that marketplace's rows, no manual filtering needed.</span></li>
@@ -403,7 +396,7 @@
 
     <div class="screen-frame">
       <div class="screen-chrome"><i></i><i></i><i></i><span>airtable.com — AEO copy</span></div>
-      <img src="images/airtable-cards-view.png" alt="Generation Items in Cards view, showing product photo, name, and copy per card" style="display:block;width:100%">
+      <img src="/images/airtable-cards-view.png" alt="Generation Items in Cards view, showing product photo, name, and copy per card" style="display:block;width:100%">
     </div>
     <ol class="steps">
       <li><span class="n">2</span><span class="t" data-zh="想直观地人工检查图文效果，把左边栏切到 <code>ALL cards</code>（或者某个 marketplace 的 <code>... cards</code>）——变成一张一张卡片，产品图和文案并排显示，比表格视图更适合最终人工审核。">For a visual once-over, switch the left sidebar to <code>ALL cards</code> (or a marketplace's own <code>... cards</code> view) — it turns into a card layout with the product photo next to the copy, easier for a final human check than the grid view.</span></li>
@@ -544,7 +537,7 @@
         <p class="fdesc" data-zh="这个 prompt 管哪些品类。选一个具体品类（如 <code>Seating | Accent Chairs</code>），或者选 <code>ALL — every category (fallback)</code> 当兜底。">Which categories this prompt covers. Pick a specific category (e.g. <code>Seating | Accent Chairs</code>), or pick <code>ALL — every category (fallback)</code> as the catch-all.</p>
         <div class="fval">Seating | Accent Chairs</div>
         <div class="side-note" data-zh="<b>命中顺序：</b>&nbsp;Item Type（最具体）&gt; Category &gt; ALL（兜底）。一个商品有多个 prompt 可能命中时，系统按这个顺序自动挑最具体的那个 —— 不用自己去判断，也不需要手动排序。同一顺位内，版本号新的赢。两个<b>不同</b> prompt 不能同时占用同一 marketplace 下、<i>同一个 Call</i>（Call 1 和 Call 2 分开检查）重叠的 scope，发布时系统会直接拒绝重复的那个，并报出具体是哪个 prompt 冲突。"><b>Resolution order:</b>&nbsp;Item Type (most specific) &gt; Category &gt; ALL (catch-all). When more than one prompt could match a product, the system automatically picks the most specific one in that order — nothing to configure or rank yourself. Ties at the same level go to the newer version. Two <b>different</b> prompts can never hold an overlapping scope for the same marketplace <i>and the same call</i> (Call 1 and Call 2 are checked separately) — publishing the second one gets rejected outright, naming which existing prompt it clashes with.</div>
-        <div class="side-note" data-zh="<b>想退休而不是发布：</b>&nbsp;这里别选 Category，去<a href=&quot;#retire&quot;>第 5 节</a>看怎么退休。"><b>Want to retire instead of publish?</b>&nbsp;Don't pick a category here — see <a href="#retire">Section 5</a>.</div>
+        <div class="side-note" data-zh="<b>想退休而不是发布：</b>&nbsp;这里别选 Category，去<a href=&quot;#retire&quot;>第 6 节</a>看怎么退休。"><b>Want to retire instead of publish?</b>&nbsp;Don't pick a category here — see <a href="#retire">Section 6</a>.</div>
       </div>
     </div>
 
@@ -604,8 +597,25 @@
     </div>
   </section>
 
+  <section class="chapter" id="other-marketplace">
+    <div class="chapter-head"><span class="chapter-num">05</span><h2 data-zh="测试自定义 Marketplace">Test a custom marketplace</h2></div>
+    <p class="chapter-sub" data-zh="想改 prompt 又不想动到正式的 Wayfair 之类的 scope？Marketplace 下拉最后的 <code>Other&hellip;</code> 就是干这个的。">Want to try a prompt change without touching a real scope like Wayfair's? The Marketplace dropdown's last option, <code>Other&hellip;</code>, is exactly for that.</p>
+
+    <p style="margin:0 0 14px;font-size:15px" data-zh="要用一个像 <code>Wayfair-xingyuan</code> 这样的自定义名字，三个地方都要建、而且拼写要一字不差：">A custom name like <code>Wayfair-xingyuan</code> needs setting up in three places, spelled identically in each:</p>
+
+    <ol class="steps">
+      <li><span class="n">1</span><span class="t" data-zh="<b>Prompt Manager</b>：新建/复制一行，<b>Marketplace 字段本身</b>（不是 Prompt Name 那个标签！）改成新名字——第一次输入 Airtable 会提示 &quot;Create ...&quot;，或者点字段表头 &rsaquo; Edit field &rsaquo; Add option 手动加。光把 Prompt Name 写成这个名字是不够的，Marketplace 字段没改，系统还是会把它当成真正的 Wayfair。"><b>Prompt Manager</b>: create or duplicate a row, then set that row's <b>Marketplace field itself</b> (not the Prompt Name label!) to the new name — typing it in offers "Create ..." the first time, or use the field header &rsaquo; Edit field &rsaquo; Add option. Renaming Prompt Name alone isn't enough — if Marketplace still says Wayfair, the system treats it as the real Wayfair.</span></li>
+      <li><span class="n">2</span><span class="t" data-zh="<b>Generation Items</b>：这张表自己有一份独立的 Marketplace 选项列表，同样要把这个新名字加进去（点字段表头 &rsaquo; Edit field &rsaquo; Add option）——生成结果要写进这张表，找不到选项会报错。"><b>Generation Items</b>: this table keeps its own separate list of Marketplace options — add the same new name there too (field header &rsaquo; Edit field &rsaquo; Add option). Generated results get written into this table, and a missing option fails that write.</span></li>
+      <li><span class="n">3</span><span class="t" data-zh="网页表单：Generate 和 Sync Prompts 都选 <code>Other&hellip;</code>，填一模一样的名字。">The web form: pick <code>Other&hellip;</code> for both Generate and Sync Prompts, and type the exact same name.</span></li>
+    </ol>
+
+    <div class="callout" data-zh="三处名字对上之后，Sync Prompts 会显示类似 <code>24: publish Call 1 v1 / Call 2 v1</code>，就说明这个独立 scope 发布成功了，跟正式 Wayfair 完全不相关。">
+      Once all three match, Sync Prompts reports something like <code>24: publish Call 1 v1 / Call 2 v1</code> — that scope is now live, fully separate from real Wayfair.
+    </div>
+  </section>
+
   <section class="chapter" id="retire">
-    <div class="chapter-head"><span class="chapter-num">05</span><h2 data-zh="退休 Prompt">Retire a prompt</h2></div>
+    <div class="chapter-head"><span class="chapter-num">06</span><h2 data-zh="退休 Prompt">Retire a prompt</h2></div>
     <p class="chapter-sub" data-zh="把某个 prompt 彻底下架，不发布新版本，也在 Airtable 的 <span class=&quot;pill&quot;>Prompt Manager</span> 表里操作。">Taking a prompt down for good, with no new version published — also done in Airtable's <span class="pill">Prompt Manager</span> table.</p>
 
     <ol class="steps">
@@ -621,7 +631,7 @@
   </section>
 
   <section class="chapter" id="catalog">
-    <div class="chapter-head"><span class="chapter-num">06</span><h2 data-zh="更新目录数据">Update catalog data</h2></div>
+    <div class="chapter-head"><span class="chapter-num">07</span><h2 data-zh="更新目录数据">Update catalog data</h2></div>
     <p class="chapter-sub" data-zh="只有商品信息缺失或过期时才需要——下载最新导出文件，再上传。">Only needed when product facts are missing or stale — grab the latest export, then upload it.</p>
 
     <p style="font-weight:600;font-size:14.5px;margin-bottom:10px" data-zh="第一步，从 Homelegance 后台下载最新文件——">First, get the latest file from the Homelegance dashboard —</p>
