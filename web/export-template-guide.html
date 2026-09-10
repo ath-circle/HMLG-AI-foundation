@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Export Template Guide</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;600;700&family=Noto+Sans+SC:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+  :root{
+    --bg:#faf8f4; --surface:#ffffff; --sidebar:#211d16; --ink:#211d16; --muted:#6f6656;
+    --line:#e7e0d3; --line-strong:#d8cfbd;
+    --accent:#3a5a40; --accent-ink:#ffffff; --accent-soft:#e7efe6;
+    --warn:#8a6d1f; --warn-soft:#f5efdd;
+    --code-bg:#f1eee3;
+    --side-ink:#f1eee3; --side-muted:#a89e88; --side-line:#3a352a;
+    --radius:14px;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#16140f; --surface:#1e1b15; --sidebar:#100e0a; --ink:#eee8db; --muted:#a89e88;
+      --line:#332e23; --line-strong:#463f2e;
+      --accent:#7fa683; --accent-ink:#14211a; --accent-soft:#22301f;
+      --warn:#d4b25c; --warn-soft:#332c17;
+      --code-bg:#211d16;
+      --side-ink:#eee8db; --side-muted:#8d8571; --side-line:#2b271e;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#16140f; --surface:#1e1b15; --sidebar:#100e0a; --ink:#eee8db; --muted:#a89e88;
+    --line:#332e23; --line-strong:#463f2e;
+    --accent:#7fa683; --accent-ink:#14211a; --accent-soft:#22301f;
+    --warn:#d4b25c; --warn-soft:#332c17;
+    --code-bg:#211d16;
+    --side-ink:#eee8db; --side-muted:#8d8571; --side-line:#2b271e;
+    color-scheme: dark;
+  }
+
+  *{box-sizing:border-box}
+  html[lang="zh"] body{font-family:"Noto Sans SC","Source Sans 3",-apple-system,"Segoe UI",sans-serif}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Source Sans 3",-apple-system,"Segoe UI",sans-serif;
+    font-size:16px; line-height:1.6;
+  }
+
+  .layout{display:flex; min-height:100vh; align-items:flex-start}
+
+  .rail{
+    flex:none; width:230px; background:var(--sidebar); color:var(--side-ink);
+    position:sticky; top:0; height:100vh; overflow-y:auto;
+    padding:28px 20px; display:flex; flex-direction:column; gap:18px;
+  }
+  .rail-brand .kicker{color:#8fb894; margin-bottom:6px}
+  .rail-brand strong{
+    font-family:"Fraunces",Georgia,serif; font-weight:600; font-size:19px;
+    display:block; line-height:1.2; text-wrap:balance;
+  }
+  html[lang="zh"] .rail-brand strong{font-family:"Noto Sans SC",sans-serif}
+  .rail-top{display:flex; align-items:center; justify-content:space-between; gap:10px}
+  .lang-toggle{
+    flex:none; display:inline-flex; border:1px solid var(--side-line); border-radius:20px;
+    overflow:hidden; font-family:"JetBrains Mono",monospace; font-size:11px; font-weight:500;
+  }
+  .lang-toggle button{
+    border:0; background:transparent; color:var(--side-muted); padding:5px 9px; cursor:pointer;
+    font:inherit;
+  }
+  .lang-toggle button.on{background:rgba(127,166,131,.22); color:var(--side-ink)}
+  .rail-back{
+    display:inline-flex; align-items:center; gap:6px; font-size:12.5px; font-weight:600;
+    color:var(--side-muted); text-decoration:none;
+  }
+  .rail-back:hover{color:var(--side-ink)}
+  .rail nav{display:flex; flex-direction:column; gap:2px}
+  .rail nav a{
+    display:flex; align-items:center; gap:10px; padding:9px 10px; border-radius:8px;
+    color:var(--side-muted); text-decoration:none; font-size:14px; font-weight:600;
+    border-left:2px solid transparent;
+  }
+  .rail nav a .n{
+    font-family:"JetBrains Mono",monospace; font-size:11px; font-weight:500;
+    color:var(--side-muted); width:18px;
+  }
+  .rail nav a.active{color:var(--side-ink); background:rgba(127,166,131,.14); border-left-color:#7fa683}
+  .rail nav a.active .n{color:#8fb894}
+  .rail nav a:hover:not(.active){color:var(--side-ink)}
+  .rail-foot{margin-top:auto; font-size:11.5px; color:var(--side-muted); line-height:1.55; border-top:1px solid var(--side-line); padding-top:16px}
+
+  .main{flex:1; min-width:0; padding:56px 40px 90px}
+  .page{max-width:720px; margin:0 auto}
+
+  .kicker{
+    font-family:"JetBrains Mono",ui-monospace,monospace; font-size:12px;
+    text-transform:uppercase; letter-spacing:.11em; color:var(--accent);
+    font-weight:500; margin:0 0 14px;
+  }
+  h1{
+    font-family:"Fraunces",Georgia,serif; font-weight:600;
+    font-size:clamp(28px,4vw,38px); line-height:1.1; letter-spacing:-.01em;
+    margin:0 0 16px; text-wrap:balance;
+  }
+  html[lang="zh"] h1, html[lang="zh"] h2, html[lang="zh"] .chapter-num, html[lang="zh"] .rail-brand strong{
+    font-family:"Noto Sans SC",sans-serif;
+  }
+  .lede{color:var(--muted); font-size:17px; max-width:56ch; margin:0 0 48px}
+  .lede b{color:var(--ink); font-weight:600}
+
+  section.chapter{margin-bottom:64px; scroll-margin-top:24px}
+  section.chapter:last-of-type{margin-bottom:32px}
+
+  .chapter-head{display:flex; align-items:baseline; gap:14px; margin-bottom:6px}
+  .chapter-num{font-family:"Fraunces",serif; font-weight:600; font-size:15px; color:var(--accent); flex:none}
+  h2{font-family:"Fraunces",Georgia,serif; font-weight:600; font-size:25px; margin:0; letter-spacing:-.005em; text-wrap:balance}
+  .chapter-sub{color:var(--muted); font-size:14.5px; margin:10px 0 26px; max-width:60ch}
+
+  ol.steps{list-style:none; margin:0 0 26px; padding:0}
+  ol.steps > li{
+    display:flex; align-items:flex-start; gap:14px;
+    padding:12px 0; border-top:1px solid var(--line);
+    font-size:15px;
+  }
+  ol.steps > li:first-child{border-top:none}
+  ol.steps > li > .n{
+    flex:none; width:26px; height:26px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center; margin-top:1px;
+    font-family:"JetBrains Mono",monospace; font-size:13px; font-weight:500;
+    color:var(--accent); background:var(--accent-soft);
+  }
+  ol.steps > li > .t{flex:1; min-width:0}
+  ol.steps code, p code{
+    font-family:"JetBrains Mono",monospace; font-size:.86em;
+    background:var(--code-bg); padding:.1em .42em; border-radius:5px;
+  }
+
+  .callout{
+    background:var(--warn-soft); border:1px solid color-mix(in srgb, var(--warn) 40%, transparent);
+    border-radius:10px; padding:14px 16px; font-size:14px; color:var(--ink);
+    margin:0 0 26px;
+  }
+  .callout b{color:var(--warn)}
+
+  .screen-frame{
+    border-radius:var(--radius); overflow:hidden;
+    border:1px solid var(--line); box-shadow:0 1px 2px rgba(0,0,0,.04);
+    margin:0 0 28px;
+  }
+  .screen-chrome{display:flex; align-items:center; gap:6px; padding:9px 12px; background:var(--surface); border-bottom:1px solid var(--line)}
+  .screen-chrome i{width:9px;height:9px;border-radius:50%;background:var(--line-strong)}
+  .screen-chrome span{margin-left:8px; font-family:"JetBrains Mono",monospace; font-size:11px; color:var(--muted)}
+  .screen-body{padding:26px 24px}
+  .app{
+    --a-bg:#fbfaf9; --a-panel:#fff; --a-ink:#1f1d1b; --a-muted:#6b6560;
+    --a-line:#e4e0db; --a-accent:#3a5a40; --a-accent-ink:#fff;
+    background:var(--a-bg); color:var(--a-ink);
+    font:15px/1.55 ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  @media (prefers-color-scheme: dark){
+    .app{
+      --a-bg:#171615; --a-panel:#201f1d; --a-ink:#efece8; --a-muted:#9c948c; --a-line:#332f2c;
+      --a-accent:#7fa683; --a-accent-ink:#14211a;
+    }
+  }
+  .app h3{font-size:18px;margin:0 0 4px;letter-spacing:-.01em;font-weight:700}
+  .app .a-sub{color:var(--a-muted);font-size:13px;margin:0 0 20px}
+  .app .a-card{background:var(--a-panel);border:1px solid var(--a-line);border-radius:10px;padding:18px}
+  .app label{display:block;font-weight:600;font-size:12.5px;margin-bottom:6px}
+  .app .a-select,.app .a-textarea,.app .a-input{
+    padding:9px 11px; font-size:14px; color:var(--a-ink);
+    background:var(--a-bg); border:1px solid var(--a-line); border-radius:7px;
+  }
+  .app .a-select{display:inline-block}
+  .app .a-row{display:flex;gap:12px;align-items:flex-end;margin-bottom:16px;flex-wrap:wrap}
+  .app .a-btn{font-weight:600;font-size:14px;padding:9px 18px;border:0;border-radius:7px;background:var(--a-accent);color:var(--a-accent-ink);display:inline-block}
+
+  hr.div{border:none; border-top:1px solid var(--line); margin:0 0 52px}
+  footer{color:var(--muted); font-size:13px; margin-top:8px}
+
+  @media (max-width:820px){
+    .layout{flex-direction:column}
+    .rail{position:relative; width:100%; height:auto; flex-direction:row; flex-wrap:wrap; align-items:center}
+    .rail-brand{margin-right:auto}
+    .rail-top{width:100%}
+    .rail nav{flex-direction:row; flex-wrap:wrap}
+    .rail-foot{display:none}
+    .main{padding:36px 20px 70px}
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+
+  <aside class="rail">
+    <div class="rail-top">
+      <div class="rail-brand">
+        <p class="kicker" data-zh="操作手册">Operator's Guide</p>
+        <strong data-zh="导出模板">Export Template</strong>
+      </div>
+      <div class="lang-toggle">
+        <button type="button" id="langEn" class="on">EN</button>
+        <button type="button" id="langZh">中文</button>
+      </div>
+    </div>
+    <div class="lang-toggle" id="themeToggle" style="align-self:flex-start">
+      <button type="button" id="themeLight">Light</button>
+      <button type="button" id="themeDark">Dark</button>
+    </div>
+    <a class="rail-back" href="/export-template"><span>&larr;</span><span data-zh="返回 Export Template">Back to Export Template</span></a>
+    <nav>
+      <a href="#export" class="active"><span class="n">01</span><span data-zh="导出已审核记录">Export reviewed records</span></a>
+    </nav>
+    <p class="rail-foot" data-zh="内容按 2026-09-10 的实际系统状态整理。如果网页版或 Airtable 界面有变动，以实际界面为准。">Reflects the system as of 2026-09-10. If the live app or Airtable looks different, trust what's actually there over this page.</p>
+  </aside>
+
+  <div class="main">
+  <div class="page">
+
+  <p class="kicker" data-zh="上架自动化">Listing Automation</p>
+  <h1 data-zh="把审核过的文案存进 Supabase 备用">Save reviewed copy into Supabase for reuse</h1>
+  <p class="lede" data-zh="在 Airtable 审完、改完之后，把这些记录存进 Supabase 备用——这是 <b>Export Template</b> 自己的小应用，跟 Listing Generator 分开。">Once a row is reviewed and edited in Airtable, save it into Supabase for later reuse — this is <b>Export Template</b>'s own small app, separate from the Listing Generator.</p>
+
+  <section class="chapter" id="export">
+    <div class="chapter-head"><span class="chapter-num">01</span><h2 data-zh="导出已审核记录">Export reviewed records</h2></div>
+    <p class="chapter-sub" data-zh="首页暂时没有放出这个入口，直接走 <code>/export-template</code> 这个网址进去。">This app isn't linked from the home page yet — go straight to the <code>/export-template</code> URL.</p>
+
+    <div class="screen-frame">
+      <div class="screen-chrome"><i></i><i></i><i></i><span>hmlg-ai-listing.pages.dev/export-template</span></div>
+      <div class="screen-body app">
+        <h3>Export Template</h3>
+        <p class="a-sub">Pick a marketplace, then save every Airtable "Generation Items" row whose Status is Reviewed into Supabase for later reuse.</p>
+        <div class="a-card">
+          <label>Marketplace</label>
+          <select class="a-select"><option>Wayfair</option></select>
+          <div class="a-row" style="margin-top:16px;margin-bottom:0">
+            <span class="a-btn">Save reviewed record</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <ol class="steps">
+      <li><span class="n">1</span><span class="t" data-zh="在 Airtable <b>Generation Items</b> 表里，把审完、改完的那一行 <b>Status</b> 改成 <code>Reviewed</code>。">In Airtable's <b>Generation Items</b> table, set the reviewed-and-edited row's <b>Status</b> to <code>Reviewed</code>.</span></li>
+      <li><span class="n">2</span><span class="t" data-zh="打开 <code>/export-template</code>，选对应的 <b>Marketplace</b>。">Open <code>/export-template</code> and pick the matching <b>Marketplace</b>.</span></li>
+      <li><span class="n">3</span><span class="t" data-zh="点 <code>Save reviewed record</code>。这个 marketplace 下所有 <code>Reviewed</code> 的行会被原样存进 Supabase 的 <code>reviewed_listings</code> 表（字段跟 Airtable 一样，不用去猜对应关系）。">Click <code>Save reviewed record</code>. Every <code>Reviewed</code> row for that marketplace gets copied as-is into Supabase's <code>reviewed_listings</code> table (same field names as Airtable, nothing to map).</span></li>
+      <li><span class="n">4</span><span class="t" data-zh="存完之后，Airtable 那一行的 <b>Status</b> 会自动变成 <code>Exported</code>，所以下次点 Save 不会重复处理同一行。">Afterwards, that row's Airtable <b>Status</b> flips to <code>Exported</code> on its own, so clicking Save again won't reprocess the same row.</span></li>
+    </ol>
+
+    <div class="callout" data-zh="<b>前提</b>：Generation Items 表的 <code>Status</code> 字段要先手动加上 <code>Reviewed</code> 和 <code>Exported</code> 这两个选项（编辑任意一行的 Status 格，输入新值，选 &quot;Create ...&quot;）——这套流程没有权限自动新建选项，得先手动建好一次。">
+      <b>One-time setup</b>: the Status field on Generation Items needs <code>Reviewed</code> and <code>Exported</code> added as choices by hand first (edit any row's Status cell, type the new value, choose "Create ..."). Nothing in this pipeline has permission to create a select option automatically — that first choice has to be added manually.
+    </div>
+  </section>
+
+  <hr class="div">
+  <footer data-zh="内容按 2026-09-10 的实际系统状态整理；网页版链接与字段名如有变动，以 Airtable / hmlg-ai-listing.pages.dev 上的实际界面为准。">Reflects the system's actual state as of 2026-09-10; if the web form's URL or field names have changed since, trust what's actually in Airtable / hmlg-ai-listing.pages.dev over this page.</footer>
+
+  </div>
+  </div>
+</div>
+
+<script>
+  function setLang(zh) {
+    document.querySelectorAll('[data-zh]').forEach((el) => {
+      if (el.dataset.en === undefined) el.dataset.en = el.innerHTML;
+      el.innerHTML = zh ? el.dataset.zh : el.dataset.en;
+    });
+    document.documentElement.lang = zh ? 'zh' : 'en';
+    document.getElementById('langEn').classList.toggle('on', !zh);
+    document.getElementById('langZh').classList.toggle('on', zh);
+    try { localStorage.setItem('guide_lang', zh ? 'zh' : 'en'); } catch { /* private mode */ }
+  }
+  document.getElementById('langEn').addEventListener('click', () => setLang(false));
+  document.getElementById('langZh').addEventListener('click', () => setLang(true));
+  let saved = '';
+  try { saved = localStorage.getItem('guide_lang') || ''; } catch { /* private mode */ }
+  if (saved === 'zh') setLang(true);
+
+  function setTheme(dark) {
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    document.getElementById('themeLight').classList.toggle('on', !dark);
+    document.getElementById('themeDark').classList.toggle('on', dark);
+    try { localStorage.setItem('guide_theme', dark ? 'dark' : 'light'); } catch { /* private mode */ }
+  }
+  document.getElementById('themeLight').addEventListener('click', () => setTheme(false));
+  document.getElementById('themeDark').addEventListener('click', () => setTheme(true));
+  let savedTheme = '';
+  try { savedTheme = localStorage.getItem('guide_theme') || ''; } catch { /* private mode */ }
+  const systemPrefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  setTheme(savedTheme ? savedTheme === 'dark' : systemPrefersDark);
+</script>
+</body>
+</html>

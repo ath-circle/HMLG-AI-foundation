@@ -74,6 +74,13 @@
     color:var(--ok); padding:12px 14px; border-radius:7px; font-size:13.5px;
   }
   .hidden{display:none}
+  .tabs{display:flex;gap:6px;margin:22px 0 -1px}
+  .tab-btn{
+    font:inherit;font-weight:600;font-size:13.5px;padding:9px 16px;
+    border:1px solid var(--line);border-bottom:none;border-radius:8px 8px 0 0;
+    background:var(--bg);color:var(--muted);text-decoration:none;display:inline-block;
+  }
+  .tab-btn.active{background:var(--panel);color:var(--ink)}
 </style>
 </head>
 <body>
@@ -109,6 +116,11 @@
     Saving flips each saved row's Airtable Status from Reviewed to Exported, so clicking
     again only picks up whatever has been marked Reviewed since.
   </p>
+
+  <div class="tabs">
+    <span class="tab-btn active">Export</span>
+    <a class="tab-btn" href="/export-template-guide">Guide</a>
+  </div>
 
 </div>
 
