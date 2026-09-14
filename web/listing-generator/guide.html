@@ -444,7 +444,7 @@
     <p style="margin:26px 0 10px;font-weight:600;font-size:14.5px" data-zh="用一张图看这两次调用到底怎么接起来、每一步发给 AI 的是什么——">Here's exactly how the two calls connect, and what actually gets sent to the AI at each step —</p>
 
     <div class="diagram-frame">
-      <svg viewBox="0 0 720 460" xmlns="http://www.w3.org/2000/svg">
+      <svg viewBox="0 0 720 470" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <marker id="dgArrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
             <path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/>
@@ -461,70 +461,69 @@
         <text x="544" y="34" text-anchor="middle" font-size="13" font-weight="700" fill="var(--accent-ink)">Call 2 · WRITE</text>
 
         <!-- Row A: System Prompt (editable) -->
-        <rect x="16" y="54" width="320" height="58" rx="8" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="4 3"/>
-        <text x="28" y="73" font-size="12.5" font-weight="700" fill="var(--ink)">Call 1 System Prompt</text>
-        <text x="28" y="91" font-size="11" fill="var(--muted)">+ Call 1 Optimization Preferences</text>
-        <text x="28" y="104" font-size="11" fill="var(--muted)">(appended automatically)</text>
+        <rect x="16" y="54" width="320" height="60" rx="8" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="4 3"/>
+        <text x="28" y="72" font-size="12" font-weight="700" fill="var(--ink)" data-zh="告诉 AI 怎么写">Tells the AI how to write</text>
+        <text x="28" y="88" font-size="12" font-weight="700" fill="var(--ink)" data-zh="语气、规则、字数、格式">tone, rules, word count, format</text>
+        <text x="28" y="105" font-size="10.5" fill="var(--muted)" data-zh="字段：Call 1 System Prompt">Field: Call 1 System Prompt</text>
 
-        <rect x="384" y="54" width="320" height="58" rx="8" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="4 3"/>
-        <text x="396" y="73" font-size="12.5" font-weight="700" fill="var(--ink)">Call 2 System Prompt</text>
-        <text x="396" y="91" font-size="11" fill="var(--muted)">No fact/attribute whitelist of its</text>
-        <text x="396" y="104" font-size="11" fill="var(--muted)">own — driven only by the plan below</text>
+        <rect x="384" y="54" width="320" height="60" rx="8" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="4 3"/>
+        <text x="396" y="72" font-size="12" font-weight="700" fill="var(--ink)" data-zh="告诉 AI 怎么把内容规划">Tells the AI how to turn the plan</text>
+        <text x="396" y="88" font-size="12" font-weight="700" fill="var(--ink)" data-zh="写成正式文案——语气、字数、格式">into copy — tone, word count, format</text>
+        <text x="396" y="105" font-size="10.5" fill="var(--muted)" data-zh="字段：Call 2 System Prompt">Field: Call 2 System Prompt</text>
 
         <!-- Row B: User Template (editable) -->
-        <rect x="16" y="120" width="320" height="56" rx="8" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="4 3"/>
-        <text x="28" y="139" font-size="12.5" font-weight="700" fill="var(--ink)">Call 1 User Template</text>
-        <text x="28" y="157" font-size="10.5" font-family="ui-monospace,Menlo,monospace" fill="var(--muted)">{features} {long_description}</text>
-        <text x="28" y="170" font-size="10.5" font-family="ui-monospace,Menlo,monospace" fill="var(--muted)">{additional_verified_facts} {attributes}</text>
+        <rect x="16" y="122" width="320" height="56" rx="8" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="4 3"/>
+        <text x="28" y="140" font-size="12" font-weight="700" fill="var(--ink)" data-zh="把商品信息填进模板">Fills the template with real data</text>
+        <text x="28" y="156" font-size="10.5" fill="var(--muted)" data-zh="字段：Call 1 User Template">Field: Call 1 User Template</text>
+        <text x="28" y="172" font-size="10.5" font-family="ui-monospace,Menlo,monospace" fill="var(--muted)">{features} {attributes} ...</text>
 
-        <rect x="384" y="120" width="320" height="56" rx="8" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="4 3"/>
-        <text x="396" y="139" font-size="12.5" font-weight="700" fill="var(--ink)">Call 2 User Template</text>
-        <text x="396" y="158" font-size="11.5" font-family="ui-monospace,Menlo,monospace" fill="var(--muted)">{content_plan}</text>
-        <text x="396" y="171" font-size="10.5" fill="var(--muted)">(required — publish fails without it)</text>
+        <rect x="384" y="122" width="320" height="56" rx="8" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="4 3"/>
+        <text x="396" y="140" font-size="12" font-weight="700" fill="var(--ink)" data-zh="把 Call 1 的内容规划填进模板">Fills the template with Call 1's plan</text>
+        <text x="396" y="156" font-size="10.5" fill="var(--muted)" data-zh="字段：Call 2 User Template">Field: Call 2 User Template</text>
+        <text x="396" y="172" font-size="10.5" font-family="ui-monospace,Menlo,monospace" fill="var(--muted)">{content_plan}</text>
 
         <!-- Row C: real data merged in at generation time (automatic) -->
-        <rect x="16" y="184" width="320" height="66" rx="8" fill="var(--surface)" stroke="var(--line-strong)" stroke-width="1.5"/>
-        <text x="28" y="203" font-size="12.5" font-weight="700" fill="var(--ink)">+ Real product data</text>
-        <text x="28" y="220" font-size="11" fill="var(--muted)">Picked by: Fact for AI, Attributes for</text>
-        <text x="28" y="233" font-size="11" fill="var(--muted)">AI, Call 1 Required Any Of</text>
-        <text x="28" y="246" font-size="11" fill="var(--muted)">+ optional photo (Call 1 Photo)</text>
+        <rect x="16" y="186" width="320" height="66" rx="8" fill="var(--surface)" stroke="var(--line-strong)" stroke-width="1.5"/>
+        <text x="28" y="205" font-size="12" font-weight="700" fill="var(--ink)" data-zh="AI 这一步能看到的商品信息">What the AI is allowed to see</text>
+        <text x="28" y="222" font-size="11" fill="var(--muted)" data-zh="由 Fact for AI / Attributes for AI 挑选">Chosen via Fact / Attributes for AI</text>
+        <text x="28" y="238" font-size="11" fill="var(--muted)" data-zh="+ 可选照片（Call 1 Photo）">+ optional photo (Call 1 Photo)</text>
 
-        <rect x="384" y="184" width="320" height="66" rx="8" fill="var(--surface)" stroke="var(--line-strong)" stroke-width="1.5"/>
-        <text x="396" y="203" font-size="12.5" font-weight="700" fill="var(--ink)">+ Call 1's Content Plan</text>
-        <text x="396" y="220" font-size="11" fill="var(--muted)">The only input Call 2 sees —</text>
-        <text x="396" y="233" font-size="11" fill="var(--muted)">never the raw product data again</text>
+        <rect x="384" y="186" width="320" height="66" rx="8" fill="var(--surface)" stroke="var(--line-strong)" stroke-width="1.5"/>
+        <text x="396" y="205" font-size="12" font-weight="700" fill="var(--ink)" data-zh="Call 2 唯一能看到的信息">The only thing Call 2 sees</text>
+        <text x="396" y="222" font-size="11" fill="var(--muted)" data-zh="是 Call 1 的内容规划">is Call 1's Content Plan —</text>
+        <text x="396" y="238" font-size="11" fill="var(--muted)" data-zh="不是原始商品数据">never the raw product data</text>
 
         <!-- Arrows down to OpenAI (automatic) -->
-        <line x1="176" y1="250" x2="176" y2="278" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#dgArrow)"/>
-        <text x="186" y="268" font-size="10.5" fill="var(--muted)">OpenAI · Model field</text>
-        <line x1="544" y1="250" x2="544" y2="278" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#dgArrow)"/>
-        <text x="554" y="268" font-size="10.5" fill="var(--muted)">OpenAI · same Model field</text>
+        <line x1="176" y1="252" x2="176" y2="280" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#dgArrow)"/>
+        <text x="186" y="270" font-size="10.5" fill="var(--muted)" data-zh="调用 AI · Model 字段">Calls the AI · Model field</text>
+        <line x1="544" y1="252" x2="544" y2="280" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#dgArrow)"/>
+        <text x="554" y="270" font-size="10.5" fill="var(--muted)" data-zh="调用 AI · 同一个 Model 字段">Calls the AI · same Model field</text>
 
         <!-- Row E: output (shape editable via Output Schema) -->
-        <rect x="16" y="284" width="320" height="66" rx="8" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="4 3"/>
-        <text x="28" y="304" font-size="12.5" font-weight="700" fill="var(--ink)">Content Plan (JSON)</text>
-        <text x="28" y="321" font-size="11" fill="var(--muted)">Shape set by Call 1 Output Schema</text>
-        <text x="28" y="334" font-size="11" fill="var(--muted)">Internal only — not shown to shopper</text>
+        <rect x="16" y="286" width="320" height="66" rx="8" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="4 3"/>
+        <text x="28" y="306" font-size="12" font-weight="700" fill="var(--ink)" data-zh="AI 想好的内容规划">The AI's content plan</text>
+        <text x="28" y="322" font-size="11" fill="var(--muted)" data-zh="（还不是最终文案）">(not the final copy yet)</text>
+        <text x="28" y="338" font-size="11" fill="var(--muted)" data-zh="格式由 Call 1 Output Schema 决定">Shape set by Call 1 Output Schema</text>
 
-        <rect x="384" y="284" width="320" height="66" rx="8" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="4 3"/>
-        <text x="396" y="304" font-size="12.5" font-weight="700" fill="var(--ink)">Final Copy</text>
-        <text x="396" y="321" font-size="11" fill="var(--muted)">Shape set by Call 2 Output Schema</text>
-        <text x="396" y="335" font-size="10.5" font-family="ui-monospace,Menlo,monospace" fill="var(--muted)">product_name · romance_copy · feature_bullets</text>
+        <rect x="384" y="286" width="320" height="66" rx="8" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="4 3"/>
+        <text x="396" y="306" font-size="12" font-weight="700" fill="var(--ink)" data-zh="最终文案">The final copy</text>
+        <text x="396" y="322" font-size="11" fill="var(--muted)" data-zh="字数、格式、语气都由这里决定">word count, format, tone — all set here</text>
+        <text x="396" y="338" font-size="10.5" font-family="ui-monospace,Menlo,monospace" fill="var(--muted)">product_name · romance_copy · feature_bullets</text>
 
         <!-- Call 2 output -> Airtable -->
-        <line x1="544" y1="350" x2="544" y2="378" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#dgArrow)"/>
-        <rect x="444" y="380" width="200" height="30" rx="15" fill="var(--surface)" stroke="var(--line-strong)" stroke-width="1.5"/>
-        <text x="544" y="400" text-anchor="middle" font-size="12" font-weight="600" fill="var(--ink)">Airtable · Generation Items</text>
+        <line x1="544" y1="352" x2="544" y2="380" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#dgArrow)"/>
+        <rect x="444" y="382" width="200" height="30" rx="15" fill="var(--surface)" stroke="var(--line-strong)" stroke-width="1.5"/>
+        <text x="544" y="402" text-anchor="middle" font-size="12" font-weight="600" fill="var(--ink)">Airtable · Generation Items</text>
 
         <!-- Connector: Call 1's Content Plan feeds Call 2's input -->
-        <path d="M336,317 L362,317 L362,217 L384,217" fill="none" stroke="var(--accent)" stroke-width="1.75" marker-end="url(#dgArrowAccent)"/>
-        <text x="362" y="211" text-anchor="middle" font-size="10" fill="var(--accent)">{content_plan}</text>
+        <path d="M336,319 L362,319 L362,219 L384,219" fill="none" stroke="var(--accent)" stroke-width="1.75" marker-end="url(#dgArrowAccent)"/>
+        <text x="362" y="213" text-anchor="middle" font-size="10" fill="var(--accent)">{content_plan}</text>
 
         <!-- Legend -->
-        <rect x="16" y="428" width="16" height="13" rx="3" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="4 3"/>
-        <text x="38" y="439" font-size="11" fill="var(--muted)">You edit this in Prompt Manager</text>
-        <rect x="300" y="428" width="16" height="13" rx="3" fill="var(--surface)" stroke="var(--line-strong)" stroke-width="1.5"/>
-        <text x="322" y="439" font-size="11" fill="var(--muted)">Automatic — nothing to configure</text>
+        <rect x="16" y="438" width="16" height="13" rx="3" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="4 3"/>
+        <text x="38" y="449" font-size="11" fill="var(--muted)" data-zh="你在 Prompt Manager 里能改的">You edit this in Prompt Manager</text>
+        <rect x="300" y="438" width="16" height="13" rx="3" fill="var(--surface)" stroke="var(--line-strong)" stroke-width="1.5"/>
+        <text x="322" y="449" font-size="11" fill="var(--muted)" data-zh="系统自动处理，不用管">Automatic — nothing to configure</text>
       </svg>
     </div>
 
