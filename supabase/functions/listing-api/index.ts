@@ -803,10 +803,16 @@ function baseCode(code: string): string {
 // action: process  (internal — one round of work on one batch)
 // -------------------------------------------------------------
 async function handleProcess(payload: ProcessPayload) {
+  const marketplace = String(payload.marketplace ?? "Wayfair");
+  // No prompt, no OpenAI call — Website just copies product_info_master's
+  // own long_description/features across. Everything below this branch
+  // (wf2_apply_selection/wf2_flag_unprocessable/wf2_next_items) exists to
+  // resolve and run a prompt, none of which Website needs.
+  if (marketplace === "Website") return await handleProcessWebsite(payload);
+
   const startedAt = Date.now();
   const batchId = String(payload.batch_id);
   const airtableBatchId = String(payload.airtable_batch_id ?? "");
-  const marketplace = String(payload.marketplace ?? "Wayfair");
   const chain = Number(payload.chain ?? 0);
   const createdBy = String(payload.created_by ?? "").trim();
 
@@ -1156,6 +1162,119 @@ async function handleProcess(payload: ProcessPayload) {
 }
 
 // -------------------------------------------------------------
+// action: process — Website branch
+//
+// No prompt, no OpenAI call: Romance Copy/Feature Bullets are
+// product_info_master's own long_description/features, copied straight
+// across. Product Name has no source in this schema at all (confirmed
+// against real data - the desired title text doesn't match
+// collection_name or anything else here), so it comes back as a literal
+// "【collection】" placeholder for a human to replace by hand, same idea as
+// Overstock's existing [FILL: ...] placeholders elsewhere in this pipeline.
+//
+// wf2_next_website_items (sql/69) has no round budget to respect - a whole
+// batch (capped at MAX_MODELS_PER_BATCH) is plain product-table reads, not
+// throttled by LLM latency like the AI path above, so one call covers it
+// and there is normally nothing left to self-chain on.
+// -------------------------------------------------------------
+async function handleProcessWebsite(payload: ProcessPayload) {
+  const batchId = String(payload.batch_id);
+  const airtableBatchId = String(payload.airtable_batch_id ?? "");
+  const marketplace = "Website";
+  const chain = Number(payload.chain ?? 0);
+  const createdBy = String(payload.created_by ?? "").trim();
+
+  let generated = 0, failed = 0;
+  // wf2_claim_failed_items (below) sweeps up *every* still-unsurfaced FAILED
+  // item in the batch, including the Missing Info ones this loop already
+  // wrote its own accurate Airtable row for a few lines up - without this,
+  // each of those got written twice: once here with the real reason, once
+  // more from that sweep with a generic "Generation failed" message.
+  const handledItemIds = new Set<string>();
+
+  const items = await rpc("wf2_next_website_items", { p_batch_id: batchId }) as WebsiteItemCtx[];
+
+  for (const item of items) {
+    handledItemIds.add(item.batch_item_id);
+    const productName = "【collection】";
+    const romanceCopy = item.long_description ?? "";
+    const bullets = Array.isArray(item.features) ? item.features : [];
+    const hasContent = romanceCopy.trim() !== "" || bullets.length > 0;
+    const parsed = hasContent ? { product_name: productName, romance_copy: romanceCopy, feature_bullets: bullets } : null;
+
+    await rpc("wf2_write_result", {
+      p_batch_item_id: item.batch_item_id,
+      p_raw_text: "No AI call — copied directly from the website's own product data.",
+      p_parsed: parsed,
+      p_model_config: { provider: "none", model: "website-passthrough" },
+    });
+
+    if (airtableBatchId) {
+      await tryAirtable("writing a Website result", () =>
+        atCreate(T_ITEMS, [{
+          "Model Number": item.model_number,
+          Batch: [airtableBatchId],
+          Marketplace: marketplace,
+          "Created By": createdBy,
+          Status: hasContent ? "Needs Review" : "Missing Info",
+          "Product Name": productName,
+          "Romance Copy": romanceCopy,
+          "Feature Bullets": bullets.join("\n"),
+          "Prompt Used": "Website (no AI)",
+          "Supabase Item ID": item.batch_item_id,
+          ...(hasContent ? {} : { Notes: "No long_description or features on this product to copy from." }),
+        }]));
+    }
+    hasContent ? generated++ : failed++;
+  }
+
+  // Same as the AI path: catch models that never entered generation at all
+  // (not in the catalog) - both functions key off product_info_status, not
+  // a resolved prompt, so they work identically here.
+  await rpc("wf2_log_missing_models", { p_batch_id: batchId });
+  const failedItems = await rpc("wf2_claim_failed_items", { p_batch_id: batchId }) as FailedItem[];
+  for (const fi of failedItems ?? []) {
+    if (handledItemIds.has(fi.batch_item_id)) continue; // already reported above, don't duplicate
+    if (airtableBatchId) {
+      await tryAirtable("recording a model that is not in the catalog", () =>
+        atCreate(T_ITEMS, [{
+          "Model Number": fi.model_number,
+          Batch: [airtableBatchId],
+          Marketplace: marketplace,
+          "Created By": createdBy,
+          Status: fi.reason === "MODEL_NOT_IN_CATALOG" ? "Product Not Found" : "Error",
+          "Supabase Item ID": fi.batch_item_id,
+          Notes: fi.message,
+        }]));
+    }
+    failed++;
+  }
+
+  const st = await rpc("wf2_batch_status", { p_batch_id: batchId });
+  const done = Number(st.pending) === 0;
+
+  if (airtableBatchId) {
+    await tryAirtable("updating the batch status", () =>
+      atPatch(T_BATCHES, airtableBatchId, {
+        Status: done ? ST_DONE : ST_RUNNING,
+        "Progress Log": done
+          ? `Finished. ${st.generated} generated, ${st.failed} could not be generated. Review and edit the results in Generation Items.`
+          : `Working... ${st.generated + st.failed} of ${st.total} done.`,
+      }));
+  }
+
+  // Should not normally fire (one pass covers a whole batch), but kept as
+  // a safety net rather than assuming wf2_next_website_items' default
+  // limit always exceeds whatever MAX_MODELS_PER_BATCH is set to later.
+  if (!done) spawnRound(batchId, airtableBatchId, marketplace, chain, createdBy);
+
+  return json({
+    batch_id: batchId, chain, generated, failed, done,
+    airtable_warning: airtableWarning,
+  });
+}
+
+// -------------------------------------------------------------
 // action: cancel
 //
 // The chain (spawnRound, above) never checks for a "stop" signal - it just
@@ -1379,6 +1498,10 @@ interface ProcessPayload {
 }
 interface FailedItem {
   batch_item_id: string; model_number: string; reason: string; message: string;
+}
+interface WebsiteItemCtx {
+  batch_item_id: string; model_number: string;
+  long_description: string | null; features: string[] | null;
 }
 interface PromptModelConfig {
   provider?: string; model?: string; max_completion_tokens?: number;

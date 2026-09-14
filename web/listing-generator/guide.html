@@ -331,6 +331,10 @@
       <b>Common failure</b>: a model shows <code>Category Not Set Up</code> — that means no prompt is configured for this category yet. Go add one in Airtable Prompt Manager (<a href="#prompt">Section 3</a>); it's not a problem with the model number itself.
     </div>
 
+    <div class="callout" data-zh="<b>Marketplace</b> 选 <code>Website</code> 完全不调用 AI——Romance Copy 和 Feature Bullets 直接照抄产品的 <code>long_description</code> / <code>features</code>（跟官网当前显示的一样），跑得几乎是瞬间完成。<b>Product Name 会是字面上的 <code>【collection】</code> 占位符</b>，因为这份数据里没有对应的网站系列/品牌名——审核时要手动填上真实的名字才能发布，不是生成漏了。">
+      Picking <code>Website</code> as the <b>Marketplace</b> skips the AI entirely — Romance Copy and Feature Bullets are copied straight from the product's <code>long_description</code>/<code>features</code> (matching what the site already shows), so it finishes almost instantly. <b>Product Name comes back as a literal <code>【collection】</code> placeholder</b>, since there's no website collection/brand name anywhere in this data — someone has to fill in the real name by hand during review before it's ready to publish; that's expected, not a generation failure.
+    </div>
+
     <p style="margin:26px 0 14px;font-weight:600;font-size:14.5px" data-zh="提交错了，或者觉得跑太久像是卡住了——不用干等，中途可以停。">Submitted the wrong thing, or it's been running long enough that it looks stuck — don't just wait it out, you can stop it mid-run.</p>
 
     <div class="screen-frame">

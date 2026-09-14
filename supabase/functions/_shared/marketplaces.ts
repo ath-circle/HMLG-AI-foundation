@@ -16,6 +16,11 @@ export const MARKETPLACE_CODE: Record<string, string> = {
   "Overstock": "OVSTK",
   "Wayfair LA": "WFAIR_LA",
   "Walmart": "WMDV",
+  // No AI call for this one — listing-api's handleProcess branches on the
+  // marketplace name itself (sql/69_website_marketplace.sql) and copies
+  // product_info_master's own long_description/features straight across
+  // instead of resolving a prompt.
+  "Website": "WEB",
 };
 
 // A name outside the fixed map above is a test marketplace (the web form's
