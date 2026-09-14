@@ -58,13 +58,14 @@ const APP_PASSCODE = Deno.env.get("APP_PASSCODE") ?? "";
 const T_BATCHES = "Batches";
 const T_ITEMS = "Generation Items";
 
-// Generation Items' "Notes" field is reserved for the human reviewer — the
-// workflow used to auto-fill it with a trace summary (which prompt ran,
-// validation pass/fail) but that crowded out the column's actual purpose.
-// Every full trace it used to carry is still available in Supabase
-// (ai_responses, including ai_responses.last_validation) via the Payload
-// Viewer, so nothing was lost — atCreate() below never sets "Notes" for
-// any Generation Items row; only a person typing into it does.
+// Generation Items' "Notes" field is reserved for the human reviewer — a
+// normal successful generation (Status: Needs Review) leaves it empty
+// rather than auto-filling it with a trace summary that crowded out the
+// column's actual purpose (that trace is always available in Supabase,
+// ai_responses, via the Payload Viewer). A row that couldn't be generated
+// at all (Missing Info / Error / Product Not Found / Category Not Set Up)
+// still gets a Notes explaining why - "there's a problem" is exactly the
+// case a reviewer needs the reason without leaving Airtable.
 
 // These must match options that already exist on Airtable's Status field.
 // The Airtable token has schema.bases:read but not write, so it cannot create
@@ -857,6 +858,7 @@ async function handleProcess(payload: ProcessPayload) {
                 "Created By": createdBy,
                 Status: "Missing Info",
                 "Supabase Item ID": item.batch_item_id,
+                Notes: "No facts available for the content-planning (SELECT) stage, so nothing was sent to the AI.",
               }]));
           }
           failed++;
@@ -899,6 +901,7 @@ async function handleProcess(payload: ProcessPayload) {
                 "Raw AI Output": selRaw.slice(0, 100_000),
                 "Prompt Used": `${baseCode(item.select_prompt!.prompt_code)} v${item.select_prompt!.version}`,
                 "Supabase Item ID": item.batch_item_id,
+                Notes: "The content-planning (SELECT) stage response could not be read as JSON, even after a retry. The writing (WRITE) stage did not run.",
               }]));
           }
           failed++;
@@ -977,6 +980,9 @@ async function handleProcess(payload: ProcessPayload) {
               "Supabase Item ID": item.batch_item_id,
               "Image URL": item.image_url ?? "",
               ...(item.selection_result ? { "Selection Result": SELECTION_LABEL[item.selection_result] ?? item.selection_result } : {}),
+              // Empty on a normal success (Needs Review) — Notes is for the
+              // human reviewer. Only a real problem gets a reason written here.
+              ...(parsed ? {} : { Notes: "The writing (WRITE) stage response could not be read as JSON, even after a retry." }),
             }]));
         }
         parsed ? generated++ : failed++;
@@ -1005,6 +1011,7 @@ async function handleProcess(payload: ProcessPayload) {
               Status: "Error",
               "Supabase Item ID": item.batch_item_id,
               "Prompt Used": `${baseCode(item.write_prompt.prompt_code)} v${item.write_prompt.version}`,
+              Notes: `The active WRITE prompt (${item.write_prompt.prompt_code} v${item.write_prompt.version}) references {content_plan} but no SELECT prompt is published for this marketplace/category yet. Publish a matching SELECT prompt, or use a WRITE prompt that does not require a content plan.`,
             }]));
         }
         failed++;
@@ -1030,6 +1037,7 @@ async function handleProcess(payload: ProcessPayload) {
               "Created By": createdBy,
               Status: "Missing Info",
               "Supabase Item ID": item.batch_item_id,
+              Notes: "No features and no long description on this product, so nothing was sent to the AI.",
             }]));
         }
         failed++;
@@ -1091,6 +1099,9 @@ async function handleProcess(payload: ProcessPayload) {
             // What the Selection Guide says about this product type. Shown
             // next to the copy so a reviewer sees both at once.
             ...(item.selection_result ? { "Selection Result": SELECTION_LABEL[item.selection_result] ?? item.selection_result } : {}),
+            // Empty on a normal success (Needs Review) — Notes is for the
+            // human reviewer. Only a real problem gets a reason written here.
+            ...(parsed ? {} : { Notes: "The AI response could not be read as JSON, even after a retry." }),
           }]));
       }
       parsed ? generated++ : failed++;
@@ -1116,6 +1127,7 @@ async function handleProcess(payload: ProcessPayload) {
               ? "Category Not Set Up"
               : "Error",
           "Supabase Item ID": fi.batch_item_id,
+          Notes: fi.message,
           ...(fi.selection_result ? { "Selection Result": SELECTION_LABEL[fi.selection_result] ?? fi.selection_result } : {}),
         }]));
     }
