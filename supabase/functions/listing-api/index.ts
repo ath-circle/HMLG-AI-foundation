@@ -58,6 +58,14 @@ const APP_PASSCODE = Deno.env.get("APP_PASSCODE") ?? "";
 const T_BATCHES = "Batches";
 const T_ITEMS = "Generation Items";
 
+// Generation Items' "Notes" field is reserved for the human reviewer — the
+// workflow used to auto-fill it with a trace summary (which prompt ran,
+// validation pass/fail) but that crowded out the column's actual purpose.
+// Every full trace it used to carry is still available in Supabase
+// (ai_responses, including ai_responses.last_validation) via the Payload
+// Viewer, so nothing was lost — atCreate() below never sets "Notes" for
+// any Generation Items row; only a person typing into it does.
+
 // These must match options that already exist on Airtable's Status field.
 // The Airtable token has schema.bases:read but not write, so it cannot create
 // a new select option. Asking for one that does not exist fails the whole
@@ -639,9 +647,10 @@ async function targetedRetry(
   return merged;
 }
 
-// Trace shape saved to ai_responses.last_validation and summarized into
-// Airtable Notes — retries makes "did this actually get a second attempt"
-// answerable without re-deriving it from anything else.
+// Trace shape saved to ai_responses.last_validation — retries makes "did
+// this actually get a second attempt" answerable without re-deriving it
+// from anything else. Not mirrored into Airtable's Notes (see T_ITEMS
+// above) — read it from Supabase (the Payload Viewer) instead.
 interface ValidationTrace {
   valid: boolean; errors: ValidationError[]; retries: number;
 }
@@ -664,14 +673,6 @@ async function runValidationWithRetries(
     validation = validateListingOutput(current, config);
   }
   return { parsed: current, trace: { valid: validation.valid, errors: validation.errors, retries } };
-}
-
-function validationNote(trace: ValidationTrace | null): string {
-  if (!trace || trace.valid) return "";
-  const detail = trace.errors
-    .map((e) => `${e.field}${e.index !== undefined ? `[${e.index + 1}]` : ""}.${e.rule} (expected ${e.expected}, got ${e.actual})`)
-    .join("; ");
-  return ` — VALIDATION_FAILED after ${trace.retries}/${MAX_RETRIES} retr${trace.retries === 1 ? "y" : "ies"}: ${detail}`;
 }
 
 // -------------------------------------------------------------
@@ -787,6 +788,16 @@ async function handleStart(payload: StartPayload) {
   });
 }
 
+// Call 1 (SELECT) and Call 2 (WRITE) are two separate prompt_versions rows
+// under the hood, with derived prompt_codes (`<code>-select`/`<code>-write`,
+// sql/54) — but that split is internal wiring the Airtable editor never
+// asked for and was never meant to see. Both codes always publish together
+// via prompt_publish_pair(), so they share one version number in every real
+// case; "Prompt Used" shows that one shared identity, not two.
+function baseCode(code: string): string {
+  return code.replace(/-(select|write)$/, "");
+}
+
 // -------------------------------------------------------------
 // action: process  (internal — one round of work on one batch)
 // -------------------------------------------------------------
@@ -846,7 +857,6 @@ async function handleProcess(payload: ProcessPayload) {
                 "Created By": createdBy,
                 Status: "Missing Info",
                 "Supabase Item ID": item.batch_item_id,
-                Notes: "No facts available for the content-planning (SELECT) stage, so nothing was sent to the AI.",
               }]));
           }
           failed++;
@@ -887,9 +897,8 @@ async function handleProcess(payload: ProcessPayload) {
                 "Created By": createdBy,
                 Status: "Error",
                 "Raw AI Output": selRaw.slice(0, 100_000),
-                "Prompt Used": `select ${item.select_prompt!.prompt_code} v${item.select_prompt!.version}`,
+                "Prompt Used": `${baseCode(item.select_prompt!.prompt_code)} v${item.select_prompt!.version}`,
                 "Supabase Item ID": item.batch_item_id,
-                Notes: "The content-planning (SELECT) stage response could not be read as JSON, even after a retry. The writing (WRITE) stage did not run.",
               }]));
           }
           failed++;
@@ -930,7 +939,7 @@ async function handleProcess(payload: ProcessPayload) {
           validation = outcome.trace;
         }
 
-        const written = await rpc("wf2_write_result", {
+        await rpc("wf2_write_result", {
           p_batch_item_id: item.batch_item_id,
           p_raw_text: raw,
           p_parsed: parsed,
@@ -964,13 +973,10 @@ async function handleProcess(payload: ProcessPayload) {
               "Romance Copy": String(parsed?.["romance_copy"] ?? ""),
               "Feature Bullets": Array.isArray(bullets) ? bullets.join("\n") : "",
               "Raw AI Output": raw.slice(0, 100_000),
-              "Prompt Used": `select ${item.select_prompt!.prompt_code} v${item.select_prompt!.version} → write ${item.write_prompt.prompt_code} v${item.write_prompt.version}`,
+              "Prompt Used": `${baseCode(item.write_prompt.prompt_code)} v${item.write_prompt.version}`,
               "Supabase Item ID": item.batch_item_id,
               "Image URL": item.image_url ?? "",
               ...(item.selection_result ? { "Selection Result": SELECTION_LABEL[item.selection_result] ?? item.selection_result } : {}),
-              Notes: parsed
-                ? `Wrote ${written} template field(s) using select ${item.select_prompt!.prompt_code} v${item.select_prompt!.version} -> write ${item.write_prompt.prompt_code} v${item.write_prompt.version}${validationNote(validation)}`
-                : "The writing (WRITE) stage response could not be read as JSON, even after a retry.",
             }]));
         }
         parsed ? generated++ : failed++;
@@ -998,8 +1004,7 @@ async function handleProcess(payload: ProcessPayload) {
               "Created By": createdBy,
               Status: "Error",
               "Supabase Item ID": item.batch_item_id,
-              "Prompt Used": `write ${item.write_prompt.prompt_code} v${item.write_prompt.version}`,
-              Notes: `The active WRITE prompt (${item.write_prompt.prompt_code} v${item.write_prompt.version}) references {content_plan} but no SELECT prompt is published for this marketplace/category yet. Publish a matching SELECT prompt, or use a WRITE prompt that does not require a content plan.`,
+              "Prompt Used": `${baseCode(item.write_prompt.prompt_code)} v${item.write_prompt.version}`,
             }]));
         }
         failed++;
@@ -1025,7 +1030,6 @@ async function handleProcess(payload: ProcessPayload) {
               "Created By": createdBy,
               Status: "Missing Info",
               "Supabase Item ID": item.batch_item_id,
-              Notes: "No features and no long description on this product, so nothing was sent to the AI.",
             }]));
         }
         failed++;
@@ -1054,7 +1058,7 @@ async function handleProcess(payload: ProcessPayload) {
         legacyValidation = outcome.trace;
       }
 
-      const written = await rpc("wf2_write_result", {
+      await rpc("wf2_write_result", {
         p_batch_item_id: item.batch_item_id,
         p_raw_text: raw,
         p_parsed: parsed,
@@ -1079,7 +1083,7 @@ async function handleProcess(payload: ProcessPayload) {
             "Romance Copy": String(parsed?.["romance_copy"] ?? ""),
             "Feature Bullets": Array.isArray(bullets) ? bullets.join("\n") : "",
             "Raw AI Output": raw.slice(0, 100_000),
-            "Prompt Used": `${item.write_prompt.prompt_code} v${item.write_prompt.version}`,
+            "Prompt Used": `${baseCode(item.write_prompt.prompt_code)} v${item.write_prompt.version}`,
             "Supabase Item ID": item.batch_item_id,
             // Just the link. An attachment field would make Airtable download
             // and store each photo, and these run 2-5 MB apiece.
@@ -1087,9 +1091,6 @@ async function handleProcess(payload: ProcessPayload) {
             // What the Selection Guide says about this product type. Shown
             // next to the copy so a reviewer sees both at once.
             ...(item.selection_result ? { "Selection Result": SELECTION_LABEL[item.selection_result] ?? item.selection_result } : {}),
-            Notes: parsed
-              ? `Wrote ${written} template field(s) using ${item.write_prompt.prompt_code} v${item.write_prompt.version}${validationNote(legacyValidation)}`
-              : "The AI response could not be read as JSON, even after a retry.",
           }]));
       }
       parsed ? generated++ : failed++;
@@ -1115,7 +1116,6 @@ async function handleProcess(payload: ProcessPayload) {
               ? "Category Not Set Up"
               : "Error",
           "Supabase Item ID": fi.batch_item_id,
-          Notes: fi.message,
           ...(fi.selection_result ? { "Selection Result": SELECTION_LABEL[fi.selection_result] ?? fi.selection_result } : {}),
         }]));
     }
