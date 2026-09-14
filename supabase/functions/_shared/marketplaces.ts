@@ -27,3 +27,21 @@ export const MARKETPLACE_CODE: Record<string, string> = {
 export function resolveMarketplaceCode(marketplace: string): string {
   return MARKETPLACE_CODE[marketplace] ?? marketplace.trim();
 }
+
+// The two letters at the front of a batch code (e.g. "WF-20260907...").
+// Derived from each marketplace's own code above (first two letters,
+// uppercased) rather than a second hand-maintained map — one fewer place
+// to forget to update when a marketplace is added, same reasoning as
+// consolidating MARKETPLACE_CODE itself. Batches used to be stamped "WF-"
+// unconditionally regardless of marketplace, which made every Amazon/Home
+// Depot/Overstock/Walmart batch code read as if it were Wayfair's.
+//
+// Anything not in the fixed map (the web form's "Other" option, or an ad
+// hoc Marketplace value) collapses to one shared "OT" prefix rather than
+// deriving a code from whatever name was typed - a one-off test
+// marketplace doesn't need, and shouldn't get, its own permanent-looking
+// two-letter identity in every batch code it ever produces.
+export function batchCodePrefix(marketplace: string): string {
+  const code = MARKETPLACE_CODE[marketplace];
+  return code ? code.slice(0, 2).toUpperCase() : "OT";
+}

@@ -32,7 +32,7 @@
 
 import { Image } from "https://deno.land/x/imagescript@1.2.17/mod.ts";
 import { encodeBase64 } from "https://deno.land/std@0.224.0/encoding/base64.ts";
-import { MARKETPLACE_CODE, resolveMarketplaceCode } from "../_shared/marketplaces.ts";
+import { MARKETPLACE_CODE, resolveMarketplaceCode, batchCodePrefix } from "../_shared/marketplaces.ts";
 
 const AIRTABLE_API_KEY = Deno.env.get("AIRTABLE_API_KEY")!;
 const AIRTABLE_BASE_ID = Deno.env.get("AIRTABLE_BASE_ID")!;
@@ -751,7 +751,7 @@ async function handleStart(payload: StartPayload) {
     }, 400);
   }
 
-  const batchCode = `WF-${new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14)}-${
+  const batchCode = `${batchCodePrefix(marketplace)}-${new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14)}-${
     Math.random().toString(36).slice(2, 6)
   }`;
 
