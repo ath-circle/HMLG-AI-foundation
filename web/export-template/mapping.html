@@ -27,78 +27,360 @@
     <div class="main" id="main"></div>
   </div>
 </div>
+<div id="editor"></div>
 
 <script type="module">
-import { sb, $, esc, t, lang, initPrefs, initAuth, promptLogin, toast, copyText, downloadCsv } from '/export-template/shared.js'
+import { sb, $, esc, t, lang, addStrings, initPrefs, initAuth, promptLogin, toast, copyText, downloadCsv } from '/export-template/shared.js'
+
+addStrings({
+  zh: {
+    'map.sample': '例子用哪个产品', 'map.sample_search': '搜型号…',
+    'map.sample_listing': ' ★有审核文案', 'map.sample_login': '登录后，每一格都会显示用样品算出来的例子。',
+    'map.eg': '例：',
+
+    'ed.src': '从哪里取值',
+    'ed.src.CANONICAL.d': '产品资料里的某个字段', 'ed.src.STATIC.d': '每个产品都填同一个值',
+    'ed.src.GENERATED.d': '已审核的 AI 文案', 'ed.src.ASSET.d': '产品图片的网址',
+    'ed.src.RELATION.d': '套装里包含的单品',
+    'ed.how': '怎么处理',
+    'ed.m.PASSTHROUGH': '原样照填', 'ed.m.REGEX_EXTRACT': '取出第几个数字',
+    'ed.m.ARITHMETIC': '算一下（× ÷ + −）', 'ed.m.UNIT_CONVERT': '换算单位',
+    'ed.m.LOOKUP': '查对照表翻译', 'ed.m.TEXT_TEMPLATE': '拼接几个字段',
+    'ed.field': '取哪个产品字段', 'ed.pick': '— 请选择 —',
+    'ed.nth': '先取原始值里的第几个数字',
+    'ed.nth_hint': '比如「30.5 x 31.5 x 33.5H」里，第 2 个数字是 31.5。只有一个数字时填 1。',
+    'ed.op': '运算', 'ed.operand': '数值', 'ed.dec': '保留几位小数', 'ed.dec_any': '不限',
+    'ed.from': '从', 'ed.to': '换成',
+    'ed.tpl': '拼接格式', 'ed.tpl_hint': '用 {字段码} 代表要填入的字段，其他文字原样保留。',
+    'ed.tpl_insert': '插入字段…',
+    'ed.static': '固定填什么',
+    'ed.gen': '用文案里的哪一部分',
+    'gen.product_name': '商品名称', 'gen.romance_copy': '营销文案 Marketing Copy',
+    'gen.item_highlight': '亮点 Item Highlight', 'gen.bullet': '卖点第 {n} 条',
+    'ed.img_nth': '用第几张图', 'ed.img_start': '从第几张图开始', 'ed.img_max': '最多几行',
+    'ed.child_hint': '这一列在「{s}」表里：每张图占一行，这一列每行都会填。',
+    'ed.rel': '取什么',
+    'rel.count': '件数合计', 'rel.count.d': '套装里所有单品数量相加；不是套装按 1 件',
+    'rel.list': '组件型号清单', 'rel.list.d': '例：1312-96, 1312S x4',
+    'ed.lk': '对照表',
+    'ed.lk_hint': '左边是这个类目的产品里实际出现过的写法（括号里是产品数），右边选平台对应的值。',
+    'ed.lk_ours': '我们的写法', 'ed.lk_theirs': '平台的写法',
+    'ed.lk_none': '— 还没翻译 —', 'ed.lk_nofield': '先选一个产品字段。',
+    'ed.lk_empty': '这个类目的产品在这个字段上都没有数据。',
+    'ed.lk_parent': '（平台通用）', 'ed.lk_loading': '读取中…',
+    'ed.ex': '例子', 'ex.src': '原始值', 'ex.formula': '规则', 'ex.result': '结果',
+    'ex.rows': '（共 {n} 行，显示前 3 行）', 'ex.need_sample': '先在页面上方选一个例子产品。',
+    'ex.loading': '计算中…', 'ex.pending': '（对照表改动保存后生效）',
+    'ex.not_allowed': '「{v}」不在平台允许的选项里，平台可能退回。',
+    'ex.single': '不是套装，按 1 件算',
+    'err.MISSING_PARAM': '参数还没填完整。',
+    'err.NO_SOURCE_VALUE': '这个样品在该字段没有数据，导出时这一格会留空。',
+    'err.NOT_A_NUMBER': '原始值里找不到数字。',
+    'err.NTH_NUMBER_MISSING': '原始值里没有第 {d} 个数字。',
+    'err.UNIT_MISMATCH': '这两个单位不是同一类（一个是长度，一个是重量）。',
+    'err.VALUE_UNMAPPED': '「{d}」还没在对照表里翻译。',
+    'err.NO_LISTING': '这个样品在这个平台还没有审核过的 AI 文案。',
+    'err.NO_IMAGE': '这个样品没有这张图。',
+    'err.NO_COMPONENTS': '这个样品不是套装，没有组件。',
+    'err.UNSUPPORTED': '这种方式还不支持。',
+    'ed.inherit_note': '这条规则是从平台通用规则继承来的。保存后会只在这个类目建一条新的覆盖它，不影响其他类目。',
+    'ed.delete': '删除这条规则', 'ed.delete_confirm': '确定删除？删除后导出时这一格会留空。',
+    'ed.cant_save': '参数还没填完整，没法保存。', 'deleted': '已删除',
+    'f.PASSTHROUGH': '{f}，原样照填', 'f.REGEX_EXTRACT': '取 {f} 的第 {n} 个数字',
+    'f.ARITHMETIC': '取 {f} 的第 {n} 个数字 {op} {x}', 'f.UNIT_CONVERT': '取 {f} 的第 {n} 个数字，{a} → {b}',
+    'f.dec': '，保留 {d} 位小数', 'f.dec1': '，保留 1 位小数', 'f.LOOKUP': '按对照表翻译 {f}', 'f.TEXT_TEMPLATE': '拼接「{x}」',
+    'f.GENERATED': '已审核文案的「{x}」', 'f.ASSET': '第 {n} 张产品图',
+    'f.ASSET_X': '从第 {n} 张图起每张一行，最多 {m} 行', 'f.CANON_X': '{f}（每张图一行都填）',
+    'f.RELATION.count': '套装件数合计', 'f.RELATION.list': '套装组件清单',
+  },
+  en: {
+    'map.sample': 'Example product', 'map.sample_search': 'Search model…',
+    'map.sample_listing': ' ★ reviewed copy', 'map.sample_login': 'Sign in to see a worked example for every cell.',
+    'map.eg': 'e.g. ',
+
+    'ed.src': 'Where the value comes from',
+    'ed.src.CANONICAL.d': 'A field from the product data', 'ed.src.STATIC.d': 'Same value for every product',
+    'ed.src.GENERATED.d': 'Reviewed AI copy', 'ed.src.ASSET.d': 'Product image URLs',
+    'ed.src.RELATION.d': 'Items inside a set',
+    'ed.how': 'How to transform it',
+    'ed.m.PASSTHROUGH': 'Use as is', 'ed.m.REGEX_EXTRACT': 'Take the Nth number',
+    'ed.m.ARITHMETIC': 'Calculate (× ÷ + −)', 'ed.m.UNIT_CONVERT': 'Convert units',
+    'ed.m.LOOKUP': 'Translate via table', 'ed.m.TEXT_TEMPLATE': 'Combine fields',
+    'ed.field': 'Product field', 'ed.pick': '— Choose —',
+    'ed.nth': 'Which number in the source value',
+    'ed.nth_hint': 'e.g. in "30.5 x 31.5 x 33.5H", number #2 is 31.5. Use 1 when there is only one number.',
+    'ed.op': 'Operation', 'ed.operand': 'By', 'ed.dec': 'Decimal places', 'ed.dec_any': 'As needed',
+    'ed.from': 'From', 'ed.to': 'To',
+    'ed.tpl': 'Format', 'ed.tpl_hint': 'Use {field_code} for each field; any other text is kept as is.',
+    'ed.tpl_insert': 'Insert field…',
+    'ed.static': 'Value',
+    'ed.gen': 'Which part of the copy',
+    'gen.product_name': 'Product name', 'gen.romance_copy': 'Marketing copy',
+    'gen.item_highlight': 'Item highlight', 'gen.bullet': 'Bullet #{n}',
+    'ed.img_nth': 'Which image', 'ed.img_start': 'Start from image #', 'ed.img_max': 'At most rows',
+    'ed.child_hint': 'This column is on the "{s}" sheet: one row per image, and this column is filled on every row.',
+    'ed.rel': 'What to fill',
+    'rel.count': 'Total pieces', 'rel.count.d': 'Sum of every item in the set; a non-set counts as 1',
+    'rel.list': 'Component list', 'rel.list.d': 'e.g. 1312-96, 1312S x4',
+    'ed.lk': 'Translation table',
+    'ed.lk_hint': 'Left: values actually found in this category (product count in brackets). Right: the marketplace value to use.',
+    'ed.lk_ours': 'Our value', 'ed.lk_theirs': 'Marketplace value',
+    'ed.lk_none': '— not translated —', 'ed.lk_nofield': 'Pick a product field first.',
+    'ed.lk_empty': 'No product in this category has data in that field.',
+    'ed.lk_parent': ' (marketplace default)', 'ed.lk_loading': 'Loading…',
+    'ed.ex': 'Example', 'ex.src': 'Source value', 'ex.formula': 'Rule', 'ex.result': 'Result',
+    'ex.rows': ' ({n} rows, first 3 shown)', 'ex.need_sample': 'Pick an example product at the top of the page.',
+    'ex.loading': 'Calculating…', 'ex.pending': ' (translation takes effect after saving)',
+    'ex.not_allowed': '"{v}" is not one of the marketplace\'s allowed values — it may be rejected.',
+    'ex.single': 'Not a set — counts as 1 piece',
+    'err.MISSING_PARAM': 'Some settings are still missing.',
+    'err.NO_SOURCE_VALUE': 'This product has no data in that field, so the cell will be left blank.',
+    'err.NOT_A_NUMBER': 'No number found in the source value.',
+    'err.NTH_NUMBER_MISSING': 'The source value has no number #{d}.',
+    'err.UNIT_MISMATCH': 'Those units measure different things (length vs weight).',
+    'err.VALUE_UNMAPPED': '"{d}" has no translation in the table yet.',
+    'err.NO_LISTING': 'No reviewed AI copy for this product on this marketplace yet.',
+    'err.NO_IMAGE': 'This product has no such image.',
+    'err.NO_COMPONENTS': 'This product is not a set, so it has no components.',
+    'err.UNSUPPORTED': 'This method is not supported.',
+    'ed.inherit_note': 'This rule is inherited from the marketplace defaults. Saving creates an override for this category only; other categories are unaffected.',
+    'ed.delete': 'Delete this rule', 'ed.delete_confirm': 'Delete this rule? The cell will be left blank on export.',
+    'ed.cant_save': 'Finish the settings before saving.', 'deleted': 'Deleted',
+    'f.PASSTHROUGH': '{f}, as is', 'f.REGEX_EXTRACT': 'Number #{n} from {f}',
+    'f.ARITHMETIC': 'Number #{n} from {f} {op} {x}', 'f.UNIT_CONVERT': 'Number #{n} from {f}, {a} → {b}',
+    'f.dec': ', {d} decimal places', 'f.dec1': ', 1 decimal place', 'f.LOOKUP': 'Translate {f} via table', 'f.TEXT_TEMPLATE': 'Combine "{x}"',
+    'f.GENERATED': 'Reviewed copy: {x}', 'f.ASSET': 'Product image #{n}',
+    'f.ASSET_X': 'From image #{n}, one per row, up to {m} rows', 'f.CANON_X': '{f} (on every image row)',
+    'f.RELATION.count': 'Total pieces in the set', 'f.RELATION.list': 'Set component list',
+  },
+})
 
 const SRC = ['CANONICAL', 'STATIC', 'GENERATED', 'ASSET', 'RELATION']
-const TRANS = ['PASSTHROUGH', 'CONSTANT', 'LOOKUP', 'REGEX_EXTRACT', 'TEXT_TEMPLATE',
-               'SPLIT_TO_SLOTS', 'UNIT_CONVERT', 'ARITHMETIC', 'CONCAT_LIST', 'CONDITIONAL']
+const METHODS = ['PASSTHROUGH', 'REGEX_EXTRACT', 'ARITHMETIC', 'UNIT_CONVERT', 'LOOKUP', 'TEXT_TEMPLATE']
+const UNITS = ['in', 'cm', 'mm', 'ft', 'm', 'lb', 'kg', 'oz', 'g']
+const OP_SIGN = { '*': '×', '/': '÷', '+': '+', '-': '−' }
+const GEN_PARTS = ['product_name', 'romance_copy', 'item_highlight']
+const BLOCKING_ERR = ['MISSING_PARAM', 'UNSUPPORTED', 'UNIT_MISMATCH']
 
 const S = {
-  sets: [], setSel: null, rows: [], notes: new Map(), canon: [],
-  onlyGaps: true, q: '', editing: null, noting: null, draft: {},
-  err: null, busy: false, signed: false,
+  sets: [], setSel: null, primary: null, rows: [], notes: new Map(), canon: [],
+  onlyGaps: true, q: '', noting: null, err: null, busy: false, signed: false,
+  samples: [], sample: null, sampleQ: '', pv: new Map(),
+  ed: null,
 }
 
-initPrefs(() => render())
+initPrefs(() => { render(); if (S.ed) renderEditor() })
 initAuth(s => {
   const was = S.signed
   S.signed = !!s
-  if (!S.signed) { S.editing = null; S.noting = null }
+  if (!S.signed) { S.noting = null; closeEditor(); S.samples = []; S.sample = null; S.pv = new Map() }
   render()
   if (was !== S.signed && S.setSel) loadRows()
 })
 
 // -------------------------------------------------------------
+// 读数据
+// -------------------------------------------------------------
 async function loadSets() {
   const { data, error } = await sb.from('mapping_sets')
-    .select('id, mapping_code, marketplace_category_id, marketplaces(marketplace_code), marketplace_categories(category_name)')
+    .select('id, mapping_code, parent_mapping_set_id, marketplace_category_id, marketplaces(marketplace_code), marketplace_categories(category_name)')
     .eq('status', 'ACTIVE').order('mapping_code')
   if (error) { S.err = error.message; return render() }
   const list = []
   for (const s of data ?? []) {
     let tv = null
     if (s.marketplace_category_id) {
-      const r = await sb.from('template_versions').select('id')
+      const r = await sb.from('template_versions').select('id, sheets')
         .eq('marketplace_category_id', s.marketplace_category_id).eq('status', 'ACTIVE').limit(1)
-      tv = r.data?.[0]?.id ?? null
+      tv = r.data?.[0] ?? null
     }
     list.push({
-      id: s.id, code: s.mapping_code, tv,
+      id: s.id, code: s.mapping_code, parent: s.parent_mapping_set_id,
+      tv: tv?.id ?? null, sheets: tv?.sheets ?? [],
       mp: s.marketplaces?.marketplace_code ?? '',
       cat: s.marketplace_categories?.category_name ?? null,
     })
   }
   S.sets = list
   if (!S.setSel) S.setSel = list.find(x => x.tv)?.id ?? list[0]?.id ?? null
-  const c = await sb.from('canonical_fields').select('field_code, display_name').eq('active', true).order('field_code')
+  const c = await sb.from('canonical_fields').select('id, field_code, display_name').eq('active', true).order('field_code')
   S.canon = c.data ?? []
   render()
   if (S.setSel) loadRows()
 }
 
+const curSet = () => S.sets.find(x => x.id === S.setSel)
+const logicalSheet = row => row.sheet_name === S.primary ? 'PRIMARY' : row.sheet_name
+const rowKey = row => logicalSheet(row) + '|' + row.field_key + '|' + row.field_instance
+
 async function loadRows() {
-  const set = S.sets.find(x => x.id === S.setSel)
+  const set = curSet()
   if (!set?.tv) { S.rows = []; return render() }
+  S.primary = (set.sheets ?? []).find(s => s.role === 'PRIMARY')?.name ?? null
   S.busy = true; render()
   const [flds, eff, notes] = await Promise.all([
     sb.from('marketplace_fields')
-      .select('id, sheet_name, column_index, column_letter, field_key, field_instance, display_name, requirement_level, help_text, allowed_values')
-      .eq('template_version_id', set.tv).order('sheet_name').order('column_index').limit(2000),
+      .select('id, sheet_name, column_index, column_letter, field_key, field_instance, display_name, requirement_level, help_text, allowed_values, is_multi_value, value_delimiter')
+      .eq('template_version_id', set.tv).order('column_index').limit(2000),
     sb.rpc('effective_mapping_rules', { p_mapping_set_id: S.setSel }),
     sb.from('mapping_review_notes').select('*').eq('mapping_set_id', S.setSel).eq('status', 'OPEN'),
   ])
   S.busy = false
   if (flds.error || eff.error) { S.err = (flds.error ?? eff.error).message; return render() }
+  // 主表和子表可能有同一个字段码（比如料号、图片），所以规则按「sheet + 字段码 + 第几个」对应
   const byKey = new Map()
-  for (const r of eff.data ?? []) byKey.set(r.target_field_key + '|' + r.target_field_instance, r)
+  for (const r of eff.data ?? []) byKey.set(r.target_sheet + '|' + r.target_field_key + '|' + r.target_field_instance, r)
   S.notes = new Map()
   for (const n of notes.data ?? []) S.notes.set(n.target_field_key + '|' + n.target_field_instance, n)
-  S.rows = (flds.data ?? []).map(f => ({ ...f, rule: byKey.get(f.field_key + '|' + f.field_instance) ?? null }))
+  const rows = (flds.data ?? []).map(f => ({ ...f }))
+  rows.sort((a, b) => ((a.sheet_name === S.primary ? 0 : 1) - (b.sheet_name === S.primary ? 0 : 1))
+                   || a.sheet_name.localeCompare(b.sheet_name) || a.column_index - b.column_index)
+  for (const r of rows) r.rule = byKey.get(rowKey(r)) ?? null
+  S.rows = rows
+  render()
+  if (S.signed) { await loadSamples(); loadPreviewSet() }
+}
+
+async function loadSamples() {
+  const { data, error } = await sb.rpc('mapping_sample_products', {
+    p_mapping_set_id: S.setSel, p_search: S.sampleQ.trim() || null, p_limit: 40,
+  })
+  if (error) { S.err = error.message; return render() }
+  S.samples = data ?? []
+  if (!S.samples.some(s => s.product_id === S.sample)) S.sample = S.samples[0]?.product_id ?? null
   render()
 }
 
+async function loadPreviewSet() {
+  S.pv = new Map()
+  if (!S.sample) return render()
+  const { data, error } = await sb.rpc('mapping_preview_set', { p_mapping_set_id: S.setSel, p_product_id: S.sample })
+  if (error) { S.err = error.message; return render() }
+  for (const r of data ?? []) S.pv.set(r.target_sheet + '|' + r.target_field_key + '|' + r.target_field_instance, r.result)
+  render()
+}
+
+// -------------------------------------------------------------
+// 规则 ⇄ 编辑草稿
+// -------------------------------------------------------------
+function ruleToDraft(rule, row) {
+  const c = rule?.transform_config ?? {}
+  const s = rule?.source_config ?? {}
+  const x = rule?.expand_config
+  const child = logicalSheet(row) !== 'PRIMARY'
+  let src = rule?.source_type
+  if (!src) src = (child && row.field_key.includes('image')) ? 'ASSET' : 'CANONICAL'
+  return {
+    source_type: src,
+    transform_code: !rule || rule.transform_code === 'CONSTANT' ? 'PASSTHROUGH' : rule.transform_code,
+    field: rule?.source_refs?.[0] ?? '',
+    nth: c.nth ?? 1,
+    op: c.op ?? '*', operand: c.operand ?? '',
+    decimals: c.decimals ?? '',
+    from: c.from ?? 'in', to: c.to ?? 'cm',
+    template: c.template ?? '',
+    static_value: rule?.static_value ?? '',
+    output_path: rule?.output_path ?? '$.product_name',
+    imgNth: s.nth ?? 1,
+    imgStart: x ? (Number(x.skip ?? 0) + 1) : 2,
+    imgMax: x?.max ?? 19,
+    relMode: c.mode ?? 'count',
+  }
+}
+
+const numOrNull = v => (v === '' || v === null || v === undefined || isNaN(Number(v))) ? null : Number(v)
+
+function draftToRule(row, d) {
+  const child = logicalSheet(row) !== 'PRIMARY'
+  const r = {
+    mapping_set_id: S.setSel,
+    target_sheet: logicalSheet(row),
+    target_field_key: row.field_key,
+    target_field_instance: row.field_instance,
+    source_type: d.source_type,
+    source_refs: [], source_config: {},
+    transform_code: 'PASSTHROUGH', transform_config: {},
+    static_value: null, output_path: null, expand_config: null,
+  }
+  const expand = { filter: { asset_type: 'PRODUCT' }, skip: Math.max(numOrNull(d.imgStart) ?? 1, 1) - 1, max: Math.max(numOrNull(d.imgMax) ?? 1, 1) }
+  if (d.source_type === 'CANONICAL') {
+    r.transform_code = d.transform_code
+    if (d.transform_code === 'TEXT_TEMPLATE') {
+      r.transform_config = { template: d.template }
+      r.source_refs = [...new Set([...(d.template ?? '').matchAll(/\{([a-z0-9_]+)\}/g)].map(m => m[1]))]
+    } else {
+      r.source_refs = d.field ? [d.field] : []
+      const nth = Math.max(numOrNull(d.nth) ?? 1, 1)
+      const dec = numOrNull(d.decimals)
+      if (d.transform_code === 'REGEX_EXTRACT') r.transform_config = { nth }
+      if (d.transform_code === 'ARITHMETIC') r.transform_config = { nth, op: d.op, operand: numOrNull(d.operand), ...(dec === null ? {} : { decimals: dec }) }
+      if (d.transform_code === 'UNIT_CONVERT') r.transform_config = { nth, from: d.from, to: d.to, ...(dec === null ? {} : { decimals: dec }) }
+    }
+    if (child) r.expand_config = expand
+  } else if (d.source_type === 'STATIC') {
+    r.transform_code = 'CONSTANT'
+    r.static_value = d.static_value || null
+  } else if (d.source_type === 'GENERATED') {
+    r.output_path = d.output_path || null
+  } else if (d.source_type === 'ASSET') {
+    if (child) { r.source_config = { asset_type: 'PRODUCT' }; r.expand_config = expand }
+    else r.source_config = { asset_type: 'PRODUCT', nth: Math.max(numOrNull(d.imgNth) ?? 1, 1) }
+  } else if (d.source_type === 'RELATION') {
+    r.transform_config = { mode: d.relMode }
+  }
+  return r
+}
+
+// 规则的一句话描述（列表和例子共用）
+const fieldName = code => {
+  const c = S.canon.find(x => x.field_code === code)
+  if (!code) return '?'
+  return lang() === 'zh' && c ? c.display_name : code
+}
+function genPartLabel(path) {
+  const p = (path ?? '').replace(/^\$\./, '')
+  const m = p.match(/^feature_bullets\[(\d+)\]$/)
+  if (m) return t('gen.bullet', { n: Number(m[1]) + 1 })
+  return GEN_PARTS.includes(p) ? t('gen.' + p) : p
+}
+function formulaText(d, row) {
+  const child = row && logicalSheet(row) !== 'PRIMARY'
+  switch (d.source_type) {
+    case 'STATIC': return t('rule.static', { v: d.static_value ?? '' })
+    case 'GENERATED': return t('f.GENERATED', { x: genPartLabel(d.output_path) })
+    case 'ASSET': return child ? t('f.ASSET_X', { n: d.imgStart, m: d.imgMax }) : t('f.ASSET', { n: d.imgNth })
+    case 'RELATION': return t('f.RELATION.' + d.relMode)
+  }
+  const f = fieldName(d.field)
+  const n = d.nth || 1
+  const dec = numOrNull(d.decimals) === null ? '' : (Number(d.decimals) === 1 ? t('f.dec1') : t('f.dec', { d: d.decimals }))
+  let s
+  switch (d.transform_code) {
+    case 'REGEX_EXTRACT': s = t('f.REGEX_EXTRACT', { f, n }); break
+    case 'ARITHMETIC':    s = t('f.ARITHMETIC', { f, n, op: OP_SIGN[d.op] ?? d.op, x: d.operand === '' ? '?' : d.operand }) + dec; break
+    case 'UNIT_CONVERT':  s = t('f.UNIT_CONVERT', { f, n, a: d.from, b: d.to }) + dec; break
+    case 'LOOKUP':        s = t('f.LOOKUP', { f }); break
+    case 'TEXT_TEMPLATE': s = t('f.TEXT_TEMPLATE', { x: d.template }); break
+    default:              s = t('f.PASSTHROUGH', { f })
+  }
+  return child && d.transform_code === 'PASSTHROUGH' ? t('f.CANON_X', { f }) : s
+}
+const ruleText = (rule, row) => formulaText(ruleToDraft(rule, row), row)
+
+function errText(res) {
+  if (!res?.error) return ''
+  return t('err.' + res.error, { d: res.detail ?? '' })
+}
+
+function notAllowed(row, value) {
+  if (!row.allowed_values?.length || value === null || value === undefined) return null
+  const parts = row.is_multi_value ? String(value).split(row.value_delimiter || ';') : [String(value)]
+  const bad = parts.map(p => p.trim()).filter(p => p && !row.allowed_values.includes(p))
+  return bad.length ? bad.join(', ') : null
+}
+
+// -------------------------------------------------------------
+// 列表
 // -------------------------------------------------------------
 function visible() {
   const needle = S.q.trim().toLowerCase()
@@ -112,55 +394,24 @@ function visible() {
 
 const reqLabel = r => r ? t('req.' + r) : ''
 
-// 内部字段在中文界面显示「中文名（码）」，英文界面只显示码（中文名对英文用户没意义）
-const canonLabel = c => lang() === 'zh' ? `${c.display_name}（${c.field_code}）` : c.field_code
-
-function ruleText(rule) {
-  if (!rule) return ''
-  if (rule.source_type === 'STATIC') return t('rule.static', { v: rule.static_value ?? '' })
-  if (rule.source_type === 'GENERATED') return t('rule.gen', { p: rule.output_path ?? '' })
-  if (rule.source_type === 'ASSET') return t('rule.asset')
-  const src = t('src.' + rule.source_type)
-  const refs = (rule.source_refs ?? []).join(lang() === 'zh' ? '、' : ', ')
-  return rule.transform_code === 'PASSTHROUGH'
-    ? t('rule.canon', { src, refs })
-    : t('rule.canon_t', { src, refs, t: t('tr.' + rule.transform_code) })
+function exampleLine(row) {
+  if (!row.rule || !S.signed || !S.sample) return ''
+  const res = S.pv.get(rowKey(row))
+  if (!res) return ''
+  if (res.error) return `<div class="eg bad">${esc(errText(res))}</div>`
+  const bad = notAllowed(row, res.value)
+  const v = String(res.value ?? '')
+  return `<div class="eg">${t('map.eg')}<b>${esc(v.length > 90 ? v.slice(0, 90) + '…' : v)}</b>${bad ? ` <span class="warn">⚠</span>` : ''}</div>`
 }
 
 function ruleCell(r) {
-  if (S.editing === r.id) {
-    const d = S.draft
-    let body = `<select class="d" data-k="source_type">
-      ${SRC.map(s => `<option value="${s}"${d.source_type === s ? ' selected' : ''}>${t('src.' + s)}</option>`).join('')}
-    </select>`
-    if (d.source_type === 'CANONICAL') {
-      body += `<select class="d" data-k="ref"><option value="">${t('ed.pick_canon')}</option>
-        ${S.canon.map(c => `<option value="${esc(c.field_code)}"${d.source_refs?.[0] === c.field_code ? ' selected' : ''}>${esc(canonLabel(c))}</option>`).join('')}
-        </select>
-        <select class="d" data-k="transform_code">
-        ${TRANS.map(x => `<option value="${x}"${d.transform_code === x ? ' selected' : ''}>${t('tr.' + x)}</option>`).join('')}
-        </select>`
-    } else if (d.source_type === 'STATIC') {
-      body += r.allowed_values?.length
-        ? `<select class="d" data-k="static_value"><option value="">${t('ed.pick_static')}</option>
-            ${r.allowed_values.map(v => `<option${d.static_value === v ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select>`
-        : `<input class="d" data-k="static_value" type="text" placeholder="${t('ed.static_ph')}" value="${esc(d.static_value ?? '')}">`
-    } else if (d.source_type === 'GENERATED') {
-      body += `<input class="d" data-k="output_path" type="text" placeholder="$.product_name / $.feature_bullets[0]" value="${esc(d.output_path ?? '')}">`
-    }
-    return `<div class="editor">${body}
-      <div style="display:flex;gap:6px">
-        <button class="btn" data-save="${r.id}">${t('save')}</button>
-        <button class="btn ghost" data-cancel="1">${t('cancel')}</button>
-      </div></div>`
-  }
   if (r.rule) {
     return `<div data-edit="${r.id}" style="cursor:pointer">
-      <span class="pill done">${t('map.set')}</span> ${esc(ruleText(r.rule))}
+      <span class="pill done">${t('map.set')}</span> ${esc(ruleText(r.rule, r))}
       ${r.rule.inherited ? `<span class="muted" style="font-size:11px">${t('map.inherited')}</span>` : ''}
+      ${exampleLine(r)}
     </div>`
   }
-  // 未登录也保持可点：点了会提示去登录，而不是灰掉没反应让人以为坏了
   return `<button class="btn ghost" data-edit="${r.id}">${t('map.unset')}</button>`
 }
 
@@ -182,8 +433,19 @@ function noteCell(r) {
   return `<button class="btn ghost" data-note="${r.id}">${t('note.add')}</button>`
 }
 
+function sampleBar() {
+  if (!S.signed) return `<div class="hint">${t('map.readonly')} ${t('map.sample_login')}</div>`
+  return `<div class="bar sample">
+    <span class="muted" style="font-size:13px">${t('map.sample')}</span>
+    <select id="sample">
+      ${S.samples.map(s => `<option value="${s.product_id}"${s.product_id === S.sample ? ' selected' : ''}>${esc(s.model_number)}${s.has_listing ? t('map.sample_listing') : ''}</option>`).join('')}
+    </select>
+    <input type="text" id="sampleq" placeholder="${t('map.sample_search')}" value="${esc(S.sampleQ)}" style="min-width:140px">
+  </div>`
+}
+
 function render() {
-  const set = S.sets.find(x => x.id === S.setSel)
+  const set = curSet()
   $('side').innerHTML = `<div class="grp">${t('map.pick')}</div>` + S.sets.map(s =>
     `<div class="item${s.id === S.setSel ? ' on' : ''}" data-set="${s.id}">
        <span>${esc(s.cat ?? s.code)}</span><span class="n">${s.tv ? esc(s.mp) : t('map.notpl')}</span></div>`).join('')
@@ -195,7 +457,6 @@ function render() {
 
   $('main').innerHTML = `
     ${S.err ? `<div class="err">${esc(S.err)}</div>` : ''}
-    ${!S.signed ? `<div class="hint">${t('map.readonly')}</div>` : ''}
     ${set && !set.tv ? `<div class="empty">${t('map.no_tv')}</div>` : `
       <div class="stat">
         <div><b>${S.rows.filter(r => r.rule).length} / ${S.rows.length}</b><span>${t('map.s.ruled')}</span></div>
@@ -203,6 +464,7 @@ function render() {
         <div><b style="color:${gap ? 'var(--bad)' : 'var(--ok)'}">${gap}</b><span>${t('map.s.gap')}</span></div>
         <div><b>${S.notes.size}</b><span>${t('map.s.notes')}</span></div>
       </div>
+      ${sampleBar()}
       <div class="bar">
         <input type="text" id="q" placeholder="${t('search')}" value="${esc(S.q)}">
         <label><input type="checkbox" id="gaps"${S.onlyGaps ? ' checked' : ''}> ${t('map.gaps')}</label>
@@ -216,13 +478,13 @@ function render() {
         <th style="width:44px">${t('th.col')}</th>
         <th style="width:170px">${t('map.th.field')}</th>
         <th style="width:96px">${t('th.req')}</th>
-        <th style="width:270px">${t('map.th.rule')}</th>
-        <th style="width:190px">${t('map.th.note')}</th>
+        <th style="width:310px">${t('map.th.rule')}</th>
+        <th style="width:180px">${t('map.th.note')}</th>
         <th>${t('th.vals')}</th>
       </tr></thead><tbody>
       ${rows.map(r => `<tr>
         <td class="mono">${esc(r.column_letter)}</td>
-        <td>${esc(r.display_name)}<div class="mono muted">${esc(r.field_key)}${r.field_instance > 1 ? ' #' + r.field_instance : ''}</div></td>
+        <td>${esc(r.display_name)}<div class="mono muted">${esc(r.field_key)}${r.field_instance > 1 ? ' #' + r.field_instance : ''}${r.sheet_name !== S.primary ? ' · ' + esc(r.sheet_name) : ''}</div></td>
         <td>${r.requirement_level ? `<span class="pill ${r.requirement_level}">${reqLabel(r.requirement_level)}</span>` : ''}</td>
         <td>${ruleCell(r)}</td>
         <td>${noteCell(r)}</td>
@@ -236,27 +498,427 @@ function render() {
 }
 
 // -------------------------------------------------------------
-function exportRows() {
-  const set = S.sets.find(x => x.id === S.setSel)
-  const head = [t('th.col'), t('map.th.field'), t('tpl.th.code'), t('th.req'), t('map.th.rule'), t('map.th.note'), t('th.vals')]
-  const body = visible().map(r => [
-    r.column_letter ?? '',
-    r.display_name ?? '',
-    r.field_key + (r.field_instance > 1 ? ' #' + r.field_instance : ''),
-    reqLabel(r.requirement_level),
-    r.rule ? ruleText(r.rule) : t('map.csv.unset'),
-    S.notes.get(r.field_key + '|' + r.field_instance)?.note ?? '',
-    (r.allowed_values ?? []).join(' | '),
+// 编辑弹窗
+// -------------------------------------------------------------
+let pvTimer = null
+
+async function openEditor(row) {
+  S.noting = null
+  S.ed = { row, d: ruleToDraft(row.rule, row), lk: null, lkEdits: new Map(), res: null, resBusy: false }
+  renderEditor()
+  if (S.ed.d.source_type === 'CANONICAL' && S.ed.d.transform_code === 'LOOKUP') loadLookup()
+  schedulePreview(0)
+}
+
+function closeEditor() {
+  S.ed = null
+  $('editor').innerHTML = ''
+}
+
+async function loadLookup() {
+  const ed = S.ed
+  if (!ed || !ed.d.field) { if (ed) { ed.lk = null; renderEditor() } return }
+  ed.lk = { loading: true }
+  renderEditor()
+  const set = curSet()
+  const chain = [set.id, set.parent].filter(Boolean)
+  const [vals, maps] = await Promise.all([
+    sb.rpc('mapping_field_values', { p_mapping_set_id: set.id, p_field_code: ed.d.field, p_limit: 200 }),
+    sb.from('value_mappings').select('id, mapping_set_id, source_value, target_value, match_type')
+      .in('mapping_set_id', chain).eq('target_field_key', ed.row.field_key).eq('active', true),
   ])
+  if (S.ed !== ed) return
+  if (vals.error || maps.error) { ed.lk = { error: (vals.error ?? maps.error).message }; return renderEditor() }
+  const norm = v => String(v ?? '').trim().toUpperCase()
+  const byNorm = new Map()
+  for (const m of maps.data ?? []) {
+    const k = norm(m.source_value)
+    const prev = byNorm.get(k)
+    // 当前类目自己的映射优先于平台通用的
+    if (!prev || (m.mapping_set_id === set.id && prev.mapping_set_id !== set.id)) byNorm.set(k, m)
+  }
+  const values = (vals.data ?? []).map(v => ({ value: v.source_value, n: Number(v.products) }))
+  // 已有映射但这个类目当前没有产品用到的写法，也列出来，方便改或删
+  for (const [k, m] of byNorm) if (!values.some(v => norm(v.value) === k)) values.push({ value: m.source_value, n: 0 })
+  ed.lk = { values, byNorm }
+  renderEditor()
+}
+
+function setDraft(k, v, structural) {
+  if (!S.ed) return
+  S.ed.d[k] = v
+  if (structural) {
+    renderEditor()
+    if (k === 'transform_code' || k === 'field' || k === 'source_type') {
+      if (S.ed.d.source_type === 'CANONICAL' && S.ed.d.transform_code === 'LOOKUP') loadLookup()
+    }
+  } else {
+    const f = $('ed-formula'); if (f) f.textContent = formulaText(S.ed.d, S.ed.row)
+  }
+  schedulePreview()
+}
+
+function schedulePreview(ms = 300) {
+  clearTimeout(pvTimer)
+  pvTimer = setTimeout(runPreview, ms)
+}
+
+async function runPreview() {
+  const ed = S.ed
+  if (!ed) return
+  if (!S.sample) { ed.res = null; return renderPreview() }
+  ed.resBusy = true; renderPreview()
+  const rule = draftToRule(ed.row, ed.d)
+  const { data, error } = await sb.rpc('mapping_preview_rule', { p_product_id: S.sample, p_mapping_set_id: S.setSel, p_rule: rule })
+  if (S.ed !== ed) return
+  ed.resBusy = false
+  ed.res = error ? { error: 'RPC', detail: error.message } : data
+  renderPreview()
+}
+
+function renderPreview() {
+  const ed = S.ed
+  const box = $('ed-preview')
+  if (!ed || !box) return
+  const sample = S.samples.find(s => s.product_id === S.sample)
+  if (!S.sample) { box.innerHTML = `<div class="muted" style="font-size:12.5px">${t('ex.need_sample')}</div>`; return }
+  if (ed.resBusy && !ed.res) { box.innerHTML = `<div class="muted">${t('ex.loading')}</div>`; return }
+  const res = ed.res ?? {}
+  const facts = res.facts ?? {}
+
+  // 原始值
+  let srcHtml = ''
+  const factKeys = Object.keys(facts).filter(k => !['listing_id', 'nth', 'start', 'rows', 'single', 'components', 'listing_field'].includes(k))
+  if (factKeys.length) {
+    srcHtml = factKeys.map(k => `<div class="v">${esc(fieldName(k))} = ${facts[k] === null || facts[k] === undefined ? '∅' : esc(String(facts[k]))}</div>`).join('')
+  } else if (ed.d.source_type === 'GENERATED') {
+    srcHtml = `<div class="v">${esc(genPartLabel(ed.d.output_path))}</div>`
+  } else if (ed.d.source_type === 'RELATION' && facts.single) {
+    srcHtml = `<div class="v">${t('ex.single')}</div>`
+  } else if (ed.d.source_type === 'RELATION' && facts.components !== undefined) {
+    srcHtml = `<div class="v">${facts.components}</div>`
+  }
+
+  // 查对照表：样品这个值如果刚在表里改过，先按改动显示
+  let value = res.value
+  let pending = false
+  if (ed.d.source_type === 'CANONICAL' && ed.d.transform_code === 'LOOKUP' && ed.d.field) {
+    const src = facts[ed.d.field]
+    const key = String(src ?? '').trim().toUpperCase()
+    if (src !== undefined && ed.lkEdits.has(key)) {
+      const tv = ed.lkEdits.get(key)
+      value = tv || null
+      pending = true
+      if (tv) { res.error = undefined } else { res.error = 'VALUE_UNMAPPED'; res.detail = src }
+    }
+  }
+
+  let resultHtml
+  if (res.error && !(pending && value)) {
+    resultHtml = `<div class="ex bad"><div class="k">${t('ex.result')}</div><div class="v">${esc(res.error === 'RPC' ? res.detail : errText(res))}</div></div>`
+  } else if (Array.isArray(res.values) && res.values.length > 1) {
+    resultHtml = `<div class="ex result"><div class="k">${t('ex.result')}${t('ex.rows', { n: res.values.length })}</div>
+      ${res.values.slice(0, 3).map((v, i) => `<div class="v" style="font-size:12px;font-weight:500">${i + 1}. ${esc(v)}</div>`).join('')}</div>`
+  } else {
+    const bad = notAllowed(ed.row, value)
+    resultHtml = `<div class="ex result"><div class="k">${t('ex.result')}${pending ? t('ex.pending') : ''}</div><div class="v">${esc(value ?? '')}</div></div>
+      ${bad ? `<div class="warn">⚠ ${esc(t('ex.not_allowed', { v: bad }))}</div>` : ''}`
+  }
+
+  box.innerHTML = `
+    <div class="muted" style="font-size:12px">${esc(sample?.model_number ?? '')}${ed.resBusy ? ' · ' + t('ex.loading') : ''}</div>
+    ${srcHtml ? `<div class="ex"><div class="k">${t('ex.src')}</div>${srcHtml}</div><div class="arrow">↓</div>` : ''}
+    <div class="ex"><div class="k">${t('ex.formula')}</div><div class="v" id="ed-formula" style="font-family:inherit">${esc(formulaText(ed.d, ed.row))}</div></div>
+    <div class="arrow">↓</div>
+    ${resultHtml}`
+}
+
+function optBtn(group, value, label, desc, on) {
+  return `<button type="button" class="opt${on ? ' on' : ''}" data-opt="${group}" data-val="${value}">${label}${desc ? `<small>${desc}</small>` : ''}</button>`
+}
+
+function numberField(k, v, min = 1) {
+  return `<input type="number" min="${min}" step="1" data-num="${k}" value="${esc(v)}">`
+}
+
+function canonSelect(k, v) {
+  return `<select class="wide" data-sel="${k}"><option value="">${t('ed.pick')}</option>
+    ${S.canon.map(c => `<option value="${esc(c.field_code)}"${v === c.field_code ? ' selected' : ''}>${esc(lang() === 'zh' ? `${c.display_name}（${c.field_code}）` : c.field_code)}</option>`).join('')}
+  </select>`
+}
+
+function decSelect(v) {
+  return `<select data-sel="decimals">
+    <option value=""${v === '' || v === null ? ' selected' : ''}>${t('ed.dec_any')}</option>
+    ${[0, 1, 2, 3, 4].map(n => `<option value="${n}"${String(v) === String(n) ? ' selected' : ''}>${n}</option>`).join('')}
+  </select>`
+}
+
+function lookupTable() {
+  const ed = S.ed
+  if (!ed.d.field) return `<div class="muted" style="font-size:12.5px">${t('ed.lk_nofield')}</div>`
+  if (!ed.lk || ed.lk.loading) return `<div class="muted">${t('ed.lk_loading')}</div>`
+  if (ed.lk.error) return `<div class="err">${esc(ed.lk.error)}</div>`
+  if (!ed.lk.values.length) return `<div class="muted" style="font-size:12.5px">${t('ed.lk_empty')}</div>`
+  const set = curSet()
+  const allowed = ed.row.allowed_values ?? []
+  return `<div class="hint" style="margin:0 0 6px">${t('ed.lk_hint')}</div>
+    <div class="lk"><table><thead><tr><th>${t('ed.lk_ours')}</th><th>${t('ed.lk_theirs')}</th></tr></thead><tbody>
+    ${ed.lk.values.map((v, i) => {
+      const key = String(v.value).trim().toUpperCase()
+      const m = ed.lk.byNorm.get(key)
+      const cur = ed.lkEdits.has(key) ? ed.lkEdits.get(key) : (m?.target_value ?? '')
+      const fromParent = m && m.mapping_set_id !== set.id && !ed.lkEdits.has(key)
+      const ctrl = allowed.length
+        ? `<select data-lk="${i}"><option value="">${t('ed.lk_none')}</option>
+             ${allowed.map(a => `<option${a === cur ? ' selected' : ''}>${esc(a)}</option>`).join('')}</select>`
+        : `<input type="text" data-lk="${i}" value="${esc(cur)}" placeholder="${t('ed.lk_none')}">`
+      return `<tr><td>${esc(v.value)} <span class="muted">(${v.n})</span></td>
+        <td>${ctrl}${fromParent ? `<span class="muted" style="font-size:11px">${t('ed.lk_parent')}</span>` : ''}</td></tr>`
+    }).join('')}
+    </tbody></table></div>`
+}
+
+function renderEditor() {
+  const ed = S.ed
+  if (!ed) return
+  const { row, d } = ed
+  const child = logicalSheet(row) !== 'PRIMARY'
+  const inherited = row.rule?.inherited
+  const own = row.rule && !row.rule.inherited
+
+  let params = ''
+  if (d.source_type === 'CANONICAL') {
+    params += `<div><div class="ed-label">${t('ed.how')}</div><div class="opts">
+      ${METHODS.map(m => optBtn('transform_code', m, t('ed.m.' + m), '', d.transform_code === m)).join('')}
+    </div></div>`
+    if (d.transform_code === 'TEXT_TEMPLATE') {
+      params += `<div><div class="ed-label">${t('ed.tpl')}</div>
+        <input type="text" class="wide" data-txt="template" value="${esc(d.template)}" placeholder="{collection_name} {fabric_color} {description}">
+        <div class="row" style="margin-top:6px">
+          <select data-insert="1"><option value="">${t('ed.tpl_insert')}</option>
+            ${S.canon.map(c => `<option value="${esc(c.field_code)}">${esc(lang() === 'zh' ? `${c.display_name}（${c.field_code}）` : c.field_code)}</option>`).join('')}
+          </select>
+          <span class="muted" style="font-size:12px">${t('ed.tpl_hint')}</span>
+        </div></div>`
+    } else {
+      params += `<div><div class="ed-label">${t('ed.field')}</div>${canonSelect('field', d.field)}</div>`
+      if (['REGEX_EXTRACT', 'ARITHMETIC', 'UNIT_CONVERT'].includes(d.transform_code)) {
+        params += `<div><div class="ed-label">${t('ed.nth')}</div>
+          <div class="row">${numberField('nth', d.nth)}<span class="muted" style="font-size:12px">${t('ed.nth_hint')}</span></div></div>`
+      }
+      if (d.transform_code === 'ARITHMETIC') {
+        params += `<div class="row">
+          <span class="ed-label" style="margin:0">${t('ed.op')}</span>
+          <select data-sel="op">${Object.keys(OP_SIGN).map(o => `<option value="${o}"${d.op === o ? ' selected' : ''}>${OP_SIGN[o]}</option>`).join('')}</select>
+          <span class="ed-label" style="margin:0">${t('ed.operand')}</span>
+          <input type="number" step="any" data-num="operand" value="${esc(d.operand)}">
+          <span class="ed-label" style="margin:0">${t('ed.dec')}</span>${decSelect(d.decimals)}
+        </div>`
+      }
+      if (d.transform_code === 'UNIT_CONVERT') {
+        params += `<div class="row">
+          <span class="ed-label" style="margin:0">${t('ed.from')}</span>
+          <select data-sel="from">${UNITS.map(u => `<option${d.from === u ? ' selected' : ''}>${u}</option>`).join('')}</select>
+          <span class="ed-label" style="margin:0">${t('ed.to')}</span>
+          <select data-sel="to">${UNITS.map(u => `<option${d.to === u ? ' selected' : ''}>${u}</option>`).join('')}</select>
+          <span class="ed-label" style="margin:0">${t('ed.dec')}</span>${decSelect(d.decimals)}
+        </div>`
+      }
+      if (d.transform_code === 'LOOKUP') {
+        params += `<div><div class="ed-label">${t('ed.lk')}</div>${lookupTable()}</div>`
+      }
+    }
+    if (child) params += `<div class="row">${t('ed.img_start')} ${numberField('imgStart', d.imgStart)} ${t('ed.img_max')} ${numberField('imgMax', d.imgMax)}</div>`
+  } else if (d.source_type === 'STATIC') {
+    params += `<div><div class="ed-label">${t('ed.static')}</div>
+      ${row.allowed_values?.length
+        ? `<select class="wide" data-sel="static_value"><option value="">${t('ed.pick')}</option>
+            ${row.allowed_values.map(v => `<option${d.static_value === v ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select>`
+        : `<input type="text" class="wide" data-txt="static_value" value="${esc(d.static_value)}">`}</div>`
+  } else if (d.source_type === 'GENERATED') {
+    const paths = [...GEN_PARTS.map(p => '$.' + p), ...Array.from({ length: 8 }, (_, i) => `$.feature_bullets[${i}]`)]
+    params += `<div><div class="ed-label">${t('ed.gen')}</div>
+      <select class="wide" data-sel="output_path">${paths.map(p => `<option value="${p}"${d.output_path === p ? ' selected' : ''}>${esc(genPartLabel(p))}</option>`).join('')}</select></div>`
+  } else if (d.source_type === 'ASSET') {
+    params += child
+      ? `<div class="row">${t('ed.img_start')} ${numberField('imgStart', d.imgStart)} ${t('ed.img_max')} ${numberField('imgMax', d.imgMax)}</div>`
+      : `<div class="row"><span class="ed-label" style="margin:0">${t('ed.img_nth')}</span>${numberField('imgNth', d.imgNth)}</div>`
+  } else if (d.source_type === 'RELATION') {
+    params += `<div><div class="ed-label">${t('ed.rel')}</div><div class="opts">
+      ${optBtn('relMode', 'count', t('rel.count'), t('rel.count.d'), d.relMode === 'count')}
+      ${optBtn('relMode', 'list', t('rel.list'), t('rel.list.d'), d.relMode === 'list')}
+    </div></div>`
+  }
+
+  $('editor').innerHTML = `
+  <div class="ed-back" id="ed-back">
+    <div class="ed" role="dialog">
+      <div class="ed-head">
+        <h2>${esc(row.display_name ?? row.field_key)}
+          ${row.requirement_level ? `<span class="pill ${row.requirement_level}" style="vertical-align:middle">${reqLabel(row.requirement_level)}</span>` : ''}</h2>
+        <div class="mono">${esc(row.field_key)}${row.field_instance > 1 ? ' #' + row.field_instance : ''} · ${esc(row.sheet_name)} · ${esc(row.column_letter ?? '')}
+          ${row.allowed_values?.length ? ' · ' + esc(t('vals_summary', { n: row.allowed_values.length })) : ''}</div>
+        ${inherited ? `<div class="hint" style="margin:8px 0 0">${t('ed.inherit_note')}</div>` : ''}
+        ${child ? `<div class="hint" style="margin:6px 0 0">${esc(t('ed.child_hint', { s: row.sheet_name }))}</div>` : ''}
+      </div>
+      <div class="ed-body">
+        <div class="ed-cfg">
+          <div><div class="ed-label">${t('ed.src')}</div><div class="opts">
+            ${SRC.map(s => optBtn('source_type', s, t('src.' + s), t('ed.src.' + s + '.d'), d.source_type === s)).join('')}
+          </div></div>
+          ${params}
+        </div>
+        <div class="ed-side">
+          <div class="ed-label" style="margin:0">${t('ed.ex')}</div>
+          <div id="ed-preview"></div>
+        </div>
+      </div>
+      <div class="ed-foot">
+        <button class="btn" id="ed-save">${t('save')}</button>
+        <button class="btn ghost" id="ed-cancel">${t('cancel')}</button>
+        <div style="flex:1"></div>
+        ${own ? `<button class="btn ghost" id="ed-delete" style="color:var(--bad)">${t('ed.delete')}</button>` : ''}
+      </div>
+    </div>
+  </div>`
+  renderPreview()
+  wireEditor()
+}
+
+function wireEditor() {
+  const root = $('editor')
+  root.querySelectorAll('[data-opt]').forEach(b => b.onclick = () => setDraft(b.dataset.opt, b.dataset.val, true))
+  // 只有换产品字段需要整体重画（查对照表要重新加载）；其他下拉只刷新公式和例子
+  root.querySelectorAll('[data-sel]').forEach(s => s.onchange = () =>
+    setDraft(s.dataset.sel, s.value, s.dataset.sel === 'field'))
+  root.querySelectorAll('[data-num]').forEach(i => i.oninput = () => setDraft(i.dataset.num, i.value, false))
+  root.querySelectorAll('[data-txt]').forEach(i => i.oninput = () => setDraft(i.dataset.txt, i.value, false))
+  const ins = root.querySelector('[data-insert]')
+  if (ins) ins.onchange = () => {
+    if (!ins.value) return
+    const inp = root.querySelector('[data-txt="template"]')
+    const v = (S.ed.d.template ? S.ed.d.template + ' ' : '') + '{' + ins.value + '}'
+    inp.value = v
+    setDraft('template', v, false)
+    ins.value = ''
+  }
+  root.querySelectorAll('[data-lk]').forEach(c => {
+    const handler = () => {
+      const v = S.ed.lk.values[Number(c.dataset.lk)]
+      S.ed.lkEdits.set(String(v.value).trim().toUpperCase(), c.value.trim())
+      renderPreview()
+    }
+    c.onchange = handler
+    if (c.tagName === 'INPUT') c.oninput = handler
+  })
+  $('ed-cancel').onclick = closeEditor
+  $('ed-back').onclick = e => { if (e.target.id === 'ed-back') closeEditor() }
+  $('ed-save').onclick = saveEditor
+  const del = $('ed-delete'); if (del) del.onclick = deleteRule
+}
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.ed) closeEditor() })
+
+function draftComplete(d) {
+  switch (d.source_type) {
+    case 'STATIC': return !!d.static_value
+    case 'GENERATED': return !!d.output_path
+    case 'ASSET': case 'RELATION': return true
+    case 'CANONICAL':
+      if (d.transform_code === 'TEXT_TEMPLATE') return /\{[a-z0-9_]+\}/.test(d.template ?? '')
+      if (!d.field) return false
+      if (d.transform_code === 'ARITHMETIC') return numOrNull(d.operand) !== null && !(d.op === '/' && Number(d.operand) === 0)
+      return true
+  }
+  return false
+}
+
+async function saveEditor() {
+  const ed = S.ed
+  if (!ed) return
+  if (!draftComplete(ed.d) || BLOCKING_ERR.includes(ed.res?.error)) { toast(t('ed.cant_save')); return }
+  const rule = draftToRule(ed.row, ed.d)
+  const own = ed.row.rule && !ed.row.rule.inherited && ed.row.rule.from_set_id === S.setSel
+  $('ed-save').disabled = true
+  const { error } = own
+    ? await sb.from('mapping_rules').update(rule).eq('id', ed.row.rule.rule_id)
+    : await sb.from('mapping_rules').insert(rule)
+  if (error) { $('ed-save').disabled = false; toast(error.message); return }
+
+  // 对照表：只写本类目自己的映射；平台通用的那条不改，用本类目的新行覆盖
+  if (ed.d.source_type === 'CANONICAL' && ed.d.transform_code === 'LOOKUP' && ed.lk?.values) {
+    const set = curSet()
+    const canonId = S.canon.find(c => c.field_code === ed.d.field)?.id ?? null
+    for (const [key, target] of ed.lkEdits) {
+      const m = ed.lk.byNorm.get(key)
+      const ownMap = m && m.mapping_set_id === set.id
+      const source = ed.lk.values.find(v => String(v.value).trim().toUpperCase() === key)?.value
+      let res
+      if (ownMap && !target) res = await sb.from('value_mappings').delete().eq('id', m.id)
+      else if (ownMap && target !== m.target_value) res = await sb.from('value_mappings').update({ target_value: target }).eq('id', m.id)
+      else if (!ownMap && target && target !== m?.target_value) {
+        res = await sb.from('value_mappings').insert({
+          mapping_set_id: set.id, canonical_field_id: canonId, target_field_key: ed.row.field_key,
+          match_type: 'NORMALIZED', source_value: source, target_value: target,
+        })
+      }
+      if (res?.error) { $('ed-save').disabled = false; toast(res.error.message); return }
+    }
+  }
+  closeEditor()
+  toast(t('saved'))
+  loadRows()
+}
+
+async function deleteRule() {
+  const ed = S.ed
+  if (!ed?.row.rule || !confirm(t('ed.delete_confirm'))) return
+  const { error } = await sb.from('mapping_rules').delete().eq('id', ed.row.rule.rule_id)
+  if (error) { toast(error.message); return }
+  closeEditor()
+  toast(t('deleted'))
+  loadRows()
+}
+
+// -------------------------------------------------------------
+function exportRows() {
+  const set = curSet()
+  const head = [t('th.col'), t('map.th.field'), t('tpl.th.code'), t('th.req'), t('map.th.rule'), t('ex.result'), t('map.th.note'), t('th.vals')]
+  const body = visible().map(r => {
+    const res = r.rule ? S.pv.get(rowKey(r)) : null
+    return [
+      r.column_letter ?? '',
+      r.display_name ?? '',
+      r.field_key + (r.field_instance > 1 ? ' #' + r.field_instance : ''),
+      reqLabel(r.requirement_level),
+      r.rule ? ruleText(r.rule, r) : t('map.csv.unset'),
+      res ? (res.error ? errText(res) : (res.value ?? '')) : '',
+      S.notes.get(r.field_key + '|' + r.field_instance)?.note ?? '',
+      (r.allowed_values ?? []).join(' | '),
+    ]
+  })
   return { name: (set?.code ?? 'mapping') + '.csv', head, body }
 }
 
+let sampleTimer = null
+
 function wire() {
   document.querySelectorAll('[data-set]').forEach(el => el.onclick = () => {
-    S.setSel = el.dataset.set; S.editing = null; S.noting = null; loadRows()
+    S.setSel = el.dataset.set; S.noting = null; S.sample = null; S.sampleQ = ''; closeEditor(); loadRows()
   })
   const q = $('q'); if (q) q.oninput = e => { S.q = e.target.value; render(); $('q').focus() }
   const g = $('gaps'); if (g) g.onchange = e => { S.onlyGaps = e.target.checked; render() }
+  const sm = $('sample'); if (sm) sm.onchange = e => { S.sample = e.target.value; loadPreviewSet() }
+  const sq = $('sampleq'); if (sq) sq.oninput = e => {
+    S.sampleQ = e.target.value
+    clearTimeout(sampleTimer)
+    sampleTimer = setTimeout(async () => {
+      await loadSamples()
+      loadPreviewSet()
+      const i = $('sampleq'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length) }
+    }, 350)
+  }
 
   const cp = $('copyall'); if (cp) cp.onclick = async () => {
     const { head, body } = exportRows()
@@ -270,30 +932,12 @@ function wire() {
 
   document.querySelectorAll('[data-edit]').forEach(el => el.onclick = () => {
     if (!S.signed) return promptLogin()
-    const row = S.rows.find(r => r.id === el.dataset.edit)
-    S.noting = null
-    S.editing = row.id
-    S.draft = row.rule
-      ? { source_type: row.rule.source_type, source_refs: row.rule.source_refs ?? [],
-          transform_code: row.rule.transform_code, static_value: row.rule.static_value,
-          output_path: row.rule.output_path }
-      : { source_type: 'CANONICAL', transform_code: 'PASSTHROUGH', source_refs: [] }
-    render()
+    openEditor(S.rows.find(r => r.id === el.dataset.edit))
   })
-  document.querySelectorAll('.d').forEach(el => el.onchange = e => {
-    const k = el.dataset.k
-    if (k === 'ref') S.draft.source_refs = [e.target.value]
-    else S.draft[k] = e.target.value
-    if (k === 'static_value') S.draft.transform_code = 'CONSTANT'
-    render()
-  })
-  document.querySelectorAll('[data-save]').forEach(el => el.onclick = () =>
-    saveRule(S.rows.find(r => r.id === el.dataset.save)))
-  document.querySelectorAll('[data-cancel]').forEach(el => el.onclick = () => { S.editing = null; render() })
 
   document.querySelectorAll('[data-note]').forEach(el => el.onclick = () => {
     if (!S.signed) return promptLogin()
-    S.editing = null; S.noting = el.dataset.note; render(); $('notetext')?.focus()
+    S.noting = el.dataset.note; render(); $('notetext')?.focus()
   })
   document.querySelectorAll('[data-cancelnote]').forEach(el => el.onclick = () => { S.noting = null; render() })
   document.querySelectorAll('[data-savenote]').forEach(el => el.onclick = () =>
@@ -304,32 +948,6 @@ function wire() {
     if (error) { S.err = error.message; return render() }
     loadRows()
   })
-}
-
-async function saveRule(row) {
-  const primary = S.rows[0]?.sheet_name
-  const payload = {
-    mapping_set_id: S.setSel,
-    target_sheet: row.sheet_name === primary ? 'PRIMARY' : row.sheet_name,
-    target_field_key: row.field_key,
-    target_field_instance: row.field_instance,
-    source_type: S.draft.source_type,
-    source_refs: S.draft.source_refs ?? [],
-    transform_code: S.draft.transform_code ?? 'PASSTHROUGH',
-    static_value: S.draft.source_type === 'STATIC' ? (S.draft.static_value ?? null) : null,
-    output_path: S.draft.source_type === 'GENERATED' ? (S.draft.output_path ?? null) : null,
-  }
-  S.busy = true; S.err = null; render()
-  // 继承来的规则不能改父集那一条，要在当前这套里新建一条覆盖它
-  const own = row.rule && !row.rule.inherited && row.rule.from_set_id === S.setSel
-  const { error } = own
-    ? await sb.from('mapping_rules').update(payload).eq('id', row.rule.rule_id)
-    : await sb.from('mapping_rules').insert(payload)
-  S.busy = false
-  if (error) { S.err = error.message; return render() }
-  S.editing = null
-  toast(t('saved'))
-  loadRows()
 }
 
 async function saveNote(row) {

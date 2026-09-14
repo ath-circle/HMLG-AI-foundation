@@ -114,6 +114,11 @@ let LANG = 'zh'
 try { LANG = localStorage.getItem('lang') || (navigator.language?.startsWith('zh') ? 'zh' : 'en') } catch { /* 隐私模式 */ }
 if (!DICT[LANG]) LANG = 'zh'
 
+// 页面登记自己专用的文案，避免所有页面的字符串都堆在这里
+export function addStrings(more) {
+  for (const l of Object.keys(more)) Object.assign(DICT[l] ??= {}, more[l])
+}
+
 export const lang = () => LANG
 export function t(key, vars) {
   let s = DICT[LANG][key] ?? DICT.zh[key] ?? key
