@@ -1274,6 +1274,7 @@ function buildWebsiteRomanceCopy(item: WebsiteItemCtx): string {
   if (item.long_description) parts.push(`<p>${escapeHtml(item.long_description)}</p>`);
 
   if (highlightBullets.length > 0) {
+    parts.push(`<br/>\n<br/>`);
     parts.push(`<p><strong>Highlights</strong></p>`);
     parts.push(`<ul>\n${highlightBullets.map((b) => `<li>${escapeHtml(b)}</li>`).join("\n")}\n</ul>`);
   }
