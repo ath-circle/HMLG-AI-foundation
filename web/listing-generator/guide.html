@@ -358,6 +358,27 @@
     <div class="callout" data-zh="<b>什么时候该点 Cancel：</b>&nbsp;进度条长时间(几分钟以上)完全不动，型号数又不多，大概率是卡住了，不是在正常处理——点 Cancel 比干等更快止损。">
       <b>When to actually click Cancel:</b>&nbsp;if the progress bar hasn't moved in several minutes on a modest-sized batch, it's more likely stuck than genuinely still working — cancelling is faster than waiting it out.
     </div>
+
+    <p style="margin:26px 0 14px;font-weight:600;font-size:14.5px" data-zh="刷新了页面，进度条和 Cancel 按钮都不见了？不用干等它自己跑完。">Refreshed the page and lost the progress bar and Cancel button? You don't have to just wait it out.</p>
+
+    <div class="screen-frame">
+      <div class="screen-chrome"><i></i><i></i><i></i><span>hmlg-ai-listing.pages.dev/listing-generator</span></div>
+      <div class="screen-body app">
+        <div class="a-card">
+          <label>Resume a batch</label>
+          <div class="a-row" style="margin-bottom:0">
+            <input class="a-input" type="text" value="WF-20260908010827-bs8f" style="max-width:220px">
+            <span class="a-btn a-ghost">Look up</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <ol class="steps">
+      <li><span class="n">1</span><span class="t" data-zh="大多数情况不用做任何事——同一个浏览器刷新页面会<b>自动</b>接回还在跑的那个批次，前提是它还没跑完。">Most of the time you don't need to do anything — refreshing in the same browser <b>automatically</b> reconnects to whatever batch is still running.</span></li>
+      <li><span class="n">2</span><span class="t" data-zh="换了浏览器、清过缓存，或者想接回<b>别人</b>提交的批次——在页面最上面 <code>Resume a batch</code> 那格粘贴 Batch Code（进度条标题旁边那个 <code>WF-...</code> 字符串，Airtable 的 Batches 表里也有），点 <code>Look up</code>。">Switched browsers, cleared storage, or want to check in on <b>someone else's</b> batch — paste its Batch Code (the <code>WF-...</code> string next to the progress title, also in Airtable's Batches table) into the <code>Resume a batch</code> box at the top of the page and click <code>Look up</code>.</span></li>
+      <li><span class="n">3</span><span class="t" data-zh="找到之后就跟正常跑着的批次一样——进度条、Cancel 按钮全都能用。">Once found, it behaves exactly like a batch you just started — same progress bar, same working Cancel button.</span></li>
+    </ol>
   </section>
 
   <section class="chapter" id="airtable">
