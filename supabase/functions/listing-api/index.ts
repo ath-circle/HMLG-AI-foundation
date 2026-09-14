@@ -1164,26 +1164,25 @@ async function handleProcess(payload: ProcessPayload) {
 // -------------------------------------------------------------
 // action: process — Website branch
 //
-// No prompt, no OpenAI call: Romance Copy/Feature Bullets are
-// product_info_master's own long_description/features, copied straight
-// across. Product Name has no source in this schema at all (confirmed
-// against real data - the desired title text doesn't match
-// collection_name or anything else here), so it comes back as a literal
-// "【collection】" placeholder for a human to replace by hand, same idea as
-// Overstock's existing [FILL: ...] placeholders elsewhere in this pipeline.
+// No prompt, no OpenAI call. Romance Copy carries the whole page as HTML —
+// title placeholder, description, then Highlights / Product Dimension /
+// Care Instruction / Buyer disclaimer as their own <ul> sections, matching
+// the live website's own layout (see buildWebsiteRomanceCopy). Product
+// Name and Feature Bullets are left blank; everything lives in that one
+// field now.
 //
-// wf2_next_website_items (sql/69) has no round budget to respect - a whole
+// wf2_next_website_items (sql/71) has no round budget to respect - a whole
 // batch (capped at MAX_MODELS_PER_BATCH) is plain product-table reads, not
 // throttled by LLM latency like the AI path above, so one call covers it
 // and there is normally nothing left to self-chain on.
-//
-// The live website's product page also carries a fixed Care Instruction +
-// Buyer disclaimer block after Highlights, constant except for the Fabric
-// Cleaning Code line, which depends on this product's own
-// fabric_cleaning_code (stores e.g. "Upholstery (S)" - the letter in
-// parens is what varies). Appended as extra Feature Bullets rather than
-// into Romance Copy, since the source page presents this as more bullet
-// content, same shape as Highlights.
+// -------------------------------------------------------------
+function escapeHtml(s: string): string {
+  return s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c] as string));
+}
+
+// Fabric Cleaning Code line varies per product (fabric_cleaning_code stores
+// e.g. "Upholstery (S)" - the letter in parens is what varies); everything
+// else in Care Instruction/Buyer disclaimer is fixed website boilerplate.
 const FABRIC_CLEANING_BULLET: Record<string, string> = {
   S: "Fabric Cleaning Code (S): Clean with dry cleaning solvent only",
   P: "Fabric Cleaning Code (P): Professional dry cleaning is recommended",
@@ -1195,13 +1194,125 @@ function fabricCleaningBullet(raw: string | null): string | null {
   const code = raw?.match(/\(([SPX])\)/i)?.[1]?.toUpperCase();
   return code ? FABRIC_CLEANING_BULLET[code] ?? null : null;
 }
-const WEBSITE_CARE_BULLETS = [
-  "Always do a spot test before cleaning your furniture",
-  "Avoid exposing furniture directly to sunlight, heating, or air conditioning outlets",
-  "Color may vary due to photographic lighting sources or your monitor settings",
-  "Due to manual measurement, please allow 0.5~1.0 inch difference",
-  "\"Left\" and \"Right\" describe the front orientation when facing the product",
-];
+
+// Display label + preferred order for the measurement canonical_fields
+// sql/71 fetches. Weight capacity is handled separately (see
+// dimensionAttributeLine) since the "from Features" variant of that
+// attribute has no ready-made "Label: value" source_raw_value to reuse.
+const DIMENSION_LABELS: Record<string, string> = {
+  overall_width: "Overall Width", overall_depth: "Overall Depth", overall_height: "Overall Height",
+  seat_width: "Seat Width", seat_depth: "Seat Depth", seat_height: "Seat Height",
+  arm_width: "Arm width", arm_height: "Arm height", leg_height: "Leg height",
+  distance_between_legs: "Distance between legs",
+  required_back_clearance: "Required back clearance to recline",
+  inside_back_height: "Inside back height",
+  highest_height: "Highest height", lowest_height: "Lowest height",
+  fully_reclined_length: "Fully reclined length", fully_reclined_height: "Fully reclined height",
+  headboard_height: "Headboard height", headboard_width: "Headboard width",
+  footboard_height: "Footboard height", footboard_width: "Footboard width",
+  rail_to_floor: "Rail to floor", length_of_leaf: "Length of leaf",
+  pillow_dimension: "Pillow dimension",
+  drawer_interior: "Drawer interior", shelf_interior: "Shelf interior",
+  doorway_width: "Doorway width", weight_capacity: "Weight Capacity",
+};
+const DIMENSION_ORDER = Object.keys(DIMENSION_LABELS);
+
+interface DimensionAttr {
+  field_code: string; source_raw_value: string | null; value_number: number | null; unit: string | null;
+}
+function dimensionAttributeLine(attr: DimensionAttr, features: string[]): string | null {
+  if (attr.field_code === "weight_capacity") {
+    // source_raw_value here is just "Weight capacity (from Features)", not
+    // a value line (sql/38's regex-from-Features path never had one) - the
+    // raw Features text is the only place a "per seat" qualifier survives.
+    // Reformats rather than reusing the matched text verbatim, so "300lbs"
+    // reads "300.0 lbs" the same way the site's own copy does.
+    for (const f of features) {
+      const m = f.match(/weight capacity[:\s]*([\d.]+)\s*lbs?(\s*per\s*seat)?/i);
+      if (m) {
+        const num = Number(m[1]);
+        return `Weight Capacity: ${Number.isInteger(num) ? num.toFixed(1) : num} lbs${m[2] ? " per seat" : ""}`;
+      }
+    }
+    return attr.value_number != null ? `Weight Capacity: ${attr.value_number}.0 lbs` : null;
+  }
+  if (attr.source_raw_value?.includes(":")) return attr.source_raw_value;
+  if (attr.value_number == null) return null;
+  const suffix = attr.unit === "in" ? `"` : attr.unit === "lb" ? " lbs" : attr.unit ? ` ${attr.unit}` : "";
+  return `${DIMENSION_LABELS[attr.field_code] ?? attr.field_code}: ${attr.value_number}${suffix}`;
+}
+
+// sql/38's catch-all for unrecognized Additional Dimension labels
+// (component_dimensions) stores keys already lowercased/snake_cased
+// ("lsf_seater") - the original casing (e.g. "LSF seater") is gone, so
+// this is a best-effort reconstruction: a short (<=3 char) word is treated
+// as an acronym and upper-cased, anything longer just gets its first
+// letter capitalized.
+function humanizeDimensionKey(key: string): string {
+  return key.split("_").map((w) => (w.length <= 3 ? w.toUpperCase() : w[0].toUpperCase() + w.slice(1))).join(" ");
+}
+
+// Weight capacity now belongs in Product Dimension (dimensionAttributeLine
+// pulls the "per seat"-qualified phrasing straight from this same raw
+// features text) - drop it from Highlights instead of showing it twice.
+// A few rows have it comma-glued onto another feature in the same array
+// element (a known data-quality quirk from the original import), so this
+// strips just that clause rather than dropping the whole line.
+function stripWeightCapacity(line: string): string | null {
+  const cleaned = line
+    .replace(/,?\s*weight capacity[:\s]*[\d.]+\s*lbs?(?:\s*per\s*seat)?/i, "")
+    .replace(/^,\s*/, "")
+    .trim();
+  return cleaned === "" ? null : cleaned;
+}
+
+function buildWebsiteRomanceCopy(item: WebsiteItemCtx): string {
+  const bullets = Array.isArray(item.features) ? item.features : [];
+  const highlightBullets = bullets.map(stripWeightCapacity).filter((b): b is string => b !== null);
+  const parts: string[] = [`<p><strong>|| 【collection】 ||</strong></p>`];
+
+  if (item.long_description) parts.push(`<p>${escapeHtml(item.long_description)}</p>`);
+
+  if (highlightBullets.length > 0) {
+    parts.push(`<p><strong>Highlights</strong></p>`);
+    parts.push(`<ul>\n${highlightBullets.map((b) => `<li>${escapeHtml(b)}</li>`).join("\n")}\n</ul>`);
+  }
+
+  const dimLines: string[] = [];
+  if (item.gross_weight != null) dimLines.push(`Overall Gross Weight: ${item.gross_weight} lbs`);
+  if (item.net_weight != null) dimLines.push(`Overall Net Weight: ${item.net_weight} lbs`);
+  if (item.setup_size_raw) dimLines.push(`Overall Dimension: ${item.setup_size_raw}`);
+  for (const [key, value] of Object.entries(item.component_dimensions ?? {})) {
+    dimLines.push(`${humanizeDimensionKey(key)}: ${value}`);
+  }
+  const attrsByCode = new Map((item.dimension_attributes ?? []).map((a) => [a.field_code, a]));
+  for (const code of DIMENSION_ORDER) {
+    const attr = attrsByCode.get(code);
+    const line = attr && dimensionAttributeLine(attr, bullets);
+    if (line) dimLines.push(line);
+  }
+  if (dimLines.length > 0) {
+    parts.push(`<p><strong>Product Dimension</strong></p>`);
+    parts.push(`<ul>\n${dimLines.map((l) => `<li>${escapeHtml(l)}</li>`).join("\n")}\n</ul>`);
+  }
+
+  const careLines = [fabricCleaningBullet(item.fabric_cleaning_code),
+    "Always do a spot test before cleaning your furniture",
+    "Avoid exposing furniture directly to sunlight, heating, or air conditioning outlets"]
+    .filter((l): l is string => Boolean(l));
+  parts.push(`<p><strong>Care Instruction</strong></p>`);
+  parts.push(`<ul>\n${careLines.map((l) => `<li>${escapeHtml(l)}</li>`).join("\n")}\n</ul>`);
+
+  const disclaimerLines = [
+    "Color may vary due to photographic lighting sources or your monitor settings",
+    "Due to manual measurement, please allow 0.5~1.0 inch difference",
+    "“Left” and “Right” describe the front orientation when facing the product",
+  ];
+  parts.push(`<p><strong>Buyer disclaimer</strong></p>`);
+  parts.push(`<ul>\n${disclaimerLines.map((l) => `<li>${escapeHtml(l)}</li>`).join("\n")}\n</ul>`);
+
+  return parts.join("\n");
+}
 
 async function handleProcessWebsite(payload: ProcessPayload) {
   const batchId = String(payload.batch_id);
@@ -1222,17 +1333,10 @@ async function handleProcessWebsite(payload: ProcessPayload) {
 
   for (const item of items) {
     handledItemIds.add(item.batch_item_id);
-    const productName = "【collection】";
-    const romanceCopy = item.long_description ?? "";
     const ownBullets = Array.isArray(item.features) ? item.features : [];
-    const hasContent = romanceCopy.trim() !== "" || ownBullets.length > 0;
-    // Only append the fixed care/disclaimer bullets to an item that already
-    // has real content - tacking them onto an otherwise-empty product would
-    // make a Missing Info item look like a successful generation.
-    const bullets = hasContent
-      ? [...ownBullets, fabricCleaningBullet(item.fabric_cleaning_code), ...WEBSITE_CARE_BULLETS].filter((b): b is string => Boolean(b))
-      : ownBullets;
-    const parsed = hasContent ? { product_name: productName, romance_copy: romanceCopy, feature_bullets: bullets } : null;
+    const hasContent = (item.long_description ?? "").trim() !== "" || ownBullets.length > 0;
+    const romanceCopy = hasContent ? buildWebsiteRomanceCopy(item) : "";
+    const parsed = hasContent ? { product_name: "", romance_copy: romanceCopy, feature_bullets: [] } : null;
 
     await rpc("wf2_write_result", {
       p_batch_item_id: item.batch_item_id,
@@ -1249,9 +1353,7 @@ async function handleProcessWebsite(payload: ProcessPayload) {
           Marketplace: marketplace,
           "Created By": createdBy,
           Status: hasContent ? "Needs Review" : "Missing Info",
-          "Product Name": productName,
           "Romance Copy": romanceCopy,
-          "Feature Bullets": bullets.join("\n"),
           "Prompt Used": "Website (no AI)",
           "Supabase Item ID": item.batch_item_id,
           ...(hasContent ? {} : { Notes: "No long_description or features on this product to copy from." }),
@@ -1535,6 +1637,9 @@ interface WebsiteItemCtx {
   batch_item_id: string; model_number: string;
   long_description: string | null; features: string[] | null;
   fabric_cleaning_code: string | null;
+  gross_weight: number | null; net_weight: number | null; setup_size_raw: string | null;
+  component_dimensions: Record<string, string> | null;
+  dimension_attributes: { field_code: string; source_raw_value: string | null; value_number: number | null; unit: string | null }[] | null;
 }
 interface PromptModelConfig {
   provider?: string; model?: string; max_completion_tokens?: number;
