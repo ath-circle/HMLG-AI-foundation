@@ -1176,7 +1176,33 @@ async function handleProcess(payload: ProcessPayload) {
 // batch (capped at MAX_MODELS_PER_BATCH) is plain product-table reads, not
 // throttled by LLM latency like the AI path above, so one call covers it
 // and there is normally nothing left to self-chain on.
-// -------------------------------------------------------------
+//
+// The live website's product page also carries a fixed Care Instruction +
+// Buyer disclaimer block after Highlights, constant except for the Fabric
+// Cleaning Code line, which depends on this product's own
+// fabric_cleaning_code (stores e.g. "Upholstery (S)" - the letter in
+// parens is what varies). Appended as extra Feature Bullets rather than
+// into Romance Copy, since the source page presents this as more bullet
+// content, same shape as Highlights.
+const FABRIC_CLEANING_BULLET: Record<string, string> = {
+  S: "Fabric Cleaning Code (S): Clean with dry cleaning solvent only",
+  P: "Fabric Cleaning Code (P): Professional dry cleaning is recommended",
+  X: "Fabric Cleaning Code (X): Use vacuuming or light brushing only",
+};
+// Unmapped (e.g. "W", or unparseable strings) is left out entirely rather
+// than guessing - only fill in a sentence for a code that's actually known.
+function fabricCleaningBullet(raw: string | null): string | null {
+  const code = raw?.match(/\(([SPX])\)/i)?.[1]?.toUpperCase();
+  return code ? FABRIC_CLEANING_BULLET[code] ?? null : null;
+}
+const WEBSITE_CARE_BULLETS = [
+  "Always do a spot test before cleaning your furniture",
+  "Avoid exposing furniture directly to sunlight, heating, or air conditioning outlets",
+  "Color may vary due to photographic lighting sources or your monitor settings",
+  "Due to manual measurement, please allow 0.5~1.0 inch difference",
+  "\"Left\" and \"Right\" describe the front orientation when facing the product",
+];
+
 async function handleProcessWebsite(payload: ProcessPayload) {
   const batchId = String(payload.batch_id);
   const airtableBatchId = String(payload.airtable_batch_id ?? "");
@@ -1198,8 +1224,14 @@ async function handleProcessWebsite(payload: ProcessPayload) {
     handledItemIds.add(item.batch_item_id);
     const productName = "【collection】";
     const romanceCopy = item.long_description ?? "";
-    const bullets = Array.isArray(item.features) ? item.features : [];
-    const hasContent = romanceCopy.trim() !== "" || bullets.length > 0;
+    const ownBullets = Array.isArray(item.features) ? item.features : [];
+    const hasContent = romanceCopy.trim() !== "" || ownBullets.length > 0;
+    // Only append the fixed care/disclaimer bullets to an item that already
+    // has real content - tacking them onto an otherwise-empty product would
+    // make a Missing Info item look like a successful generation.
+    const bullets = hasContent
+      ? [...ownBullets, fabricCleaningBullet(item.fabric_cleaning_code), ...WEBSITE_CARE_BULLETS].filter((b): b is string => Boolean(b))
+      : ownBullets;
     const parsed = hasContent ? { product_name: productName, romance_copy: romanceCopy, feature_bullets: bullets } : null;
 
     await rpc("wf2_write_result", {
@@ -1502,6 +1534,7 @@ interface FailedItem {
 interface WebsiteItemCtx {
   batch_item_id: string; model_number: string;
   long_description: string | null; features: string[] | null;
+  fabric_cleaning_code: string | null;
 }
 interface PromptModelConfig {
   provider?: string; model?: string; max_completion_tokens?: number;
