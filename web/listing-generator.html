@@ -131,6 +131,16 @@
   <h1>Listing Generator</h1>
   <p class="sub">Paste model numbers, pick a marketplace, and the AI writes the listing copy. Results land in Airtable for review.</p>
 
+  <div class="card hidden" id="resumeCard" style="padding:16px 22px">
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <label for="resumeBatchCode" style="margin:0;white-space:nowrap">Resume a batch</label>
+      <input type="text" id="resumeBatchCode" placeholder="e.g. WF-20260908010827-bs8f" style="max-width:260px;flex:1">
+      <button id="resumeBatch" type="button" style="background:var(--bg);color:var(--ink);border:1px solid var(--line)">Look up</button>
+    </div>
+    <div class="hint" style="margin-top:8px">Refreshed the page while a batch was still running? Paste its Batch Code here to get back to its progress bar and Cancel button.</div>
+    <div class="err hidden" id="resumeErr" style="margin-top:10px"></div>
+  </div>
+
   <div class="card hidden" id="formCard">
     <label for="createdBy">Your Name</label>
     <input type="text" id="createdBy" placeholder="e.g. Xing Yuan" autocomplete="name" style="max-width:280px">
@@ -330,6 +340,7 @@ function call(payload) {
 
 function showForm() {
   $("formCard").classList.remove("hidden");
+  $("resumeCard").classList.remove("hidden");
   $("tabs").classList.remove("hidden");
   $("models").focus();
 }
@@ -516,15 +527,78 @@ function esc(s) {
 // mean "Generate another batch" submitted a second, identical batch with
 // whatever was still in #models *and* reloaded the page).
 let batchDone = false;
-// Set once "start" returns, read by the Cancel button so it can send both
-// IDs back — Supabase owns the actual stop, the Airtable patch is best-effort
-// so a batch mirrored there doesn't sit forever on "Processing".
+// Set once "start" (or a resume) returns, read by the Cancel button so it can
+// send both IDs back — Supabase owns the actual stop, the Airtable patch is
+// best-effort so a batch mirrored there doesn't sit forever on "Processing".
 let currentBatchId = null;
 let currentAirtableBatchId = "";
 // Flips true the moment Cancel is clicked so the in-flight tick() loop's
 // next iteration exits instead of racing the cancel call and overwriting
 // its "Cancelled" status back to "Working...".
 let cancelRequested = false;
+
+// Persisted so a page refresh while a batch is still running doesn't lose
+// track of it — read back once on load (below). Cleared once the batch
+// finishes or is cancelled. The "Resume a batch" box covers the case this
+// is empty (private browsing, a different browser, someone else's batch).
+const ACTIVE_BATCH_KEY = "activeBatch";
+function saveActiveBatch(batchId, batchCode, airtableBatchId) {
+  try { localStorage.setItem(ACTIVE_BATCH_KEY, JSON.stringify({ batchId, batchCode, airtableBatchId })); } catch { /* private mode */ }
+}
+function clearActiveBatch() {
+  try { localStorage.removeItem(ACTIVE_BATCH_KEY); } catch { /* private mode */ }
+}
+
+// Switches the page into "a batch is running" state — shared by a fresh
+// Generate submission and by resuming one after a refresh.
+function enterProgressMode(batchId, batchCode, airtableBatchId) {
+  currentBatchId = batchId;
+  currentAirtableBatchId = airtableBatchId || "";
+  cancelRequested = false;
+  batchDone = false;
+  $("resumeCard").classList.add("hidden");
+  $("cancelBatch").classList.remove("hidden");
+  $("cancelBatch").disabled = false;
+  $("cancelBatch").textContent = "Cancel";
+  $("batchCode").textContent = batchCode;
+  $("progressCard").classList.remove("hidden");
+  // The form stays visible but locked, so it is obvious which submission
+  // this progress belongs to.
+  $("models").disabled = true;
+  $("mp").disabled = true;
+  $("mpOther").disabled = true;
+  $("createdBy").disabled = true;
+  $("go").disabled = true;
+  $("go").textContent = "Generating…";
+}
+
+// Poll rather than wait on one long request: generating 30 models takes
+// minutes and any single request would time out first.
+function pollBatch(batchId) {
+  const tick = async () => {
+    if (cancelRequested) return; // the Cancel handler now owns the UI
+    try {
+      const st = await call({ action: "status", batch_id: batchId });
+      if (cancelRequested) return; // cancelled while this request was in flight
+      if (render(st)) {
+        clearActiveBatch();
+        $("cancelBatch").classList.add("hidden");
+        $("go").disabled = false;
+        $("go").textContent = "Generate another batch";
+        $("models").disabled = false;
+        $("mp").disabled = false;
+        $("mpOther").disabled = false;
+        $("createdBy").disabled = false;
+        batchDone = true;
+        return;
+      }
+    } catch (e) {
+      $("progressLine").textContent = "Lost contact while checking progress: " + e.message;
+    }
+    setTimeout(tick, POLL_MS);
+  };
+  tick();
+}
 
 $("cancelBatch").addEventListener("click", async () => {
   if (!currentBatchId || cancelRequested) return;
@@ -540,6 +614,7 @@ $("cancelBatch").addEventListener("click", async () => {
       batch_id: currentBatchId,
       airtable_batch_id: currentAirtableBatchId,
     });
+    clearActiveBatch();
     $("progressTitle").textContent = "Cancelled";
     $("progressLine").textContent = "Stopped. Items already generated were kept — see the table below.";
     $("cancelBatch").classList.add("hidden");
@@ -601,25 +676,9 @@ $("go").addEventListener("click", async () => {
       created_by: createdBy,
     });
 
-    currentBatchId = res.batch_id;
-    currentAirtableBatchId = res.airtable_batch_id || "";
-    cancelRequested = false;
-    $("cancelBatch").classList.remove("hidden");
-    $("cancelBatch").disabled = false;
-    $("cancelBatch").textContent = "Cancel";
+    enterProgressMode(res.batch_id, res.batch_code, res.airtable_batch_id);
+    saveActiveBatch(res.batch_id, res.batch_code, res.airtable_batch_id);
 
-    $("batchCode").textContent = res.batch_code;
-    $("progressCard").classList.remove("hidden");
-    // The form stays visible but locked, so it is obvious which submission
-    // this progress belongs to.
-    $("models").disabled = true;
-    $("mp").disabled = true;
-    $("mpOther").disabled = true;
-    $("createdBy").disabled = true;
-    $("go").textContent = "Generating…";
-
-    // Poll rather than wait on one long request: generating 30 models takes
-    // minutes and any single request would time out first.
     // A failed Airtable write does not stop generation — Supabase already has
     // the batch and the copy. Show it as a warning, not as a failure.
     if (res.airtable_warning) {
@@ -627,28 +686,7 @@ $("go").addEventListener("click", async () => {
       $("warn").classList.remove("hidden");
     }
 
-    const tick = async () => {
-      if (cancelRequested) return; // the Cancel handler now owns the UI
-      try {
-        const st = await call({ action: "status", batch_id: res.batch_id });
-        if (cancelRequested) return; // cancelled while this request was in flight
-        if (render(st)) {
-          $("cancelBatch").classList.add("hidden");
-          $("go").disabled = false;
-          $("go").textContent = "Generate another batch";
-          $("models").disabled = false;
-          $("mp").disabled = false;
-          $("mpOther").disabled = false;
-          $("createdBy").disabled = false;
-          batchDone = true;
-          return;
-        }
-      } catch (e) {
-        $("progressLine").textContent = "Lost contact while checking progress: " + e.message;
-      }
-      setTimeout(tick, POLL_MS);
-    };
-    tick();
+    pollBatch(res.batch_id);
 
   } catch (e) {
     $("formErr").textContent = e.message;
@@ -657,6 +695,61 @@ $("go").addEventListener("click", async () => {
     $("go").textContent = "Generate";
   }
 });
+
+// ---------------------------------------------------------------
+// Resume a batch after a refresh — either automatically (this browser
+// started it and it was still running) or by pasting its Batch Code
+// (works for any batch, e.g. after clearing browser storage).
+// ---------------------------------------------------------------
+$("resumeBatch").addEventListener("click", async () => {
+  $("resumeErr").classList.add("hidden");
+  const code = $("resumeBatchCode").value.trim();
+  if (!code) {
+    $("resumeErr").textContent = "Paste a Batch Code first.";
+    $("resumeErr").classList.remove("hidden");
+    return;
+  }
+  $("resumeBatch").disabled = true;
+  $("resumeBatch").textContent = "Looking up…";
+  try {
+    const batches = await call({ action: "list_batches", limit: 200 });
+    const match = (batches || []).find((b) => b.batch_code.toLowerCase() === code.toLowerCase());
+    if (!match) {
+      $("resumeErr").textContent = `No batch found with code "${code}" in the last 200 batches.`;
+      $("resumeErr").classList.remove("hidden");
+      return;
+    }
+    enterProgressMode(match.batch_id, match.batch_code, "");
+    saveActiveBatch(match.batch_id, match.batch_code, "");
+    pollBatch(match.batch_id);
+  } catch (e) {
+    $("resumeErr").textContent = e.message;
+    $("resumeErr").classList.remove("hidden");
+  } finally {
+    $("resumeBatch").disabled = false;
+    $("resumeBatch").textContent = "Look up";
+  }
+});
+
+// Auto-resume this browser's own last active batch, but only if it's still
+// actually running — a finished/cancelled one is cleared silently instead
+// of flashing the progress card back open.
+(async () => {
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(ACTIVE_BATCH_KEY) || "null"); } catch { /* private mode */ }
+  if (!saved || !saved.batchId) return;
+  try {
+    const st = await call({ action: "status", batch_id: saved.batchId });
+    if (st.pending > 0) {
+      enterProgressMode(saved.batchId, saved.batchCode, saved.airtableBatchId);
+      pollBatch(saved.batchId);
+    } else {
+      clearActiveBatch();
+    }
+  } catch {
+    clearActiveBatch();
+  }
+})();
 
 // ---------------------------------------------------------------
 // Upload Catalog tab — parses the Website Export .xlsx in this tab (a
