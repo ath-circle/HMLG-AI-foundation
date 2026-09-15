@@ -178,20 +178,31 @@ interface UpdatePayload {
   active?: boolean;
 }
 
+async function getRole(userId: string): Promise<string | null> {
+  const [existing] = await pg(`app_users?user_id=eq.${userId}&select=role`);
+  return existing?.role ?? null;
+}
+
 async function handleUpdate(payload: UpdatePayload) {
   const userId = String(payload.user_id ?? "");
   if (!userId) throw new HttpError(400, "user_id is required.");
+
+  // An admin row is untouchable here beyond its display name — not just its
+  // role. Disabling one is functionally the same as removing admin access,
+  // so it gets the same "do it directly in Supabase" answer.
+  if (payload.role !== undefined || payload.active !== undefined) {
+    const role = await getRole(userId);
+    if (role === null) throw new HttpError(404, "No account with that id.");
+    if (role === "admin") {
+      throw new HttpError(400, "This account is an admin — its role and active status can't be changed here.");
+    }
+  }
 
   const patch: Record<string, unknown> = {};
   if (payload.display_name !== undefined) patch.display_name = String(payload.display_name).trim();
   if (payload.role !== undefined) {
     if (!ASSIGNABLE_ROLES.includes(payload.role as AssignableRole)) {
       throw new HttpError(400, "admin can't be granted or changed here — do that directly in Supabase.");
-    }
-    const [existing] = await pg(`app_users?user_id=eq.${userId}&select=role`);
-    if (!existing) throw new HttpError(404, "No account with that id.");
-    if (existing.role === "admin") {
-      throw new HttpError(400, "This account is an admin — its role can't be changed here.");
     }
     patch.role = payload.role;
   }
@@ -232,6 +243,14 @@ async function handleDelete(payload: DeletePayload, callerUid: string) {
   const userId = String(payload.user_id ?? "");
   if (!userId) throw new HttpError(400, "user_id is required.");
   if (userId === callerUid) throw new HttpError(400, "You can't delete your own account.");
+
+  // Same rule as changing an admin's role/active status: not through this
+  // page, for anyone's admin account — not just the caller's own. Otherwise
+  // one admin could still remove another admin's access by deleting the
+  // account outright instead of touching its role.
+  const role = await getRole(userId);
+  if (role === null) throw new HttpError(404, "No account with that id.");
+  if (role === "admin") throw new HttpError(400, "This account is an admin — it can't be deleted here.");
 
   // Deletes the Auth user; app_users.user_id has "on delete cascade" onto
   // auth.users, so the profile row goes with it — one call, no orphan row.

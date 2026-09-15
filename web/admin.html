@@ -301,9 +301,13 @@ function renderUsers(users) {
       <td><span class="tag ${u.active ? "t-active" : "t-inactive"}">${u.active ? "active" : "disabled"}</span></td>
       <td>
         <div class="row-actions">
-          <button class="ghost toggleActive" type="button">${u.active ? "Disable" : "Enable"}</button>
+          ${u.role === "admin"
+            ? `<span class="hint" title="An admin account's active status can't be changed here">Disable n/a</span>`
+            : `<button class="ghost toggleActive" type="button">${u.active ? "Disable" : "Enable"}</button>`}
           <button class="ghost resetPw" type="button">Reset password</button>
-          <button class="danger deleteUser" type="button">Delete</button>
+          ${u.role === "admin"
+            ? `<span class="hint" title="An admin account can't be deleted here">Delete n/a</span>`
+            : `<button class="danger deleteUser" type="button">Delete</button>`}
         </div>
       </td>
     </tr>
@@ -324,7 +328,7 @@ function renderUsers(users) {
       }
     });
 
-    tr.querySelector(".toggleActive").addEventListener("click", async (e) => {
+    tr.querySelector(".toggleActive")?.addEventListener("click", async (e) => {
       const nowActive = tr.querySelector(".tag").classList.contains("t-active");
       e.target.disabled = true;
       $("listErr").classList.add("hidden");
@@ -355,7 +359,7 @@ function renderUsers(users) {
       e.target.textContent = "Reset password";
     });
 
-    tr.querySelector(".deleteUser").addEventListener("click", async (e) => {
+    tr.querySelector(".deleteUser")?.addEventListener("click", async (e) => {
       const name = tr.querySelector("td").textContent;
       if (!confirm(`Delete the account for "${name}"? This can't be undone.`)) return;
       e.target.disabled = true;
