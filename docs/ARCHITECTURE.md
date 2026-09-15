@@ -89,6 +89,18 @@ supabase/
     import-catalog/index.ts      Website Export .xlsx (parsed client-side) →
                                   wf0_import_website_export/_bundle/_images().
                                   verify_jwt=false.
+    dropbox-export/index.ts      web/dropbox-export → here → Dropbox API +
+                                  the "Dropbox Image URL" Airtable base
+                                  (appS1dCwmmvBgqDWc, separate from
+                                  AIRTABLE_BASE_ID). verify_jwt=true (its own
+                                  requireUser() check against /auth/v1/user
+                                  is redundant with the gateway but kept as
+                                  belt-and-suspenders). Model-number search
+                                  on Overstock/Walmart tries every known
+                                  Supplier-SKU prefix for that marketplace
+                                  directly against Dropbox rather than a
+                                  database crosswalk — see the file's own
+                                  header comment and sql/65-67.
     _shared/marketplaces.ts      The one marketplace name → code map, shared
                                   by listing-api and sync-prompts (both
                                   `import` it — see §7). Add a new
@@ -114,6 +126,14 @@ web/
                                 every Airtable "Generation Items" row with
                                 Status = Reviewed into reviewed_listings
                                 (sql/60), then flips those rows to Exported.
+  dropbox-export/index.html    Dropbox Photo Export app: paste a batch of
+                                Supplier SKUs or model numbers, pick a
+                                marketplace (Amazon/Overstock/Walmart — the
+                                only three with a Dropbox folder under
+                                /Ying), and it writes ordered photo links
+                                into the matching Airtable table. Reuses
+                                export-template's shared.js/tool.css for
+                                auth, i18n, and the theme toggle.
   guide.html                   Static prose walkthrough of the whole pipeline,
                                 meant for a human reading it in a browser.
 
@@ -146,13 +166,16 @@ Partial Raferance/            Source ERP workbooks (~29MB), gitignored,
 
 ---
 
-## 4. The three Edge Functions
+## 4. The Edge Functions
+
+(Historically called "the three Edge Functions" — that's stale, there are more now; not fully re-audited here, see `mapping-ai` too.)
 
 | Function | Trigger | `verify_jwt` | Job |
 |---|---|---|---|
 | `listing-api` | POST from `web/listing-generator.html` or `web/export-template.html`, or an admin PowerShell/curl call | `false` | Everything the web form does: start a batch, self-chain (`action=process`) until done, `action=cancel` to stop a running batch early (`wf2_cancel_batch()`, `docs/SCHEMA.md`; the web form's Cancel button next to the progress bar), payload-viewer lookups, proxies a `sync_prompts` action to `sync-prompts` on the service-role key so the browser never needs it, and `action=save_reviewed` (Export Template's one button) — pulls Airtable "Generation Items" rows at `Status = Reviewed` for one marketplace into `reviewed_listings` (`wf3_save_reviewed_listings()`, sql/60) and flips them to `Exported`. |
 | `sync-prompts` | **Nothing polls this automatically.** Called by `listing-api`'s `sync_prompts` action (the Generate tab's "Sync Prompts" button), or directly. | `true` | Reads every Airtable `Prompt Manager` row; a `Publish`-ticked row calls `prompt_publish()`/`prompt_retire()`, everything else gets a read-only mirror refresh (`Live Status`/`Live Info`). |
 | `import-catalog` | POST from `web/index.html`'s Upload Catalog tab | `false` | Takes the client-parsed Website Export sheets and calls `wf0_import_website_export`/`_bundle`/`_images` in ≤500-row chunks (the `authenticator` role's 8s `statement_timeout` forces the chunking). |
+| `dropbox-export` | POST from `web/dropbox-export/index.html` (signed-in users only) | `true` | For a batch of Supplier SKUs or model numbers, finds each one's photos under the matching Dropbox root (`/Ying/Amazon`, `/Ying/Overstock`, `/Ying/Walmart`), orders them, and writes the links into the "Dropbox Image URL" Airtable base's matching table (upsert by Supplier SKU). Overstock/Walmart model-number search guesses the Supplier SKU by trying that marketplace's known prefixes directly against Dropbox — see the file's header comment for why this isn't a database crosswalk. |
 
 A fourth function, `generate-listing-batch`, existed as an earlier
 orchestrator (predating `listing-api`) and was deleted 2026-09-04 — see §7

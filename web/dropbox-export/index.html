@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dropbox Photo Export</title>
+<link rel="stylesheet" href="../export-template/tool.css">
+</head>
+<body data-title-key="pg.title">
+<div class="page">
+  <div class="topbar">
+    <a class="home-link" href="/" data-i18n="home">&larr; 首页</a>
+    <h1 data-i18n="pg.title">Dropbox 照片导出</h1>
+    <div class="spacer"></div>
+    <div class="prefs" id="prefs"></div>
+    <div class="auth" id="auth"></div>
+  </div>
+
+  <div class="main" style="max-width:900px;margin:0 auto">
+    <p class="hint" data-i18n="pg.hint">
+      选平台，粘一列 Supplier SKU（或勾选按内部型号搜），一次搜多个，结果直接写进 Airtable「Dropbox Image URL」这个 base 对应的表。
+    </p>
+
+    <div class="bar" style="align-items:flex-start">
+      <select id="marketplace">
+        <option value="Overstock">Overstock</option>
+        <option value="Amazon">Amazon</option>
+        <option value="Walmart">Walmart</option>
+      </select>
+      <label style="display:flex;align-items:center;gap:6px">
+        <input type="checkbox" id="byModelNumber" />
+        <span data-i18n="pg.byModelNumber">按内部型号搜（自动查 Supplier SKU）</span>
+      </label>
+    </div>
+
+    <textarea id="values" rows="8" style="width:100%;font:13px ui-monospace,Consolas,monospace;background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:10px" placeholder="每行一个，例如&#10;194S1031BR-1&#10;194S4208CAM-1"></textarea>
+
+    <div class="bar">
+      <button class="btn" id="search" data-i18n="pg.search">查找并写入 Airtable</button>
+      <span id="status" class="hint"></span>
+    </div>
+
+    <div id="results"></div>
+  </div>
+</div>
+
+<script type="module">
+import { sb, $, esc, initPrefs, initAuth, promptLogin, toast, t, addStrings } from '../export-template/shared.js'
+
+addStrings({
+  zh: {
+    'pg.title': 'Dropbox 照片导出',
+    'pg.hint': '选平台，粘一列 Supplier SKU（或勾选按内部型号搜），一次搜多个，结果直接写进 Airtable「Dropbox Image URL」这个 base 对应的表。',
+    'pg.byModelNumber': '按内部型号搜（自动查 Supplier SKU）',
+    'pg.search': '查找并写入 Airtable',
+    'pg.searching': '处理中…',
+    'pg.done': '完成 {n} 条',
+    'pg.th.input': '输入', 'pg.th.sku': 'Supplier SKU', 'pg.th.model': '内部型号',
+    'pg.th.images': '图片数', 'pg.th.action': 'Airtable', 'pg.th.err': '错误',
+    'pg.created': '新建', 'pg.updated': '更新',
+  },
+  en: {
+    'pg.title': 'Dropbox Photo Export',
+    'pg.hint': 'Pick a marketplace, paste a list of Supplier SKUs (or check "search by model number"), search many at once, results are written straight into the "Dropbox Image URL" Airtable base.',
+    'pg.byModelNumber': 'Search by internal model number (auto-resolve Supplier SKU)',
+    'pg.search': 'Search & write to Airtable',
+    'pg.searching': 'Working…',
+    'pg.done': 'Done — {n} items',
+    'pg.th.input': 'Input', 'pg.th.sku': 'Supplier SKU', 'pg.th.model': 'Model #',
+    'pg.th.images': 'Images', 'pg.th.action': 'Airtable', 'pg.th.err': 'Error',
+    'pg.created': 'created', 'pg.updated': 'updated',
+  },
+})
+
+initPrefs()
+let session = null
+initAuth(s => { session = s })
+
+function setStatus(msg) { $('status').textContent = msg ?? '' }
+
+function renderResults(data) {
+  const rows = data.results.map(r => `
+    <tr>
+      <td class="mono">${esc(r.input)}</td>
+      <td class="mono">${esc(r.supplierSku ?? '—')}</td>
+      <td class="mono">${esc(r.modelNumber ?? '—')}</td>
+      <td>${r.imageCount}</td>
+      <td>${r.airtableAction ? `<span class="pill ${r.airtableAction === 'created' ? 'done' : ''}">${t('pg.' + r.airtableAction)}</span>` : '—'}</td>
+      <td class="err">${r.error ? esc(r.error) : ''}</td>
+    </tr>`).join('')
+  $('results').innerHTML = `
+    <p class="hint">${t('pg.done', { n: data.results.length })}</p>
+    <table>
+      <thead><tr>
+        <th>${t('pg.th.input')}</th><th>${t('pg.th.sku')}</th><th>${t('pg.th.model')}</th>
+        <th>${t('pg.th.images')}</th><th>${t('pg.th.action')}</th><th>${t('pg.th.err')}</th>
+      </tr></thead>
+      <tbody>${rows}</tbody>
+    </table>`
+}
+
+async function runSearch() {
+  if (!session) { promptLogin(); return }
+  const marketplace = $('marketplace').value
+  const searchBy = $('byModelNumber').checked ? 'modelNumber' : 'supplierSku'
+  const values = $('values').value.split('\n').map(s => s.trim()).filter(Boolean)
+  if (!values.length) return
+  $('search').disabled = true
+  setStatus(t('pg.searching'))
+  $('results').innerHTML = ''
+  try {
+    const { data, error } = await sb.functions.invoke('dropbox-export', {
+      body: { marketplace, searchBy, values },
+    })
+    if (error) throw error
+    setStatus('')
+    renderResults(data)
+    toast(t('pg.done', { n: data.results.length }))
+  } catch (e) {
+    setStatus('')
+    $('results').innerHTML = `<p class="err">${esc(e.message ?? String(e))}</p>`
+  } finally {
+    $('search').disabled = false
+  }
+}
+
+$('search').onclick = runSearch
+</script>
+</body>
+</html>

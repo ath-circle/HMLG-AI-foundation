@@ -21,9 +21,11 @@ Web form  ---->  Supabase Edge Function  ---->  OpenAI
 | `web/index.html` | Home page — links to the apps below. |
 | `web/listing-generator.html` | The Listing Generator app (Generate / Payload Viewer / Upload Catalog tabs). Holds only the anon key; open to anyone with the URL — no passcode as of 2026-09-02. |
 | `web/export-template.html` | Export Template app — saves Airtable rows marked Status = Reviewed into the `reviewed_listings` Supabase table. Not linked from the home page yet ("Coming soon"), but live at this path. |
+| `web/dropbox-export/` | Dropbox Photo Export app — search by Supplier SKU or internal model_number (batched, one per line), pick a marketplace, and it writes ordered Dropbox photo links straight into the "Dropbox Image URL" Airtable base's matching table. Requires sign-in. |
 | `supabase/functions/listing-api` | Batch orchestration, LLM calls, writing results to Airtable, plus admin actions (payload viewer, on-demand prompt sync, save_reviewed). All secrets live here. |
 | `supabase/functions/import-catalog` | Writes a parsed Website Export sheet (Catalog / Bundle / Image Link) to Postgres. |
 | `supabase/functions/sync-prompts` | Airtable Prompt Manager → `prompt_versions`. Nothing polls this automatically; it's called by `listing-api`'s Sync Prompts action or directly. |
+| `supabase/functions/dropbox-export` | Dropbox search + Airtable write for the Photo Export app. Model-number search on Overstock/Walmart guesses the Supplier SKU by trying known per-marketplace prefixes directly against Dropbox (sql/65-67 cover the reverse direction and the marketplaces with no derivable prefix). |
 | Postgres (`sql/`) | Product facts, prompt versions, field mappings, batch state. |
 | Airtable | Reviewing and editing generated copy; editing prompts. |
 
