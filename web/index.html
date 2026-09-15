@@ -9,6 +9,7 @@
   :root{
     --bg:#faf8f4; --panel:#ffffff; --ink:#211d16; --muted:#6f6656;
     --line:#e7e0d3; --accent:#3a5a40; --accent-ink:#ffffff; --accent-soft:#e7efe6;
+    --bad:#9b3232;
     --radius:14px;
     color-scheme: light;
   }
@@ -16,16 +17,21 @@
     :root:not([data-theme="light"]){
       --bg:#16140f; --panel:#1e1b15; --ink:#eee8db; --muted:#a89e88;
       --line:#332e23; --accent:#7fa683; --accent-ink:#14211a; --accent-soft:#22301f;
+      --bad:#d98080;
       color-scheme: dark;
     }
   }
   :root[data-theme="dark"]{
     --bg:#16140f; --panel:#1e1b15; --ink:#eee8db; --muted:#a89e88;
     --line:#332e23; --accent:#7fa683; --accent-ink:#14211a; --accent-soft:#22301f;
+    --bad:#d98080;
     color-scheme: dark;
   }
+  .topbar{
+    position:fixed; top:18px; right:20px; display:flex; align-items:flex-start; gap:8px; z-index:10;
+  }
   .theme-toggle{
-    position:fixed; top:18px; right:20px; display:inline-flex;
+    display:inline-flex;
     border:1px solid var(--line); border-radius:20px; overflow:hidden;
     font-family:"JetBrains Mono",monospace; font-size:11px; font-weight:500; background:var(--panel);
   }
@@ -34,6 +40,33 @@
     font:inherit;
   }
   .theme-toggle button.on{background:var(--accent-soft); color:var(--accent)}
+  .auth-widget{position:relative}
+  .auth-pill{
+    display:inline-flex; align-items:center; border:1px solid var(--line); border-radius:20px;
+    background:var(--panel); color:var(--muted); font-family:"JetBrains Mono",monospace;
+    font-size:11px; font-weight:500; padding:6px 14px; cursor:pointer; max-width:180px;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .auth-pill:hover{color:var(--ink); border-color:var(--accent)}
+  .auth-pop{
+    position:absolute; top:34px; right:0; width:220px;
+    background:var(--panel); border:1px solid var(--line); border-radius:12px;
+    padding:14px; display:flex; flex-direction:column; gap:8px;
+    box-shadow:0 8px 24px rgba(0,0,0,.16); font-family:"Source Sans 3",sans-serif;
+  }
+  .auth-pop input{
+    padding:8px 10px; font-size:13px; color:var(--ink); background:var(--bg);
+    border:1px solid var(--line); border-radius:7px; outline:none; font:inherit;
+  }
+  .auth-pop input:focus{border-color:var(--accent)}
+  .auth-pop button{
+    font-family:inherit; font-weight:600; font-size:13px; padding:8px 12px; border:0;
+    border-radius:7px; background:var(--accent); color:var(--accent-ink); cursor:pointer;
+  }
+  .auth-pop .err{
+    color:var(--bad); font-size:12px; line-height:1.4;
+  }
+  .auth-pop .signed-in-email{font-size:12.5px; color:var(--ink); word-break:break-all}
   *{box-sizing:border-box}
   body{
     margin:0; padding:72px 20px; background:var(--bg); color:var(--ink);
@@ -82,9 +115,15 @@
 </style>
 </head>
 <body>
-<div class="theme-toggle" id="themeToggle">
-  <button type="button" id="themeLight">Light</button>
-  <button type="button" id="themeDark">Dark</button>
+<div class="topbar">
+  <div class="auth-widget" id="authWidget">
+    <button type="button" class="auth-pill" id="authPill">Sign in</button>
+    <div class="auth-pop hidden" id="authPop"></div>
+  </div>
+  <div class="theme-toggle" id="themeToggle">
+    <button type="button" id="themeLight">Light</button>
+    <button type="button" id="themeDark">Dark</button>
+  </div>
 </div>
 <div class="wrap">
   <p class="kicker">HMLG Internal</p>
@@ -147,8 +186,55 @@ const sb = createClient(
   "https://hblbiephzplhcjiyhugd.supabase.co",
   "sb_publishable_jwoSe50x5Ad1s0KWJWbVuQ_vreiZDis",
 );
+
+const pill = document.getElementById("authPill");
+const pop = document.getElementById("authPop");
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;" }[c]));
+}
+
+function renderPop(session) {
+  if (session) {
+    pop.innerHTML = `
+      <div class="signed-in-email">${esc(session.user.email)}</div>
+      <button type="button" id="authSignOut">Sign out</button>`;
+    document.getElementById("authSignOut").onclick = () => sb.auth.signOut();
+    return;
+  }
+  pop.innerHTML = `
+    <input type="email" id="authEmail" placeholder="Email" autocomplete="username">
+    <input type="password" id="authPassword" placeholder="Password" autocomplete="current-password">
+    <button type="button" id="authSubmit">Sign in</button>
+    <div class="err hidden" id="authErr"></div>`;
+  const go = async () => {
+    const err = document.getElementById("authErr");
+    err.classList.add("hidden");
+    const { error } = await sb.auth.signInWithPassword({
+      email: document.getElementById("authEmail").value.trim(),
+      password: document.getElementById("authPassword").value,
+    });
+    if (error) { err.textContent = error.message; err.classList.remove("hidden"); }
+  };
+  document.getElementById("authSubmit").onclick = go;
+  document.getElementById("authPassword").onkeydown = (e) => { if (e.key === "Enter") go(); };
+}
+
+pill.addEventListener("click", () => pop.classList.toggle("hidden"));
+document.addEventListener("click", (e) => {
+  if (!document.getElementById("authWidget").contains(e.target)) pop.classList.add("hidden");
+});
+
+sb.auth.onAuthStateChange((_event, session) => {
+  pill.textContent = session ? session.user.email : "Sign in";
+  document.getElementById("adminCard").classList.toggle("hidden", !session);
+  renderPop(session);
+  if (session) pop.classList.add("hidden");
+});
 sb.auth.getSession().then(({ data }) => {
+  pill.textContent = data.session ? data.session.user.email : "Sign in";
   document.getElementById("adminCard").classList.toggle("hidden", !data.session);
+  renderPop(data.session);
 });
 </script>
 </body>
