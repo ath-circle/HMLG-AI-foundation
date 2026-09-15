@@ -1269,7 +1269,7 @@ function stripWeightCapacity(line: string): string | null {
 function buildWebsiteRomanceCopy(item: WebsiteItemCtx): string {
   const bullets = Array.isArray(item.features) ? item.features : [];
   const highlightBullets = bullets.map(stripWeightCapacity).filter((b): b is string => b !== null);
-  const parts: string[] = [`<p><strong>|| 【collection】 ||</strong></p>`];
+  const parts: string[] = [`<p><strong>|| Fremont &amp; Park &ndash;  【Collection】 ||</strong></p>`];
 
   if (item.long_description) parts.push(`<p>${escapeHtml(item.long_description)}</p>`);
 
