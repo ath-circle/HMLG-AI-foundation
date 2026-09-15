@@ -91,6 +91,13 @@
     background:var(--bg);color:var(--muted);text-decoration:none;display:inline-block;
   }
   .tab-btn.active{background:var(--panel);color:var(--ink)}
+  .auth-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}
+  .auth-bar input{width:auto;max-width:180px;padding:7px 10px;font-size:13px}
+  .auth-bar button{padding:7px 14px;font-size:13px}
+  .role-tag{
+    display:inline-block; font-family:"JetBrains Mono",monospace; font-size:10.5px; font-weight:500;
+    color:var(--accent); background:var(--accent-soft); padding:2px 8px; border-radius:20px;
+  }
 </style>
 </head>
 <body>
@@ -105,6 +112,8 @@
   <h1>Export Template</h1>
   <p class="sub">Pick a marketplace, then save every Airtable "Generation Items" row whose Status is Reviewed into Supabase for later reuse.</p>
 
+  <div class="card" id="authCard"></div>
+
   <div class="card">
     <label for="mp">Marketplace</label>
     <select id="mp">
@@ -118,6 +127,7 @@
     <div style="margin-top:16px">
       <button id="save" type="button">Save reviewed record</button>
     </div>
+    <div class="hint" id="permHint" style="margin-top:8px"></div>
 
     <div id="result" class="ok hidden" style="margin-top:14px"></div>
     <div id="err" class="err hidden" style="margin-top:14px"></div>
@@ -137,10 +147,12 @@
 
 </div>
 
-<script>
+<script type="module">
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.58.0';
+
 const SUPABASE_URL = "https://hblbiephzplhcjiyhugd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_jwoSe50x5Ad1s0KWJWbVuQ_vreiZDis"; // 2026-09-15 换成新版 publishable key
-const API = SUPABASE_URL + "/functions/v1/listing-api";
+const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 const $ = (id) => document.getElementById(id);
 
@@ -157,19 +169,75 @@ try { savedTheme = localStorage.getItem("theme") || ""; } catch { /* private mod
 const systemPrefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
 applyTheme(savedTheme || (systemPrefersDark ? "dark" : "light"));
 
-function call(payload) {
-  return fetch(API, {
-    method: "POST",
-    headers: {
-      Authorization: "Bearer " + SUPABASE_ANON_KEY,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(payload),
-  }).then(async (r) => {
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(data.error || ("HTTP " + r.status));
-    return data;
-  });
+// save_reviewed is the one action on this page that actually moves data into
+// the export pipeline, so it's the one gated by real per-person permission —
+// checked again server-side in listing-api regardless of what this button
+// shows, this is only about not letting someone click it for no reason.
+function renderAuth(session) {
+  const el = $("authCard");
+  if (session) {
+    el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+      <span class="hint">Signed in as <b style="color:var(--ink)">${esc(session.user.email)}</b></span>
+      <button class="ghost" id="signOut" type="button" style="background:var(--panel);color:var(--ink);border:1px solid var(--line);padding:7px 14px;font-size:13px">Sign out</button>
+    </div>`;
+    $("signOut").onclick = () => sb.auth.signOut();
+    return;
+  }
+  el.innerHTML = `
+    <div class="auth-bar">
+      <input id="em" type="email" placeholder="Email" autocomplete="username">
+      <input id="pw" type="password" placeholder="Password" autocomplete="current-password">
+      <button id="signIn" type="button">Sign in</button>
+    </div>
+    <div class="hint" style="margin-top:8px">Sign in with an editor or admin account to save records — everyone else can still look around, but Save is disabled.</div>
+    <div id="loginErr" class="err hidden" style="margin-top:10px"></div>`;
+  const go = async () => {
+    $("loginErr").classList.add("hidden");
+    const { error } = await sb.auth.signInWithPassword({ email: $("em").value.trim(), password: $("pw").value });
+    if (error) { $("loginErr").textContent = error.message; $("loginErr").classList.remove("hidden"); }
+  };
+  $("signIn").onclick = go;
+  $("pw").onkeydown = (e) => { if (e.key === "Enter") go(); };
+}
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;" }[c]));
+}
+
+let currentSession = null;
+function updateSaveGate() {
+  const signedIn = Boolean(currentSession);
+  $("save").disabled = !signedIn;
+  $("permHint").textContent = signedIn
+    ? ""
+    : "Sign in above first — Save only works for an editor or admin account.";
+}
+sb.auth.onAuthStateChange((_event, session) => {
+  currentSession = session;
+  renderAuth(session);
+  updateSaveGate();
+});
+sb.auth.getSession().then(({ data }) => {
+  currentSession = data.session;
+  renderAuth(data.session);
+  updateSaveGate();
+});
+
+async function call(payload) {
+  // sb.functions.invoke attaches the signed-in user's own access token
+  // automatically when there's a session, and falls back to the publishable
+  // key otherwise — listing-api's save_reviewed branch checks that token's
+  // app_users role itself, so there's no separate "admin" fetch path here.
+  const { data, error } = await sb.functions.invoke("listing-api", { body: payload });
+  if (error) {
+    let message = error.message;
+    try {
+      const body = await error.context.json();
+      if (body?.error) message = body.error;
+    } catch { /* keep the generic message */ }
+    throw new Error(message);
+  }
+  return data;
 }
 
 $("save").addEventListener("click", async () => {
@@ -189,8 +257,8 @@ $("save").addEventListener("click", async () => {
     $("err").textContent = e.message;
     $("err").classList.remove("hidden");
   } finally {
-    $("save").disabled = false;
     $("save").textContent = "Save reviewed record";
+    updateSaveGate();
   }
 });
 </script>

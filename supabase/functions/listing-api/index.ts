@@ -193,6 +193,36 @@ async function rpc(fn: string, args: Record<string, unknown>) {
   return text ? JSON.parse(text) : null;
 }
 
+// Real per-person permissions, layered on top of the passcode every action
+// here already requires. Only save_reviewed (Export Template's "Save
+// reviewed record" button) uses this today — every other action stays
+// passcode-only, unchanged, since Listing Generator itself doesn't require
+// login yet. Resolves the caller's own Supabase Auth access token (sent as
+// Authorization by a signed-in export-template.html) to their app_users
+// role, and throws unless they're an active editor or admin — a reviewer
+// can generate and review copy but not move it into the export pipeline.
+const EXPORT_ROLES = ["editor", "admin"];
+async function requireExportRole(req: Request): Promise<void> {
+  const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
+  if (!token) throw new Error("Sign in first.");
+
+  const userResp = await fetch(`${SB_URL}/auth/v1/user`, {
+    headers: { apikey: SB_KEY, Authorization: `Bearer ${token}` },
+  });
+  const user = userResp.ok ? await userResp.json().catch(() => null) : null;
+  if (!user?.id) throw new Error("Sign in first.");
+
+  const roleResp = await fetch(
+    `${SB_URL}/rest/v1/app_users?user_id=eq.${user.id}&select=role,active`,
+    { headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` } },
+  );
+  const rows = roleResp.ok ? await roleResp.json().catch(() => []) : [];
+  const row = rows?.[0];
+  if (!row?.active || !EXPORT_ROLES.includes(row.role)) {
+    throw new Error("Your account doesn't have permission to export — ask an admin for editor access.");
+  }
+}
+
 // The product photos live on a single un-accelerated origin server and run
 // 2-7 MB apiece. Handing OpenAI the bare URL means OpenAI's own fetcher has
 // to pull that multi-megabyte file from that one server, and it regularly
@@ -1617,6 +1647,7 @@ Deno.serve(async (req) => {
     // reviewed_listings, then flips Status to Exported so a repeat click
     // doesn't re-fetch the same rows.
     if (action === "save_reviewed") {
+      await requireExportRole(req);
       return await handleSaveReviewed(payload as { marketplace?: string });
     }
     return json({ error: `Unknown action: ${action}` }, 400);
