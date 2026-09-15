@@ -78,6 +78,7 @@
     color:var(--muted); background:color-mix(in srgb, var(--muted) 14%, transparent);
     padding:2px 8px; border-radius:20px; margin-left:8px; vertical-align:middle;
   }
+  .hidden{display:none}
 </style>
 </head>
 <body>
@@ -106,7 +107,7 @@
         <p>Save reviewed Airtable records into Supabase for reuse in a marketplace's official export template.</p>
       </span>
     </div>
-    <a class="app-card" href="/admin">
+    <a class="app-card hidden" href="/admin" id="adminCard">
       <span class="num">03</span>
       <span class="body">
         <h2>Accounts<span class="badge">Admin</span></h2>
@@ -133,6 +134,22 @@ let savedTheme = "";
 try { savedTheme = localStorage.getItem("theme") || ""; } catch { /* private mode */ }
 const systemPrefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
 applyTheme(savedTheme || (systemPrefersDark ? "dark" : "light"));
+</script>
+
+<script type="module">
+// The Accounts card starts hidden (see .hidden in the stylesheet above) so a
+// signed-out visitor never sees it flash before this resolves. It only
+// checks for *any* signed-in session, not specifically an admin one — the
+// real admin-only check already happens server-side in the admin-users
+// Edge Function; this is just about not advertising the page to everyone.
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.58.0';
+const sb = createClient(
+  "https://hblbiephzplhcjiyhugd.supabase.co",
+  "sb_publishable_jwoSe50x5Ad1s0KWJWbVuQ_vreiZDis",
+);
+sb.auth.getSession().then(({ data }) => {
+  document.getElementById("adminCard").classList.toggle("hidden", !data.session);
+});
 </script>
 </body>
 </html>
