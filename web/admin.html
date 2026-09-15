@@ -91,6 +91,15 @@
   .login-box{max-width:340px;margin:64px auto 0}
   .login-box h1{text-align:center}
   .login-box .sub{text-align:center;margin-left:auto;margin-right:auto}
+  .modal-back{
+    position:fixed; inset:0; background:rgba(0,0,0,.45);
+    display:flex; align-items:center; justify-content:center; z-index:50; padding:20px;
+  }
+  .modal{
+    background:var(--panel); border:1px solid var(--line); border-radius:var(--radius);
+    padding:22px; width:320px; max-width:100%;
+  }
+  .modal .modal-actions{display:flex;gap:8px;margin-top:16px;justify-content:flex-end}
 </style>
 </head>
 <body>
@@ -225,6 +234,66 @@ try { savedTheme = localStorage.getItem("theme") || ""; } catch { /* private mod
 const systemPrefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
 applyTheme(savedTheme || (systemPrefersDark ? "dark" : "light"));
 
+// Every mutating action on this page (create, role change, enable/disable,
+// reset password, delete) re-checks the signed-in admin's own password
+// first — a stolen/unattended session shouldn't be enough on its own to
+// hand out or take away access. The field's autocomplete is deliberately
+// off and its name is randomized each time so browsers/password managers
+// don't offer to autofill or remember it; this has to be typed.
+function confirmPassword() {
+  return new Promise((resolve) => {
+    const fieldId = "pwconfirm_" + Math.random().toString(36).slice(2);
+    const back = document.createElement("div");
+    back.className = "modal-back";
+    back.innerHTML = `
+      <div class="modal">
+        <label for="${fieldId}">Confirm your password to continue</label>
+        <input type="password" id="${fieldId}" name="${fieldId}"
+          autocomplete="off" data-lpignore="true" data-1p-ignore
+          autocapitalize="off" autocorrect="off" spellcheck="false">
+        <div class="err hidden" style="margin-top:8px"></div>
+        <div class="modal-actions">
+          <button type="button" class="ghost" data-cancel>Cancel</button>
+          <button type="button" data-confirm>Confirm</button>
+        </div>
+      </div>`;
+    document.body.appendChild(back);
+    const input = back.querySelector("input");
+    const err = back.querySelector(".err");
+    const confirmBtn = back.querySelector("[data-confirm]");
+    input.focus();
+
+    const cleanup = () => back.remove();
+    const cancel = () => { cleanup(); resolve(false); };
+    back.querySelector("[data-cancel]").addEventListener("click", cancel);
+    back.addEventListener("click", (e) => { if (e.target === back) cancel(); });
+
+    const go = async () => {
+      const pw = input.value;
+      if (!pw) return;
+      err.classList.add("hidden");
+      confirmBtn.disabled = true;
+      confirmBtn.textContent = "Checking…";
+      const { data } = await sb.auth.getSession();
+      const email = data.session?.user?.email;
+      const { error } = await sb.auth.signInWithPassword({ email, password: pw });
+      confirmBtn.disabled = false;
+      confirmBtn.textContent = "Confirm";
+      if (error) {
+        err.textContent = "Wrong password.";
+        err.classList.remove("hidden");
+        input.value = "";
+        input.focus();
+        return;
+      }
+      cleanup();
+      resolve(true);
+    };
+    confirmBtn.addEventListener("click", go);
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+  });
+}
+
 async function callAdmin(action, args = {}) {
   const { data, error } = await sb.functions.invoke("admin-users", { body: { action, ...args } });
   // supabase-js only rejects on a network failure — a non-2xx response comes
@@ -315,11 +384,14 @@ function renderUsers(users) {
 
   $("userRows").querySelectorAll("tr").forEach((tr) => {
     const userId = tr.dataset.id;
+    const prevRole = users.find((u) => u.user_id === userId)?.role;
     const roleSelect = tr.querySelector(".roleSelect");
     roleSelect?.addEventListener("change", async () => {
+      const nextRole = roleSelect.value;
+      if (!(await confirmPassword())) { roleSelect.value = prevRole; return; }
       $("listErr").classList.add("hidden");
       try {
-        await callAdmin("update", { user_id: userId, role: roleSelect.value });
+        await callAdmin("update", { user_id: userId, role: nextRole });
         loadUsers();
       } catch (e) {
         $("listErr").textContent = e.message;
@@ -329,6 +401,7 @@ function renderUsers(users) {
     });
 
     tr.querySelector(".toggleActive")?.addEventListener("click", async (e) => {
+      if (!(await confirmPassword())) return;
       const nowActive = tr.querySelector(".tag").classList.contains("t-active");
       e.target.disabled = true;
       $("listErr").classList.add("hidden");
@@ -345,6 +418,7 @@ function renderUsers(users) {
     tr.querySelector(".resetPw").addEventListener("click", async (e) => {
       const newPw = prompt("New password (at least 8 characters):");
       if (!newPw) return;
+      if (!(await confirmPassword())) return;
       e.target.disabled = true;
       e.target.textContent = "Resetting…";
       $("listErr").classList.add("hidden");
@@ -362,6 +436,7 @@ function renderUsers(users) {
     tr.querySelector(".deleteUser")?.addEventListener("click", async (e) => {
       const name = tr.querySelector("td").textContent;
       if (!confirm(`Delete the account for "${name}"? This can't be undone.`)) return;
+      if (!(await confirmPassword())) return;
       e.target.disabled = true;
       $("listErr").classList.add("hidden");
       try {
@@ -401,6 +476,8 @@ $("createUser").addEventListener("click", async () => {
     $("createErr").classList.remove("hidden");
     return;
   }
+
+  if (!(await confirmPassword())) return;
 
   $("createUser").disabled = true;
   $("createUser").textContent = "Creating…";

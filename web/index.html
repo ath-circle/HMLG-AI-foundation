@@ -66,7 +66,13 @@
   .auth-pop .err{
     color:var(--bad); font-size:12px; line-height:1.4;
   }
+  .auth-pop .ok-msg{color:var(--accent); font-size:12px; line-height:1.4}
   .auth-pop .signed-in-email{font-size:12.5px; color:var(--ink); word-break:break-all}
+  .auth-pop .link-btn{
+    background:none; border:0; color:var(--muted); font-size:11.5px; padding:2px 0;
+    text-decoration:underline; text-align:left; cursor:pointer; font-family:inherit;
+  }
+  .auth-pop .link-btn:hover{color:var(--accent)}
   *{box-sizing:border-box}
   body{
     margin:0; padding:72px 20px; background:var(--bg); color:var(--ink);
@@ -194,7 +200,70 @@ function esc(s) {
   return String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;" }[c]));
 }
 
+// True from the moment Supabase reports a PASSWORD_RECOVERY event (landing
+// here via the link in a reset email) until a new password is actually set.
+// While true, the popover shows the "set a new password" form regardless of
+// session state — a recovery link does carry a temporary session, but
+// showing the normal signed-in view here would be confusing mid-reset.
+let recoveryMode = false;
+
+function renderForgotForm(email, message) {
+  pop.innerHTML = `
+    <div class="hint" style="font-size:12px">Enter your email, then we'll send a reset link.</div>
+    <input type="email" id="authForgotEmail" placeholder="Email" autocomplete="username" value="${esc(email ?? "")}">
+    <button type="button" id="authForgotSend">Send reset link</button>
+    <button type="button" class="link-btn" id="authForgotBack">&larr; Back to sign in</button>
+    <div class="err hidden" id="authForgotErr"></div>
+    <div class="ok-msg hidden" id="authForgotOk"></div>`;
+  if (message) { document.getElementById("authForgotOk").textContent = message; document.getElementById("authForgotOk").classList.remove("hidden"); }
+  document.getElementById("authForgotBack").onclick = () => renderPop(null);
+  document.getElementById("authForgotSend").onclick = async () => {
+    const err = document.getElementById("authForgotErr");
+    const ok = document.getElementById("authForgotOk");
+    err.classList.add("hidden"); ok.classList.add("hidden");
+    const emailVal = document.getElementById("authForgotEmail").value.trim();
+    if (!emailVal) { err.textContent = "Enter your email first."; err.classList.remove("hidden"); return; }
+    const btn = document.getElementById("authForgotSend");
+    btn.disabled = true; btn.textContent = "Sending…";
+    const { error } = await sb.auth.resetPasswordForEmail(emailVal, {
+      redirectTo: window.location.origin + "/",
+    });
+    btn.disabled = false; btn.textContent = "Send reset link";
+    if (error) { err.textContent = error.message; err.classList.remove("hidden"); return; }
+    ok.textContent = "Check your email for a reset link.";
+    ok.classList.remove("hidden");
+  };
+}
+
+function renderRecoveryForm() {
+  pop.innerHTML = `
+    <div class="hint" style="font-size:12px">Set a new password.</div>
+    <input type="password" id="recoveryPw1" placeholder="New password" autocomplete="new-password">
+    <input type="password" id="recoveryPw2" placeholder="Confirm new password" autocomplete="new-password">
+    <button type="button" id="recoverySubmit">Set password</button>
+    <div class="err hidden" id="recoveryErr"></div>`;
+  const go = async () => {
+    const err = document.getElementById("recoveryErr");
+    err.classList.add("hidden");
+    const pw1 = document.getElementById("recoveryPw1").value;
+    const pw2 = document.getElementById("recoveryPw2").value;
+    if (pw1.length < 8) { err.textContent = "At least 8 characters."; err.classList.remove("hidden"); return; }
+    if (pw1 !== pw2) { err.textContent = "Passwords don't match."; err.classList.remove("hidden"); return; }
+    const btn = document.getElementById("recoverySubmit");
+    btn.disabled = true; btn.textContent = "Saving…";
+    const { error } = await sb.auth.updateUser({ password: pw1 });
+    btn.disabled = false; btn.textContent = "Set password";
+    if (error) { err.textContent = error.message; err.classList.remove("hidden"); return; }
+    recoveryMode = false;
+    const { data } = await sb.auth.getSession();
+    renderPop(data.session);
+  };
+  document.getElementById("recoverySubmit").onclick = go;
+  document.getElementById("recoveryPw2").onkeydown = (e) => { if (e.key === "Enter") go(); };
+}
+
 function renderPop(session) {
+  if (recoveryMode) { renderRecoveryForm(); return; }
   if (session) {
     pop.innerHTML = `
       <div class="signed-in-email">${esc(session.user.email)}</div>
@@ -206,6 +275,7 @@ function renderPop(session) {
     <input type="email" id="authEmail" placeholder="Email" autocomplete="username">
     <input type="password" id="authPassword" placeholder="Password" autocomplete="current-password">
     <button type="button" id="authSubmit">Sign in</button>
+    <button type="button" class="link-btn" id="authForgot">Forgot password?</button>
     <div class="err hidden" id="authErr"></div>`;
   const go = async () => {
     const err = document.getElementById("authErr");
@@ -218,18 +288,32 @@ function renderPop(session) {
   };
   document.getElementById("authSubmit").onclick = go;
   document.getElementById("authPassword").onkeydown = (e) => { if (e.key === "Enter") go(); };
+  document.getElementById("authForgot").onclick = () => renderForgotForm(document.getElementById("authEmail").value.trim());
 }
 
 pill.addEventListener("click", () => pop.classList.toggle("hidden"));
 document.addEventListener("click", (e) => {
-  if (!document.getElementById("authWidget").contains(e.target)) pop.classList.add("hidden");
+  if (recoveryMode) return; // don't let an outside click hide an in-progress password reset
+  // composedPath() captures the click's original path before any DOM
+  // mutation — a handler like "Forgot password?" replaces pop's innerHTML
+  // synchronously, which detaches e.target from the document by the time
+  // this listener runs; .contains(e.target) would then wrongly read as
+  // "outside" and close the popover it was supposed to stay open for.
+  const path = e.composedPath ? e.composedPath() : [e.target];
+  if (!path.includes(document.getElementById("authWidget"))) pop.classList.add("hidden");
 });
 
-sb.auth.onAuthStateChange((_event, session) => {
+sb.auth.onAuthStateChange((event, session) => {
+  if (event === "PASSWORD_RECOVERY") {
+    recoveryMode = true;
+    pop.classList.remove("hidden");
+    renderRecoveryForm();
+    return;
+  }
   pill.textContent = session ? session.user.email : "Sign in";
   document.getElementById("adminCard").classList.toggle("hidden", !session);
   renderPop(session);
-  if (session) pop.classList.add("hidden");
+  if (session && !recoveryMode) pop.classList.add("hidden");
 });
 sb.auth.getSession().then(({ data }) => {
   pill.textContent = data.session ? data.session.user.email : "Sign in";
