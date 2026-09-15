@@ -194,6 +194,26 @@ details.vals div{margin-top:5px;color:var(--muted);font-size:12px;max-width:520p
 .eg b{color:var(--ok);font-weight:600}
 .eg.bad{color:var(--bad)}
 
+/* ---------- AI 建议 / 路由 ---------- */
+.ai{
+  border:1px dashed color-mix(in srgb,var(--accent) 45%,var(--line));border-radius:8px;
+  padding:7px 9px;background:color-mix(in srgb,var(--accent) 5%,transparent);font-size:12.5px;
+}
+.ai .why{margin-top:3px}
+.why{color:var(--muted);font-size:12px}
+.ai-act{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.ai-act .btn{padding:4px 10px;font-size:12px}
+.pill.ai{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
+.pill.ai.LOW{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 45%,transparent)}
+.aibar{padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--panel)}
+.routebar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:12px}
+.chip{display:inline-block;padding:2px 9px;border-radius:20px;font-size:12px;background:var(--panel);border:1px solid var(--line)}
+.routes{flex-basis:100%;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;
+  border:1px solid var(--line);border-radius:9px;padding:10px 12px;background:var(--panel)}
+.rg-h{font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.04em;margin-bottom:3px}
+.rg label{display:flex;gap:6px;align-items:baseline;font-size:12.5px;padding:2px 0;cursor:pointer;flex-wrap:wrap}
+.rg label.muted{cursor:not-allowed}
+
 .toast{
   position:fixed;bottom:22px;left:50%;transform:translateX(-50%);
   background:var(--accent);color:var(--accent-ink);padding:9px 18px;border-radius:8px;

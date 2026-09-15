@@ -91,6 +91,16 @@ as $$
 $$;
 
 
+-- 文案挂在哪个平台上：子平台（HD_ITEM_CREATE 等）用母平台的审核文案（sql/67）
+create or replace function _listing_marketplace(p_marketplace_id uuid)
+returns uuid
+language sql
+stable
+as $$
+  select coalesce(m.parent_marketplace_id, m.id) from marketplaces m where m.id = p_marketplace_id;
+$$;
+
+
 -- -------------------------------------------------------------
 -- 求值主体
 -- -------------------------------------------------------------
@@ -210,7 +220,8 @@ begin
        limit 1;
     else
       -- 预览没有批次：取这个产品在该平台最近一次审核过的文案
-      select ms.marketplace_id into v_mp from mapping_sets ms where ms.id = p_mapping_set_id;
+      -- （子平台用母平台的文案，比如 HD_ITEM_CREATE 用 HD 的）
+      select _listing_marketplace(ms.marketplace_id) into v_mp from mapping_sets ms where ms.id = p_mapping_set_id;
       select to_jsonb(rl) into v_listing
         from reviewed_listings rl
         join batch_items bi on bi.id = rl.batch_item_id

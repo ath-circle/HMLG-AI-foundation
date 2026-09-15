@@ -152,7 +152,7 @@ values ($(SqlStr $tplCode), 1, $(SqlStr $mpId)::uuid, $(SqlStr $catId)::uuid,
         $(if ($srcFileId) { "$(SqlStr $srcFileId)::uuid" } else { "null" }), $(SqlStr $f.Name),
         $(SqlStr $fmt), $(SqlStr $prof.keyStrategy),
         $(SqlStr ($roles | ConvertTo-Json -Compress))::jsonb,
-        $(SqlStr ($sheetDefs | ConvertTo-Json -Compress -Depth 5))::jsonb,
+        $(SqlStr (ConvertTo-Json -InputObject $sheetDefs -Compress -Depth 5))::jsonb,
         $(SqlStr "${mpCode}_TEMPLATE_PARSER"), 'ACTIVE')
 on conflict (template_code, version) do update set
   sheets = excluded.sheets, row_roles = excluded.row_roles, source_file_id = excluded.source_file_id

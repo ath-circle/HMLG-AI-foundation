@@ -92,6 +92,30 @@ addStrings({
     'f.GENERATED': '已审核文案的「{x}」', 'f.ASSET': '第 {n} 张产品图',
     'f.ASSET_X': '从第 {n} 张图起每张一行，最多 {m} 行', 'f.CANON_X': '{f}（每张图一行都填）',
     'f.RELATION.count': '套装件数合计', 'f.RELATION.list': '套装组件清单',
+
+    'ai.run': 'AI 起草', 'ai.run_hint': 'AI 按模板说明和这个类目的产品资料，给还没设置的格子起草规则和对照表；每一条都要你采用后才生效。',
+    'ai.running': 'AI 起草规则中… 已起草 {n} 格，还剩 {m} 格', 'ai.running_values': 'AI 起草对照表中… 还剩 {m} 个',
+    'ai.stop': '停止', 'ai.done': 'AI 起草完成，新增 {n} 条建议。', 'ai.err': 'AI 起草出错：{e}',
+    'ai.running_reuse': '先沿用其他类目同名字段已采用的规则…', 'ai.done_reused': '其中 {n} 条沿用其他类目已采用的规则。',
+    'ai.reuse_badge': '沿用其他类目', 'ai.learned_badge': '照以前填的表',
+    'ai.running_learn': '照以前填好的模板学规则…', 'map.s.mand_blank': '必填但留空',
+    'ai.accept_high': '采用全部高把握建议（{n}）', 'ai.accept_high_confirm': '采用 {n} 条高把握建议？采用后导出就按这些规则填。',
+    'ai.badge': 'AI 建议', 'conf.HIGH': '高把握', 'conf.MEDIUM': '中等把握', 'conf.LOW': '没把握',
+    'ai.accept': '采用', 'ai.edit': '修改', 'ai.reject': '不要',
+    'ai.blank': 'AI 建议留空', 'ai.blank_ok': '同意留空', 'ai.blank_set': '我来设置',
+    'ai.scope.common': '全平台通用', 'ai.scope.cat': '只这个类目',
+    'ai.checks': '试算 {t} 个样品，{o} 个算出值', 'ai.lk_pending': '对照表还在起草',
+    'ai.lk_missing': '{n} 个写法没找到平台对应的选项，采用后需要手动补',
+    'ai.values': 'AI 补了 {n} 个对照写法', 'ai.values_view': '查看',
+    'map.blank': '确认留空', 'map.s.ai': '待审 AI 建议',
+    'view.gaps': '只看缺规则的必填', 'view.ai': '只看 AI 建议', 'view.all': '全部字段',
+    'ed.scope': '适用范围', 'ed.scope.cat': '只这个类目', 'ed.scope.common': '这个平台的所有类目',
+    'ed.scope_hint': '选「所有类目」改的是平台通用规则：其他类目只要没有自己的规则，都会跟着变。',
+    'ed.from_ai': 'AI 的理由：{r}',
+    'route.title': '我们的哪些分类用这个模板', 'route.none': '还没设置。这个类目现在接不到任何产品，导出会停下。',
+    'route.edit': '修改', 'route.done': '完成', 'route.whole': '（整个大类）', 'route.all': '整个大类', 'route.taken': '已用于 {c}',
+    'route.hint': '勾选后，属于这些分类的产品在这个平台就用这个模板。同一个分类在一个平台只能对应一个模板。',
+    'decided': '已处理 {n} 条',
   },
   en: {
     'map.sample': 'Example product', 'map.sample_search': 'Search model…',
@@ -152,6 +176,30 @@ addStrings({
     'f.GENERATED': 'Reviewed copy: {x}', 'f.ASSET': 'Product image #{n}',
     'f.ASSET_X': 'From image #{n}, one per row, up to {m} rows', 'f.CANON_X': '{f} (on every image row)',
     'f.RELATION.count': 'Total pieces in the set', 'f.RELATION.list': 'Set component list',
+
+    'ai.run': 'AI draft', 'ai.run_hint': 'AI reads the template notes and this category\'s product data and drafts rules and translation tables for the empty cells. Nothing takes effect until you accept it.',
+    'ai.running': 'AI is drafting rules… {n} drafted, {m} to go', 'ai.running_values': 'AI is drafting translation tables… {m} to go',
+    'ai.stop': 'Stop', 'ai.done': 'AI draft finished: {n} new suggestions.', 'ai.err': 'AI draft failed: {e}',
+    'ai.running_reuse': 'Reusing rules already accepted for same-named fields in other categories…', 'ai.done_reused': ' {n} of them reuse rules accepted in other categories.',
+    'ai.reuse_badge': 'Reused from another category', 'ai.learned_badge': 'Learned from past templates',
+    'ai.running_learn': 'Learning from previously filled templates…', 'map.s.mand_blank': 'Required but left blank',
+    'ai.accept_high': 'Accept all high-confidence ({n})', 'ai.accept_high_confirm': 'Accept {n} high-confidence suggestions? Exports will use these rules.',
+    'ai.badge': 'AI suggestion', 'conf.HIGH': 'high confidence', 'conf.MEDIUM': 'medium confidence', 'conf.LOW': 'low confidence',
+    'ai.accept': 'Accept', 'ai.edit': 'Edit', 'ai.reject': 'Reject',
+    'ai.blank': 'AI suggests leaving this blank', 'ai.blank_ok': 'Leave blank', 'ai.blank_set': 'Set it myself',
+    'ai.scope.common': 'all categories', 'ai.scope.cat': 'this category only',
+    'ai.checks': 'Tried on {t} products, {o} produced a value', 'ai.lk_pending': 'Translation table still being drafted',
+    'ai.lk_missing': '{n} values have no matching marketplace option; fill them in after accepting',
+    'ai.values': 'AI added {n} translations', 'ai.values_view': 'Review',
+    'map.blank': 'Left blank', 'map.s.ai': 'AI suggestions to review',
+    'view.gaps': 'Required fields without a rule', 'view.ai': 'AI suggestions only', 'view.all': 'All fields',
+    'ed.scope': 'Applies to', 'ed.scope.cat': 'This category only', 'ed.scope.common': 'Every category on this marketplace',
+    'ed.scope_hint': '"Every category" edits the marketplace default: any category without its own rule changes too.',
+    'ed.from_ai': 'AI\'s reasoning: {r}',
+    'route.title': 'Our categories that use this template', 'route.none': 'Not set. No product reaches this category yet, so exports stop here.',
+    'route.edit': 'Edit', 'route.done': 'Done', 'route.whole': ' (whole category)', 'route.all': 'Whole category', 'route.taken': 'used by {c}',
+    'route.hint': 'Products in the ticked categories use this template on this marketplace. A category can point to only one template per marketplace.',
+    'decided': '{n} handled',
   },
 })
 
@@ -164,8 +212,9 @@ const BLOCKING_ERR = ['MISSING_PARAM', 'UNSUPPORTED', 'UNIT_MISMATCH']
 
 const S = {
   sets: [], setSel: null, primary: null, rows: [], notes: new Map(), canon: [],
-  onlyGaps: true, q: '', noting: null, err: null, busy: false, signed: false,
+  view: 'gaps', q: '', noting: null, err: null, busy: false, signed: false,
   samples: [], sample: null, sampleQ: '', pv: new Map(),
+  props: [], ai: null, routes: [], tax: null, routeEdit: false,
   ed: null,
 }
 
@@ -173,7 +222,7 @@ initPrefs(() => { render(); if (S.ed) renderEditor() })
 initAuth(s => {
   const was = S.signed
   S.signed = !!s
-  if (!S.signed) { S.noting = null; closeEditor(); S.samples = []; S.sample = null; S.pv = new Map() }
+  if (!S.signed) { S.noting = null; closeEditor(); S.samples = []; S.sample = null; S.pv = new Map(); S.props = []; S.routes = []; S.tax = null }
   render()
   if (was !== S.signed && S.setSel) loadRows()
 })
@@ -186,21 +235,21 @@ async function loadSets() {
     .select('id, mapping_code, parent_mapping_set_id, marketplace_category_id, marketplaces(marketplace_code), marketplace_categories(category_name)')
     .eq('status', 'ACTIVE').order('mapping_code')
   if (error) { S.err = error.message; return render() }
+  const tvs = await sb.from('template_versions').select('id, sheets, marketplace_category_id').eq('status', 'ACTIVE')
+  const tvByCat = new Map((tvs.data ?? []).map(v => [v.marketplace_category_id, v]))
+  // 平台通用映射集没有自己的模板，不单独列出来：它的规则在每个类目页上都看得到（标「继承」）
   const list = []
   for (const s of data ?? []) {
-    let tv = null
-    if (s.marketplace_category_id) {
-      const r = await sb.from('template_versions').select('id, sheets')
-        .eq('marketplace_category_id', s.marketplace_category_id).eq('status', 'ACTIVE').limit(1)
-      tv = r.data?.[0] ?? null
-    }
+    const tv = s.marketplace_category_id ? tvByCat.get(s.marketplace_category_id) : null
+    if (!tv) continue
     list.push({
-      id: s.id, code: s.mapping_code, parent: s.parent_mapping_set_id,
-      tv: tv?.id ?? null, sheets: tv?.sheets ?? [],
+      id: s.id, code: s.mapping_code, parent: s.parent_mapping_set_id, catId: s.marketplace_category_id,
+      tv: tv.id, sheets: Array.isArray(tv.sheets) ? tv.sheets : [tv.sheets],
       mp: s.marketplaces?.marketplace_code ?? '',
       cat: s.marketplace_categories?.category_name ?? null,
     })
   }
+  list.sort((a, b) => a.mp.localeCompare(b.mp) || (a.cat ?? '').localeCompare(b.cat ?? ''))
   S.sets = list
   if (!S.setSel) S.setSel = list.find(x => x.tv)?.id ?? list[0]?.id ?? null
   const c = await sb.from('canonical_fields').select('id, field_code, display_name').eq('active', true).order('field_code')
@@ -217,11 +266,13 @@ async function loadRows() {
   const set = curSet()
   if (!set?.tv) { S.rows = []; return render() }
   S.primary = (set.sheets ?? []).find(s => s.role === 'PRIMARY')?.name ?? null
-  S.busy = true; render()
+  // 只有换类目时才显示「读取中」；采用 / 保存后的刷新保留原表格，页面不跳
+  if (S.rowsTv !== set.tv) { S.busy = true; render() }
+  S.rowsTv = set.tv
   const [flds, eff, notes] = await Promise.all([
     sb.from('marketplace_fields')
       .select('id, sheet_name, column_index, column_letter, field_key, field_instance, display_name, requirement_level, help_text, allowed_values, is_multi_value, value_delimiter')
-      .eq('template_version_id', set.tv).order('column_index').limit(2000),
+      .eq('template_version_id', set.tv).eq('active', true).order('column_index').limit(2000),
     sb.rpc('effective_mapping_rules', { p_mapping_set_id: S.setSel }),
     sb.from('mapping_review_notes').select('*').eq('mapping_set_id', S.setSel).eq('status', 'OPEN'),
   ])
@@ -237,8 +288,71 @@ async function loadRows() {
                    || a.sheet_name.localeCompare(b.sheet_name) || a.column_index - b.column_index)
   for (const r of rows) r.rule = byKey.get(rowKey(r)) ?? null
   S.rows = rows
+  attachProps()
   render()
-  if (S.signed) { await loadSamples(); loadPreviewSet() }
+  if (S.signed) { loadRoutes(); await loadSamples(); loadPreviewSet(); loadProps() }
+}
+
+// AI 建议：规则建议 / 留空建议挂 r.prop，补对照挂 r.vprop，已确认留空挂 r.blank
+function attachProps() {
+  const by = new Map()
+  for (const p of S.props) {
+    const k = p.target_sheet + '|' + p.target_field_key + '|' + p.target_field_instance
+    const cur = by.get(k) ?? {}
+    if (p.status === 'ACCEPTED') cur.blank = p
+    else if (p.kind === 'VALUES') cur.vprop = p
+    else cur.prop = p
+    by.set(k, cur)
+  }
+  for (const r of S.rows) {
+    const m = by.get(rowKey(r)) ?? {}
+    r.prop = r.rule ? null : (m.prop ?? null)
+    r.vprop = r.rule ? (m.vprop ?? null) : null
+    r.blank = r.rule ? null : (m.blank ?? null)
+  }
+}
+
+async function loadProps() {
+  const set = curSet()
+  if (!set || !S.signed) return
+  const { data, error } = await sb.rpc('mapping_proposals', { p_mapping_set_id: set.id, p_product_id: S.sample })
+  if (S.setSel !== set.id) return
+  if (error) { S.err = error.message; return render() }
+  S.props = data ?? []
+  attachProps()
+  render()
+}
+
+async function loadRoutes() {
+  const set = curSet()
+  if (!set?.catId) return
+  const { data, error } = await sb.from('marketplace_category_routes')
+    .select('id, internal_category, internal_item_type').eq('marketplace_category_id', set.catId)
+  if (S.setSel !== set.id) return
+  if (error) { S.err = error.message; return render() }
+  S.routes = (data ?? []).sort((a, b) => (a.internal_category + (a.internal_item_type ?? '')).localeCompare(b.internal_category + (b.internal_item_type ?? '')))
+  render()
+}
+
+async function loadTaxonomy() {
+  const set = curSet()
+  const { data, error } = await sb.rpc('mapping_internal_taxonomy', { p_mapping_set_id: set.id })
+  if (error) { S.err = error.message; return render() }
+  S.tax = data ?? []
+  render()
+}
+
+async function toggleRoute(ic, it, on) {
+  const set = curSet()
+  const res = on
+    ? await sb.from('marketplace_category_routes').insert({ marketplace_category_id: set.catId, internal_category: ic, internal_item_type: it || null })
+    : await sb.from('marketplace_category_routes').delete().eq('marketplace_category_id', set.catId)
+        .eq('internal_category', ic).filter('internal_item_type', it ? 'eq' : 'is', it || null)
+  if (res.error) { toast(res.error.message); return }
+  await Promise.all([loadRoutes(), loadTaxonomy()])
+  // 产品归属变了，样品和例子都要重算
+  S.sample = null
+  await loadSamples(); loadPreviewSet(); loadProps()
 }
 
 async function loadSamples() {
@@ -385,8 +499,10 @@ function notAllowed(row, value) {
 function visible() {
   const needle = S.q.trim().toLowerCase()
   return S.rows.filter(r => {
-    if (S.onlyGaps && r.rule) return false
-    if (S.onlyGaps && !['MANDATORY', 'CONDITIONAL'].includes(r.requirement_level)) return false
+    // 必填字段即使确认留空也列出来：平台可能因此退件，要让人看得到
+    if (S.view === 'gaps' && (r.rule || (r.blank && r.requirement_level !== 'MANDATORY')
+        || !['MANDATORY', 'CONDITIONAL'].includes(r.requirement_level))) return false
+    if (S.view === 'ai' && !r.prop && !r.vprop) return false
     if (!needle) return true
     return r.field_key.toLowerCase().includes(needle) || (r.display_name ?? '').toLowerCase().includes(needle)
   })
@@ -404,15 +520,125 @@ function exampleLine(row) {
   return `<div class="eg">${t('map.eg')}<b>${esc(v.length > 90 ? v.slice(0, 90) + '…' : v)}</b>${bad ? ` <span class="warn">⚠</span>` : ''}</div>`
 }
 
+function exampleOf(row, res) {
+  if (!res || !S.sample) return ''
+  if (res.ok === 0 && res.errors) {
+    const code = Object.keys(res.errors)[0]
+    return `<div class="eg bad">${esc(errText({ error: code, detail: '' }))}</div>`
+  }
+  const v = String(res.sample ?? '')
+  const bad = notAllowed(row, res.sample)
+  return `<div class="eg">${t('map.eg')}<b>${esc(v.length > 90 ? v.slice(0, 90) + '…' : v)}</b>${bad ? ` <span class="warn">⚠</span>` : ''}</div>`
+}
+
+function propBlock(r) {
+  const p = r.prop
+  const scope = `<span class="muted" style="font-size:11px">· ${t(p.is_common ? 'ai.scope.common' : 'ai.scope.cat')}</span>`
+  const why = p.rationale ? `<div class="why">${esc(p.rationale)}</div>` : ''
+  if (p.kind === 'LEAVE_BLANK') {
+    return `<div class="ai">
+      <div><span class="pill ai">${t('ai.blank')}</span> ${scope}</div>${why}
+      <div class="ai-act">
+        <button class="btn" data-accept="${p.id}">${t('ai.blank_ok')}</button>
+        <button class="btn ghost" data-edit="${r.id}">${t('ai.blank_set')}</button>
+      </div></div>`
+  }
+  const lk = p.rule?.transform_code === 'LOOKUP'
+  const missing = (p.value_mappings ?? []).filter(x => !x.target_value).length
+  const c = p.checks
+  return `<div class="ai">
+    <div><span class="pill ai ${p.confidence}">${p.origin === 'REUSE' ? t('ai.reuse_badge')
+      : p.origin === 'LEARNED' ? `${t('ai.learned_badge')} · ${t('conf.' + p.confidence)}`
+      : `${t('ai.badge')} · ${t('conf.' + p.confidence)}`}</span> ${scope}</div>
+    <div style="margin-top:3px">${esc(ruleText(p.rule, r))}</div>
+    ${exampleOf(r, p.example)}${why}
+    ${c?.tried ? `<div class="muted" style="font-size:11px">${t('ai.checks', { t: c.tried, o: c.ok })}</div>` : ''}
+    ${lk && p.value_mappings === null ? `<div class="warn">${t('ai.lk_pending')}</div>` : ''}
+    ${missing ? `<div class="warn">${t('ai.lk_missing', { n: missing })}</div>` : ''}
+    <div class="ai-act">
+      <button class="btn" data-accept="${p.id}">${t('ai.accept')}</button>
+      <button class="btn ghost" data-edit="${r.id}">${t('ai.edit')}</button>
+      <button class="btn ghost" data-reject="${p.id}">${t('ai.reject')}</button>
+    </div></div>`
+}
+
 function ruleCell(r) {
   if (r.rule) {
+    const v = r.vprop
     return `<div data-edit="${r.id}" style="cursor:pointer">
       <span class="pill done">${t('map.set')}</span> ${esc(ruleText(r.rule, r))}
       ${r.rule.inherited ? `<span class="muted" style="font-size:11px">${t('map.inherited')}</span>` : ''}
       ${exampleLine(r)}
-    </div>`
+    </div>
+    ${v ? `<div class="ai" style="margin-top:6px">
+      <span class="pill ai">${t('ai.values', { n: (v.value_mappings ?? []).filter(x => x.target_value).length })}</span>
+      <div class="ai-act">
+        <button class="btn" data-accept="${v.id}">${t('ai.accept')}</button>
+        <button class="btn ghost" data-edit="${r.id}">${t('ai.values_view')}</button>
+        <button class="btn ghost" data-reject="${v.id}">${t('ai.reject')}</button>
+      </div></div>` : ''}`
+  }
+  if (r.prop) return propBlock(r)
+  if (r.blank) {
+    return `<div data-edit="${r.id}" style="cursor:pointer"><span class="pill">${t('map.blank')}</span>
+      ${r.blank.rationale ? `<div class="why">${esc(r.blank.rationale)}</div>` : ''}</div>`
   }
   return `<button class="btn ghost" data-edit="${r.id}">${t('map.unset')}</button>`
+}
+
+function routeBar() {
+  const set = curSet()
+  if (!S.signed || !set?.catId) return ''
+  const label = x => x.internal_item_type ? `${x.internal_category} › ${x.internal_item_type}` : x.internal_category + t('route.whole')
+  const chips = S.routes.length
+    ? S.routes.map(x => `<span class="chip">${esc(label(x))}</span>`).join('')
+    : `<span class="warn">${t('route.none')}</span>`
+  let panel = ''
+  if (S.routeEdit) {
+    if (!S.tax) panel = `<div class="muted">${t('loading')}</div>`
+    else {
+      const groups = new Map()
+      for (const x of S.tax) {
+        if (!groups.has(x.internal_category)) groups.set(x.internal_category, [])
+        groups.get(x.internal_category).push(x)
+      }
+      panel = `<div class="hint" style="margin:6px 0">${t('route.hint')}</div><div class="routes">
+        ${[...groups].map(([g, xs]) => `<div class="rg"><div class="rg-h">${esc(g)}</div>
+          ${xs.map(x => {
+            const taken = x.route_id && !x.routed_here
+            return `<label class="${taken ? 'muted' : ''}"><input type="checkbox" data-route="${esc(x.internal_category)}|${esc(x.internal_item_type ?? '')}"
+              ${x.routed_here ? 'checked' : ''}${taken ? ' disabled' : ''}>
+              ${esc(x.internal_item_type ?? t('route.all'))} <span class="muted">(${x.products})</span>
+              ${taken ? `<span style="font-size:11px">${esc(t('route.taken', { c: x.routed_category }))}</span>` : ''}</label>`
+          }).join('')}</div>`).join('')}
+      </div>`
+    }
+  }
+  return `<div class="routebar">
+    <span class="muted" style="font-size:12.5px">${t('route.title')}：</span>${chips}
+    <button class="btn ghost" id="routeedit">${t(S.routeEdit ? 'route.done' : 'route.edit')}</button>
+    ${panel}</div>`
+}
+
+function aiBar() {
+  if (!S.signed) return ''
+  const high = S.rows.filter(r => r.prop?.kind === 'RULE' && r.prop.confidence === 'HIGH'
+    && !(r.prop.rule?.transform_code === 'LOOKUP' && r.prop.value_mappings === null))
+  const a = S.ai
+  let status = ''
+  if (a?.running) {
+    status = `<span class="muted">${a.phase === 'reuse' ? t('ai.running_reuse')
+      : a.phase === 'learn' ? t('ai.running_learn')
+      : a.phase === 'values' ? t('ai.running_values', { m: a.left ?? '…' }) : t('ai.running', { n: a.done, m: a.left ?? '…' })}</span>
+      <button class="btn ghost" id="aistop">${t('ai.stop')}</button>`
+  } else if (a?.err) status = `<span class="err" style="padding:0">${esc(t('ai.err', { e: a.err }))}</span>`
+  else if (a?.finished) status = `<span class="muted">${t('ai.done', { n: a.done })}${a.reused ? t('ai.done_reused', { n: a.reused }) : ''}</span>`
+  return `<div class="bar aibar">
+    <button class="btn" id="airun"${a?.running ? ' disabled' : ''}>✦ ${t('ai.run')}</button>
+    ${high.length ? `<button class="btn ghost" id="aihigh"${a?.running ? ' disabled' : ''}>${t('ai.accept_high', { n: high.length })}</button>` : ''}
+    ${status}
+    ${!a ? `<span class="muted" style="font-size:12px;flex-basis:100%">${t('ai.run_hint')}</span>` : ''}
+  </div>`
 }
 
 function noteCell(r) {
@@ -446,28 +672,39 @@ function sampleBar() {
 
 function render() {
   const set = curSet()
-  $('side').innerHTML = `<div class="grp">${t('map.pick')}</div>` + S.sets.map(s =>
-    `<div class="item${s.id === S.setSel ? ' on' : ''}" data-set="${s.id}">
-       <span>${esc(s.cat ?? s.code)}</span><span class="n">${s.tv ? esc(s.mp) : t('map.notpl')}</span></div>`).join('')
+  let side = '', lastMp = null
+  for (const s of S.sets) {
+    if (s.mp !== lastMp) { side += `<div class="grp">${esc(s.mp)}</div>`; lastMp = s.mp }
+    side += `<div class="item${s.id === S.setSel ? ' on' : ''}" data-set="${s.id}"><span>${esc(s.cat ?? s.code)}</span></div>`
+  }
+  // 整块重画会把滚动条归零：先记下位置，画完再放回去
+  const keepMain = $('main').scrollTop, keepSide = $('side').scrollTop
+  $('side').innerHTML = `<div class="grp">${t('map.pick')}</div>` + side
 
   const rows = visible()
   const mand = S.rows.filter(r => r.requirement_level === 'MANDATORY')
-  const mandDone = mand.filter(r => r.rule).length
+  const mandDone = mand.filter(r => r.rule || r.blank).length
   const gap = mand.length - mandDone
+  const aiN = S.rows.filter(r => r.prop || r.vprop).length
+  const mandBlank = mand.filter(r => !r.rule && r.blank).length
 
   $('main').innerHTML = `
     ${S.err ? `<div class="err">${esc(S.err)}</div>` : ''}
     ${set && !set.tv ? `<div class="empty">${t('map.no_tv')}</div>` : `
+      ${routeBar()}
       <div class="stat">
         <div><b>${S.rows.filter(r => r.rule).length} / ${S.rows.length}</b><span>${t('map.s.ruled')}</span></div>
         <div><b>${mandDone} / ${mand.length}</b><span>${t('map.s.mand')}</span></div>
         <div><b style="color:${gap ? 'var(--bad)' : 'var(--ok)'}">${gap}</b><span>${t('map.s.gap')}</span></div>
+        ${S.signed ? `<div><b>${aiN}</b><span>${t('map.s.ai')}</span></div>` : ''}
+        ${mandBlank ? `<div><b style="color:var(--warn)">${mandBlank}</b><span>${t('map.s.mand_blank')}</span></div>` : ''}
         <div><b>${S.notes.size}</b><span>${t('map.s.notes')}</span></div>
       </div>
+      ${aiBar()}
       ${sampleBar()}
       <div class="bar">
         <input type="text" id="q" placeholder="${t('search')}" value="${esc(S.q)}">
-        <label><input type="checkbox" id="gaps"${S.onlyGaps ? ' checked' : ''}> ${t('map.gaps')}</label>
+        <select id="view">${['gaps', 'ai', 'all'].map(v => `<option value="${v}"${S.view === v ? ' selected' : ''}>${t('view.' + v)}</option>`).join('')}</select>
         <span class="muted">${t('map.rows', { n: rows.length })}</span>
         <div style="flex:1"></div>
         <button class="btn ghost" id="copyall">${t('copy_list')}</button>
@@ -494,6 +731,8 @@ function render() {
       </tr>`).join('')}
       </tbody></table>${rows.length === 0 ? `<div class="empty">${t('map.nomatch')}</div>` : ''}`}
     `}`
+  $('main').scrollTop = keepMain
+  $('side').scrollTop = keepSide
   wire()
 }
 
@@ -504,7 +743,16 @@ let pvTimer = null
 
 async function openEditor(row) {
   S.noting = null
-  S.ed = { row, d: ruleToDraft(row.rule, row), lk: null, lkEdits: new Map(), res: null, resBusy: false }
+  // 从 AI 建议打开：用建议的规则和对照表预填，保存后把建议标记为已处理
+  const p = row.prop ?? row.vprop ?? null
+  const base = row.prop?.kind === 'RULE' ? row.prop.rule : row.rule
+  const lkEdits = new Map()
+  for (const x of (p?.value_mappings ?? [])) if (x.target_value) lkEdits.set(String(x.source_value).trim().toUpperCase(), x.target_value)
+  const own = row.rule && !row.rule.inherited
+  const scope = row.prop ? (row.prop.is_common ? 'COMMON' : 'CATEGORY')
+              : (row.rule && !own && row.vprop?.is_common) ? 'COMMON'
+              : 'CATEGORY'
+  S.ed = { row, d: ruleToDraft(base, row), lk: null, lkEdits, res: null, resBusy: false, prop: p, scope }
   renderEditor()
   if (S.ed.d.source_type === 'CANONICAL' && S.ed.d.transform_code === 'LOOKUP') loadLookup()
   schedulePreview(0)
@@ -515,6 +763,12 @@ function closeEditor() {
   $('editor').innerHTML = ''
 }
 
+// 保存到哪个映射集：只这个类目，或平台通用（类目集的 parent）
+function edTargetSet() {
+  const set = curSet()
+  return S.ed?.scope === 'COMMON' && set.parent ? set.parent : set.id
+}
+
 async function loadLookup() {
   const ed = S.ed
   if (!ed || !ed.d.field) { if (ed) { ed.lk = null; renderEditor() } return }
@@ -522,6 +776,7 @@ async function loadLookup() {
   renderEditor()
   const set = curSet()
   const chain = [set.id, set.parent].filter(Boolean)
+  const target = edTargetSet()
   const [vals, maps] = await Promise.all([
     sb.rpc('mapping_field_values', { p_mapping_set_id: set.id, p_field_code: ed.d.field, p_limit: 200 }),
     sb.from('value_mappings').select('id, mapping_set_id, source_value, target_value, match_type')
@@ -534,8 +789,8 @@ async function loadLookup() {
   for (const m of maps.data ?? []) {
     const k = norm(m.source_value)
     const prev = byNorm.get(k)
-    // 当前类目自己的映射优先于平台通用的
-    if (!prev || (m.mapping_set_id === set.id && prev.mapping_set_id !== set.id)) byNorm.set(k, m)
+    // 规则要写进的那个映射集里的对照优先（改的就是它）
+    if (!prev || (m.mapping_set_id === target && prev.mapping_set_id !== target)) byNorm.set(k, m)
   }
   const values = (vals.data ?? []).map(v => ({ value: v.source_value, n: Number(v.products) }))
   // 已有映射但这个类目当前没有产品用到的写法，也列出来，方便改或删
@@ -668,7 +923,7 @@ function lookupTable() {
       const key = String(v.value).trim().toUpperCase()
       const m = ed.lk.byNorm.get(key)
       const cur = ed.lkEdits.has(key) ? ed.lkEdits.get(key) : (m?.target_value ?? '')
-      const fromParent = m && m.mapping_set_id !== set.id && !ed.lkEdits.has(key)
+      const fromParent = m && m.mapping_set_id === set.parent && edTargetSet() !== set.parent && !ed.lkEdits.has(key)
       const ctrl = allowed.length
         ? `<select data-lk="${i}"><option value="">${t('ed.lk_none')}</option>
              ${allowed.map(a => `<option${a === cur ? ' selected' : ''}>${esc(a)}</option>`).join('')}</select>`
@@ -759,11 +1014,16 @@ function renderEditor() {
           ${row.requirement_level ? `<span class="pill ${row.requirement_level}" style="vertical-align:middle">${reqLabel(row.requirement_level)}</span>` : ''}</h2>
         <div class="mono">${esc(row.field_key)}${row.field_instance > 1 ? ' #' + row.field_instance : ''} · ${esc(row.sheet_name)} · ${esc(row.column_letter ?? '')}
           ${row.allowed_values?.length ? ' · ' + esc(t('vals_summary', { n: row.allowed_values.length })) : ''}</div>
-        ${inherited ? `<div class="hint" style="margin:8px 0 0">${t('ed.inherit_note')}</div>` : ''}
+        ${inherited && ed.scope === 'CATEGORY' ? `<div class="hint" style="margin:8px 0 0">${t('ed.inherit_note')}</div>` : ''}
         ${child ? `<div class="hint" style="margin:6px 0 0">${esc(t('ed.child_hint', { s: row.sheet_name }))}</div>` : ''}
+        ${ed.prop?.rationale ? `<div class="why" style="margin-top:6px">✦ ${esc(t('ed.from_ai', { r: ed.prop.rationale }))}</div>` : ''}
       </div>
       <div class="ed-body">
         <div class="ed-cfg">
+          ${curSet()?.parent ? `<div><div class="ed-label">${t('ed.scope')}</div><div class="opts">
+            ${optBtn('scope', 'CATEGORY', t('ed.scope.cat'), '', ed.scope === 'CATEGORY')}
+            ${optBtn('scope', 'COMMON', t('ed.scope.common'), '', ed.scope === 'COMMON')}
+          </div>${ed.scope === 'COMMON' ? `<div class="muted" style="font-size:12px;margin-top:5px">${t('ed.scope_hint')}</div>` : ''}</div>` : ''}
           <div><div class="ed-label">${t('ed.src')}</div><div class="opts">
             ${SRC.map(s => optBtn('source_type', s, t('src.' + s), t('ed.src.' + s + '.d'), d.source_type === s)).join('')}
           </div></div>
@@ -788,7 +1048,12 @@ function renderEditor() {
 
 function wireEditor() {
   const root = $('editor')
-  root.querySelectorAll('[data-opt]').forEach(b => b.onclick = () => setDraft(b.dataset.opt, b.dataset.val, true))
+  root.querySelectorAll('[data-opt]').forEach(b => b.onclick = () => {
+    if (b.dataset.opt !== 'scope') return setDraft(b.dataset.opt, b.dataset.val, true)
+    S.ed.scope = b.dataset.val
+    renderEditor()
+    if (S.ed.d.source_type === 'CANONICAL' && S.ed.d.transform_code === 'LOOKUP') loadLookup()
+  })
   // 只有换产品字段需要整体重画（查对照表要重新加载）；其他下拉只刷新公式和例子
   root.querySelectorAll('[data-sel]').forEach(s => s.onchange = () =>
     setDraft(s.dataset.sel, s.value, s.dataset.sel === 'field'))
@@ -838,33 +1103,37 @@ async function saveEditor() {
   const ed = S.ed
   if (!ed) return
   if (!draftComplete(ed.d) || BLOCKING_ERR.includes(ed.res?.error)) { toast(t('ed.cant_save')); return }
-  const rule = draftToRule(ed.row, ed.d)
-  const own = ed.row.rule && !ed.row.rule.inherited && ed.row.rule.from_set_id === S.setSel
+  const target = edTargetSet()
+  const rule = { ...draftToRule(ed.row, ed.d), mapping_set_id: target }
   $('ed-save').disabled = true
-  const { error } = own
-    ? await sb.from('mapping_rules').update(rule).eq('id', ed.row.rule.rule_id)
-    : await sb.from('mapping_rules').insert(rule)
+  // 同一格在目标映射集里已有规则就覆盖，没有就新建
+  const { error } = await sb.from('mapping_rules')
+    .upsert(rule, { onConflict: 'mapping_set_id,target_sheet,target_field_key,target_field_instance' })
   if (error) { $('ed-save').disabled = false; toast(error.message); return }
 
-  // 对照表：只写本类目自己的映射；平台通用的那条不改，用本类目的新行覆盖
+  // 对照表：写进规则所在的映射集；别的映射集里的同一条不改，用新行覆盖
   if (ed.d.source_type === 'CANONICAL' && ed.d.transform_code === 'LOOKUP' && ed.lk?.values) {
-    const set = curSet()
     const canonId = S.canon.find(c => c.field_code === ed.d.field)?.id ?? null
-    for (const [key, target] of ed.lkEdits) {
+    for (const [key, tgt] of ed.lkEdits) {
       const m = ed.lk.byNorm.get(key)
-      const ownMap = m && m.mapping_set_id === set.id
+      const ownMap = m && m.mapping_set_id === target
       const source = ed.lk.values.find(v => String(v.value).trim().toUpperCase() === key)?.value
+      if (!source) continue
       let res
-      if (ownMap && !target) res = await sb.from('value_mappings').delete().eq('id', m.id)
-      else if (ownMap && target !== m.target_value) res = await sb.from('value_mappings').update({ target_value: target }).eq('id', m.id)
-      else if (!ownMap && target && target !== m?.target_value) {
+      if (ownMap && !tgt) res = await sb.from('value_mappings').delete().eq('id', m.id)
+      else if (ownMap && tgt !== m.target_value) res = await sb.from('value_mappings').update({ target_value: tgt }).eq('id', m.id)
+      else if (!ownMap && tgt && tgt !== m?.target_value) {
         res = await sb.from('value_mappings').insert({
-          mapping_set_id: set.id, canonical_field_id: canonId, target_field_key: ed.row.field_key,
-          match_type: 'NORMALIZED', source_value: source, target_value: target,
+          mapping_set_id: target, canonical_field_id: canonId, target_field_key: ed.row.field_key,
+          match_type: 'NORMALIZED', source_value: source, target_value: tgt,
         })
       }
       if (res?.error) { $('ed-save').disabled = false; toast(res.error.message); return }
     }
+  }
+  if (ed.prop) {
+    const r = await sb.rpc('mapping_decide_proposals', { p_mapping_set_id: S.setSel, p_ids: [ed.prop.id], p_decision: 'DONE' })
+    if (r.error) toast(r.error.message)
   }
   closeEditor()
   toast(t('saved'))
@@ -892,7 +1161,9 @@ function exportRows() {
       r.display_name ?? '',
       r.field_key + (r.field_instance > 1 ? ' #' + r.field_instance : ''),
       reqLabel(r.requirement_level),
-      r.rule ? ruleText(r.rule, r) : t('map.csv.unset'),
+      r.rule ? ruleText(r.rule, r)
+        : r.prop ? `${t('ai.badge')}: ${r.prop.kind === 'LEAVE_BLANK' ? t('ai.blank') : ruleText(r.prop.rule, r)}`
+        : r.blank ? t('map.blank') : t('map.csv.unset'),
       res ? (res.error ? errText(res) : (res.value ?? '')) : '',
       S.notes.get(r.field_key + '|' + r.field_instance)?.note ?? '',
       (r.allowed_values ?? []).join(' | '),
@@ -901,21 +1172,88 @@ function exportRows() {
   return { name: (set?.code ?? 'mapping') + '.csv', head, body }
 }
 
+// -------------------------------------------------------------
+// AI 起草：每次调用只起草一小批，循环到没有剩余；中途停止不丢已起草的部分
+// -------------------------------------------------------------
+async function callAi(action, setId) {
+  const { data, error } = await sb.functions.invoke('mapping-ai', { body: { action, mapping_set_id: setId } })
+  if (error) {
+    let msg = error.message
+    try { const j = await error.context?.json(); if (j?.error) msg = j.error } catch { /* keep message */ }
+    throw new Error(msg)
+  }
+  return data
+}
+
+async function runAi() {
+  if (!S.signed) return promptLogin()
+  const setId = S.setSel
+  const ai = S.ai = { running: true, phase: 'reuse', done: 0, left: null, stop: false }
+  render()
+  try {
+    // 先沿用其他类目同名字段已采用的规则（不花钱），AI 只起草剩下的
+    const ru = await sb.rpc('mapping_reuse_by_name', { p_mapping_set_id: setId })
+    if (ru.error) throw new Error(ru.error.message)
+    if (S.setSel !== setId) return
+    ai.done += ru.data.saved
+    ai.reused = ru.data.saved
+    // 再照以前填好的模板学（也不花钱）；学不出来的才交给 AI
+    ai.phase = 'learn'; render()
+    const le = await sb.rpc('mapping_learn_from_examples', { p_mapping_set_id: setId })
+    if (le.error) throw new Error(le.error.message)
+    if (S.setSel !== setId) return
+    ai.done += le.data.rules ?? 0
+    ai.reused += le.data.rules ?? 0
+    await loadProps()
+    // 先起草规则，再给「查对照表」起草对照
+    for (const phase of ['draft', 'values']) {
+      ai.phase = phase; ai.left = null; render()
+      while (!ai.stop) {
+        const r = await callAi(phase, setId)
+        if (S.setSel !== setId) return
+        ai.done += r.saved
+        ai.left = r.remaining
+        await loadProps()
+        // saved = 0 说明模型这一轮什么也没给，停下别空转
+        if (!r.remaining || !r.saved) break
+      }
+    }
+    ai.finished = true
+    if (ai.done) S.view = 'ai'
+  } catch (e) {
+    ai.err = e.message
+  }
+  ai.running = false
+  render()
+}
+
+async function decide(ids, decision) {
+  const { data, error } = await sb.rpc('mapping_decide_proposals', {
+    p_mapping_set_id: S.setSel, p_ids: ids, p_decision: decision,
+  })
+  if (error) return toast(error.message)
+  toast(t('decided', { n: data.decided }))
+  loadRows()
+}
+
 let sampleTimer = null
 
 function wire() {
   document.querySelectorAll('[data-set]').forEach(el => el.onclick = () => {
-    S.setSel = el.dataset.set; S.noting = null; S.sample = null; S.sampleQ = ''; closeEditor(); loadRows()
+    if (S.ai?.running) return toast(t('ai.running', { n: S.ai.done, m: S.ai.left ?? '…' }))
+    S.setSel = el.dataset.set; S.noting = null; S.sample = null; S.sampleQ = ''
+    S.props = []; S.routes = []; S.tax = null; S.routeEdit = false; S.ai = null
+    closeEditor(); loadRows()
   })
   const q = $('q'); if (q) q.oninput = e => { S.q = e.target.value; render(); $('q').focus() }
-  const g = $('gaps'); if (g) g.onchange = e => { S.onlyGaps = e.target.checked; render() }
-  const sm = $('sample'); if (sm) sm.onchange = e => { S.sample = e.target.value; loadPreviewSet() }
+  const vw = $('view'); if (vw) vw.onchange = e => { S.view = e.target.value; render() }
+  const sm = $('sample'); if (sm) sm.onchange = e => { S.sample = e.target.value; loadPreviewSet(); loadProps() }
   const sq = $('sampleq'); if (sq) sq.oninput = e => {
     S.sampleQ = e.target.value
     clearTimeout(sampleTimer)
     sampleTimer = setTimeout(async () => {
       await loadSamples()
-      loadPreviewSet()
+      loadPreviewSet(); loadProps()
       const i = $('sampleq'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length) }
     }, 350)
   }
@@ -930,10 +1268,33 @@ function wire() {
     downloadCsv(name, [head, ...body])
   }
 
-  document.querySelectorAll('[data-edit]').forEach(el => el.onclick = () => {
+  document.querySelectorAll('[data-edit]').forEach(el => el.onclick = e => {
+    e.stopPropagation()
     if (!S.signed) return promptLogin()
     openEditor(S.rows.find(r => r.id === el.dataset.edit))
   })
+
+  const re = $('routeedit'); if (re) re.onclick = () => {
+    S.routeEdit = !S.routeEdit
+    render()
+    if (S.routeEdit) loadTaxonomy()
+  }
+  document.querySelectorAll('[data-route]').forEach(el => el.onchange = () => {
+    const [ic, it] = el.dataset.route.split('|')
+    el.disabled = true
+    toggleRoute(ic, it, el.checked)
+  })
+
+  const ar = $('airun'); if (ar) ar.onclick = runAi
+  const as = $('aistop'); if (as) as.onclick = () => { if (S.ai) S.ai.stop = true }
+  const ah = $('aihigh'); if (ah) ah.onclick = async () => {
+    const ids = S.rows.filter(r => r.prop?.kind === 'RULE' && r.prop.confidence === 'HIGH'
+      && !(r.prop.rule?.transform_code === 'LOOKUP' && r.prop.value_mappings === null)).map(r => r.prop.id)
+    if (!ids.length || !confirm(t('ai.accept_high_confirm', { n: ids.length }))) return
+    decide(ids, 'ACCEPT')
+  }
+  document.querySelectorAll('[data-accept]').forEach(el => el.onclick = e => { e.stopPropagation(); decide([el.dataset.accept], 'ACCEPT') })
+  document.querySelectorAll('[data-reject]').forEach(el => el.onclick = e => { e.stopPropagation(); decide([el.dataset.reject], 'REJECT') })
 
   document.querySelectorAll('[data-note]').forEach(el => el.onclick = () => {
     if (!S.signed) return promptLogin()

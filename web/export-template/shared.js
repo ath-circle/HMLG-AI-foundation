@@ -3,8 +3,8 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.58.0'
 
 export const SUPABASE_URL = 'https://hblbiephzplhcjiyhugd.supabase.co'
-export const SUPABASE_ANON_KEY =
-  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhibGJpZXBoenBsaGNqaXlodWdkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODcyNTAzMDcsImV4cCI6MjEwMjgyNjMwN30.qFMwXYfLrJHy3sEGJL5qQsN4lBF7YrvdO0Jh3U4GAcA'
+// 2026-09-15 项目切到 Supabase 新版 API key 体系，旧 anon key 已停用，改用新的 publishable key
+export const SUPABASE_ANON_KEY = 'sb_publishable_jwoSe50x5Ad1s0KWJWbVuQ_vreiZDis'
 
 export const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
 
