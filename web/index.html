@@ -4,57 +4,77 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HMLG AI Tools</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
   :root{
-    --bg:#fbfaf9; --panel:#fff; --ink:#1f1d1b; --muted:#6b6560;
-    --line:#e4e0db; --accent:#3a5a40; --accent-ink:#fff;
-    --radius:10px;
+    --bg:#faf8f4; --panel:#ffffff; --ink:#211d16; --muted:#6f6656;
+    --line:#e7e0d3; --accent:#3a5a40; --accent-ink:#ffffff; --accent-soft:#e7efe6;
+    --radius:14px;
     color-scheme: light;
   }
   @media (prefers-color-scheme: dark){
     :root:not([data-theme="light"]){
-      --bg:#171615; --panel:#201f1d; --ink:#efece8; --muted:#9c948c;
-      --line:#332f2c; --accent:#7fa683; --accent-ink:#14211a;
+      --bg:#16140f; --panel:#1e1b15; --ink:#eee8db; --muted:#a89e88;
+      --line:#332e23; --accent:#7fa683; --accent-ink:#14211a; --accent-soft:#22301f;
       color-scheme: dark;
     }
   }
   :root[data-theme="dark"]{
-    --bg:#171615; --panel:#201f1d; --ink:#efece8; --muted:#9c948c;
-    --line:#332f2c; --accent:#7fa683; --accent-ink:#14211a;
+    --bg:#16140f; --panel:#1e1b15; --ink:#eee8db; --muted:#a89e88;
+    --line:#332e23; --accent:#7fa683; --accent-ink:#14211a; --accent-soft:#22301f;
     color-scheme: dark;
   }
   .theme-toggle{
     position:fixed; top:18px; right:20px; display:inline-flex;
     border:1px solid var(--line); border-radius:20px; overflow:hidden;
-    font-size:12px; font-weight:600; background:var(--panel);
+    font-family:"JetBrains Mono",monospace; font-size:11px; font-weight:500; background:var(--panel);
   }
   .theme-toggle button{
     border:0; background:transparent; color:var(--muted); padding:6px 12px; cursor:pointer;
     font:inherit;
   }
-  .theme-toggle button.on{background:var(--accent); color:var(--accent-ink)}
+  .theme-toggle button.on{background:var(--accent-soft); color:var(--accent)}
   *{box-sizing:border-box}
   body{
-    margin:0; padding:64px 20px; background:var(--bg); color:var(--ink);
-    font:15px/1.55 ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif;
+    margin:0; padding:72px 20px; background:var(--bg); color:var(--ink);
+    font-family:"Source Sans 3",-apple-system,"Segoe UI",sans-serif;
+    font-size:16px; line-height:1.6;
   }
   .wrap{max-width:640px;margin:0 auto}
-  h1{font-size:23px;margin:0 0 4px;letter-spacing:-.01em}
-  .sub{color:var(--muted);font-size:13.5px;margin:0 0 30px}
+  .kicker{
+    font-family:"JetBrains Mono",ui-monospace,monospace; font-size:12px;
+    text-transform:uppercase; letter-spacing:.11em; color:var(--accent);
+    font-weight:500; margin:0 0 12px;
+  }
+  h1{
+    font-family:"Fraunces",Georgia,serif; font-weight:600;
+    font-size:clamp(26px,4vw,32px); letter-spacing:-.01em; line-height:1.15;
+    margin:0 0 6px; text-wrap:balance;
+  }
+  .sub{color:var(--muted);font-size:15px;margin:0 0 36px;max-width:48ch}
   .apps{display:flex;flex-direction:column;gap:14px}
   .app-card{
-    display:block; background:var(--panel); border:1px solid var(--line);
+    display:flex; align-items:center; gap:16px;
+    background:var(--panel); border:1px solid var(--line);
     border-radius:var(--radius); padding:20px 22px; text-decoration:none; color:inherit;
-    transition:border-color .15s ease;
+    transition:border-color .15s ease, transform .15s ease;
   }
-  .app-card:hover{border-color:var(--accent)}
-  .app-card h2{font-size:16px;margin:0 0 5px}
-  .app-card p{color:var(--muted);font-size:13.5px;margin:0}
+  .app-card:hover{border-color:var(--accent); transform:translateX(2px)}
+  .app-card .num{
+    flex:none; font-family:"Fraunces",serif; font-weight:600; font-size:15px;
+    color:var(--accent); width:22px;
+  }
+  .app-card .body{flex:1; min-width:0}
+  .app-card h2{font-size:16.5px;margin:0 0 5px;font-weight:700}
+  .app-card p{color:var(--muted);font-size:13.5px;margin:0;line-height:1.5}
+  .app-card .arrow{flex:none; color:var(--muted); font-size:15px; transition:transform .15s ease}
+  .app-card:hover .arrow{transform:translateX(2px); color:var(--accent)}
   .app-card.disabled{
     opacity:.55; cursor:not-allowed; pointer-events:none;
   }
   .badge{
-    display:inline-block; font-size:11px; font-weight:600; letter-spacing:.02em;
+    display:inline-block; font-family:"JetBrains Mono",monospace;
+    font-size:10.5px; font-weight:500; letter-spacing:.02em;
     color:var(--muted); background:color-mix(in srgb, var(--muted) 14%, transparent);
     padding:2px 8px; border-radius:20px; margin-left:8px; vertical-align:middle;
   }
@@ -66,17 +86,25 @@
   <button type="button" id="themeDark">Dark</button>
 </div>
 <div class="wrap">
-  <h1>HMLG AI Tools</h1>
+  <p class="kicker">HMLG Internal</p>
+  <h1>AI Tools</h1>
   <p class="sub">Pick a tool.</p>
 
   <div class="apps">
     <a class="app-card" href="/listing-generator">
-      <h2>Listing Generator</h2>
-      <p>Paste model numbers, pick a marketplace, and the AI writes the listing copy. Results land in Airtable for review.</p>
+      <span class="num">01</span>
+      <span class="body">
+        <h2>Listing Generator</h2>
+        <p>Paste model numbers, pick a marketplace, and the AI writes the listing copy. Results land in Airtable for review.</p>
+      </span>
+      <span class="arrow">&rarr;</span>
     </a>
     <div class="app-card disabled" aria-disabled="true">
-      <h2>Export Template<span class="badge">Coming soon</span></h2>
-      <p>Save reviewed Airtable records into Supabase for reuse in a marketplace's official export template.</p>
+      <span class="num">02</span>
+      <span class="body">
+        <h2>Export Template<span class="badge">Coming soon</span></h2>
+        <p>Save reviewed Airtable records into Supabase for reuse in a marketplace's official export template.</p>
+      </span>
     </div>
   </div>
 </div>

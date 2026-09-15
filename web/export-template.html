@@ -4,48 +4,58 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Export Template</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
   :root{
-    --bg:#fbfaf9; --panel:#fff; --ink:#1f1d1b; --muted:#6b6560;
-    --line:#e4e0db; --accent:#3a5a40; --accent-ink:#fff;
+    --bg:#faf8f4; --panel:#ffffff; --ink:#211d16; --muted:#6f6656;
+    --line:#e7e0d3; --accent:#3a5a40; --accent-ink:#ffffff; --accent-soft:#e7efe6;
     --ok:#3a5a40; --bad:#9b3232;
-    --radius:10px;
+    --radius:14px;
     color-scheme: light;
   }
   @media (prefers-color-scheme: dark){
     :root:not([data-theme="light"]){
-      --bg:#171615; --panel:#201f1d; --ink:#efece8; --muted:#9c948c;
-      --line:#332f2c; --accent:#7fa683; --accent-ink:#14211a;
+      --bg:#16140f; --panel:#1e1b15; --ink:#eee8db; --muted:#a89e88;
+      --line:#332e23; --accent:#7fa683; --accent-ink:#14211a; --accent-soft:#22301f;
       --ok:#7fa683; --bad:#d98080;
       color-scheme: dark;
     }
   }
   :root[data-theme="dark"]{
-    --bg:#171615; --panel:#201f1d; --ink:#efece8; --muted:#9c948c;
-    --line:#332f2c; --accent:#7fa683; --accent-ink:#14211a;
+    --bg:#16140f; --panel:#1e1b15; --ink:#eee8db; --muted:#a89e88;
+    --line:#332e23; --accent:#7fa683; --accent-ink:#14211a; --accent-soft:#22301f;
     --ok:#7fa683; --bad:#d98080;
     color-scheme: dark;
   }
   .theme-toggle{
     position:fixed; top:18px; right:20px; display:inline-flex;
     border:1px solid var(--line); border-radius:20px; overflow:hidden;
-    font-size:12px; font-weight:600; background:var(--panel);
+    font-family:"JetBrains Mono",monospace; font-size:11px; font-weight:500; background:var(--panel);
   }
   .theme-toggle button{
     border:0; background:transparent; color:var(--muted); padding:6px 12px; cursor:pointer;
     font:inherit;
   }
-  .theme-toggle button.on{background:var(--accent); color:var(--accent-ink)}
+  .theme-toggle button.on{background:var(--accent-soft); color:var(--accent)}
   *{box-sizing:border-box}
   body{
-    margin:0; padding:32px 20px 64px; background:var(--bg); color:var(--ink);
-    font:15px/1.55 ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif;
+    margin:0; padding:36px 20px 64px; background:var(--bg); color:var(--ink);
+    font-family:"Source Sans 3",-apple-system,"Segoe UI",sans-serif;
+    font-size:16px; line-height:1.6;
   }
   .wrap{max-width:640px;margin:0 auto}
-  .home-link{display:inline-block;color:var(--muted);font-size:13px;text-decoration:none;margin-bottom:10px}
+  .home-link{display:inline-block;color:var(--muted);font-size:13px;text-decoration:none;margin-bottom:14px}
   .home-link:hover{color:var(--ink)}
-  h1{font-size:21px;margin:0 0 4px;letter-spacing:-.01em}
-  .sub{color:var(--muted);font-size:13.5px;margin:0 0 26px}
+  .kicker{
+    font-family:"JetBrains Mono",ui-monospace,monospace; font-size:11px;
+    text-transform:uppercase; letter-spacing:.11em; color:var(--accent);
+    font-weight:500; margin:0 0 6px;
+  }
+  h1{
+    font-family:"Fraunces",Georgia,serif; font-weight:600;
+    font-size:24px;margin:0 0 5px;letter-spacing:-.01em;
+  }
+  .sub{color:var(--muted);font-size:14.5px;margin:0 0 28px;max-width:56ch}
   .card{
     background:var(--panel); border:1px solid var(--line);
     border-radius:var(--radius); padding:22px; margin-bottom:18px;
@@ -53,25 +63,25 @@
   label{display:block;font-weight:600;font-size:13px;margin-bottom:7px}
   .hint{color:var(--muted);font-weight:400;font-size:12.5px}
   select{
-    width:100%; max-width:280px; padding:10px 12px; font:inherit; color:var(--ink);
+    width:100%; max-width:280px; padding:10px 12px; font:inherit; font-size:14px; color:var(--ink);
     background:var(--bg); border:1px solid var(--line);
-    border-radius:7px; outline:none;
+    border-radius:8px; outline:none;
   }
   select:focus{border-color:var(--accent)}
   button{
-    font:inherit;font-weight:600;padding:11px 22px;border:0;border-radius:7px;
+    font:inherit;font-weight:600;font-size:14px;padding:11px 22px;border:0;border-radius:8px;
     background:var(--accent);color:var(--accent-ink);cursor:pointer;
   }
   button:disabled{opacity:.5;cursor:not-allowed}
   .err{
     background:color-mix(in srgb,var(--bad) 10%,transparent);
     border:1px solid color-mix(in srgb,var(--bad) 35%,transparent);
-    color:var(--bad); padding:12px 14px; border-radius:7px; font-size:13.5px;
+    color:var(--bad); padding:12px 14px; border-radius:8px; font-size:13.5px;
   }
   .ok{
     background:color-mix(in srgb,var(--ok) 10%,transparent);
     border:1px solid color-mix(in srgb,var(--ok) 35%,transparent);
-    color:var(--ok); padding:12px 14px; border-radius:7px; font-size:13.5px;
+    color:var(--ok); padding:12px 14px; border-radius:8px; font-size:13.5px;
   }
   .hidden{display:none}
   .tabs{display:flex;gap:6px;margin:22px 0 -1px}
@@ -91,6 +101,7 @@
 <div class="wrap">
 
   <a class="home-link" href="/">&larr; Home</a>
+  <p class="kicker">Listing Automation</p>
   <h1>Export Template</h1>
   <p class="sub">Pick a marketplace, then save every Airtable "Generation Items" row whose Status is Reviewed into Supabase for later reuse.</p>
 
