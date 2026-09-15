@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accounts</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+  :root{
+    --bg:#faf8f4; --panel:#ffffff; --ink:#211d16; --muted:#6f6656;
+    --line:#e7e0d3; --accent:#3a5a40; --accent-ink:#ffffff; --accent-soft:#e7efe6;
+    --ok:#3a5a40; --warn:#8a6d1f; --warn-soft:#f5efdd; --bad:#9b3232;
+    --radius:14px;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#16140f; --panel:#1e1b15; --ink:#eee8db; --muted:#a89e88;
+      --line:#332e23; --accent:#7fa683; --accent-ink:#14211a; --accent-soft:#22301f;
+      --ok:#7fa683; --warn:#d4b25c; --warn-soft:#332c17; --bad:#d98080;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#16140f; --panel:#1e1b15; --ink:#eee8db; --muted:#a89e88;
+    --line:#332e23; --accent:#7fa683; --accent-ink:#14211a; --accent-soft:#22301f;
+    --ok:#7fa683; --warn:#d4b25c; --warn-soft:#332c17; --bad:#d98080;
+    color-scheme: dark;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; padding:36px 20px 64px; background:var(--bg); color:var(--ink);
+    font-family:"Source Sans 3",-apple-system,"Segoe UI",sans-serif;
+    font-size:16px; line-height:1.6;
+  }
+  .wrap{max-width:760px;margin:0 auto}
+  .theme-toggle{
+    position:fixed; top:18px; right:20px; display:inline-flex;
+    border:1px solid var(--line); border-radius:20px; overflow:hidden;
+    font-family:"JetBrains Mono",monospace; font-size:11px; font-weight:500; background:var(--panel);
+  }
+  .theme-toggle button{border:0; background:transparent; color:var(--muted); padding:6px 12px; cursor:pointer; font:inherit}
+  .theme-toggle button.on{background:var(--accent-soft); color:var(--accent)}
+  .home-link{display:inline-block;color:var(--muted);font-size:13px;text-decoration:none;margin-bottom:14px}
+  .home-link:hover{color:var(--ink)}
+  .kicker{
+    font-family:"JetBrains Mono",ui-monospace,monospace; font-size:11px;
+    text-transform:uppercase; letter-spacing:.11em; color:var(--accent);
+    font-weight:500; margin:0 0 6px;
+  }
+  h1{font-family:"Fraunces",Georgia,serif; font-weight:600; font-size:24px; margin:0 0 5px; letter-spacing:-.01em}
+  .sub{color:var(--muted);font-size:14.5px;margin:0 0 28px;max-width:56ch}
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:22px; margin-bottom:18px}
+  label{display:block;font-weight:600;font-size:13px;margin-bottom:7px}
+  .hint{color:var(--muted);font-weight:400;font-size:12.5px}
+  select,input[type=text],input[type=email],input[type=password]{
+    width:100%; padding:10px 12px; font:inherit; font-size:14px; color:var(--ink);
+    background:var(--bg); border:1px solid var(--line); border-radius:8px; outline:none;
+  }
+  select:focus,input:focus{border-color:var(--accent)}
+  button{
+    font:inherit;font-weight:600;font-size:14px;padding:10px 18px;border:0;border-radius:8px;
+    background:var(--accent);color:var(--accent-ink);cursor:pointer;
+  }
+  button:disabled{opacity:.5;cursor:not-allowed}
+  button.ghost{background:var(--panel);color:var(--ink);border:1px solid var(--line)}
+  button.danger{background:transparent;color:var(--bad);border:1px solid color-mix(in srgb,var(--bad) 45%,transparent)}
+  .err{
+    background:color-mix(in srgb,var(--bad) 10%,transparent);
+    border:1px solid color-mix(in srgb,var(--bad) 35%,transparent);
+    color:var(--bad); padding:12px 14px; border-radius:8px; font-size:13.5px;
+  }
+  .ok{
+    background:color-mix(in srgb,var(--ok) 10%,transparent);
+    border:1px solid color-mix(in srgb,var(--ok) 35%,transparent);
+    color:var(--ok); padding:12px 14px; border-radius:8px; font-size:13.5px;
+  }
+  .hidden{display:none}
+  .row{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+  .row>div{flex:1;min-width:160px}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+  th{font-family:"JetBrains Mono",monospace;font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:500}
+  td.mono{font-family:"JetBrains Mono",Menlo,Consolas,monospace;font-size:12.5px}
+  td select{width:auto;padding:5px 8px;font-size:13px}
+  .tag{font-size:11px;font-weight:600;padding:2px 8px;border-radius:20px;white-space:nowrap;font-family:"JetBrains Mono",monospace}
+  .t-active{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}
+  .t-inactive{background:color-mix(in srgb,var(--muted) 16%,transparent);color:var(--muted)}
+  .row-actions{display:flex;gap:6px;flex-wrap:wrap}
+  .row-actions button{padding:5px 10px;font-size:12px}
+  .login-box{max-width:340px;margin:64px auto 0}
+  .login-box h1{text-align:center}
+  .login-box .sub{text-align:center;margin-left:auto;margin-right:auto}
+</style>
+</head>
+<body>
+<div class="theme-toggle" id="themeToggle">
+  <button type="button" id="themeLight">Light</button>
+  <button type="button" id="themeDark">Dark</button>
+</div>
+
+<div class="wrap hidden" id="loginWrap">
+  <div class="login-box">
+    <p class="kicker" style="text-align:center">HMLG Internal</p>
+    <h1>Accounts</h1>
+    <p class="sub">Sign in with an admin account to manage who has access.</p>
+    <div class="card">
+      <label for="email">Email</label>
+      <input type="email" id="email" autocomplete="username" style="margin-bottom:14px">
+      <label for="password">Password</label>
+      <input type="password" id="password" autocomplete="current-password">
+      <div style="margin-top:16px"><button id="signIn">Sign in</button></div>
+      <div id="loginErr" class="err hidden" style="margin-top:14px"></div>
+    </div>
+  </div>
+</div>
+
+<div class="wrap hidden" id="appWrap">
+  <a class="home-link" href="/">&larr; Home</a>
+  <p class="kicker">HMLG Internal</p>
+  <h1>Accounts</h1>
+  <p class="sub">Create and manage who can sign in to the tool pages, and what they're allowed to do.</p>
+
+  <div class="card" id="whoCard" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+    <div class="hint" id="whoAmI"></div>
+    <button class="ghost" id="signOut" type="button">Sign out</button>
+  </div>
+
+  <div class="card">
+    <label style="margin-bottom:14px">Create account</label>
+    <div class="row">
+      <div>
+        <label for="newDisplayName" class="hint" style="font-weight:600;color:var(--ink)">Display name</label>
+        <input type="text" id="newDisplayName" placeholder="e.g. Jane Smith">
+      </div>
+      <div>
+        <label for="newEmail" class="hint" style="font-weight:600;color:var(--ink)">Email</label>
+        <input type="email" id="newEmail" placeholder="jane@homelegance.com">
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <label for="newPassword" class="hint" style="font-weight:600;color:var(--ink)">Initial password <span class="hint">— at least 8 characters</span></label>
+        <input type="password" id="newPassword" autocomplete="new-password">
+      </div>
+      <div>
+        <label for="newRole" class="hint" style="font-weight:600;color:var(--ink)">Role</label>
+        <select id="newRole">
+          <option value="reviewer" selected>reviewer</option>
+          <option value="editor">editor</option>
+          <option value="admin">admin</option>
+        </select>
+      </div>
+    </div>
+    <button id="createUser">Create account</button>
+    <div id="createErr" class="err hidden" style="margin-top:14px"></div>
+    <div id="createOk" class="ok hidden" style="margin-top:14px"></div>
+  </div>
+
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:14px">
+      <label style="margin:0">Existing accounts</label>
+      <button class="ghost" id="refreshUsers" type="button" style="padding:6px 14px;font-size:12.5px">Refresh</button>
+    </div>
+    <table>
+      <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th></th></tr></thead>
+      <tbody id="userRows"></tbody>
+    </table>
+    <div id="listErr" class="err hidden" style="margin-top:14px"></div>
+  </div>
+</div>
+
+<script type="module">
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.58.0';
+
+const SUPABASE_URL = "https://hblbiephzplhcjiyhugd.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_jwoSe50x5Ad1s0KWJWbVuQ_vreiZDis";
+const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+const $ = (id) => document.getElementById(id);
+
+function applyTheme(mode) {
+  document.documentElement.setAttribute("data-theme", mode);
+  $("themeLight").classList.toggle("on", mode === "light");
+  $("themeDark").classList.toggle("on", mode === "dark");
+  try { localStorage.setItem("theme", mode); } catch { /* private mode */ }
+}
+$("themeLight").addEventListener("click", () => applyTheme("light"));
+$("themeDark").addEventListener("click", () => applyTheme("dark"));
+let savedTheme = "";
+try { savedTheme = localStorage.getItem("theme") || ""; } catch { /* private mode */ }
+const systemPrefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+applyTheme(savedTheme || (systemPrefersDark ? "dark" : "light"));
+
+async function callAdmin(action, args = {}) {
+  const { data, error } = await sb.functions.invoke("admin-users", { body: { action, ...args } });
+  // supabase-js only rejects on a network failure — a non-2xx response comes
+  // back as `error` with the parsed body still reachable via error.context,
+  // so a 403 ("Admin access required") surfaces as readable text either way.
+  if (error) {
+    let message = error.message;
+    try {
+      const body = await error.context.json();
+      if (body?.error) message = body.error;
+    } catch { /* keep the generic message */ }
+    throw new Error(message);
+  }
+  return data;
+}
+
+function showLoggedOut() {
+  $("loginWrap").classList.remove("hidden");
+  $("appWrap").classList.add("hidden");
+}
+
+async function showLoggedIn(session) {
+  $("loginWrap").classList.add("hidden");
+  $("appWrap").classList.remove("hidden");
+  $("whoAmI").textContent = "Signed in as " + session.user.email;
+  await loadUsers();
+}
+
+sb.auth.onAuthStateChange((_event, session) => {
+  if (session) showLoggedIn(session);
+  else showLoggedOut();
+});
+
+$("signIn").addEventListener("click", async () => {
+  $("loginErr").classList.add("hidden");
+  $("signIn").disabled = true;
+  $("signIn").textContent = "Signing in…";
+  const { error } = await sb.auth.signInWithPassword({
+    email: $("email").value.trim(),
+    password: $("password").value,
+  });
+  $("signIn").disabled = false;
+  $("signIn").textContent = "Sign in";
+  if (error) {
+    $("loginErr").textContent = error.message;
+    $("loginErr").classList.remove("hidden");
+  }
+});
+$("password").addEventListener("keydown", (e) => { if (e.key === "Enter") $("signIn").click(); });
+
+$("signOut").addEventListener("click", () => sb.auth.signOut());
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;" }[c]));
+}
+
+const ROLES = ["reviewer", "editor", "admin"];
+
+function renderUsers(users) {
+  $("userRows").innerHTML = users.map((u) => `
+    <tr data-id="${esc(u.user_id)}">
+      <td>${esc(u.display_name)}</td>
+      <td class="mono">${esc(u.email)}</td>
+      <td>
+        <select class="roleSelect">
+          ${ROLES.map((r) => `<option value="${r}"${r === u.role ? " selected" : ""}>${r}</option>`).join("")}
+        </select>
+      </td>
+      <td><span class="tag ${u.active ? "t-active" : "t-inactive"}">${u.active ? "active" : "disabled"}</span></td>
+      <td>
+        <div class="row-actions">
+          <button class="ghost toggleActive" type="button">${u.active ? "Disable" : "Enable"}</button>
+          <button class="ghost resetPw" type="button">Reset password</button>
+          <button class="danger deleteUser" type="button">Delete</button>
+        </div>
+      </td>
+    </tr>
+  `).join("");
+
+  $("userRows").querySelectorAll("tr").forEach((tr) => {
+    const userId = tr.dataset.id;
+    const roleSelect = tr.querySelector(".roleSelect");
+    roleSelect.addEventListener("change", async () => {
+      $("listErr").classList.add("hidden");
+      try {
+        await callAdmin("update", { user_id: userId, role: roleSelect.value });
+        loadUsers();
+      } catch (e) {
+        $("listErr").textContent = e.message;
+        $("listErr").classList.remove("hidden");
+        loadUsers();
+      }
+    });
+
+    tr.querySelector(".toggleActive").addEventListener("click", async (e) => {
+      const nowActive = tr.querySelector(".tag").classList.contains("t-active");
+      e.target.disabled = true;
+      $("listErr").classList.add("hidden");
+      try {
+        await callAdmin("update", { user_id: userId, active: !nowActive });
+        loadUsers();
+      } catch (err) {
+        $("listErr").textContent = err.message;
+        $("listErr").classList.remove("hidden");
+        e.target.disabled = false;
+      }
+    });
+
+    tr.querySelector(".resetPw").addEventListener("click", async (e) => {
+      const newPw = prompt("New password (at least 8 characters):");
+      if (!newPw) return;
+      e.target.disabled = true;
+      e.target.textContent = "Resetting…";
+      $("listErr").classList.add("hidden");
+      try {
+        await callAdmin("reset_password", { user_id: userId, new_password: newPw });
+        alert("Password reset.");
+      } catch (err) {
+        $("listErr").textContent = err.message;
+        $("listErr").classList.remove("hidden");
+      }
+      e.target.disabled = false;
+      e.target.textContent = "Reset password";
+    });
+
+    tr.querySelector(".deleteUser").addEventListener("click", async (e) => {
+      const name = tr.querySelector("td").textContent;
+      if (!confirm(`Delete the account for "${name}"? This can't be undone.`)) return;
+      e.target.disabled = true;
+      $("listErr").classList.add("hidden");
+      try {
+        await callAdmin("delete", { user_id: userId });
+        loadUsers();
+      } catch (err) {
+        $("listErr").textContent = err.message;
+        $("listErr").classList.remove("hidden");
+        e.target.disabled = false;
+      }
+    });
+  });
+}
+
+async function loadUsers() {
+  $("listErr").classList.add("hidden");
+  try {
+    const data = await callAdmin("list");
+    renderUsers(data.users || []);
+  } catch (e) {
+    $("listErr").textContent = e.message;
+    $("listErr").classList.remove("hidden");
+  }
+}
+$("refreshUsers").addEventListener("click", loadUsers);
+
+$("createUser").addEventListener("click", async () => {
+  $("createErr").classList.add("hidden");
+  $("createOk").classList.add("hidden");
+  const display_name = $("newDisplayName").value.trim();
+  const email = $("newEmail").value.trim();
+  const password = $("newPassword").value;
+  const role = $("newRole").value;
+
+  if (!display_name || !email || !password) {
+    $("createErr").textContent = "Fill in display name, email, and password.";
+    $("createErr").classList.remove("hidden");
+    return;
+  }
+
+  $("createUser").disabled = true;
+  $("createUser").textContent = "Creating…";
+  try {
+    await callAdmin("create", { display_name, email, password, role });
+    $("createOk").textContent = `Account created for ${email}.`;
+    $("createOk").classList.remove("hidden");
+    $("newDisplayName").value = "";
+    $("newEmail").value = "";
+    $("newPassword").value = "";
+    $("newRole").value = "reviewer";
+    loadUsers();
+  } catch (e) {
+    $("createErr").textContent = e.message;
+    $("createErr").classList.remove("hidden");
+  }
+  $("createUser").disabled = false;
+  $("createUser").textContent = "Create account";
+});
+
+// Resolve initial auth state once on load, rather than waiting on the first
+// onAuthStateChange firing (which also covers this, but showing nothing
+// until then would flash an empty page).
+sb.auth.getSession().then(({ data }) => {
+  if (data.session) showLoggedIn(data.session);
+  else showLoggedOut();
+});
+</script>
+</body>
+</html>
