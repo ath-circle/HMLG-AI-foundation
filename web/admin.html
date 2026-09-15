@@ -127,6 +127,39 @@
   </div>
 
   <div class="card">
+    <label style="margin-bottom:4px">What each role can do</label>
+    <p class="hint" style="margin:0 0 14px">Reference only — the actual gate lives server-side in each tool, not here.</p>
+    <div style="overflow-x:auto">
+      <table>
+        <thead><tr><th>Role</th><th>Listing Generator</th><th>Export Template</th><th>Field Mapping</th><th>Accounts</th></tr></thead>
+        <tbody>
+          <tr>
+            <td class="mono">reviewer</td>
+            <td>Full access <span class="hint">(no login required yet)</span></td>
+            <td>View + pick marketplace, <b>can't</b> Save</td>
+            <td>View + add review notes</td>
+            <td>No access</td>
+          </tr>
+          <tr>
+            <td class="mono">editor</td>
+            <td>Full access <span class="hint">(no login required yet)</span></td>
+            <td>Everything reviewer can, <b>plus Save</b></td>
+            <td>Everything reviewer can, <b>plus edit rules</b></td>
+            <td>No access</td>
+          </tr>
+          <tr>
+            <td class="mono">admin</td>
+            <td>Full access <span class="hint">(no login required yet)</span></td>
+            <td>Everything editor can</td>
+            <td>Everything editor can, <b>plus delete rules</b></td>
+            <td><b>Full access</b></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
     <label style="margin-bottom:14px">Create account</label>
     <div class="row">
       <div>
@@ -148,8 +181,8 @@
         <select id="newRole">
           <option value="reviewer" selected>reviewer</option>
           <option value="editor">editor</option>
-          <option value="admin">admin</option>
         </select>
+        <div class="hint" style="margin-top:6px">admin can't be granted here — set that directly in Supabase.</div>
       </div>
     </div>
     <button id="createUser">Create account</button>
@@ -248,7 +281,10 @@ function esc(s) {
   return String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;" }[c]));
 }
 
-const ROLES = ["reviewer", "editor", "admin"];
+// admin isn't offered here at all — matches admin-users rejecting it
+// server-side too. An admin row's role can't be changed through this table
+// either, so it renders as a plain tag instead of a dropdown.
+const ASSIGNABLE_ROLES = ["reviewer", "editor"];
 
 function renderUsers(users) {
   $("userRows").innerHTML = users.map((u) => `
@@ -256,9 +292,11 @@ function renderUsers(users) {
       <td>${esc(u.display_name)}</td>
       <td class="mono">${esc(u.email)}</td>
       <td>
-        <select class="roleSelect">
-          ${ROLES.map((r) => `<option value="${r}"${r === u.role ? " selected" : ""}>${r}</option>`).join("")}
-        </select>
+        ${u.role === "admin"
+          ? `<span class="tag t-active" title="admin can't be changed here">admin</span>`
+          : `<select class="roleSelect">
+              ${ASSIGNABLE_ROLES.map((r) => `<option value="${r}"${r === u.role ? " selected" : ""}>${r}</option>`).join("")}
+            </select>`}
       </td>
       <td><span class="tag ${u.active ? "t-active" : "t-inactive"}">${u.active ? "active" : "disabled"}</span></td>
       <td>
@@ -274,7 +312,7 @@ function renderUsers(users) {
   $("userRows").querySelectorAll("tr").forEach((tr) => {
     const userId = tr.dataset.id;
     const roleSelect = tr.querySelector(".roleSelect");
-    roleSelect.addEventListener("change", async () => {
+    roleSelect?.addEventListener("change", async () => {
       $("listErr").classList.add("hidden");
       try {
         await callAdmin("update", { user_id: userId, role: roleSelect.value });

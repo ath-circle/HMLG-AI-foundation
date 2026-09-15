@@ -41,8 +41,12 @@ class HttpError extends Error {
   }
 }
 
-const ROLES = ["reviewer", "editor", "admin"] as const;
-type Role = (typeof ROLES)[number];
+// admin is deliberately not grantable through this page at all — neither on
+// a new account nor by editing an existing one. It has to be set directly
+// in Supabase. This keeps "who can manage everyone else's access" out of
+// reach of a UI click, even an admin's own.
+const ASSIGNABLE_ROLES = ["reviewer", "editor"] as const;
+type AssignableRole = (typeof ASSIGNABLE_ROLES)[number];
 
 // -------------------------------------------------------------
 // Thin PostgREST helpers against app_users, always with the service role
@@ -142,12 +146,14 @@ async function handleCreate(payload: CreatePayload) {
   const email = String(payload.email ?? "").trim().toLowerCase();
   const password = String(payload.password ?? "");
   const display_name = String(payload.display_name ?? "").trim();
-  const role = String(payload.role ?? "reviewer") as Role;
+  const role = String(payload.role ?? "reviewer") as AssignableRole;
 
   if (!email) throw new HttpError(400, "Email is required.");
   if (!display_name) throw new HttpError(400, "Display name is required.");
   if (password.length < 8) throw new HttpError(400, "Password must be at least 8 characters.");
-  if (!ROLES.includes(role)) throw new HttpError(400, `Role must be one of: ${ROLES.join(", ")}.`);
+  if (!ASSIGNABLE_ROLES.includes(role)) {
+    throw new HttpError(400, `New accounts can only be created as ${ASSIGNABLE_ROLES.join(" or ")} here — admin has to be granted directly in Supabase.`);
+  }
 
   // email_confirm skips the "confirm your email" step — this is an
   // internally-issued account, not a public signup, so there is no address
@@ -179,7 +185,14 @@ async function handleUpdate(payload: UpdatePayload) {
   const patch: Record<string, unknown> = {};
   if (payload.display_name !== undefined) patch.display_name = String(payload.display_name).trim();
   if (payload.role !== undefined) {
-    if (!ROLES.includes(payload.role as Role)) throw new HttpError(400, `Role must be one of: ${ROLES.join(", ")}.`);
+    if (!ASSIGNABLE_ROLES.includes(payload.role as AssignableRole)) {
+      throw new HttpError(400, "admin can't be granted or changed here — do that directly in Supabase.");
+    }
+    const [existing] = await pg(`app_users?user_id=eq.${userId}&select=role`);
+    if (!existing) throw new HttpError(404, "No account with that id.");
+    if (existing.role === "admin") {
+      throw new HttpError(400, "This account is an admin — its role can't be changed here.");
+    }
     patch.role = payload.role;
   }
   if (payload.active !== undefined) patch.active = Boolean(payload.active);
