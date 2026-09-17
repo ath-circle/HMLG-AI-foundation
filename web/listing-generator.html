@@ -146,14 +146,13 @@
       <p class="sub">Paste model numbers, pick a marketplace, and the AI writes the listing copy. Results land in Airtable for review.</p>
     </div>
 
-    <div class="card hidden" id="resumeCard" style="padding:14px 18px;flex:0 1 320px;margin-bottom:0">
-      <label for="resumeBatchCode" style="margin-bottom:6px">Resume a batch</label>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <input type="text" id="resumeBatchCode" placeholder="e.g. WF-20260908010827-bs8f" style="max-width:none;flex:1">
-        <button id="resumeBatch" type="button" style="background:var(--bg);color:var(--ink);border:1px solid var(--line)">Look up</button>
+    <div class="card hidden" id="resumeCard" style="padding:10px 16px;flex:0 1 300px;margin-bottom:0">
+      <label for="resumeBatchCode" style="margin-bottom:5px;font-size:12px">Resume a batch</label>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+        <input type="text" id="resumeBatchCode" placeholder="e.g. WF-...-bs8f" title="Paste a Batch Code to get back to its progress bar and Cancel button." style="max-width:none;flex:1;padding:7px 10px;font-size:12.5px">
+        <button id="resumeBatch" type="button" style="background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:7px 12px;font-size:12.5px">Look up</button>
       </div>
-      <div class="hint" style="margin-top:8px">Refreshed the page while a batch was still running? Paste its Batch Code here to get back to its progress bar and Cancel button.</div>
-      <div class="err hidden" id="resumeErr" style="margin-top:10px"></div>
+      <div class="err hidden" id="resumeErr" style="margin-top:6px;padding:8px 10px;font-size:12px"></div>
     </div>
   </div>
 
