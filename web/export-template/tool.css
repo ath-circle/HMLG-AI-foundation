@@ -58,13 +58,14 @@ body{
   background:var(--bg);border:1px solid var(--line);color:var(--ink);
   padding:6px 9px;border-radius:6px;font:inherit;font-size:12px;width:140px;
 }
-button.btn{
+button.btn, a.btn{
   font:inherit;font-weight:600;font-size:12.5px;padding:7px 14px;border:0;border-radius:7px;
   background:var(--accent);color:var(--accent-ink);cursor:pointer;
+  display:inline-flex;align-items:center;text-decoration:none;
 }
 button.btn:disabled{opacity:.45;cursor:not-allowed}
-button.ghost{background:transparent;border:1px solid var(--line);color:var(--muted)}
-button.ghost:hover:not(:disabled){color:var(--ink)}
+button.ghost, a.ghost{background:transparent;border:1px solid var(--line);color:var(--muted)}
+button.ghost:hover:not(:disabled), a.ghost:hover{color:var(--ink)}
 
 .body{flex:1;overflow:hidden;display:flex}
 .side{width:250px;border-right:1px solid var(--line);overflow-y:auto;background:var(--panel);flex-shrink:0}
