@@ -306,11 +306,26 @@ async function collectImageFiles(accessToken: string, root: string, supplierSku:
       seenPaths.add(meta.path_lower);
       files.push(meta);
     } else if (meta[".tag"] === "folder") {
-      matched = true;
       if (seenFolders.has(meta.path_lower)) continue;
       seenFolders.add(meta.path_lower);
+      // Dropbox's search is fuzzy/token-based, not exact — it will return a
+      // folder as "relevant" even when the folder's real name has nothing
+      // to do with the candidate string (e.g. querying the bare model
+      // number "1031BR-1" can surface a folder actually named
+      // "210S1031BR-1", an entirely different, prefixed SKU). Trusting a
+      // folder wholesale is only safe when its own name IS the candidate
+      // (covers real folders with descriptively-named photos inside, e.g.
+      // ".../210A458B-PU/OakvillePark ... Ottoman (1).jpg"); otherwise only
+      // keep files from inside it that independently pass the same
+      // relevance check a direct file match would — this also correctly
+      // narrows a shared "base model" grouping folder (multiple colors
+      // flattened together) down to just the one variant asked for.
+      const exactFolder = meta.name.toLowerCase() === supplierSku.toLowerCase();
+      if (exactFolder) matched = true;
       const inside = await listFolder(accessToken, meta.path_lower);
       for (const f of inside) {
+        if (!exactFolder && !filenameMatchesSku(f.name, supplierSku) && !parentFolderMatchesSku(f.path_lower, supplierSku)) continue;
+        matched = true;
         if (seenPaths.has(f.path_lower)) continue;
         seenPaths.add(f.path_lower);
         files.push(f);
