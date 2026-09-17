@@ -88,14 +88,21 @@ const OVERSTOCK_IMAGE_FIELDS = [
   ...Array.from({ length: 20 }, (_, i) => `Product Image ${i + 1}`),
   ...Array.from({ length: 20 }, (_, i) => `Variation Image ${i + 1}`),
 ];
+// Real Dropbox folders regularly hold far more photos than either
+// marketplace's own template defines named slots for (one Walmart SKU
+// folder had 13 real photos against a 6-slot template) — expanded past the
+// literal template field count so a large photo set doesn't get silently
+// truncated. Overflow beyond a marketplace's own named fields lands in
+// numbered slots that don't exist in the platform's real template, but
+// having the link somewhere beats dropping it.
 const AMAZON_IMAGE_FIELDS = [
   "Main Image URL",
-  ...Array.from({ length: 8 }, (_, i) => `Other Image URL ${i + 1}`),
+  ...Array.from({ length: 20 }, (_, i) => `Other Image URL ${i + 1}`),
   "Swatch Image URL",
 ];
 const WALMART_IMAGE_FIELDS = [
   "Main Image URL",
-  ...Array.from({ length: 4 }, (_, i) => `Additional Image URL ${i + 1}`),
+  ...Array.from({ length: 20 }, (_, i) => `Additional Image URL ${i + 1}`),
   "Swatch Image URL",
 ];
 
