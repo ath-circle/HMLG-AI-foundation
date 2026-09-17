@@ -388,7 +388,11 @@ function escapeAirtableFormulaValue(v: string): string {
 }
 
 async function airtableFindBySupplierSku(tableId: string, supplierSku: string): Promise<string | null> {
-  const formula = `{Supplier SKU} = '${escapeAirtableFormulaValue(supplierSku)}'`;
+  // Case-insensitive on purpose: Airtable's "=" is case-sensitive, so a
+  // Supplier SKU typed with different casing on a later run (e.g.
+  // "194s1031br-1" vs "194S1031BR-1") would otherwise silently create a
+  // second row instead of updating the existing one.
+  const formula = `LOWER({Supplier SKU}) = LOWER('${escapeAirtableFormulaValue(supplierSku)}')`;
   const url = `https://api.airtable.com/v0/${AIRTABLE_BASE_ID}/${tableId}?filterByFormula=${encodeURIComponent(formula)}&maxRecords=1`;
   const r = await fetch(url, { headers: { Authorization: `Bearer ${AIRTABLE_API_KEY}` } });
   if (!r.ok) throw new Error(`Airtable find ${r.status}: ${(await r.text()).slice(0, 300)}`);
@@ -461,9 +465,14 @@ Deno.serve(async (req: Request) => {
         const candidatesByValue = new Map<string, string[]>();
         const allCandidates: string[] = [];
         for (const v of values) {
-          const cands = [v];
+          // Real prefixes and model_numbers are consistently uppercase in
+          // practice, but nothing stops someone pasting "194s1031br-1" —
+          // check case-insensitively and also try the uppercased form
+          // itself, since that's what a real model_number lookup expects.
+          const upper = v.toUpperCase();
+          const cands = [v, upper];
           for (const p of byPrefixLenDesc) {
-            if (v.startsWith(p)) cands.push(v.slice(p.length));
+            if (upper.startsWith(p)) cands.push(upper.slice(p.length));
           }
           candidatesByValue.set(v, cands);
           allCandidates.push(...cands);
