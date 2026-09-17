@@ -232,9 +232,14 @@ async function searchSupplierSku(accessToken: string, root: string, supplierSku:
   return data?.matches ?? [];
 }
 
+// Recursive: some SKU folders hold images directly, others nest each color
+// variant in its own subfolder one level down (e.g.
+// ".../8301-1PW/8301BRW-1PW/*.jpg") — a non-recursive listing silently
+// returns zero files for the latter shape, which looks identical from the
+// caller's side to "this SKU has no photos".
 async function listFolder(accessToken: string, path: string): Promise<DbxFile[]> {
   const out: DbxFile[] = [];
-  let data = await dbxPost(accessToken, "files/list_folder", { path, recursive: false });
+  let data = await dbxPost(accessToken, "files/list_folder", { path, recursive: true });
   while (true) {
     for (const e of data.entries ?? []) if (e[".tag"] === "file") out.push(e);
     if (!data.has_more) break;
@@ -261,6 +266,17 @@ function filenameMatchesSku(name: string, supplierSku: string): boolean {
   return hay === needle || hay.startsWith(needle + "_") || hay.startsWith(needle + "-");
 }
 
+// A file whose own name doesn't follow the "<sku>_<n>.ext" convention still
+// counts if it lives directly inside a folder named exactly after the SKU
+// (real photos are sometimes named descriptively, e.g. a product title
+// instead of the SKU) — this only matters when Dropbox's search surfaces
+// the file itself as the match rather than its containing folder.
+function parentFolderMatchesSku(pathLower: string, supplierSku: string): boolean {
+  const parts = pathLower.split("/");
+  const parent = parts[parts.length - 2];
+  return parent === supplierSku.toLowerCase();
+}
+
 // `matched` is true the moment Dropbox has ANYTHING under this SKU (a file
 // or a folder), even if none of it is an image (e.g. a folder that only
 // holds an installation-manual PDF) — that distinction matters to callers
@@ -277,7 +293,7 @@ async function collectImageFiles(accessToken: string, root: string, supplierSku:
     const meta = m.metadata?.metadata;
     if (!meta) continue;
     if (meta[".tag"] === "file") {
-      if (!filenameMatchesSku(meta.name, supplierSku)) continue;
+      if (!filenameMatchesSku(meta.name, supplierSku) && !parentFolderMatchesSku(meta.path_lower, supplierSku)) continue;
       matched = true;
       if (seenPaths.has(meta.path_lower)) continue;
       seenPaths.add(meta.path_lower);
