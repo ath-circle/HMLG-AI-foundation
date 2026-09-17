@@ -138,21 +138,26 @@
 <div class="wrap">
 
   <a class="home-link" href="/">&larr; Home</a>
-  <p class="kicker">Listing Automation</p>
-  <h1>Listing Generator</h1>
-  <p class="sub">Paste model numbers, pick a marketplace, and the AI writes the listing copy. Results land in Airtable for review.</p>
 
-  <div class="card hidden" id="resumeCard" style="padding:16px 22px">
-    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-      <label for="resumeBatchCode" style="margin:0;white-space:nowrap">Resume a batch</label>
-      <input type="text" id="resumeBatchCode" placeholder="e.g. WF-20260908010827-bs8f" style="max-width:260px;flex:1">
-      <button id="resumeBatch" type="button" style="background:var(--bg);color:var(--ink);border:1px solid var(--line)">Look up</button>
+  <div style="display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap">
+    <div style="flex:1;min-width:260px">
+      <p class="kicker">Listing Automation</p>
+      <h1>Listing Generator</h1>
+      <p class="sub">Paste model numbers, pick a marketplace, and the AI writes the listing copy. Results land in Airtable for review.</p>
     </div>
-    <div class="hint" style="margin-top:8px">Refreshed the page while a batch was still running? Paste its Batch Code here to get back to its progress bar and Cancel button.</div>
-    <div class="err hidden" id="resumeErr" style="margin-top:10px"></div>
+
+    <div class="card hidden" id="resumeCard" style="padding:14px 18px;flex:0 1 320px;margin-bottom:0">
+      <label for="resumeBatchCode" style="margin-bottom:6px">Resume a batch</label>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <input type="text" id="resumeBatchCode" placeholder="e.g. WF-20260908010827-bs8f" style="max-width:none;flex:1">
+        <button id="resumeBatch" type="button" style="background:var(--bg);color:var(--ink);border:1px solid var(--line)">Look up</button>
+      </div>
+      <div class="hint" style="margin-top:8px">Refreshed the page while a batch was still running? Paste its Batch Code here to get back to its progress bar and Cancel button.</div>
+      <div class="err hidden" id="resumeErr" style="margin-top:10px"></div>
+    </div>
   </div>
 
-  <div class="card hidden" id="formCard">
+  <div class="card hidden" id="formCard" style="margin-top:26px">
     <label for="createdBy">Your Name</label>
     <input type="text" id="createdBy" placeholder="e.g. Xing Yuan" autocomplete="name" style="max-width:280px">
 
