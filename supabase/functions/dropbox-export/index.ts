@@ -21,33 +21,37 @@
 //                     "194S1031BR-1") — searched as-is.
 //   - modelNumber:   our internal product_info_master.model_number.
 //
-// The Supplier SKU <-> model_number crosswalk is NOT a lookup table for
-// Overstock/Walmart — surveyed real Dropbox folder names (600+ for OVSTK,
-// 238 for WMDV) against live product_info_master rows and confirmed both
-// marketplaces glue a per-category prefix directly onto our own
+// The Supplier SKU <-> model_number crosswalk for Overstock/Walmart is NOT
+// product_identifiers — surveyed real Dropbox folder names (600+ for
+// OVSTK, 238 for WMDV) against live product_info_master rows and confirmed
+// both marketplaces glue a per-category prefix directly onto our own
 // model_number with no separator (e.g. "194S" + "4208BLK-1" =
-// "194S4208BLK-1"). There's no clean 1-prefix-per-category mapping though
-// (Walmart alone has 10 prefixes in active use, not obviously tied to any
-// one category), so rather than maintain a fragile category->prefix table,
-// PREFIX_GUESSES below just lists every prefix seen in real use per
-// marketplace, and:
+// "194S4208BLK-1"). Those prefixes live in marketplace_categories.sku_prefix
+// (sql/68), one row per real category where the mapping is confirmed, plus
+// a placeholder "Unmapped prefix: X" row per prefix seen in the Dropbox
+// scan but not yet traced to a specific category — marketplaceSkuPrefixes()
+// below just wants the full set for a marketplace, not which category each
+// belongs to, so an unmapped placeholder works exactly as well as a
+// properly-categorized row until someone identifies it (an UPDATE, not a
+// redeploy). Then:
 //   - model_number -> Supplier SKU: try each candidate (bare model_number,
 //     then model_number with each prefix prepended) against Dropbox
 //     directly — whichever guess actually finds photos IS the Supplier SKU,
-//     no database round-trip needed.
+//     no further database round-trip needed.
 //   - Supplier SKU -> model_number: try stripping each known prefix off
 //     the SKU and check which stripped candidate is a real model_number
 //     via wf_check_model_numbers (sql/67) — Supabase resolves this
 //     direction since Dropbox can't tell us which guess is "real" here.
 // Amazon needs neither: confirmed its Dropbox folders are bare
-// model_numbers already (no prefix at all).
+// model_numbers already (no prefix at all), and it has no
+// marketplace_categories.sku_prefix rows.
 //
 // Wayfair and Home Depot are out of scope for this tool specifically:
 // there's no Wayfair or THD folder under /Ying at all, so there is nothing
 // for it to search regardless of any crosswalk. Their model_number <->
 // Supplier SKU crosswalk (if needed elsewhere) still goes through
 // product_identifiers (sql/65/66), which remains the fallback path for any
-// marketplace not listed in PREFIX_GUESSES.
+// marketplace with no sku_prefix rows of its own.
 //
 // Real Dropbox folders are inconsistent: sometimes every color's images
 // sit flat in one SKU folder distinguished by a "<colorcode>_<n>.ext"
@@ -106,16 +110,6 @@ const WALMART_IMAGE_FIELDS = [
   "Swatch Image URL",
 ];
 
-// Every Supplier SKU prefix seen in a live scan of each marketplace's own
-// Dropbox folder names (most-common first, so a correct guess usually
-// resolves on an early try). Empty list = no prefix, Supplier SKU is the
-// model_number verbatim (confirmed for Amazon).
-const PREFIX_GUESSES: Record<string, string[]> = {
-  Overstock: ["194S", "193D", "191B", "195T", "192Y", "196HH", "196H", "199LH", "197MMT-", "192YB"],
-  Walmart: ["210S", "210D", "210T", "210B", "210LH", "210A", "210H", "210MMT-", "210MBF-", "210BB"],
-  Amazon: [],
-};
-
 const MARKETPLACE: Record<string, { dropboxRoot: string; airtableTableId: string; imageFields: string[] }> = {
   Amazon: { dropboxRoot: "/Ying/Amazon", airtableTableId: "tbluWDUSzV24jiyZQ", imageFields: AMAZON_IMAGE_FIELDS },
   Overstock: { dropboxRoot: "/Ying/Overstock", airtableTableId: "tblVBvFqbPKWdZ8Or", imageFields: OVERSTOCK_IMAGE_FIELDS },
@@ -160,6 +154,27 @@ async function checkModelNumbers(candidates: string[]): Promise<Set<string>> {
   if (!r.ok) throw new Error(`wf_check_model_numbers ${r.status}: ${(await r.text()).slice(0, 300)}`);
   const rows: { candidate: string; model_number: string | null }[] = await r.json();
   return new Set(rows.filter((row) => row.model_number).map((row) => row.candidate));
+}
+
+// ---------- Supabase: known Supplier SKU prefixes for a marketplace ----------
+// Sourced from marketplace_categories.sku_prefix (sql/68) rather than a
+// hardcoded list, so a newly-identified prefix can be added with an
+// UPDATE/INSERT and takes effect on the next request — no redeploy needed.
+// Empty array = no prefix, Supplier SKU is the model_number verbatim
+// (confirmed for Amazon).
+async function marketplaceSkuPrefixes(marketplace: string): Promise<string[]> {
+  const marketplaceCode = MARKETPLACE_CODE[marketplace] ?? marketplace;
+  const r = await fetch(`${SB_URL}/rest/v1/rpc/wf_marketplace_sku_prefixes`, {
+    method: "POST",
+    headers: {
+      apikey: SB_SERVICE_ROLE_KEY,
+      Authorization: `Bearer ${SB_SERVICE_ROLE_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ p_marketplace_code: marketplaceCode }),
+  });
+  if (!r.ok) throw new Error(`wf_marketplace_sku_prefixes ${r.status}: ${(await r.text()).slice(0, 300)}`);
+  return await r.json();
 }
 
 // ---------- Supabase: product_identifiers crosswalk (marketplaces with no known prefix scheme) ----------
@@ -347,7 +362,7 @@ async function collectImageFiles(accessToken: string, root: string, supplierSku:
 // that candidate IS the Supplier SKU, whether or not it happens to have
 // any photos (a real SKU with zero images is still a resolved SKU, not a
 // failed guess). Marketplaces with no known prefix scheme (empty
-// PREFIX_GUESSES entry, or not listed at all) just try the bare value.
+// marketplaceSkuPrefixes() result) just try the bare value.
 async function collectByModelNumber(
   accessToken: string,
   root: string,
@@ -443,7 +458,7 @@ Deno.serve(async (req: Request) => {
     if (!cfg) throw httpError(400, `Unknown marketplace "${marketplace}". Expected one of: ${Object.keys(MARKETPLACE).join(", ")}`);
     if (!values.length) throw httpError(400, "values is required (at least one Supplier SKU or model number).");
 
-    const prefixes = PREFIX_GUESSES[marketplace] ?? [];
+    const prefixes = await marketplaceSkuPrefixes(marketplace);
     const accessToken = await dbxAccessToken();
     const results: Result[] = [];
     let items: Item[];
@@ -454,7 +469,7 @@ Deno.serve(async (req: Request) => {
       // with no known prefix scheme fall back to the product_identifiers
       // crosswalk (works for Amazon trivially since prefixes is empty and
       // the "bare value" guess in collectByModelNumber already covers it,
-      // and for anything not in PREFIX_GUESSES at all).
+      // and likewise for any marketplace with no sku_prefix rows at all).
       items = values.map((v) => ({ input: v, modelNumber: v, supplierSku: null }));
     } else {
       // Reverse: strip each known prefix off the given Supplier SKU and see

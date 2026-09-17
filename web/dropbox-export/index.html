@@ -27,13 +27,19 @@
         <option value="Amazon">Amazon</option>
         <option value="Walmart">Walmart</option>
       </select>
-      <label style="display:flex;align-items:center;gap:6px">
-        <input type="checkbox" id="byModelNumber" />
-        <span data-i18n="pg.byModelNumber">按内部型号搜（自动查 Supplier SKU）</span>
-      </label>
+      <div class="opts" id="searchByOpts">
+        <label class="opt on" data-value="supplierSku">
+          <input type="radio" name="searchBy" value="supplierSku" checked style="display:none">
+          <span data-i18n="pg.bySku">按 Supplier SKU 搜</span>
+        </label>
+        <label class="opt" data-value="modelNumber">
+          <input type="radio" name="searchBy" value="modelNumber" style="display:none">
+          <span data-i18n="pg.byModelNumber">按内部型号搜</span>
+        </label>
+      </div>
     </div>
 
-    <textarea id="values" rows="8" style="width:100%;font:13px ui-monospace,Consolas,monospace;background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:10px" placeholder="每行一个，例如&#10;194S1031BR-1&#10;194S4208CAM-1"></textarea>
+    <textarea id="values" rows="8" style="width:100%;font:13px ui-monospace,Consolas,monospace;background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:10px"></textarea>
 
     <div class="bar">
       <button class="btn" id="search" data-i18n="pg.search">查找并写入 Airtable</button>
@@ -52,8 +58,11 @@ addStrings({
   zh: {
     'pg.title': 'Dropbox 照片导出',
     'pg.viewTable': '查看表格',
-    'pg.hint': '选平台，粘一列 Supplier SKU（或勾选按内部型号搜），一次搜多个，结果直接写进 Airtable「Dropbox Image URL」这个 base 对应的表。',
-    'pg.byModelNumber': '按内部型号搜（自动查 Supplier SKU）',
+    'pg.hint': '选平台和搜索方式，粘一列 Supplier SKU 或内部型号（每行一个），一次搜多个，结果直接写进 Airtable「Dropbox Image URL」这个 base 对应的表。',
+    'pg.bySku': '按 Supplier SKU 搜',
+    'pg.byModelNumber': '按内部型号搜',
+    'pg.placeholder.supplierSku': '每行一个 Supplier SKU，例如\n194S1031BR-1\n210A458B-PU',
+    'pg.placeholder.modelNumber': '每行一个内部型号，例如\n1031BR-1\n4208BLK-1',
     'pg.search': '查找并写入 Airtable',
     'pg.searching': '处理中…',
     'pg.done': '完成 {n} 条',
@@ -64,8 +73,11 @@ addStrings({
   en: {
     'pg.title': 'Dropbox Photo Export',
     'pg.viewTable': 'View table',
-    'pg.hint': 'Pick a marketplace, paste a list of Supplier SKUs (or check "search by model number"), search many at once, results are written straight into the "Dropbox Image URL" Airtable base.',
-    'pg.byModelNumber': 'Search by internal model number (auto-resolve Supplier SKU)',
+    'pg.hint': 'Pick a marketplace and search method, paste a list of Supplier SKUs or internal model numbers (one per line), search many at once, results are written straight into the "Dropbox Image URL" Airtable base.',
+    'pg.bySku': 'Search by Supplier SKU',
+    'pg.byModelNumber': 'Search by internal model number',
+    'pg.placeholder.supplierSku': 'One Supplier SKU per line, e.g.\n194S1031BR-1\n210A458B-PU',
+    'pg.placeholder.modelNumber': 'One internal model number per line, e.g.\n1031BR-1\n4208BLK-1',
     'pg.search': 'Search & write to Airtable',
     'pg.searching': 'Working…',
     'pg.done': 'Done — {n} items',
@@ -75,7 +87,25 @@ addStrings({
   },
 })
 
-initPrefs()
+function currentSearchBy() {
+  return document.querySelector('input[name=searchBy]:checked').value
+}
+
+function applyPlaceholder() {
+  $('values').placeholder = t('pg.placeholder.' + currentSearchBy())
+}
+
+document.querySelectorAll('#searchByOpts input[name=searchBy]').forEach(input => {
+  input.addEventListener('change', () => {
+    document.querySelectorAll('#searchByOpts .opt').forEach(label => {
+      label.classList.toggle('on', label.dataset.value === input.value)
+    })
+    applyPlaceholder()
+  })
+})
+
+initPrefs(applyPlaceholder)
+applyPlaceholder()
 let session = null
 initAuth(s => { session = s })
 
@@ -105,7 +135,7 @@ function renderResults(data) {
 async function runSearch() {
   if (!session) { promptLogin(); return }
   const marketplace = $('marketplace').value
-  const searchBy = $('byModelNumber').checked ? 'modelNumber' : 'supplierSku'
+  const searchBy = currentSearchBy()
   const values = $('values').value.split('\n').map(s => s.trim()).filter(Boolean)
   if (!values.length) return
   $('search').disabled = true
