@@ -2,16 +2,30 @@
 // dropbox-export · Photo-link export tool
 //
 // For a batch of items (Supplier SKUs, or internal model_numbers), finds
-// each item's photos under the matching Dropbox marketplace root, orders
-// them by their trailing _N sequence, and writes the ordered links straight
-// into the "Dropbox Image URL" Airtable base — one table per marketplace,
-// one row per Supplier SKU, into that marketplace's own real image-field
-// names (Overstock's Product/Variation Image 1-20, Amazon's Main/Other/
-// Swatch Image URL, Walmart's Main/Additional/Swatch Image URL — see
-// IMAGE_FIELDS below). Video/PDF/Assembly-instruction fields exist on
-// Amazon/Walmart's tables too (mirroring those templates) but are never
-// written by this tool — Dropbox only ever holds photos here, so those
-// stay for humans to fill by hand.
+// each item's media under the matching Dropbox marketplace root and writes
+// the links straight into the "Dropbox Image URL" Airtable base — one table
+// per marketplace, one row per Supplier SKU. Three different write shapes:
+//   - Walmart/Boscov ("sequentialImages"): images sorted by their trailing
+//     _N and dropped into that marketplace's own numbered fields in order
+//     (Walmart's Main/Additional 1-20/Swatch Image URL, Boscov's Image 1-20).
+//   - Overstock ("overstock"): NOT written in sequence order. Real Dropbox
+//     filenames carry the photo studio's own internal shot-list code as
+//     their suffix (e.g. "..._41.jpg", "..._BG_2.jpg", "..._SWCH.jpg") —
+//     confirmed against the real official Overstock .xlsx templates
+//     (marketplace_fields for OVSTK) that these codes are NOT the
+//     platform's own field scheme (the real template just has generic
+//     "Product/Variation Image 1-20"); they're purely the studio's shot
+//     numbering. Airtable fields are named literally after that code
+//     instead of a sequential index, so a human can tell exactly which
+//     angle/shot a link is without opening Dropbox — see
+//     classifyOverstockSuffix() below. A resolved SKU's PDF and Video (from
+//     Overstock's sibling "2_OVSTK PDF"/"3_OVSTK Video" folders, same root)
+//     go into single "PDF URL"/"Video URL" fields.
+//   - Amazon ("pdfOnly"): real photos aren't reliably reachable here (the
+//     old /Ying/Amazon root's images are ASIN-named with no traceable link
+//     back to a Supplier SKU) — Amazon only gets its assembly-instruction
+//     PDF, from the separate /Ying/Amazon/Amazon_AI root, into a single
+//     "Assembly Instructions" field.
 //
 // Two ways to identify an item, and both Supplier SKU and Internal Model
 // Number are always written to the row regardless of which one was
@@ -46,6 +60,9 @@
 // are bare model_numbers already (no prefix at all), and neither has
 // marketplace_categories.sku_prefix rows. Boscov's root sits directly under
 // Dropbox's own root ("/Boscov Image"), not under /Ying like the others.
+// Amazon's root is "/Ying/Amazon/Amazon_AI" specifically (assembly-PDF
+// folders, leaf-named the same way: base model -> per-color subfolder ->
+// one PDF), not "/Ying/Amazon" itself — see the file header.
 //
 // Wayfair and Home Depot are out of scope for this tool specifically:
 // there's no Wayfair or THD folder under /Ying at all, so there is nothing
@@ -88,45 +105,82 @@ const AIRTABLE_BASE_ID = "appS1dCwmmvBgqDWc";
 // Ordered list of Airtable field names to drop found images into, one
 // marketplace's own real template fields at a time — first image fills the
 // first field, and so on; unused trailing fields are cleared to null so a
-// re-run with fewer images doesn't leave stale links behind.
-const OVERSTOCK_IMAGE_FIELDS = [
-  ...Array.from({ length: 20 }, (_, i) => `Product Image ${i + 1}`),
-  ...Array.from({ length: 20 }, (_, i) => `Variation Image ${i + 1}`),
-];
-// Real Dropbox folders regularly hold far more photos than either
-// marketplace's own template defines named slots for (one Walmart SKU
-// folder had 13 real photos against a 6-slot template) — expanded past the
-// literal template field count so a large photo set doesn't get silently
-// truncated. Overflow beyond a marketplace's own named fields lands in
-// numbered slots that don't exist in the platform's real template, but
-// having the link somewhere beats dropping it.
-const AMAZON_IMAGE_FIELDS = [
-  "Main Image URL",
-  ...Array.from({ length: 20 }, (_, i) => `Other Image URL ${i + 1}`),
-  "Swatch Image URL",
-];
+// re-run with fewer images doesn't leave stale links behind. Only used by
+// "sequentialImages" marketplaces (Walmart, Boscov) — Overstock's fields are
+// chosen per-file by classifyOverstockSuffix() instead, and Amazon only
+// writes a single PDF field (see MARKETPLACE below).
 const WALMART_IMAGE_FIELDS = [
   "Main Image URL",
   ...Array.from({ length: 20 }, (_, i) => `Additional Image URL ${i + 1}`),
   "Swatch Image URL",
 ];
 // No real Boscov posting template on hand to mirror field names from (unlike
-// the other three, which come from actual downloaded .xlsx/.xlsm templates)
-// — user picked plain numbered fields for now.
+// the others, which come from actual downloaded .xlsx/.xlsm templates or,
+// for Overstock, its own Dropbox shot-list codes) — user picked plain
+// numbered fields for now.
 const BOSCOV_IMAGE_FIELDS = Array.from({ length: 20 }, (_, i) => `Image ${i + 1}`);
 
-const MARKETPLACE: Record<string, { dropboxRoot: string; airtableTableId: string; imageFields: string[] }> = {
-  Amazon: { dropboxRoot: "/Ying/Amazon", airtableTableId: "tbluWDUSzV24jiyZQ", imageFields: AMAZON_IMAGE_FIELDS },
-  Overstock: { dropboxRoot: "/Ying/Overstock", airtableTableId: "tblVBvFqbPKWdZ8Or", imageFields: OVERSTOCK_IMAGE_FIELDS },
-  Walmart: { dropboxRoot: "/Ying/Walmart", airtableTableId: "tblKmar3Ry08tXZMW", imageFields: WALMART_IMAGE_FIELDS },
+type MarketplaceConfig =
+  | { kind: "sequentialImages"; dropboxRoot: string; airtableTableId: string; imageFields: string[] }
+  | { kind: "overstock"; dropboxRoot: string; airtableTableId: string }
+  | { kind: "pdfOnly"; dropboxRoot: string; airtableTableId: string; pdfField: string };
+
+const MARKETPLACE: Record<string, MarketplaceConfig> = {
+  // Real photos under the old /Ying/Amazon root are ASIN-named with no
+  // traceable link back to a Supplier SKU (surveyed: 0 product_identifiers
+  // rows for identifier_type='ASIN') — not worth searching. Amazon_AI's
+  // assembly-instruction PDFs, by contrast, sit under a per-color subfolder
+  // that IS the bare Supplier SKU, same as everywhere else Amazon appears.
+  Amazon: { kind: "pdfOnly", dropboxRoot: "/Ying/Amazon/Amazon_AI", airtableTableId: "tbluWDUSzV24jiyZQ", pdfField: "Assembly Instructions" },
+  Overstock: { kind: "overstock", dropboxRoot: "/Ying/Overstock", airtableTableId: "tblVBvFqbPKWdZ8Or" },
+  Walmart: { kind: "sequentialImages", dropboxRoot: "/Ying/Walmart", airtableTableId: "tblKmar3Ry08tXZMW", imageFields: WALMART_IMAGE_FIELDS },
   // Boscov's Dropbox root sits at the top level (not under /Ying like the
   // others), and pointed at "Pic_New Item Setup_202607" itself rather than
   // its parent would miss any future dated batch folder Boscov adds later —
   // rooted one level up so search_v2 covers every batch automatically.
-  Boscov: { dropboxRoot: "/Boscov Image", airtableTableId: "tblge2JAD2VObZ3aF", imageFields: BOSCOV_IMAGE_FIELDS },
+  Boscov: { kind: "sequentialImages", dropboxRoot: "/Boscov Image", airtableTableId: "tblge2JAD2VObZ3aF", imageFields: BOSCOV_IMAGE_FIELDS },
 };
 
 const IMAGE_EXT = new Set(["jpg", "jpeg", "png", "webp", "gif", "tif", "tiff", "bmp"]);
+const PDF_EXT = new Set(["pdf"]);
+const VIDEO_EXT = new Set(["mp4", "mov"]);
+
+// Overstock's own photo studio internal shot-list codes, read directly off
+// real Dropbox filenames (e.g. "194S9516BLK-1PWH_41.jpg",
+// "..._BG_2.jpg", "..._SWCH.jpg" — a single SKU can carry 1,2,3,7,
+// 41,42,51-56,61-67,BG_1,BG_2,SWCH all at once). Confirmed against
+// marketplace_fields for OVSTK that these are NOT the real platform
+// template's own column names (those are just generic "Product/Variation
+// Image 1-20") — this is purely the studio's own numbering, which the user
+// wants Airtable fields to mirror literally instead of a sequential index.
+const OVERSTOCK_NUMERIC_CODES = new Set([
+  1, 2, 3, 4, 5, 6, 7, 8, 9,
+  11, 12, 13, 14, 16, 17,
+  21, 22, 23, 24, 25,
+  31, 32, 33, 34,
+  41, 42, 43, 44,
+  51, 52, 53, 54, 55, 56, 57, 58,
+  61, 62, 63, 64, 65, 66, 67, 68, 69,
+  71, 72, 73, 74,
+  81, 82, 83,
+]);
+// A handful of Airtable fields for whatever shot code isn't in the known
+// set above (a new one the photo studio starts using, or a typo) — losing
+// the link entirely would be worse than an unlabeled overflow slot.
+const OVERSTOCK_OVERFLOW_FIELDS = ["Extra Image 1", "Extra Image 2", "Extra Image 3"];
+// Every field classifyOverstockSuffix() (or the PDF/Video lookup) can ever
+// write to — used to null out stale values on a re-run, the same way
+// sequentialImages marketplaces clear their whole fixed field list below.
+const OVERSTOCK_ALL_FIELDS = [
+  ...[...OVERSTOCK_NUMERIC_CODES].map(String),
+  "BG",
+  ...Array.from({ length: 9 }, (_, i) => `BG ${i + 1}`),
+  "New BG",
+  "Swatch",
+  ...OVERSTOCK_OVERFLOW_FIELDS,
+  "PDF URL",
+  "Video URL",
+];
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -314,7 +368,10 @@ function parentFolderMatchesSku(pathLower: string, supplierSku: string): boolean
 // holds an installation-manual PDF) — that distinction matters to callers
 // deciding whether a candidate prefix guess is the real Supplier SKU: a
 // real SKU with zero photos is a different outcome from "no such SKU".
-async function collectImageFiles(accessToken: string, root: string, supplierSku: string): Promise<{ images: DbxFile[]; matched: boolean }> {
+// Returns every matched file regardless of extension (images, PDFs,
+// videos, stray .eps design files) — callers filter/classify for their own
+// marketplace's needs (see sortedImages() and classifyOverstockSuffix()).
+async function collectMatchedFiles(accessToken: string, root: string, supplierSku: string): Promise<{ files: DbxFile[]; matched: boolean }> {
   const matches = await searchSupplierSku(accessToken, root, supplierSku);
   const files: DbxFile[] = [];
   const seenPaths = new Set<string>();
@@ -358,31 +415,71 @@ async function collectImageFiles(accessToken: string, root: string, supplierSku:
     }
   }
 
+  return { files, matched };
+}
+
+function sortedImages(files: DbxFile[]): DbxFile[] {
   const images = files.filter((f) => IMAGE_EXT.has(extOf(f.name)));
   images.sort((a, b) => {
     const [an, ab] = sequenceKey(a.name);
     const [bn, bb] = sequenceKey(b.name);
     return an !== bn ? an - bn : ab.localeCompare(bb);
   });
-  return { images, matched };
+  return images;
+}
+
+// Airtable field name an Overstock image file belongs in, given the
+// resolved Supplier SKU it matched against — see OVERSTOCK_NUMERIC_CODES
+// above for the reasoning. Returns null for anything that doesn't parse
+// into a known code (caller routes those into the small overflow pool).
+function classifyOverstockSuffix(fileName: string, supplierSku: string): string | null {
+  const ext = extOf(fileName);
+  const base = fileName.slice(0, fileName.length - ext.length - 1);
+  const needle = supplierSku.toLowerCase();
+  const hay = base.toLowerCase();
+
+  let rest: string;
+  if (hay === needle) rest = "";
+  else if (hay.startsWith(needle + "_") || hay.startsWith(needle + "-")) rest = base.slice(supplierSku.length + 1);
+  else return null; // matched via parent-folder only, not a coded filename
+
+  if (!rest) return "1"; // bare SKU with no suffix at all is the primary shot
+
+  const upper = rest.toUpperCase();
+  if (/^SWCH\d*$/.test(upper) || upper === "SWATCH") return "Swatch";
+  if (/^0?NEW ?BG\d*$/.test(upper) || upper === "NEWGB" || upper === "NEEWWBG" || upper === "0NEWBG") return "New BG";
+
+  const bg = upper.match(/^BG[_ ]?(\d{1,3})?$/);
+  if (bg) {
+    if (!bg[1]) return "BG";
+    const n = parseInt(bg[1], 10);
+    return n >= 1 && n <= 9 ? `BG ${n}` : null;
+  }
+
+  if (/^\d+$/.test(upper)) {
+    const n = parseInt(upper, 10); // strips leading zeros, e.g. "01" -> 1
+    return OVERSTOCK_NUMERIC_CODES.has(n) ? String(n) : null;
+  }
+
+  return null;
 }
 
 // Try the bare model_number first, then each known prefix prepended, and
 // keep whichever candidate is confirmed to actually exist in Dropbox —
 // that candidate IS the Supplier SKU, whether or not it happens to have
-// any photos (a real SKU with zero images is still a resolved SKU, not a
-// failed guess). Marketplaces with no known prefix scheme (empty
+// any matching files (a real SKU with zero images is still a resolved SKU,
+// not a failed guess). Marketplaces with no known prefix scheme (empty
 // marketplaceSkuPrefixes() result) just try the bare value.
 async function collectByModelNumber(
   accessToken: string,
   root: string,
   modelNumber: string,
   prefixes: string[],
-): Promise<{ supplierSku: string; images: DbxFile[] } | null> {
+): Promise<{ supplierSku: string; files: DbxFile[] } | null> {
   const candidates = [modelNumber, ...prefixes.map((p) => p + modelNumber)];
   for (const candidate of candidates) {
-    const { images, matched } = await collectImageFiles(accessToken, root, candidate);
-    if (matched) return { supplierSku: candidate, images };
+    const { files, matched } = await collectMatchedFiles(accessToken, root, candidate);
+    if (matched) return { supplierSku: candidate, files };
   }
   return null;
 }
@@ -440,7 +537,7 @@ async function airtableUpsert(tableId: string, recordId: string | null, fields: 
 }
 
 // ---------- Request handling ----------
-type Item = { input: string; modelNumber: string | null; supplierSku: string | null; images?: DbxFile[] };
+type Item = { input: string; modelNumber: string | null; supplierSku: string | null };
 type Result = {
   input: string;
   supplierSku: string | null;
@@ -519,9 +616,9 @@ Deno.serve(async (req: Request) => {
 
     for (const item of items) {
       try {
-        let images: DbxFile[];
+        let files: DbxFile[];
         if (item.supplierSku) {
-          images = (await collectImageFiles(accessToken, cfg.dropboxRoot, item.supplierSku)).images;
+          files = (await collectMatchedFiles(accessToken, cfg.dropboxRoot, item.supplierSku)).files;
         } else if (item.modelNumber) {
           const guessed = await collectByModelNumber(accessToken, cfg.dropboxRoot, item.modelNumber, prefixes);
           if (!guessed) {
@@ -529,15 +626,14 @@ Deno.serve(async (req: Request) => {
             // marketplaces that also carry a product_identifiers crosswalk.
             const viaIdentifiers = await resolveSupplierSkusViaIdentifiers([item.modelNumber], marketplace);
             item.supplierSku = viaIdentifiers.get(item.modelNumber) ?? null;
-            images = item.supplierSku ? (await collectImageFiles(accessToken, cfg.dropboxRoot, item.supplierSku)).images : [];
+            files = item.supplierSku ? (await collectMatchedFiles(accessToken, cfg.dropboxRoot, item.supplierSku)).files : [];
           } else {
             item.supplierSku = guessed.supplierSku;
-            images = guessed.images;
+            files = guessed.files;
           }
         } else {
-          images = [];
+          files = [];
         }
-        images = images.slice(0, cfg.imageFields.length);
 
         if (!item.supplierSku) {
           results.push({
@@ -552,14 +648,48 @@ Deno.serve(async (req: Request) => {
           continue;
         }
 
-        const urls = await Promise.all(images.map((f) => directLinkFor(accessToken, f.path_lower)));
+        // Field/file pairs differ entirely by marketplace shape (see the
+        // file header) — resolved uniformly afterwards via directLinkFor.
+        // allFieldNames is every field this marketplace could ever write,
+        // nulled out up front so a re-run with fewer/different files clears
+        // stale links instead of leaving them behind (Airtable's PATCH
+        // leaves any field not present in the body untouched).
+        const slots: { field: string; file: DbxFile }[] = [];
+        let allFieldNames: string[];
+        if (cfg.kind === "sequentialImages") {
+          allFieldNames = cfg.imageFields;
+          const images = sortedImages(files).slice(0, cfg.imageFields.length);
+          images.forEach((file, i) => slots.push({ field: cfg.imageFields[i], file }));
+        } else if (cfg.kind === "overstock") {
+          allFieldNames = OVERSTOCK_ALL_FIELDS;
+          const overflow = [...OVERSTOCK_OVERFLOW_FIELDS];
+          const usedFields = new Set<string>();
+          for (const file of sortedImages(files)) {
+            let field = classifyOverstockSuffix(file.name, item.supplierSku);
+            if (!field || usedFields.has(field)) field = overflow.shift() ?? null;
+            if (!field) continue; // overflow pool exhausted too — link is dropped
+            usedFields.add(field);
+            slots.push({ field, file });
+          }
+          const pdf = files.find((f) => PDF_EXT.has(extOf(f.name)));
+          if (pdf) slots.push({ field: "PDF URL", file: pdf });
+          const video = files.find((f) => VIDEO_EXT.has(extOf(f.name)));
+          if (video) slots.push({ field: "Video URL", file: video });
+        } else {
+          allFieldNames = [cfg.pdfField];
+          const pdf = files.find((f) => PDF_EXT.has(extOf(f.name)));
+          if (pdf) slots.push({ field: cfg.pdfField, file: pdf });
+        }
+
+        const urls = await Promise.all(slots.map((s) => directLinkFor(accessToken, s.file.path_lower)));
 
         const fields: Record<string, unknown> = {
           "Supplier SKU": item.supplierSku,
           "Internal Model Number": item.modelNumber,
         };
-        cfg.imageFields.forEach((fieldName, i) => {
-          fields[fieldName] = urls[i] ?? null;
+        for (const name of allFieldNames) fields[name] = null;
+        slots.forEach((s, i) => {
+          fields[s.field] = urls[i];
         });
 
         const existingId = await airtableFindBySupplierSku(cfg.airtableTableId, item.supplierSku);
