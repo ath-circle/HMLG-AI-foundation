@@ -3,32 +3,46 @@
 //
 // For a batch of items (Supplier SKUs, or internal model_numbers), finds
 // each item's media under the matching Dropbox marketplace root and writes
-// the links straight into the "Dropbox Image URL" Airtable base. Input is
+// the links straight into the "Dropbox Image URL" Airtable base, AND mirrors
+// the same fields into Supabase's dropbox_media_links table (sql/75) — one
+// row per (marketplace_code, Supplier SKU), media as JSONB keyed by the
+// same field names Airtable got, so Supabase-side processes don't need to
+// round-trip Airtable to read these links. A re-run overwrites that row's
+// media wholesale (see supabaseUpsertMediaLinks()), matching how the
+// Airtable side gets nulled-and-rewritten rather than merged. Input is
 // groups of values (blank-line-separated in the frontend's textarea) rather
 // than a flat list — every marketplace except Overstock just flattens the
 // groups and treats each value as its own row, same as before; Overstock
 // treats each group as one "family" (e.g. the Beige and Grey colorways of
-// the same product) and writes one row per family instead of per SKU.
+// the same product) — see processOverstockFamily().
 // Three different write shapes:
 //   - Walmart/Boscov ("sequentialImages"): images sorted by their trailing
 //     _N and dropped into that marketplace's own numbered fields in order
 //     (Walmart's Main/Additional 1-20/Swatch Image URL, Boscov's Image 1-20).
 //   - Overstock (handled separately, not via MarketplaceConfig.kind — see
-//     buildOverstockFamilyRow()): a business rule (given directly by the
-//     user, not derived from the template or from Dropbox) says the real
-//     template's Product Image 1-20 / Variation Image 1-20 columns are
-//     filled from Dropbox's shot-list codes (_1/_11/_12.. Main, _2.. Front,
-//     _3.. Side, _4.. Back, _5.. Open, _6.. Detail, _7.. Line Drawing, _BG
-//     or _newBG Background, _SWCH Swatch) in an order that depends on
-//     whether the family is a single item or has multiple colorways:
-//     single item -> Product Pic gets one of everything in a fixed order,
-//     Variation Pic gets just the Main/45° shot; multi-colorway -> Product
-//     Pic gets one shared Background plus each colorway's Line Drawing then
-//     each colorway's Main (family overview), and Variation Pic gets each
-//     colorway's full shot set grouped together in turn. Writes to the
-//     separate "Overstock (Product+Variation Pic)" table — the older
-//     Overstock table (one row per SKU, fields literally named after the
-//     shot code, e.g. "41"/"BG 2"/"Swatch") is no longer written by this
+//     processOverstockFamily()): the real template's Product Image 1-20 /
+//     Variation Image 1-20 / Product PDF 1 columns follow a business rule
+//     the user verified against an actual submitted golden export (a
+//     training PPT's text alone got several details wrong the first time —
+//     see the commit that corrected this). One row per SKU, not one merged
+//     row per family:
+//       - Background (_BG/_newBG) is NEVER written to either field, in
+//         either shape below — real Overstock uploads it separately.
+//       - Single item: Product Image = that SKU's Line Drawing, Main/45°,
+//         Front, Side, Back, Open, Detail, Swatch (whichever exist, in that
+//         order); Variation Image = just the Main/45° shot; Product PDF 1 =
+//         its own assembly PDF if Dropbox has one.
+//       - Multi-colorway family: only the family's first ("anchor") member
+//         gets a Product Image list — every member's Main/45° in family
+//         order, then the anchor's own Line Drawing appended after — and
+//         only the anchor gets Product PDF 1. Every member (anchor
+//         included) gets its own Variation Image: that SKU's full gallery,
+//         same order as the single-item case above. Non-anchor members'
+//         Product Image/PDF fields are left empty, matching how Overstock's
+//         real parent/child variation rows work.
+//     Writes to the separate "Overstock (Product+Variation Pic)" table —
+//     the older Overstock table (fields literally named after the shot
+//     code, e.g. "41"/"BG 2"/"Swatch") is no longer written by this
 //     function; the user is retiring it by hand.
 //   - Amazon ("pdfOnly"): real photos aren't reliably reachable here (the
 //     old /Ying/Amazon root's images are ASIN-named with no traceable link
@@ -158,23 +172,26 @@ const IMAGE_EXT = new Set(["jpg", "jpeg", "png", "webp", "gif", "tif", "tiff", "
 const PDF_EXT = new Set(["pdf"]);
 const VIDEO_EXT = new Set(["mp4", "mov"]);
 
-// Overstock image "role", per the business rule given by the user (not
-// derivable from the template or from Dropbox on their own — see the file
-// header): each role maps to a leading shot-list-code digit, e.g. "_4",
-// "_41", "_42" are all Back regardless of the second digit. Codes 8x/9x and
-// anything non-numeric that isn't Background/Swatch have no defined role
-// and are simply not part of this family-level output (they're still
-// preserved in the studio's own Dropbox files, just not this mapping).
-type OverstockRole = "Background" | "Main" | "Front" | "Side" | "Back" | "Open" | "Detail" | "LineDrawing" | "Swatch";
+// Overstock image "role", per a golden real-template export the user gave
+// directly (a training PPT's text alone turned out unreliable — see the
+// commit that introduced this constant for what it got wrong the first
+// time). Each numeric role maps to a leading shot-list-code digit, e.g.
+// "_4", "_41", "_42" are all Back regardless of the second digit. Codes
+// 8x/9x and anything non-numeric that isn't Swatch have no defined role.
+// Background (_BG/_newBG) is deliberately NOT a role here — the golden
+// template never places it in Product Image or Variation Image at all
+// ("background pic later upload after submission" per the training
+// material); classifyOverstockRole() returns null for it, same as any
+// other unmapped code, and it's simply never written by this tool.
+type OverstockRole = "Main" | "Front" | "Side" | "Back" | "Open" | "Detail" | "LineDrawing" | "Swatch";
 const OVERSTOCK_ROLE_BY_LEADING_DIGIT: Record<number, OverstockRole> = {
   1: "Main", 2: "Front", 3: "Side", 4: "Back", 5: "Open", 6: "Detail", 7: "LineDrawing",
 };
-// Single-item family: Product Pic gets one of everything in this order,
-// Variation Pic gets just the Main/45° shot (see buildOverstockFamilyRow()).
-const OVERSTOCK_SINGLE_PRODUCT_ORDER: OverstockRole[] = ["Background", "LineDrawing", "Main", "Front", "Side", "Open", "Back", "Detail", "Swatch"];
-// Multi-colorway family: each member's full shot set, grouped together, in
-// this order, repeated per colorway in the order the family was given.
-const OVERSTOCK_VARIATION_ORDER: OverstockRole[] = ["Main", "Front", "Side", "Open", "Back", "Detail", "Swatch"];
+// The one canonical shot order, confirmed against the golden export for
+// both a single item's Product Image list and (per family member) a
+// Variation Image list — see buildOverstockRows() below for where each is
+// used and how Product Image differs for a multi-colorway family.
+const OVERSTOCK_FULL_GALLERY_ORDER: OverstockRole[] = ["LineDrawing", "Main", "Front", "Side", "Back", "Open", "Detail", "Swatch"];
 
 // Airtable field name a Dropbox filename's shot-list code maps to, given the
 // resolved Supplier SKU it matched against. Same suffix-stripping approach
@@ -194,8 +211,6 @@ function classifyOverstockRole(fileName: string, supplierSku: string): Overstock
 
   const upper = rest.toUpperCase();
   if (/^SWCH\d*$/.test(upper) || upper === "SWATCH") return "Swatch";
-  if (/^0?NEW ?BG\d*$/.test(upper) || upper === "NEWGB" || upper === "NEEWWBG" || upper === "0NEWBG") return "Background";
-  if (/^BG[_ ]?\d{0,3}$/.test(upper)) return "Background";
 
   if (/^\d+$/.test(upper)) {
     const n = parseInt(upper, 10); // strips leading zeros, e.g. "01" -> 1
@@ -203,15 +218,11 @@ function classifyOverstockRole(fileName: string, supplierSku: string): Overstock
     return OVERSTOCK_ROLE_BY_LEADING_DIGIT[leadingDigit] ?? null;
   }
 
-  return null;
+  return null; // includes _BG/_newBG and anything else unmapped
 }
 
 // Groups a SKU's matched files by role, in filename-sequence order within
-// each role. Background is capped to a single representative image (the
-// business rule describes it as one shot per SKU/family) and prefers a
-// "newBG" file over a plain "BG" one — real Dropbox data has far more
-// "newBG" files (1832 vs ~650 "BG"/"BG_N"), consistent with newBG being the
-// current convention and bare BG an older, superseded one.
+// each role.
 function groupOverstockImagesByRole(files: DbxFile[], supplierSku: string): Partial<Record<OverstockRole, DbxFile[]>> {
   const groups: Partial<Record<OverstockRole, DbxFile[]>> = {};
   for (const file of sortedImages(files)) {
@@ -219,12 +230,26 @@ function groupOverstockImagesByRole(files: DbxFile[], supplierSku: string): Part
     if (!role) continue;
     (groups[role] ??= []).push(file);
   }
-  const bg = groups.Background;
-  if (bg && bg.length > 1) {
-    const newBg = bg.find((f) => /new\s?bg/i.test(f.name));
-    groups.Background = [newBg ?? bg[0]];
-  }
   return groups;
+}
+
+// The AI_<SKU>.pdf assembly-instruction files live flat inside dated batch
+// folders under "2_OVSTK PDF" (e.g. ".../2_OVSTK PDF/July 2026/
+// AI_194S4208BLK-1.pdf") with the SKU as a suffix, not a prefix — unlike
+// every other filename convention in this file, so it needs its own exact
+// match rather than filenameMatchesSku()'s prefix check. Confirmed only the
+// family's anchor SKU gets one (Dropbox has no AI_ file at all for the
+// other colorways of a multi-variant family) — matches the golden export,
+// where only the first/anchor row has Product PDF 1 filled in.
+async function findOverstockAssemblyPdf(accessToken: string, supplierSku: string): Promise<DbxFile | null> {
+  const matches = await searchSupplierSku(accessToken, OVERSTOCK_ROOT, supplierSku);
+  const wanted = `ai_${supplierSku.toLowerCase()}`;
+  for (const m of matches) {
+    const meta = m.metadata?.metadata;
+    if (!meta || meta[".tag"] !== "file" || extOf(meta.name) !== "pdf") continue;
+    if (meta.name.slice(0, meta.name.length - 4).toLowerCase() === wanted) return meta;
+  }
+  return null;
 }
 
 const CORS = {
@@ -551,6 +576,37 @@ async function airtableUpsert(tableId: string, recordId: string | null, fields: 
   return { id: data.id, action: recordId ? "updated" : "created" };
 }
 
+// ---------- Supabase: mirror of what got written to Airtable ----------
+// A re-run of the same (marketplace, Supplier SKU) overwrites `media`
+// wholesale (upsert on the unique constraint) rather than merging or
+// appending — matches how Airtable itself gets nulled-and-rewritten on a
+// re-run, so the two stay in sync instead of Supabase accumulating stale
+// links Airtable already cleared.
+async function supabaseUpsertMediaLinks(marketplace: string, supplierSku: string, modelNumber: string | null, mediaFields: Record<string, unknown>): Promise<void> {
+  const marketplaceCode = MARKETPLACE_CODE[marketplace] ?? marketplace;
+  const media: Record<string, string> = {};
+  for (const [k, v] of Object.entries(mediaFields)) {
+    if (k === "Supplier SKU" || k === "Internal Model Number") continue;
+    if (typeof v === "string") media[k] = v; // drop nulls — a cleared field just isn't in the JSONB
+  }
+  const r = await fetch(`${SB_URL}/rest/v1/dropbox_media_links?on_conflict=marketplace_code,supplier_sku`, {
+    method: "POST",
+    headers: {
+      apikey: SB_SERVICE_ROLE_KEY,
+      Authorization: `Bearer ${SB_SERVICE_ROLE_KEY}`,
+      "Content-Type": "application/json",
+      Prefer: "resolution=merge-duplicates",
+    },
+    body: JSON.stringify({
+      marketplace_code: marketplaceCode,
+      supplier_sku: supplierSku,
+      internal_model_number: modelNumber,
+      media,
+    }),
+  });
+  if (!r.ok) throw new Error(`Supabase dropbox_media_links upsert ${r.status}: ${(await r.text()).slice(0, 300)}`);
+}
+
 // ---------- Request handling ----------
 type Item = { input: string; modelNumber: string | null; supplierSku: string | null };
 type Result = {
@@ -564,14 +620,19 @@ type Result = {
 };
 
 // One family (a group of Item, already resolved against product_info_master
-// by the same logic every other marketplace uses) -> one Airtable row in
-// the "Overstock (Product+Variation Pic)" table. See the file header for the
-// single-item vs multi-colorway business rule this implements.
-async function processOverstockFamily(accessToken: string, groupItems: Item[], prefixes: string[]): Promise<Result> {
-  const inputJoined = groupItems.map((it) => it.input).join(", ");
-  try {
-    const members: { supplierSku: string; modelNumber: string | null; roles: Partial<Record<OverstockRole, DbxFile[]>> }[] = [];
-    for (const item of groupItems) {
+// by the same logic every other marketplace uses) -> one Airtable ROW PER
+// MEMBER in the "Overstock (Product+Variation Pic)" table — matching the
+// golden real-template export the user gave: it's a normal parent/child
+// variation submission, one row per SKU, not one merged row per family.
+// Only the family's first ("anchor") member gets a Product Image list and
+// the assembly PDF; every member gets its own full Variation Image gallery
+// and its own row. A single-item "family" (one member) is the degenerate
+// case: that one member is its own anchor.
+async function processOverstockFamily(accessToken: string, groupItems: Item[], prefixes: string[]): Promise<Result[]> {
+  const members: { input: string; supplierSku: string; modelNumber: string | null; roles: Partial<Record<OverstockRole, DbxFile[]>> }[] = [];
+  const unresolved: Item[] = [];
+  for (const item of groupItems) {
+    try {
       let supplierSku = item.supplierSku;
       let files: DbxFile[];
       if (supplierSku) {
@@ -589,92 +650,103 @@ async function processOverstockFamily(accessToken: string, groupItems: Item[], p
       } else {
         files = [];
       }
-      if (!supplierSku) continue; // unresolved member — the rest of the family still gets written
-      members.push({ supplierSku, modelNumber: item.modelNumber, roles: groupOverstockImagesByRole(files, supplierSku) });
+      if (!supplierSku) {
+        unresolved.push(item);
+        continue;
+      }
+      members.push({ input: item.input, supplierSku, modelNumber: item.modelNumber, roles: groupOverstockImagesByRole(files, supplierSku) });
+    } catch {
+      unresolved.push(item); // Dropbox/DB error for this one member — the rest of the family still gets written
     }
+  }
 
-    if (!members.length) {
-      return {
-        input: inputJoined,
-        supplierSku: null,
-        modelNumber: null,
+  const results: Result[] = unresolved.map((item) => ({
+    input: item.input,
+    supplierSku: null,
+    modelNumber: item.modelNumber,
+    imageCount: 0,
+    airtableRecordId: null,
+    airtableAction: null,
+    error: "Could not find a Supplier SKU for this item.",
+  }));
+  if (!members.length) return results;
+
+  const isMultiVariant = members.length > 1;
+  const anchor = members[0];
+
+  // Anchor's Product Image: every member's Main/45° in family order, then
+  // the anchor's own Line Drawing appended after (confirmed order from the
+  // golden export — NOT Line Drawing first). Single item: its own full
+  // gallery in OVERSTOCK_FULL_GALLERY_ORDER instead (no "every member's
+  // Main" pass since there's only the one member).
+  const anchorProductImages = isMultiVariant
+    ? [...members.flatMap((m) => m.roles.Main ?? []), ...(anchor.roles.LineDrawing ?? [])]
+    : OVERSTOCK_FULL_GALLERY_ORDER.flatMap((role) => anchor.roles[role] ?? []);
+
+  // Assembly PDF: try each member in family order, first one Dropbox
+  // actually has an AI_<sku>.pdf for (in practice only the anchor ever
+  // does, but this doesn't assume that).
+  let pdf: DbxFile | null = null;
+  for (const m of members) {
+    pdf = await findOverstockAssemblyPdf(accessToken, m.supplierSku);
+    if (pdf) break;
+  }
+  const pdfUrl = pdf ? await directLinkFor(accessToken, pdf.path_lower) : null;
+
+  for (const member of members) {
+    try {
+      const isAnchor = member === anchor;
+      const productImages = isAnchor ? anchorProductImages.slice(0, 20) : [];
+      // Multi-colorway family: every member (anchor included) gets its own
+      // full gallery as its Variation Image. A true single item (the
+      // degenerate one-member "family") instead gets just its Main/45° shot
+      // here — its full gallery already went into Product Image above, per
+      // the golden export.
+      const variationImages = (isMultiVariant ? OVERSTOCK_FULL_GALLERY_ORDER.flatMap((role) => member.roles[role] ?? []) : member.roles.Main ?? []).slice(0, 20);
+
+      const [productUrls, variationUrls] = await Promise.all([
+        Promise.all(productImages.map((f) => directLinkFor(accessToken, f.path_lower))),
+        Promise.all(variationImages.map((f) => directLinkFor(accessToken, f.path_lower))),
+      ]);
+
+      const fields: Record<string, unknown> = {
+        "Supplier SKU": member.supplierSku,
+        "Internal Model Number": member.modelNumber,
+        "Product PDF 1": isAnchor ? pdfUrl : null,
+        "PDF 1 Type": isAnchor && pdfUrl ? "Installation/Assembly Instructions" : null,
+      };
+      for (let i = 0; i < 20; i++) {
+        fields[`Product Image ${i + 1}`] = productUrls[i] ?? null;
+        fields[`Variation Image ${i + 1}`] = variationUrls[i] ?? null;
+      }
+
+      const existingId = await airtableFindByField(OVERSTOCK_FAMILY_TABLE_ID, "Supplier SKU", member.supplierSku);
+      const { id, action } = await airtableUpsert(OVERSTOCK_FAMILY_TABLE_ID, existingId, fields);
+      await supabaseUpsertMediaLinks("Overstock", member.supplierSku, member.modelNumber, fields);
+
+      results.push({
+        input: member.input,
+        supplierSku: member.supplierSku,
+        modelNumber: member.modelNumber,
+        imageCount: productUrls.length + variationUrls.length + (isAnchor && pdfUrl ? 1 : 0),
+        airtableRecordId: id,
+        airtableAction: action,
+        error: null,
+      });
+    } catch (e) {
+      results.push({
+        input: member.input,
+        supplierSku: member.supplierSku,
+        modelNumber: member.modelNumber,
         imageCount: 0,
         airtableRecordId: null,
         airtableAction: null,
-        error: "Could not find a Supplier SKU for any member of this family.",
-      };
+        error: (e as Error).message ?? String(e),
+      });
     }
-
-    let productImages: DbxFile[];
-    let variationImages: DbxFile[];
-    if (members.length === 1) {
-      const roles = members[0].roles;
-      productImages = OVERSTOCK_SINGLE_PRODUCT_ORDER.flatMap((role) => roles[role] ?? []);
-      variationImages = roles.Main ?? [];
-    } else {
-      // One shared background for the whole family (first member that has
-      // one), then every member's Line Drawing, then every member's Main —
-      // the "family overview" pass described in the business rule.
-      productImages = [];
-      const sharedBg = members.map((m) => m.roles.Background?.[0]).find((f): f is DbxFile => !!f);
-      if (sharedBg) productImages.push(sharedBg);
-      for (const m of members) productImages.push(...(m.roles.LineDrawing ?? []));
-      for (const m of members) productImages.push(...(m.roles.Main ?? []));
-
-      // Variation Pic: each member's full shot set, grouped together, one
-      // member fully before the next (not all-Main-then-all-Front).
-      variationImages = [];
-      for (const m of members) {
-        for (const role of OVERSTOCK_VARIATION_ORDER) variationImages.push(...(m.roles[role] ?? []));
-      }
-    }
-
-    // The real template only has 20 slots each — same cap as the official
-    // Overstock .xlsx, not an arbitrary choice.
-    productImages = productImages.slice(0, 20);
-    variationImages = variationImages.slice(0, 20);
-
-    const [productUrls, variationUrls] = await Promise.all([
-      Promise.all(productImages.map((f) => directLinkFor(accessToken, f.path_lower))),
-      Promise.all(variationImages.map((f) => directLinkFor(accessToken, f.path_lower))),
-    ]);
-
-    const family = members.map((m) => m.supplierSku).join(", ");
-    const modelNumbers = members.map((m) => m.modelNumber ?? "").join(", ");
-
-    const fields: Record<string, unknown> = { Family: family, "Internal Model Numbers": modelNumbers };
-    for (let i = 0; i < 20; i++) {
-      fields[`Product Image ${i + 1}`] = productUrls[i] ?? null;
-      fields[`Variation Image ${i + 1}`] = variationUrls[i] ?? null;
-    }
-
-    // Keyed on the joined Family string — a re-run with the same members in
-    // the same order updates this row; a different member order or set is
-    // treated as a different family (matches how every other table here
-    // keys off the exact identifying value it was given).
-    const existingId = await airtableFindByField(OVERSTOCK_FAMILY_TABLE_ID, "Family", family);
-    const { id, action } = await airtableUpsert(OVERSTOCK_FAMILY_TABLE_ID, existingId, fields);
-
-    return {
-      input: inputJoined,
-      supplierSku: family,
-      modelNumber: modelNumbers,
-      imageCount: productUrls.length + variationUrls.length,
-      airtableRecordId: id,
-      airtableAction: action,
-      error: null,
-    };
-  } catch (e) {
-    return {
-      input: inputJoined,
-      supplierSku: null,
-      modelNumber: null,
-      imageCount: 0,
-      airtableRecordId: null,
-      airtableAction: null,
-      error: (e as Error).message ?? String(e),
-    };
   }
+
+  return results;
 }
 
 Deno.serve(async (req: Request) => {
@@ -764,7 +836,7 @@ Deno.serve(async (req: Request) => {
       const itemByValue = new Map(items.map((it) => [it.input, it]));
       for (const group of groups) {
         const groupItems = group.map((v) => itemByValue.get(v)).filter((it): it is Item => !!it);
-        results.push(await processOverstockFamily(accessToken, groupItems, prefixes));
+        results.push(...(await processOverstockFamily(accessToken, groupItems, prefixes)));
       }
       return json({ marketplace, searchBy, results });
     }
@@ -834,6 +906,7 @@ Deno.serve(async (req: Request) => {
 
         const existingId = await airtableFindByField(cfg!.airtableTableId, "Supplier SKU", item.supplierSku);
         const { id, action } = await airtableUpsert(cfg!.airtableTableId, existingId, fields);
+        await supabaseUpsertMediaLinks(marketplace, item.supplierSku, item.modelNumber, fields);
 
         results.push({
           input: item.input,
