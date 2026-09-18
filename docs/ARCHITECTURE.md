@@ -126,17 +126,22 @@ web/
                                 every Airtable "Generation Items" row with
                                 Status = Reviewed into reviewed_listings
                                 (sql/60), then flips those rows to Exported.
-  dropbox-export/index.html    Dropbox Photo Export app: paste a batch of
-                                Supplier SKUs or model numbers, pick a
-                                marketplace, and it writes media links into
-                                the matching Airtable table — Walmart/Boscov
-                                get sequential image fields, Overstock gets
-                                images classified into its own shot-list
-                                codes plus a PDF/Video field, Amazon gets a
-                                single assembly-instructions PDF field (no
-                                photos — see the edge function's own header
-                                comment for why). Reuses export-template's
-                                shared.js/tool.css for auth, i18n, and the
+  dropbox-export/index.html    Dropbox Photo Export app: paste values grouped
+                                into "families" by blank lines (one family =
+                                one product's colorways for Overstock; every
+                                other marketplace just gets size-1 families,
+                                unchanged from pasting one value per line),
+                                pick a marketplace, and it writes media links
+                                into the matching Airtable table — Walmart/
+                                Boscov get sequential image fields, Overstock
+                                assembles a real Product Image 1-20/Variation
+                                Image 1-20 sequence per family from a business
+                                rule (single item vs multi-colorway; see the
+                                edge function's own header comment), Amazon
+                                gets a single assembly-instructions PDF field
+                                (no photos — same comment explains why).
+                                Reuses export-template's shared.js/tool.css
+                                for auth, i18n, and the
                                 theme toggle.
   guide.html                   Static prose walkthrough of the whole pipeline,
                                 meant for a human reading it in a browser.
