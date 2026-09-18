@@ -35,6 +35,27 @@ body{
 .seg button{border:0;background:transparent;color:var(--muted);padding:5px 11px;cursor:pointer;font:inherit}
 .seg button.on{background:var(--accent);color:var(--accent-ink)}
 
+/* Same pill family as .seg, but for two longer/uneven-width options: an
+   animated thumb slides under whichever button is on, instead of each
+   button just swapping its own background. */
+.seg2{
+  position:relative;display:inline-grid;grid-template-columns:repeat(2,1fr);
+  border:1px solid var(--line);border-radius:20px;
+  background:var(--panel);padding:2px;font-size:12.5px;font-weight:600;
+}
+.seg2 button{
+  position:relative;z-index:1;border:0;background:transparent;color:var(--muted);
+  padding:6px 14px;cursor:pointer;font:inherit;border-radius:18px;
+  transition:color .2s ease;white-space:nowrap;text-align:center;
+}
+.seg2 button.on{color:var(--accent-ink)}
+.seg2 .thumb{
+  position:absolute;top:2px;bottom:2px;left:2px;width:calc(50% - 2px);
+  border-radius:18px;background:var(--accent);
+  transition:transform .22s cubic-bezier(.4,0,.2,1);
+}
+.seg2[data-active="1"] .thumb{transform:translateX(100%)}
+
 .page{display:flex;flex-direction:column;height:100vh}
 .topbar{
   display:flex;align-items:center;gap:14px;padding:12px 20px;

@@ -28,15 +28,10 @@
         <option value="Walmart">Walmart</option>
         <option value="Boscov">Boscov</option>
       </select>
-      <div class="opts" id="searchByOpts">
-        <label class="opt on" data-value="supplierSku">
-          <input type="radio" name="searchBy" value="supplierSku" checked style="display:none">
-          <span data-i18n="pg.bySku">按 Supplier SKU 搜</span>
-        </label>
-        <label class="opt" data-value="modelNumber">
-          <input type="radio" name="searchBy" value="modelNumber" style="display:none">
-          <span data-i18n="pg.byModelNumber">按内部型号搜</span>
-        </label>
+      <div class="seg2" id="searchByOpts" data-active="0">
+        <div class="thumb"></div>
+        <button type="button" class="on" data-value="supplierSku" data-i18n="pg.bySku">按 Supplier SKU 搜</button>
+        <button type="button" data-value="modelNumber" data-i18n="pg.byModelNumber">按内部型号搜</button>
       </div>
     </div>
 
@@ -89,18 +84,19 @@ addStrings({
 })
 
 function currentSearchBy() {
-  return document.querySelector('input[name=searchBy]:checked').value
+  return document.querySelector('#searchByOpts button.on').dataset.value
 }
 
 function applyPlaceholder() {
   $('values').placeholder = t('pg.placeholder.' + currentSearchBy())
 }
 
-document.querySelectorAll('#searchByOpts input[name=searchBy]').forEach(input => {
-  input.addEventListener('change', () => {
-    document.querySelectorAll('#searchByOpts .opt').forEach(label => {
-      label.classList.toggle('on', label.dataset.value === input.value)
-    })
+const searchByBox = $('searchByOpts')
+Array.from(searchByBox.querySelectorAll('button[data-value]')).forEach((btn, i) => {
+  btn.addEventListener('click', () => {
+    if (btn.classList.contains('on')) return
+    searchByBox.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === btn))
+    searchByBox.dataset.active = String(i)
     applyPlaceholder()
   })
 })
