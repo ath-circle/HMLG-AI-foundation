@@ -539,14 +539,27 @@ function visible() {
 
 const reqLabel = r => r ? t('req.' + r) : ''
 
-function exampleLine(row) {
-  if (!row.rule || !S.signed || !S.sample) return ''
+// The one place that decides what a rule's computed value is for the
+// current sample - List view's example line and Excel view's cell both
+// format this, neither re-derives it, so the two views can never show a
+// different answer for the same field.
+//   state: 'no_rule' | 'no_sample' | 'pending' | 'error' | 'ok'
+function resolveCellValue(row) {
+  if (!row.rule) return { state: 'no_rule' }
+  if (!S.sample) return { state: 'no_sample' }
   const res = S.pv.get(rowKey(row))
-  if (!res) return ''
-  if (res.error) return `<div class="eg bad">${esc(errText(res))}</div>`
-  const bad = notAllowed(row, res.value)
-  const v = String(res.value ?? '')
-  return `<div class="eg">${t('map.eg')}<b>${esc(v.length > 90 ? v.slice(0, 90) + '…' : v)}</b>${bad ? ` <span class="warn">⚠</span>` : ''}</div>`
+  if (!res) return { state: 'pending' }
+  if (res.error) return { state: 'error', text: errText(res) }
+  const text = String(res.value ?? '')
+  return { state: 'ok', text, bad: notAllowed(row, res.value) }
+}
+
+function exampleLine(row) {
+  if (!S.signed) return ''
+  const c = resolveCellValue(row)
+  if (c.state === 'error') return `<div class="eg bad">${esc(c.text)}</div>`
+  if (c.state !== 'ok') return ''
+  return `<div class="eg">${t('map.eg')}<b>${esc(c.text.length > 90 ? c.text.slice(0, 90) + '…' : c.text)}</b>${c.bad ? ` <span class="warn">⚠</span>` : ''}</div>`
 }
 
 function exampleOf(row, res) {
@@ -779,21 +792,19 @@ function render() {
 // 不是真的在填数据，所以一行样例就够，不需要展示很多产品。
 // -------------------------------------------------------------
 function excelCell(r) {
-  const res = S.sample ? S.pv.get(rowKey(r)) : null
   const title = []
   let body
   if (r.rule) {
-    if (!S.sample) {
+    const c = resolveCellValue(r)
+    if (c.state === 'no_sample') {
       body = `<span class="pill done" style="font-size:10px">${t('map.set')}</span>`
-    } else if (!res) {
+    } else if (c.state === 'pending') {
       body = `<span class="muted">…</span>`
-    } else if (res.error) {
-      body = `<span class="eg bad" style="margin:0">${esc(errText(res))}</span>`
+    } else if (c.state === 'error') {
+      body = `<span class="eg bad" style="margin:0">${esc(c.text)}</span>`
     } else {
-      const v = String(res.value ?? '')
-      const bad = notAllowed(r, res.value)
-      title.push(v)
-      body = `${esc(v.length > 60 ? v.slice(0, 60) + '…' : v)}${bad ? ' <span class="warn">⚠</span>' : ''}`
+      title.push(c.text)
+      body = `${esc(c.text.length > 60 ? c.text.slice(0, 60) + '…' : c.text)}${c.bad ? ' <span class="warn">⚠</span>' : ''}`
     }
   } else if (r.blank) {
     body = `<span class="muted">${t('excel.blank_cell')}</span>`
