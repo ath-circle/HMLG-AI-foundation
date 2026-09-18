@@ -109,6 +109,11 @@ addStrings({
     'ai.values': 'AI 补了 {n} 个对照写法', 'ai.values_view': '查看',
     'map.blank': '确认留空', 'map.s.ai': '待审 AI 建议',
     'view.gaps': '只看缺规则的必填', 'view.ai': '只看 AI 建议', 'view.all': '全部字段',
+    'layout.list': '列表视图', 'layout.excel': 'Excel 视图',
+    'excel.sheet_primary': '主表',
+    'excel.no_sample': '在上面选一个样品产品，才能看到每一格算出来的值。',
+    'excel.unset': '（未设置）', 'excel.blank_cell': '（留空）',
+    'excel.hint': '按模板原来的列顺序展示，点任意表头或格子可以设置这一列的规则。',
     'ed.scope': '适用范围', 'ed.scope.cat': '只这个类目', 'ed.scope.common': '这个平台的所有类目',
     'ed.scope_hint': '选「所有类目」改的是平台通用规则：其他类目只要没有自己的规则，都会跟着变。',
     'ed.from_ai': 'AI 的理由：{r}',
@@ -193,6 +198,11 @@ addStrings({
     'ai.values': 'AI added {n} translations', 'ai.values_view': 'Review',
     'map.blank': 'Left blank', 'map.s.ai': 'AI suggestions to review',
     'view.gaps': 'Required fields without a rule', 'view.ai': 'AI suggestions only', 'view.all': 'All fields',
+    'layout.list': 'List view', 'layout.excel': 'Excel view',
+    'excel.sheet_primary': 'Main sheet',
+    'excel.no_sample': 'Pick a sample product above to see what each cell would compute to.',
+    'excel.unset': '(not set)', 'excel.blank_cell': '(blank)',
+    'excel.hint': 'Shown in the template\'s original column order — click any header or cell to set that column\'s rule.',
     'ed.scope': 'Applies to', 'ed.scope.cat': 'This category only', 'ed.scope.common': 'Every category on this marketplace',
     'ed.scope_hint': '"Every category" edits the marketplace default: any category without its own rule changes too.',
     'ed.from_ai': 'AI\'s reasoning: {r}',
@@ -215,7 +225,7 @@ const S = {
   view: 'gaps', q: '', noting: null, err: null, busy: false, signed: false,
   samples: [], sample: null, sampleQ: '', pv: new Map(),
   props: [], ai: null, routes: [], tax: null, routeEdit: false,
-  ed: null,
+  ed: null, layout: 'list',
 }
 
 initPrefs(() => { render(); if (S.ed) renderEditor() })
@@ -705,12 +715,18 @@ function render() {
       <div class="bar">
         <input type="text" id="q" placeholder="${t('search')}" value="${esc(S.q)}">
         <select id="view">${['gaps', 'ai', 'all'].map(v => `<option value="${v}"${S.view === v ? ' selected' : ''}>${t('view.' + v)}</option>`).join('')}</select>
+        <div class="seg" id="layout">
+          <button class="${S.layout === 'list' ? 'on' : ''}" data-layout="list">${t('layout.list')}</button>
+          <button class="${S.layout === 'excel' ? 'on' : ''}" data-layout="excel">${t('layout.excel')}</button>
+        </div>
         <span class="muted">${t('map.rows', { n: rows.length })}</span>
         <div style="flex:1"></div>
         <button class="btn ghost" id="copyall">${t('copy_list')}</button>
         <button class="btn ghost" id="csv">${t('csv')}</button>
       </div>
-      ${S.busy ? `<div class="empty">${t('loading')}</div>` : `
+      ${S.busy ? `<div class="empty">${t('loading')}</div>`
+        : S.layout === 'excel' ? renderExcelView(rows)
+        : `
       <table><thead><tr>
         <th style="width:44px">${t('th.col')}</th>
         <th style="width:170px">${t('map.th.field')}</th>
@@ -734,6 +750,65 @@ function render() {
   $('main').scrollTop = keepMain
   $('side').scrollTop = keepSide
   wire()
+}
+
+// -------------------------------------------------------------
+// Excel 视图：按模板原来的列顺序摆一张"表"，跟真实模板长得一样，方便
+// 熟悉 Excel 填表的同事直接认得出这是哪张表、哪一列。列头和格子都能点
+// 开同一个规则编辑器（复用 [data-edit]，wire() 里已经全局绑定），
+// 数据行只显示当前选中样品产品算出来的值 —— 这本质上还是在编规则，
+// 不是真的在填数据，所以一行样例就够，不需要展示很多产品。
+// -------------------------------------------------------------
+function excelCell(r) {
+  const res = S.sample ? S.pv.get(rowKey(r)) : null
+  const title = []
+  let body
+  if (r.rule) {
+    if (!S.sample) {
+      body = `<span class="pill done" style="font-size:10px">${t('map.set')}</span>`
+    } else if (!res) {
+      body = `<span class="muted">…</span>`
+    } else if (res.error) {
+      body = `<span class="eg bad" style="margin:0">${esc(errText(res))}</span>`
+    } else {
+      const v = String(res.value ?? '')
+      const bad = notAllowed(r, res.value)
+      title.push(v)
+      body = `${esc(v.length > 60 ? v.slice(0, 60) + '…' : v)}${bad ? ' <span class="warn">⚠</span>' : ''}`
+    }
+  } else if (r.blank) {
+    body = `<span class="muted">${t('excel.blank_cell')}</span>`
+  } else if (r.prop) {
+    body = `<span class="pill ai" style="font-size:10px">${t('ai.badge')}</span>`
+  } else {
+    body = `<span class="muted">${t('excel.unset')}</span>`
+  }
+  return `<td data-edit="${r.id}" style="cursor:pointer;white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis"${title.length ? ` title="${esc(title[0])}"` : ''}>${body}</td>`
+}
+
+function renderExcelView(rows) {
+  const groups = new Map()
+  for (const r of rows) {
+    const key = logicalSheet(r)
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key).push(r)
+  }
+  if (groups.size === 0) return `<div class="empty">${t('map.nomatch')}</div>`
+  return `<div class="hint" style="margin:4px 0 10px">${t('excel.hint')}${!S.sample ? ' ' + t('excel.no_sample') : ''}</div>
+    ${[...groups].map(([sheet, rs]) => `
+      <div class="mono muted" style="margin:14px 0 4px;font-size:12px">${esc(sheet === 'PRIMARY' ? t('excel.sheet_primary') : sheet)}</div>
+      <div style="overflow-x:auto;border:1px solid var(--line);border-radius:8px">
+        <table style="width:max-content;min-width:100%">
+          <thead><tr>${rs.map(r => `
+            <th data-edit="${r.id}" style="cursor:pointer;white-space:nowrap;vertical-align:bottom">
+              <div class="mono muted" style="font-size:10px;font-weight:400">${esc(r.column_letter)}</div>
+              <div>${esc(r.display_name)}${r.field_instance > 1 ? ' #' + r.field_instance : ''}</div>
+              ${r.requirement_level ? `<span class="pill ${r.requirement_level}" style="font-size:9px">${reqLabel(r.requirement_level)}</span>` : ''}
+            </th>`).join('')}</tr></thead>
+          <tbody><tr>${rs.map(excelCell).join('')}</tr></tbody>
+        </table>
+      </div>
+    `).join('')}`
 }
 
 // -------------------------------------------------------------
@@ -1247,6 +1322,7 @@ function wire() {
   })
   const q = $('q'); if (q) q.oninput = e => { S.q = e.target.value; render(); $('q').focus() }
   const vw = $('view'); if (vw) vw.onchange = e => { S.view = e.target.value; render() }
+  document.querySelectorAll('[data-layout]').forEach(el => el.onclick = () => { S.layout = el.dataset.layout; render() })
   const sm = $('sample'); if (sm) sm.onchange = e => { S.sample = e.target.value; loadPreviewSet(); loadProps() }
   const sq = $('sampleq'); if (sq) sq.oninput = e => {
     S.sampleQ = e.target.value
