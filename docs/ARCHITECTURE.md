@@ -128,9 +128,9 @@ web/
                                 (sql/60), then flips those rows to Exported.
   dropbox-export/index.html    Dropbox Photo Export app: paste a batch of
                                 Supplier SKUs or model numbers, pick a
-                                marketplace (Amazon/Overstock/Walmart — the
-                                only three with a Dropbox folder under
-                                /Ying), and it writes ordered photo links
+                                marketplace (Amazon/Overstock/Walmart, each
+                                under /Ying, plus Boscov at Dropbox's own
+                                root), and it writes ordered photo links
                                 into the matching Airtable table. Reuses
                                 export-template's shared.js/tool.css for
                                 auth, i18n, and the theme toggle.

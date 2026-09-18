@@ -42,9 +42,10 @@
 //     the SKU and check which stripped candidate is a real model_number
 //     via wf_check_model_numbers (sql/67) — Supabase resolves this
 //     direction since Dropbox can't tell us which guess is "real" here.
-// Amazon needs neither: confirmed its Dropbox folders are bare
-// model_numbers already (no prefix at all), and it has no
-// marketplace_categories.sku_prefix rows.
+// Amazon and Boscov need neither: both marketplaces' Dropbox folders/files
+// are bare model_numbers already (no prefix at all), and neither has
+// marketplace_categories.sku_prefix rows. Boscov's root sits directly under
+// Dropbox's own root ("/Boscov Image"), not under /Ying like the others.
 //
 // Wayfair and Home Depot are out of scope for this tool specifically:
 // there's no Wayfair or THD folder under /Ying at all, so there is nothing
@@ -109,11 +110,20 @@ const WALMART_IMAGE_FIELDS = [
   ...Array.from({ length: 20 }, (_, i) => `Additional Image URL ${i + 1}`),
   "Swatch Image URL",
 ];
+// No real Boscov posting template on hand to mirror field names from (unlike
+// the other three, which come from actual downloaded .xlsx/.xlsm templates)
+// — user picked plain numbered fields for now.
+const BOSCOV_IMAGE_FIELDS = Array.from({ length: 20 }, (_, i) => `Image ${i + 1}`);
 
 const MARKETPLACE: Record<string, { dropboxRoot: string; airtableTableId: string; imageFields: string[] }> = {
   Amazon: { dropboxRoot: "/Ying/Amazon", airtableTableId: "tbluWDUSzV24jiyZQ", imageFields: AMAZON_IMAGE_FIELDS },
   Overstock: { dropboxRoot: "/Ying/Overstock", airtableTableId: "tblVBvFqbPKWdZ8Or", imageFields: OVERSTOCK_IMAGE_FIELDS },
   Walmart: { dropboxRoot: "/Ying/Walmart", airtableTableId: "tblKmar3Ry08tXZMW", imageFields: WALMART_IMAGE_FIELDS },
+  // Boscov's Dropbox root sits at the top level (not under /Ying like the
+  // others), and pointed at "Pic_New Item Setup_202607" itself rather than
+  // its parent would miss any future dated batch folder Boscov adds later —
+  // rooted one level up so search_v2 covers every batch automatically.
+  Boscov: { dropboxRoot: "/Boscov Image", airtableTableId: "tblge2JAD2VObZ3aF", imageFields: BOSCOV_IMAGE_FIELDS },
 };
 
 const IMAGE_EXT = new Set(["jpg", "jpeg", "png", "webp", "gif", "tif", "tiff", "bmp"]);
@@ -473,34 +483,38 @@ Deno.serve(async (req: Request) => {
       items = values.map((v) => ({ input: v, modelNumber: v, supplierSku: null }));
     } else {
       // Reverse: strip each known prefix off the given Supplier SKU and see
-      // which stripped candidate is a real model_number. Falls back to the
-      // product_identifiers crosswalk for marketplaces with no prefix list.
-      if (prefixes.length > 0) {
-        const byPrefixLenDesc = [...prefixes].sort((a, b) => b.length - a.length);
-        const candidatesByValue = new Map<string, string[]>();
-        const allCandidates: string[] = [];
-        for (const v of values) {
-          // Real prefixes and model_numbers are consistently uppercase in
-          // practice, but nothing stops someone pasting "194s1031br-1" —
-          // check case-insensitively and also try the uppercased form
-          // itself, since that's what a real model_number lookup expects.
-          const upper = v.toUpperCase();
-          const cands = [v, upper];
-          for (const p of byPrefixLenDesc) {
-            if (upper.startsWith(p)) cands.push(upper.slice(p.length));
-          }
-          candidatesByValue.set(v, cands);
-          allCandidates.push(...cands);
+      // which stripped candidate is a real model_number. Always tries the
+      // bare value itself too (candidates includes `v`/`upper` even when
+      // prefixes is empty) — covers marketplaces with no prefix scheme where
+      // Supplier SKU equals model_number verbatim, e.g. Boscov's Dropbox
+      // folders ("B2024WH-16S5" is literally product_info_master's
+      // model_number, confirmed against 40+ real folders). Whatever's left
+      // unresolved falls back to the product_identifiers crosswalk, which is
+      // what marketplaces with unrelated SKU/model_number strings need (e.g.
+      // Amazon's real Dropbox files are ASIN-named, not model_number-named).
+      const byPrefixLenDesc = [...prefixes].sort((a, b) => b.length - a.length);
+      const candidatesByValue = new Map<string, string[]>();
+      const allCandidates: string[] = [];
+      for (const v of values) {
+        // Real prefixes and model_numbers are consistently uppercase in
+        // practice, but nothing stops someone pasting "194s1031br-1" —
+        // check case-insensitively and also try the uppercased form
+        // itself, since that's what a real model_number lookup expects.
+        const upper = v.toUpperCase();
+        const cands = [v, upper];
+        for (const p of byPrefixLenDesc) {
+          if (upper.startsWith(p)) cands.push(upper.slice(p.length));
         }
-        const realModelNumbers = await checkModelNumbers(allCandidates);
-        items = values.map((v) => {
-          const match = candidatesByValue.get(v)!.find((c) => realModelNumbers.has(c)) ?? null;
-          return { input: v, modelNumber: match, supplierSku: v };
-        });
-      } else {
-        const resolved = await resolveModelNumbersViaIdentifiers(values, marketplace);
-        items = values.map((v) => ({ input: v, modelNumber: resolved.get(v) ?? null, supplierSku: v }));
+        candidatesByValue.set(v, cands);
+        allCandidates.push(...cands);
       }
+      const realModelNumbers = await checkModelNumbers(allCandidates);
+      const unresolved = values.filter((v) => !candidatesByValue.get(v)!.some((c) => realModelNumbers.has(c)));
+      const viaIdentifiers = unresolved.length ? await resolveModelNumbersViaIdentifiers(unresolved, marketplace) : new Map<string, string | null>();
+      items = values.map((v) => {
+        const match = candidatesByValue.get(v)!.find((c) => realModelNumbers.has(c)) ?? viaIdentifiers.get(v) ?? null;
+        return { input: v, modelNumber: match, supplierSku: v };
+      });
     }
 
     for (const item of items) {
