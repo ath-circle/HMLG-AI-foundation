@@ -48,7 +48,13 @@
 //     old /Ying/Amazon root's images are ASIN-named with no traceable link
 //     back to a Supplier SKU) — Amazon only gets its assembly-instruction
 //     PDF, from the separate /Ying/Amazon/Amazon_AI root, into a single
-//     "Assembly Instructions" field.
+//     "Assembly Instructions" field. Tries two ways to find it: the normal
+//     nested-subfolder match everything else in this file uses, then (if
+//     that finds nothing — true for ~90% of real Amazon_AI files, which sit
+//     flat with no per-color subfolder) falls back to matching by UPC
+//     instead of Supplier SKU/model_number, since real Amazon Vendor
+//     Central exports confirmed Vendor SKU = UPC for these listings — see
+//     findAmazonAssemblyPdfByUpc() and sql/76.
 //
 // Two ways to identify an item, and both Supplier SKU and Internal Model
 // Number are always written to the row regardless of which one was
@@ -233,23 +239,45 @@ function groupOverstockImagesByRole(files: DbxFile[], supplierSku: string): Part
   return groups;
 }
 
-// The AI_<SKU>.pdf assembly-instruction files live flat inside dated batch
-// folders under "2_OVSTK PDF" (e.g. ".../2_OVSTK PDF/July 2026/
-// AI_194S4208BLK-1.pdf") with the SKU as a suffix, not a prefix — unlike
-// every other filename convention in this file, so it needs its own exact
-// match rather than filenameMatchesSku()'s prefix check. Confirmed only the
-// family's anchor SKU gets one (Dropbox has no AI_ file at all for the
-// other colorways of a multi-variant family) — matches the golden export,
-// where only the first/anchor row has Product PDF 1 filled in.
-async function findOverstockAssemblyPdf(accessToken: string, supplierSku: string): Promise<DbxFile | null> {
-  const matches = await searchSupplierSku(accessToken, OVERSTOCK_ROOT, supplierSku);
-  const wanted = `ai_${supplierSku.toLowerCase()}`;
+// Matches a PDF whose filename (minus extension) is EXACTLY `exactStem`,
+// searched via Dropbox's fuzzy search_v2 on `searchQuery` (the substring
+// most likely to surface it) then filtered to the one real hit. Needed
+// wherever an identifying code sits as a filename SUFFIX rather than the
+// prefix filenameMatchesSku() checks everywhere else in this file — see the
+// two callers below for the two real cases that need this.
+async function findPdfByExactStem(accessToken: string, root: string, searchQuery: string, exactStem: string): Promise<DbxFile | null> {
+  const matches = await searchSupplierSku(accessToken, root, searchQuery);
+  const wanted = exactStem.toLowerCase();
   for (const m of matches) {
     const meta = m.metadata?.metadata;
     if (!meta || meta[".tag"] !== "file" || extOf(meta.name) !== "pdf") continue;
     if (meta.name.slice(0, meta.name.length - 4).toLowerCase() === wanted) return meta;
   }
   return null;
+}
+
+// The AI_<SKU>.pdf assembly-instruction files live flat inside dated batch
+// folders under "2_OVSTK PDF" (e.g. ".../2_OVSTK PDF/July 2026/
+// AI_194S4208BLK-1.pdf") with the SKU as a suffix. Confirmed only the
+// family's anchor SKU gets one (Dropbox has no AI_ file at all for the
+// other colorways of a multi-variant family) — matches the golden export,
+// where only the first/anchor row has Product PDF 1 filled in.
+async function findOverstockAssemblyPdf(accessToken: string, supplierSku: string): Promise<DbxFile | null> {
+  return findPdfByExactStem(accessToken, OVERSTOCK_ROOT, supplierSku, `ai_${supplierSku}`);
+}
+
+// Most Amazon_AI PDFs sit flat inside a base-model folder with NO per-color
+// subfolder (confirmed: 1427 of 1593 real files, ~90%) — the normal
+// collectMatchedFiles()/filenameMatchesSku() folder-based match only covers
+// the nested-subfolder minority. The flat filenames are
+// "InstallationManual_<UPC>.pdf" (real Amazon Vendor Central "Item setup"
+// exports confirmed Vendor SKU = External Product ID = UPC for these
+// listings, not our internal model_number) — so when the folder match
+// fails, try each UPC this model_number has on file (sql/76) as an exact
+// match instead. Works automatically for more items as master_upc/upc gets
+// backfilled; today it's sparse, so this often still comes back null.
+async function findAmazonAssemblyPdfByUpc(accessToken: string, root: string, upc: string): Promise<DbxFile | null> {
+  return findPdfByExactStem(accessToken, root, upc, `installationmanual_${upc}`);
 }
 
 const CORS = {
@@ -288,6 +316,25 @@ async function checkModelNumbers(candidates: string[]): Promise<Set<string>> {
   if (!r.ok) throw new Error(`wf_check_model_numbers ${r.status}: ${(await r.text()).slice(0, 300)}`);
   const rows: { candidate: string; model_number: string | null }[] = await r.json();
   return new Set(rows.filter((row) => row.model_number).map((row) => row.candidate));
+}
+
+// ---------- Supabase: this model_number's known UPC(s) (sql/76) ----------
+// Amazon's assembly-PDF fallback (findAmazonAssemblyPdfByUpc) — upc and
+// master_upc are mutually exclusive on product_info_master, the RPC
+// coalesces whichever one is populated.
+async function lookupModelUpcs(modelNumber: string): Promise<string[]> {
+  const r = await fetch(`${SB_URL}/rest/v1/rpc/wf_lookup_model_upcs`, {
+    method: "POST",
+    headers: {
+      apikey: SB_SERVICE_ROLE_KEY,
+      Authorization: `Bearer ${SB_SERVICE_ROLE_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ p_model_numbers: [modelNumber] }),
+  });
+  if (!r.ok) throw new Error(`wf_lookup_model_upcs ${r.status}: ${(await r.text()).slice(0, 300)}`);
+  const rows: { model_number: string; upcs: string[] | null }[] = await r.json();
+  return rows[0]?.upcs ?? [];
 }
 
 // ---------- Supabase: known Supplier SKU prefixes for a marketplace ----------
@@ -889,7 +936,16 @@ Deno.serve(async (req: Request) => {
           images.forEach((file, i) => slots.push({ field: cfg!.imageFields[i], file }));
         } else {
           allFieldNames = [cfg!.pdfField];
-          const pdf = files.find((f) => PDF_EXT.has(extOf(f.name)));
+          let pdf = files.find((f) => PDF_EXT.has(extOf(f.name))) ?? null;
+          // Nested-subfolder match found nothing — most Amazon_AI PDFs are
+          // flat, UPC-named files this way. Try each UPC on file for this
+          // model_number (sql/76) as an exact match before giving up.
+          if (!pdf && marketplace === "Amazon" && item.modelNumber) {
+            for (const upc of await lookupModelUpcs(item.modelNumber)) {
+              pdf = await findAmazonAssemblyPdfByUpc(accessToken, cfg!.dropboxRoot, upc);
+              if (pdf) break;
+            }
+          }
           if (pdf) slots.push({ field: cfg!.pdfField, file: pdf });
         }
 
