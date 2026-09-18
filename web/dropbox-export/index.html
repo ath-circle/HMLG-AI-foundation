@@ -20,9 +20,7 @@
     <p class="hint" data-i18n="pg.hint">
       选平台，粘一列 Supplier SKU（或勾选按内部型号搜），一次搜多个，结果直接写进 Airtable「Dropbox Image URL」这个 base 对应的表。
     </p>
-    <p class="hint" id="familyHint" data-i18n="pg.familyHint" style="display:none">
-      Overstock 按 family 分组：同一个 family（比如同款不同色）放一起，空一行分隔下一个 family。
-    </p>
+    <div id="familyHint" style="display:none;margin:0 0 10px;padding:8px 12px;border-left:3px solid var(--warn);background:color-mix(in srgb,var(--warn) 10%,transparent);border-radius:0 8px 8px 0;font-size:13px;color:var(--ink)"></div>
 
     <div class="bar" style="align-items:flex-start">
       <select id="marketplace">
@@ -64,7 +62,7 @@ addStrings({
     'pg.placeholder.modelNumber': '每行一个内部型号，例如\n1031BR-1\n4208BLK-1',
     'pg.placeholder.overstockSupplierSku': '同一个 family 放一起，空一行分隔下一个 family，例如\n194S9516BLK-1PWH\n194S9516BRW-1PWH\n194S9516TPE-1PWH\n\n194S1031BGY-1',
     'pg.placeholder.overstockModelNumber': '同一个 family 放一起，空一行分隔下一个 family，例如\n9516BLK-1PWH\n9516BRW-1PWH\n9516TPE-1PWH\n\n1031BGY-1',
-    'pg.familyHint': 'Overstock 按 family 分组：同一个 family（比如同款不同色）放一起，空一行分隔下一个 family。',
+    'pg.familyHintHtml': 'Overstock <strong>必须</strong>按 family 分组：同一个 family（比如同款不同色）放一起，<strong>中间要空一行</strong>再放下一个 family——不空行会被当成同一个 family，结果算错。',
     'pg.search': '查找并写入 Airtable',
     'pg.searching': '处理中…',
     'pg.done': '完成 {n} 条',
@@ -82,7 +80,7 @@ addStrings({
     'pg.placeholder.modelNumber': 'One internal model number per line, e.g.\n1031BR-1\n4208BLK-1',
     'pg.placeholder.overstockSupplierSku': 'Group one family together, blank line before the next family, e.g.\n194S9516BLK-1PWH\n194S9516BRW-1PWH\n194S9516TPE-1PWH\n\n194S1031BGY-1',
     'pg.placeholder.overstockModelNumber': 'Group one family together, blank line before the next family, e.g.\n9516BLK-1PWH\n9516BRW-1PWH\n9516TPE-1PWH\n\n1031BGY-1',
-    'pg.familyHint': "Overstock is grouped by family: put one family's colorways together (blank line before the next family).",
+    'pg.familyHintHtml': "Overstock <strong>must</strong> be grouped by family: put one family's colorways together, with a <strong>blank line between families</strong> — skip the blank line and it gets treated as one family, which gives the wrong result.",
     'pg.search': 'Search & write to Airtable',
     'pg.searching': 'Working…',
     'pg.done': 'Done — {n} items',
@@ -104,6 +102,7 @@ function applyPlaceholder() {
   const key = isOverstock() ? 'overstock' + currentSearchBy()[0].toUpperCase() + currentSearchBy().slice(1) : currentSearchBy()
   $('values').placeholder = t('pg.placeholder.' + key)
   $('familyHint').style.display = isOverstock() ? '' : 'none'
+  $('familyHint').innerHTML = t('pg.familyHintHtml')
 }
 
 const searchByBox = $('searchByOpts')
