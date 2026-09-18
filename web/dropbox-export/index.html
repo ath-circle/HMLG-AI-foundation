@@ -34,6 +34,7 @@
         <button type="button" class="on" data-value="supplierSku" data-i18n="pg.bySku">按 Supplier SKU 搜</button>
         <button type="button" data-value="modelNumber" data-i18n="pg.byModelNumber">按内部型号搜</button>
       </div>
+      <span class="hint" id="amazonUpcLabel" style="display:none" data-i18n="pg.amazonUpcLabel">按 UPC 搜</span>
     </div>
 
     <textarea id="values" rows="8" style="width:100%;font:13px ui-monospace,Consolas,monospace;background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:10px"></textarea>
@@ -63,6 +64,8 @@ addStrings({
     'pg.placeholder.overstockSupplierSku': '同一个 family 放一起，空一行分隔下一个 family，例如\n194S9516BLK-1PWH\n194S9516BRW-1PWH\n194S9516TPE-1PWH\n\n194S1031BGY-1',
     'pg.placeholder.overstockModelNumber': '同一个 family 放一起，空一行分隔下一个 family，例如\n9516BLK-1PWH\n9516BRW-1PWH\n9516TPE-1PWH\n\n1031BGY-1',
     'pg.familyHintHtml': 'Overstock <strong>必须</strong>按 family 分组：同一个 family（比如同款不同色）放一起，<strong>中间要空一行</strong>再放下一个 family——不空行会被当成同一个 family，结果算错。',
+    'pg.placeholder.amazonUpc': '每行一个 UPC，例如\n194840303640\n194840333838',
+    'pg.amazonUpcLabel': '按 UPC 搜',
     'pg.search': '查找并写入 Airtable',
     'pg.searching': '处理中…',
     'pg.done': '完成 {n} 条',
@@ -81,6 +84,8 @@ addStrings({
     'pg.placeholder.overstockSupplierSku': 'Group one family together, blank line before the next family, e.g.\n194S9516BLK-1PWH\n194S9516BRW-1PWH\n194S9516TPE-1PWH\n\n194S1031BGY-1',
     'pg.placeholder.overstockModelNumber': 'Group one family together, blank line before the next family, e.g.\n9516BLK-1PWH\n9516BRW-1PWH\n9516TPE-1PWH\n\n1031BGY-1',
     'pg.familyHintHtml': "Overstock <strong>must</strong> be grouped by family: put one family's colorways together, with a <strong>blank line between families</strong> — skip the blank line and it gets treated as one family, which gives the wrong result.",
+    'pg.placeholder.amazonUpc': 'One UPC per line, e.g.\n194840303640\n194840333838',
+    'pg.amazonUpcLabel': 'Search by UPC',
     'pg.search': 'Search & write to Airtable',
     'pg.searching': 'Working…',
     'pg.done': 'Done — {n} items',
@@ -98,8 +103,19 @@ function isOverstock() {
   return $('marketplace').value === 'Overstock'
 }
 
+function isAmazon() {
+  return $('marketplace').value === 'Amazon'
+}
+
 function applyPlaceholder() {
-  const key = isOverstock() ? 'overstock' + currentSearchBy()[0].toUpperCase() + currentSearchBy().slice(1) : currentSearchBy()
+  // Amazon has only one way to search (UPC) — no Supplier SKU/model-number
+  // toggle, so hide it and show a plain label instead.
+  $('searchByOpts').style.display = isAmazon() ? 'none' : ''
+  $('amazonUpcLabel').style.display = isAmazon() ? '' : 'none'
+
+  const key = isAmazon() ? 'amazonUpc'
+    : isOverstock() ? 'overstock' + currentSearchBy()[0].toUpperCase() + currentSearchBy().slice(1)
+    : currentSearchBy()
   $('values').placeholder = t('pg.placeholder.' + key)
   $('familyHint').style.display = isOverstock() ? '' : 'none'
   $('familyHint').innerHTML = t('pg.familyHintHtml')
@@ -156,7 +172,7 @@ function parseGroups(text) {
 async function runSearch() {
   if (!session) { promptLogin(); return }
   const marketplace = $('marketplace').value
-  const searchBy = currentSearchBy()
+  const searchBy = isAmazon() ? 'upc' : currentSearchBy()
   const groups = parseGroups($('values').value)
   if (!groups.length) return
   $('search').disabled = true

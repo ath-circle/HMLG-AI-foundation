@@ -44,17 +44,16 @@
 //     the older Overstock table (fields literally named after the shot
 //     code, e.g. "41"/"BG 2"/"Swatch") is no longer written by this
 //     function; the user is retiring it by hand.
-//   - Amazon ("pdfOnly"): real photos aren't reliably reachable here (the
-//     old /Ying/Amazon root's images are ASIN-named with no traceable link
-//     back to a Supplier SKU) — Amazon only gets its assembly-instruction
-//     PDF, from the separate /Ying/Amazon/Amazon_AI root, into a single
-//     "Assembly Instructions" field. Tries two ways to find it: the normal
-//     nested-subfolder match everything else in this file uses, then (if
-//     that finds nothing — true for ~90% of real Amazon_AI files, which sit
-//     flat with no per-color subfolder) falls back to matching by UPC
-//     instead of Supplier SKU/model_number, since real Amazon Vendor
-//     Central exports confirmed Vendor SKU = UPC for these listings — see
-//     findAmazonAssemblyPdfByUpc() and sql/76.
+//   - Amazon (handled separately, not via MarketplaceConfig — see
+//     processAmazonByUpc()): simplified to search by UPC only, no Supplier
+//     SKU/model_number crosswalk at all. Real Amazon Vendor Central "Item
+//     setup" exports confirmed Vendor SKU = External Product ID = UPC for
+//     these listings, and Amazon_AI's assembly-instruction PDFs are
+//     literally named "InstallationManual_<UPC>.pdf" — so the input IS the
+//     filename match, no folder-matching/prefix-guessing needed. Writes
+//     Supplier SKU = the UPC itself, Internal Model Number = a best-effort
+//     reverse lookup (sql/77) purely for traceability, Assembly
+//     Instructions = the PDF link if Dropbox has that UPC's file.
 //
 // Two ways to identify an item, and both Supplier SKU and Internal Model
 // Number are always written to the row regardless of which one was
@@ -85,13 +84,11 @@
 //     the SKU and check which stripped candidate is a real model_number
 //     via wf_check_model_numbers (sql/67) — Supabase resolves this
 //     direction since Dropbox can't tell us which guess is "real" here.
-// Amazon and Boscov need neither: both marketplaces' Dropbox folders/files
-// are bare model_numbers already (no prefix at all), and neither has
-// marketplace_categories.sku_prefix rows. Boscov's root sits directly under
-// Dropbox's own root ("/Boscov Image"), not under /Ying like the others.
-// Amazon's root is "/Ying/Amazon/Amazon_AI" specifically (assembly-PDF
-// folders, leaf-named the same way: base model -> per-color subfolder ->
-// one PDF), not "/Ying/Amazon" itself — see the file header.
+// Boscov needs neither: its Dropbox folders/files are bare model_numbers
+// already (no prefix at all), and it has no marketplace_categories
+// .sku_prefix rows. Its root sits directly under Dropbox's own root
+// ("/Boscov Image"), not under /Ying like the others. Amazon has no
+// crosswalk at all any more — see the file header, processAmazonByUpc().
 //
 // Wayfair and Home Depot are out of scope for this tool specifically:
 // there's no Wayfair or THD folder under /Ying at all, so there is nothing
@@ -135,9 +132,9 @@ const AIRTABLE_BASE_ID = "appS1dCwmmvBgqDWc";
 // marketplace's own real template fields at a time — first image fills the
 // first field, and so on; unused trailing fields are cleared to null so a
 // re-run with fewer images doesn't leave stale links behind. Only used by
-// "sequentialImages" marketplaces (Walmart, Boscov) — Overstock is handled
-// entirely separately (see processOverstockFamily() below), and Amazon only
-// writes a single PDF field (see MARKETPLACE below).
+// "sequentialImages" marketplaces (Walmart, Boscov) — Overstock and Amazon
+// are both handled entirely separately (see processOverstockFamily() and
+// processAmazonByUpc() below).
 const WALMART_IMAGE_FIELDS = [
   "Main Image URL",
   ...Array.from({ length: 20 }, (_, i) => `Additional Image URL ${i + 1}`),
@@ -149,34 +146,31 @@ const WALMART_IMAGE_FIELDS = [
 // numbered fields for now.
 const BOSCOV_IMAGE_FIELDS = Array.from({ length: 20 }, (_, i) => `Image ${i + 1}`);
 
-type MarketplaceConfig =
-  | { kind: "sequentialImages"; dropboxRoot: string; airtableTableId: string; imageFields: string[] }
-  | { kind: "pdfOnly"; dropboxRoot: string; airtableTableId: string; pdfField: string };
+// linkFormat: these links get copied straight into real marketplace upload
+// templates. Overstock/Walmart need "raw=1" (the raw file bytes, no Dropbox
+// download-page redirect); Amazon/Boscov need "dl=1" instead — see
+// directLinkFor().
+type MarketplaceConfig = { kind: "sequentialImages"; dropboxRoot: string; airtableTableId: string; imageFields: string[]; linkFormat: "raw" | "dl" };
 
-// Overstock isn't in here — it's handled separately by buildOverstockFamilyRow()
-// (family-grouped, writes to its own table) rather than the generic per-item
-// loop below. OVERSTOCK_ROOT is still shared with the prefix/crosswalk logic.
+// Overstock and Amazon aren't in here — both are handled separately by
+// their own dedicated functions (family-grouped / UPC-only) rather than the
+// generic per-item loop below. OVERSTOCK_ROOT/AMAZON_AI_ROOT are still
+// shared constants for those functions.
 const OVERSTOCK_ROOT = "/Ying/Overstock";
 const OVERSTOCK_FAMILY_TABLE_ID = "tblLb784Bnpu2whGg";
+const AMAZON_AI_ROOT = "/Ying/Amazon/Amazon_AI";
+const AMAZON_TABLE_ID = "tbluWDUSzV24jiyZQ";
 
 const MARKETPLACE: Record<string, MarketplaceConfig> = {
-  // Real photos under the old /Ying/Amazon root are ASIN-named with no
-  // traceable link back to a Supplier SKU (surveyed: 0 product_identifiers
-  // rows for identifier_type='ASIN') — not worth searching. Amazon_AI's
-  // assembly-instruction PDFs, by contrast, sit under a per-color subfolder
-  // that IS the bare Supplier SKU, same as everywhere else Amazon appears.
-  Amazon: { kind: "pdfOnly", dropboxRoot: "/Ying/Amazon/Amazon_AI", airtableTableId: "tbluWDUSzV24jiyZQ", pdfField: "Assembly Instructions" },
-  Walmart: { kind: "sequentialImages", dropboxRoot: "/Ying/Walmart", airtableTableId: "tblKmar3Ry08tXZMW", imageFields: WALMART_IMAGE_FIELDS },
+  Walmart: { kind: "sequentialImages", dropboxRoot: "/Ying/Walmart", airtableTableId: "tblKmar3Ry08tXZMW", imageFields: WALMART_IMAGE_FIELDS, linkFormat: "raw" },
   // Boscov's Dropbox root sits at the top level (not under /Ying like the
   // others), and pointed at "Pic_New Item Setup_202607" itself rather than
   // its parent would miss any future dated batch folder Boscov adds later —
   // rooted one level up so search_v2 covers every batch automatically.
-  Boscov: { kind: "sequentialImages", dropboxRoot: "/Boscov Image", airtableTableId: "tblge2JAD2VObZ3aF", imageFields: BOSCOV_IMAGE_FIELDS },
+  Boscov: { kind: "sequentialImages", dropboxRoot: "/Boscov Image", airtableTableId: "tblge2JAD2VObZ3aF", imageFields: BOSCOV_IMAGE_FIELDS, linkFormat: "dl" },
 };
 
 const IMAGE_EXT = new Set(["jpg", "jpeg", "png", "webp", "gif", "tif", "tiff", "bmp"]);
-const PDF_EXT = new Set(["pdf"]);
-const VIDEO_EXT = new Set(["mp4", "mov"]);
 
 // Overstock image "role", per a golden real-template export the user gave
 // directly (a training PPT's text alone turned out unreliable — see the
@@ -266,18 +260,13 @@ async function findOverstockAssemblyPdf(accessToken: string, supplierSku: string
   return findPdfByExactStem(accessToken, OVERSTOCK_ROOT, supplierSku, `ai_${supplierSku}`);
 }
 
-// Most Amazon_AI PDFs sit flat inside a base-model folder with NO per-color
-// subfolder (confirmed: 1427 of 1593 real files, ~90%) — the normal
-// collectMatchedFiles()/filenameMatchesSku() folder-based match only covers
-// the nested-subfolder minority. The flat filenames are
-// "InstallationManual_<UPC>.pdf" (real Amazon Vendor Central "Item setup"
-// exports confirmed Vendor SKU = External Product ID = UPC for these
-// listings, not our internal model_number) — so when the folder match
-// fails, try each UPC this model_number has on file (sql/76) as an exact
-// match instead. Works automatically for more items as master_upc/upc gets
-// backfilled; today it's sparse, so this often still comes back null.
-async function findAmazonAssemblyPdfByUpc(accessToken: string, root: string, upc: string): Promise<DbxFile | null> {
-  return findPdfByExactStem(accessToken, root, upc, `installationmanual_${upc}`);
+// Amazon_AI's assembly-instruction PDFs are named "InstallationManual_<UPC>
+// .pdf" — confirmed against real Amazon Vendor Central "Item setup" exports
+// that Vendor SKU = External Product ID = UPC for these listings, so the
+// UPC the user searches by IS the filename match directly. No folder
+// structure or crosswalk involved at all.
+async function findAmazonAssemblyPdf(accessToken: string, upc: string): Promise<DbxFile | null> {
+  return findPdfByExactStem(accessToken, AMAZON_AI_ROOT, upc, `installationmanual_${upc}`);
 }
 
 const CORS = {
@@ -318,23 +307,26 @@ async function checkModelNumbers(candidates: string[]): Promise<Set<string>> {
   return new Set(rows.filter((row) => row.model_number).map((row) => row.candidate));
 }
 
-// ---------- Supabase: this model_number's known UPC(s) (sql/76) ----------
-// Amazon's assembly-PDF fallback (findAmazonAssemblyPdfByUpc) — upc and
-// master_upc are mutually exclusive on product_info_master, the RPC
-// coalesces whichever one is populated.
-async function lookupModelUpcs(modelNumber: string): Promise<string[]> {
-  const r = await fetch(`${SB_URL}/rest/v1/rpc/wf_lookup_model_upcs`, {
+// ---------- Supabase: UPC -> internal model_number (sql/77) ----------
+// Best-effort only — purely to fill "Internal Model Number" for
+// traceability. Amazon's actual Dropbox lookup is UPC-keyed directly (see
+// findAmazonAssemblyPdf()), no database round-trip needed for that part.
+async function lookupModelNumbersByUpcs(upcs: string[]): Promise<Map<string, string | null>> {
+  if (!upcs.length) return new Map();
+  const r = await fetch(`${SB_URL}/rest/v1/rpc/wf_lookup_model_numbers_by_upc`, {
     method: "POST",
     headers: {
       apikey: SB_SERVICE_ROLE_KEY,
       Authorization: `Bearer ${SB_SERVICE_ROLE_KEY}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ p_model_numbers: [modelNumber] }),
+    body: JSON.stringify({ p_upcs: [...new Set(upcs)] }),
   });
-  if (!r.ok) throw new Error(`wf_lookup_model_upcs ${r.status}: ${(await r.text()).slice(0, 300)}`);
-  const rows: { model_number: string; upcs: string[] | null }[] = await r.json();
-  return rows[0]?.upcs ?? [];
+  if (!r.ok) throw new Error(`wf_lookup_model_numbers_by_upc ${r.status}: ${(await r.text()).slice(0, 300)}`);
+  const rows: { upc: string; model_number: string | null }[] = await r.json();
+  const map = new Map<string, string | null>();
+  for (const row of rows) map.set(row.upc, row.model_number);
+  return map;
 }
 
 // ---------- Supabase: known Supplier SKU prefixes for a marketplace ----------
@@ -565,7 +557,12 @@ async function collectByModelNumber(
   return null;
 }
 
-async function directLinkFor(accessToken: string, path: string): Promise<string> {
+// format: "raw" (raw file bytes, no Dropbox download-page redirect — what
+// Overstock/Walmart's real upload templates need) or "dl" (forces a
+// download — what Amazon/Boscov use instead). Per-marketplace, not a global
+// choice — see MarketplaceConfig.linkFormat and the two callers that pass
+// "dl" explicitly (Overstock/Walmart get it via cfg.linkFormat too).
+async function directLinkFor(accessToken: string, path: string, format: "raw" | "dl" = "raw"): Promise<string> {
   const existing = await dbxPost(accessToken, "sharing/list_shared_links", { path, direct_only: true });
   let url: string | undefined = existing?.links?.[0]?.url;
   if (!url) {
@@ -582,13 +579,10 @@ async function directLinkFor(accessToken: string, path: string): Promise<string>
     }
   }
   if (!url) throw new Error(`Could not get a shared link for ${path}`);
-  // raw=1 (not dl=1) — these links get copied straight into real marketplace
-  // upload templates, which need the raw file bytes at that URL rather than
-  // a Dropbox download-page redirect. One shared conversion point, so this
-  // applies to every marketplace this tool writes, not just Overstock/Walmart.
-  if (url.includes("dl=0")) return url.replace("dl=0", "raw=1");
-  if (url.includes("dl=1")) return url.replace("dl=1", "raw=1");
-  return url + (url.includes("?") ? "&raw=1" : "?raw=1");
+  const param = `${format}=1`;
+  if (url.includes("dl=0")) return url.replace("dl=0", param);
+  if (url.includes("dl=1") || url.includes("raw=1")) return url.replace(/(?:dl|raw)=1/, param);
+  return url + (url.includes("?") ? `&${param}` : `?${param}`);
 }
 
 // ---------- Airtable ----------
@@ -738,7 +732,7 @@ async function processOverstockFamily(accessToken: string, groupItems: Item[], p
     pdf = await findOverstockAssemblyPdf(accessToken, m.supplierSku);
     if (pdf) break;
   }
-  const pdfUrl = pdf ? await directLinkFor(accessToken, pdf.path_lower) : null;
+  const pdfUrl = pdf ? await directLinkFor(accessToken, pdf.path_lower, "raw") : null;
 
   for (const member of members) {
     try {
@@ -752,8 +746,8 @@ async function processOverstockFamily(accessToken: string, groupItems: Item[], p
       const variationImages = (isMultiVariant ? OVERSTOCK_FULL_GALLERY_ORDER.flatMap((role) => member.roles[role] ?? []) : member.roles.Main ?? []).slice(0, 20);
 
       const [productUrls, variationUrls] = await Promise.all([
-        Promise.all(productImages.map((f) => directLinkFor(accessToken, f.path_lower))),
-        Promise.all(variationImages.map((f) => directLinkFor(accessToken, f.path_lower))),
+        Promise.all(productImages.map((f) => directLinkFor(accessToken, f.path_lower, "raw"))),
+        Promise.all(variationImages.map((f) => directLinkFor(accessToken, f.path_lower, "raw"))),
       ]);
 
       const fields: Record<string, unknown> = {
@@ -796,6 +790,47 @@ async function processOverstockFamily(accessToken: string, groupItems: Item[], p
   return results;
 }
 
+// UPC in, one Airtable row out. No Supplier SKU/model_number crosswalk —
+// the UPC itself IS the Supplier SKU (matches how real Amazon Vendor
+// Central listings work) and the Dropbox filename match. modelNumber is a
+// best-effort reverse lookup purely for the "Internal Model Number" column.
+async function processAmazonByUpc(accessToken: string, upc: string, modelNumber: string | null): Promise<Result> {
+  try {
+    const pdf = await findAmazonAssemblyPdf(accessToken, upc);
+    const pdfUrl = pdf ? await directLinkFor(accessToken, pdf.path_lower, "dl") : null;
+
+    const fields: Record<string, unknown> = {
+      "Supplier SKU": upc,
+      "Internal Model Number": modelNumber,
+      "Assembly Instructions": pdfUrl,
+    };
+
+    const existingId = await airtableFindByField(AMAZON_TABLE_ID, "Supplier SKU", upc);
+    const { id, action } = await airtableUpsert(AMAZON_TABLE_ID, existingId, fields);
+    await supabaseUpsertMediaLinks("Amazon", upc, modelNumber, fields);
+
+    return {
+      input: upc,
+      supplierSku: upc,
+      modelNumber,
+      imageCount: pdfUrl ? 1 : 0,
+      airtableRecordId: id,
+      airtableAction: action,
+      error: null,
+    };
+  } catch (e) {
+    return {
+      input: upc,
+      supplierSku: upc,
+      modelNumber,
+      imageCount: 0,
+      airtableRecordId: null,
+      airtableAction: null,
+      error: (e as Error).message ?? String(e),
+    };
+  }
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
@@ -826,9 +861,21 @@ Deno.serve(async (req: Request) => {
     const values = [...new Set(groups.flat())];
 
     const isOverstock = marketplace === "Overstock";
+    const isAmazon = marketplace === "Amazon";
     const cfg = MARKETPLACE[marketplace];
-    if (!isOverstock && !cfg) throw httpError(400, `Unknown marketplace "${marketplace}". Expected one of: Overstock, ${Object.keys(MARKETPLACE).join(", ")}`);
-    if (!values.length) throw httpError(400, "values is required (at least one Supplier SKU or model number).");
+    if (!isOverstock && !isAmazon && !cfg) throw httpError(400, `Unknown marketplace "${marketplace}". Expected one of: Overstock, Amazon, ${Object.keys(MARKETPLACE).join(", ")}`);
+    if (!values.length) throw httpError(400, "values is required (at least one UPC, Supplier SKU, or model number).");
+
+    // Amazon is UPC-only now (see processAmazonByUpc()) — no Supplier
+    // SKU/model_number crosswalk, no searchBy branching, doesn't touch any
+    // of the resolution logic below at all.
+    if (isAmazon) {
+      const accessToken = await dbxAccessToken();
+      const modelNumbers = await lookupModelNumbersByUpcs(values);
+      const results: Result[] = [];
+      for (const upc of values) results.push(await processAmazonByUpc(accessToken, upc, modelNumbers.get(upc) ?? null));
+      return json({ marketplace, searchBy: "upc", results });
+    }
 
     const prefixes = await marketplaceSkuPrefixes(marketplace);
     const accessToken = await dbxAccessToken();
@@ -838,10 +885,10 @@ Deno.serve(async (req: Request) => {
     if (searchBy === "modelNumber") {
       // Supplier SKU is unknown up front for OVSTK/WMDV — resolved by trying
       // prefix guesses against Dropbox directly below, per item. Marketplaces
-      // with no known prefix scheme fall back to the product_identifiers
-      // crosswalk (works for Amazon trivially since prefixes is empty and
-      // the "bare value" guess in collectByModelNumber already covers it,
-      // and likewise for any marketplace with no sku_prefix rows at all).
+      // with no known prefix scheme (Boscov) fall back to the
+      // product_identifiers crosswalk, or trivially resolve via the "bare
+      // value" guess in collectByModelNumber when Supplier SKU equals
+      // model_number verbatim.
       items = values.map((v) => ({ input: v, modelNumber: v, supplierSku: null }));
     } else {
       // Reverse: strip each known prefix off the given Supplier SKU and see
@@ -852,8 +899,7 @@ Deno.serve(async (req: Request) => {
       // folders ("B2024WH-16S5" is literally product_info_master's
       // model_number, confirmed against 40+ real folders). Whatever's left
       // unresolved falls back to the product_identifiers crosswalk, which is
-      // what marketplaces with unrelated SKU/model_number strings need (e.g.
-      // Amazon's real Dropbox files are ASIN-named, not model_number-named).
+      // what marketplaces with unrelated SKU/model_number strings need.
       const byPrefixLenDesc = [...prefixes].sort((a, b) => b.length - a.length);
       const candidatesByValue = new Map<string, string[]>();
       const allCandidates: string[] = [];
@@ -922,34 +968,16 @@ Deno.serve(async (req: Request) => {
           continue;
         }
 
-        // Field/file pairs differ by marketplace shape (see the file
-        // header) — resolved uniformly afterwards via directLinkFor.
         // allFieldNames is every field this marketplace could ever write,
         // nulled out up front so a re-run with fewer/different files clears
         // stale links instead of leaving them behind (Airtable's PATCH
         // leaves any field not present in the body untouched).
         const slots: { field: string; file: DbxFile }[] = [];
-        let allFieldNames: string[];
-        if (cfg!.kind === "sequentialImages") {
-          allFieldNames = cfg!.imageFields;
-          const images = sortedImages(files).slice(0, cfg!.imageFields.length);
-          images.forEach((file, i) => slots.push({ field: cfg!.imageFields[i], file }));
-        } else {
-          allFieldNames = [cfg!.pdfField];
-          let pdf = files.find((f) => PDF_EXT.has(extOf(f.name))) ?? null;
-          // Nested-subfolder match found nothing — most Amazon_AI PDFs are
-          // flat, UPC-named files this way. Try each UPC on file for this
-          // model_number (sql/76) as an exact match before giving up.
-          if (!pdf && marketplace === "Amazon" && item.modelNumber) {
-            for (const upc of await lookupModelUpcs(item.modelNumber)) {
-              pdf = await findAmazonAssemblyPdfByUpc(accessToken, cfg!.dropboxRoot, upc);
-              if (pdf) break;
-            }
-          }
-          if (pdf) slots.push({ field: cfg!.pdfField, file: pdf });
-        }
+        const allFieldNames = cfg!.imageFields;
+        const images = sortedImages(files).slice(0, cfg!.imageFields.length);
+        images.forEach((file, i) => slots.push({ field: cfg!.imageFields[i], file }));
 
-        const urls = await Promise.all(slots.map((s) => directLinkFor(accessToken, s.file.path_lower)));
+        const urls = await Promise.all(slots.map((s) => directLinkFor(accessToken, s.file.path_lower, cfg!.linkFormat)));
 
         const fields: Record<string, unknown> = {
           "Supplier SKU": item.supplierSku,
