@@ -510,7 +510,13 @@ async function directLinkFor(accessToken: string, path: string): Promise<string>
     }
   }
   if (!url) throw new Error(`Could not get a shared link for ${path}`);
-  return url.includes("dl=0") ? url.replace("dl=0", "dl=1") : url + (url.includes("?") ? "&dl=1" : "?dl=1");
+  // raw=1 (not dl=1) — these links get copied straight into real marketplace
+  // upload templates, which need the raw file bytes at that URL rather than
+  // a Dropbox download-page redirect. One shared conversion point, so this
+  // applies to every marketplace this tool writes, not just Overstock/Walmart.
+  if (url.includes("dl=0")) return url.replace("dl=0", "raw=1");
+  if (url.includes("dl=1")) return url.replace("dl=1", "raw=1");
+  return url + (url.includes("?") ? "&raw=1" : "?raw=1");
 }
 
 // ---------- Airtable ----------
