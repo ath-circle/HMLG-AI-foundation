@@ -46,6 +46,9 @@ addStrings({
     'ed.m.PASSTHROUGH': '原样照填', 'ed.m.REGEX_EXTRACT': '取出第几个数字',
     'ed.m.ARITHMETIC': '算一下（× ÷ + −）', 'ed.m.UNIT_CONVERT': '换算单位',
     'ed.m.LOOKUP': '查对照表翻译', 'ed.m.TEXT_TEMPLATE': '拼接几个字段',
+    'ed.m.RANK_IN_GROUP': '自动判断主款/变体',
+    'ed.rank_hint': '同一批变体（同系列、同尺寸、只是颜色不同）里，按型号字母顺序最靠前的算主款，其余算变体。一旦某个型号在这个平台定了角色，以后加新颜色不会把它改掉。',
+    'ed.rank_first': '主款怎么填', 'ed.rank_rest': '变体怎么填',
     'ed.field': '取哪个产品字段', 'ed.pick': '— 请选择 —',
     'ed.nth': '先取原始值里的第几个数字',
     'ed.nth_hint': '比如「30.5 x 31.5 x 33.5H」里，第 2 个数字是 31.5。只有一个数字时填 1。',
@@ -92,6 +95,7 @@ addStrings({
     'f.GENERATED': '已审核文案的「{x}」', 'f.ASSET': '第 {n} 张产品图',
     'f.ASSET_X': '从第 {n} 张图起每张一行，最多 {m} 行', 'f.CANON_X': '{f}（每张图一行都填）',
     'f.RELATION.count': '套装件数合计', 'f.RELATION.list': '套装组件清单',
+    'f.RANK_IN_GROUP': '主款「{a}」/ 变体「{b}」，按型号字母序自动判断',
 
     'ai.run': 'AI 起草', 'ai.run_hint': 'AI 按模板说明和这个类目的产品资料，给还没设置的格子起草规则和对照表；每一条都要你采用后才生效。',
     'ai.running': 'AI 起草规则中… 已起草 {n} 格，还剩 {m} 格', 'ai.running_values': 'AI 起草对照表中… 还剩 {m} 个',
@@ -135,6 +139,9 @@ addStrings({
     'ed.m.PASSTHROUGH': 'Use as is', 'ed.m.REGEX_EXTRACT': 'Take the Nth number',
     'ed.m.ARITHMETIC': 'Calculate (× ÷ + −)', 'ed.m.UNIT_CONVERT': 'Convert units',
     'ed.m.LOOKUP': 'Translate via table', 'ed.m.TEXT_TEMPLATE': 'Combine fields',
+    'ed.m.RANK_IN_GROUP': 'Auto pick Primary vs. Variant',
+    'ed.rank_hint': 'Within one batch of variants (same collection, same size, only color differs), whichever model_number sorts first alphabetically is Primary; the rest are Variant. Once a model\'s role is decided on this marketplace, adding new colors later never changes it.',
+    'ed.rank_first': 'Value for the Primary row', 'ed.rank_rest': 'Value for the Variant rows',
     'ed.field': 'Product field', 'ed.pick': '— Choose —',
     'ed.nth': 'Which number in the source value',
     'ed.nth_hint': 'e.g. in "30.5 x 31.5 x 33.5H", number #2 is 31.5. Use 1 when there is only one number.',
@@ -181,6 +188,7 @@ addStrings({
     'f.GENERATED': 'Reviewed copy: {x}', 'f.ASSET': 'Product image #{n}',
     'f.ASSET_X': 'From image #{n}, one per row, up to {m} rows', 'f.CANON_X': '{f} (on every image row)',
     'f.RELATION.count': 'Total pieces in the set', 'f.RELATION.list': 'Set component list',
+    'f.RANK_IN_GROUP': 'Primary "{a}" / Variant "{b}", auto-decided by model_number order',
 
     'ai.run': 'AI draft', 'ai.run_hint': 'AI reads the template notes and this category\'s product data and drafts rules and translation tables for the empty cells. Nothing takes effect until you accept it.',
     'ai.running': 'AI is drafting rules… {n} drafted, {m} to go', 'ai.running_values': 'AI is drafting translation tables… {m} to go',
@@ -214,7 +222,7 @@ addStrings({
 })
 
 const SRC = ['CANONICAL', 'STATIC', 'GENERATED', 'ASSET', 'RELATION']
-const METHODS = ['PASSTHROUGH', 'REGEX_EXTRACT', 'ARITHMETIC', 'UNIT_CONVERT', 'LOOKUP', 'TEXT_TEMPLATE']
+const METHODS = ['PASSTHROUGH', 'REGEX_EXTRACT', 'ARITHMETIC', 'UNIT_CONVERT', 'LOOKUP', 'TEXT_TEMPLATE', 'RANK_IN_GROUP']
 const UNITS = ['in', 'cm', 'mm', 'ft', 'm', 'lb', 'kg', 'oz', 'g']
 const OP_SIGN = { '*': '×', '/': '÷', '+': '+', '-': '−' }
 const GEN_PARTS = ['product_name', 'romance_copy', 'item_highlight']
@@ -409,6 +417,7 @@ function ruleToDraft(rule, row) {
     imgStart: x ? (Number(x.skip ?? 0) + 1) : 2,
     imgMax: x?.max ?? 19,
     relMode: c.mode ?? 'count',
+    rankFirst: c.first ?? '', rankRest: c.rest ?? '', rankEmpty: c.empty ?? '',
   }
 }
 
@@ -432,6 +441,15 @@ function draftToRule(row, d) {
     if (d.transform_code === 'TEXT_TEMPLATE') {
       r.transform_config = { template: d.template }
       r.source_refs = [...new Set([...(d.template ?? '').matchAll(/\{([a-z0-9_]+)\}/g)].map(m => m[1]))]
+    } else if (d.transform_code === 'RANK_IN_GROUP') {
+      // variant_group_key comes straight from product_info_master inside
+      // the SQL evaluator, not through source_refs/_product_fact - no
+      // field to pick here.
+      r.transform_config = {
+        first: d.rankFirst || 'Primary Variant',
+        rest: d.rankRest || 'Non-Primary Variant',
+        ...(d.rankEmpty ? { empty: d.rankEmpty } : {}),
+      }
     } else {
       r.source_refs = d.field ? [d.field] : []
       const nth = Math.max(numOrNull(d.nth) ?? 1, 1)
@@ -440,7 +458,7 @@ function draftToRule(row, d) {
       if (d.transform_code === 'ARITHMETIC') r.transform_config = { nth, op: d.op, operand: numOrNull(d.operand), ...(dec === null ? {} : { decimals: dec }) }
       if (d.transform_code === 'UNIT_CONVERT') r.transform_config = { nth, from: d.from, to: d.to, ...(dec === null ? {} : { decimals: dec }) }
     }
-    if (child) r.expand_config = expand
+    if (child && d.transform_code !== 'RANK_IN_GROUP') r.expand_config = expand
   } else if (d.source_type === 'STATIC') {
     r.transform_code = 'CONSTANT'
     r.static_value = d.static_value || null
@@ -475,6 +493,7 @@ function formulaText(d, row) {
     case 'ASSET': return child ? t('f.ASSET_X', { n: d.imgStart, m: d.imgMax }) : t('f.ASSET', { n: d.imgNth })
     case 'RELATION': return t('f.RELATION.' + d.relMode)
   }
+  if (d.transform_code === 'RANK_IN_GROUP') return t('f.RANK_IN_GROUP', { a: d.rankFirst || 'Primary Variant', b: d.rankRest || 'Non-Primary Variant' })
   const f = fieldName(d.field)
   const n = d.nth || 1
   const dec = numOrNull(d.decimals) === null ? '' : (Number(d.decimals) === 1 ? t('f.dec1') : t('f.dec', { d: d.decimals }))
@@ -1031,6 +1050,14 @@ function renderEditor() {
           </select>
           <span class="muted" style="font-size:12px">${t('ed.tpl_hint')}</span>
         </div></div>`
+    } else if (d.transform_code === 'RANK_IN_GROUP') {
+      // No field to pick: variant_group_key comes from product_info_master
+      // directly inside the evaluator (sql/72), not from a canonical field.
+      params += `<div class="hint" style="margin:0 0 8px">${t('ed.rank_hint')}</div>
+        <div><div class="ed-label">${t('ed.rank_first')}</div>
+          <input type="text" class="wide" data-txt="rankFirst" value="${esc(d.rankFirst)}" placeholder="Primary Variant"></div>
+        <div><div class="ed-label">${t('ed.rank_rest')}</div>
+          <input type="text" class="wide" data-txt="rankRest" value="${esc(d.rankRest)}" placeholder="Non-Primary Variant"></div>`
     } else {
       params += `<div><div class="ed-label">${t('ed.field')}</div>${canonSelect('field', d.field)}</div>`
       if (['REGEX_EXTRACT', 'ARITHMETIC', 'UNIT_CONVERT'].includes(d.transform_code)) {
@@ -1059,7 +1086,7 @@ function renderEditor() {
         params += `<div><div class="ed-label">${t('ed.lk')}</div>${lookupTable()}</div>`
       }
     }
-    if (child) params += `<div class="row">${t('ed.img_start')} ${numberField('imgStart', d.imgStart)} ${t('ed.img_max')} ${numberField('imgMax', d.imgMax)}</div>`
+    if (child && d.transform_code !== 'RANK_IN_GROUP') params += `<div class="row">${t('ed.img_start')} ${numberField('imgStart', d.imgStart)} ${t('ed.img_max')} ${numberField('imgMax', d.imgMax)}</div>`
   } else if (d.source_type === 'STATIC') {
     params += `<div><div class="ed-label">${t('ed.static')}</div>
       ${row.allowed_values?.length
@@ -1167,6 +1194,7 @@ function draftComplete(d) {
     case 'ASSET': case 'RELATION': return true
     case 'CANONICAL':
       if (d.transform_code === 'TEXT_TEMPLATE') return /\{[a-z0-9_]+\}/.test(d.template ?? '')
+      if (d.transform_code === 'RANK_IN_GROUP') return true
       if (!d.field) return false
       if (d.transform_code === 'ARITHMETIC') return numOrNull(d.operand) !== null && !(d.op === '/' && Number(d.operand) === 0)
       return true
