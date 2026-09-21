@@ -155,6 +155,7 @@
   .chk{display:inline-flex;align-items:center;gap:7px;font-weight:600;font-size:13px;margin:0;cursor:pointer}
   .chk input{margin:0}
   .mp-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .mp-list.hidden{display:none}
   .mp-list .chk{font-weight:400;padding:5px 11px;border:1px solid var(--line);border-radius:20px;background:var(--bg)}
   .mb{padding:14px 0;border-top:1px solid var(--line)}
   .mb:first-child{border-top:0;padding-top:0}
@@ -203,7 +204,6 @@
           <option>Amazon</option>
           <option>Home Depot</option>
           <option>Overstock</option>
-          <option>Wayfair LA</option>
           <option>Walmart</option>
           <option>Website</option>
           <option value="__other__" data-i18n="lg.other">Other&hellip;</option>
@@ -215,6 +215,7 @@
         <label class="chk"><input type="checkbox" id="multiToggle"> <span data-i18n="lg.multi.toggle">Test several marketplaces at once (admin)</span></label>
         <div class="hint" style="margin-top:4px" data-i18n="lg.multi.hint">Each ticked marketplace gets its own batch.</div>
         <div class="mp-list hidden" id="multiList"></div>
+        <input type="text" id="multiOther" class="hidden" style="margin-top:8px;max-width:420px">
       </div>
     </div>
 
@@ -361,6 +362,7 @@ addStrings({
     'lg.marketplace': '平台',
     'lg.other': '其他…',
     'lg.otherPh': '例如 wayfair-xingyuan',
+    'lg.otherMultiPh': '自定义平台名，多个用逗号分隔，例如 wayfair-a, wayfair-b',
     'lg.mpOtherHint': '必须已经是 Airtable 里存在的 Marketplace 选项',
     'lg.models': '型号',
     'lg.modelsHint': '— 每行一个',
@@ -404,6 +406,7 @@ addStrings({
     'lg.multi.toggle': '同时测试多个平台（admin）',
     'lg.multi.hint': '勾选的每个平台各自建一个 batch。',
     'lg.multi.none': '请至少勾选一个平台。',
+    'lg.multi.all': '全选',
     'lg.multi.startFailed': '启动失败：',
     'lg.tab.generate': '生成',
     'lg.tab.payload': 'Payload 查看器',
@@ -475,6 +478,7 @@ addStrings({
     'lg.marketplace': 'Marketplace',
     'lg.other': 'Other…',
     'lg.otherPh': 'e.g. wayfair-xingyuan',
+    'lg.otherMultiPh': 'Custom marketplace names, comma-separated, e.g. wayfair-a, wayfair-b',
     'lg.mpOtherHint': 'Must already exist as a Marketplace option in Airtable',
     'lg.models': 'Model Numbers',
     'lg.modelsHint': '— one per line',
@@ -518,6 +522,7 @@ addStrings({
     'lg.multi.toggle': 'Test several marketplaces at once (admin)',
     'lg.multi.hint': 'Each ticked marketplace gets its own batch.',
     'lg.multi.none': 'Tick at least one marketplace.',
+    'lg.multi.all': 'Select all',
     'lg.multi.startFailed': 'Could not start: ',
     'lg.tab.generate': 'Generate',
     'lg.tab.payload': 'Payload Viewer',
@@ -621,6 +626,7 @@ function repaintLang() {
   $("resumeBatchCode").title = t("lg.resumeTitle");
   $("createdBy").placeholder = t("lg.yourNamePh");
   $("mpOther").placeholder = t("lg.otherPh");
+  $("multiOther").placeholder = t("lg.otherMultiPh");
   $("go").textContent = t(ui.go);
   $("cancelBatch").textContent = t(ui.cancel);
   $("progressTitle").textContent = t(ui.title);
@@ -1004,7 +1010,13 @@ $("go").addEventListener("click", async () => {
   }
 
   if (multiMode) {
-    const picked = [...$("multiList").querySelectorAll("input:checked")].map((i) => i.value);
+    let picked = [...$("multiList").querySelectorAll("input:checked:not([data-all])")].map((i) => i.value);
+    if (picked.includes("__other__")) {
+      const customs = $("multiOther").value.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
+      if (!customs.length) { $("formErr").textContent = t("lg.err.otherMp"); $("formErr").classList.remove("hidden"); $("multiOther").focus(); return; }
+      picked = picked.filter((v) => v !== "__other__").concat(customs);
+    }
+    picked = [...new Set(picked)];
     if (!picked.length) { $("formErr").textContent = t("lg.multi.none"); $("formErr").classList.remove("hidden"); return; }
     if (models.length === 0) { $("formErr").textContent = t("lg.err.noModels"); $("formErr").classList.remove("hidden"); return; }
     runMulti(picked, models, createdBy);
@@ -1066,12 +1078,22 @@ function applyMultiMode() {
   const on = isAdmin && $("multiToggle").checked;
   $("multiList").classList.toggle("hidden", !on);
   $("mpCol").classList.toggle("hidden", on);
+  if (!on) $("multiOther").classList.add("hidden");
   if (on && !$("multiList").children.length) {
-    $("multiList").innerHTML = [...$("mp").options].filter((o) => o.value !== "__other__").map((o) =>
-      `<label class="chk"><input type="checkbox" value="${esc(o.value || o.textContent)}"> ${esc(o.textContent)}</label>`
+    $("multiList").innerHTML = '<label class="chk"><input type="checkbox" data-all="1"> <span data-i18n="lg.multi.all">Select all</span></label>' + [...$("mp").options].map((o) =>
+      `<label class="chk"><input type="checkbox" value="${esc(o.value || o.textContent)}"> <span${o.value === "__other__" ? ' data-i18n="lg.other"' : ""}>${esc(o.textContent)}</span></label>`
     ).join("");
   }
 }
+$("multiList").addEventListener("change", (e) => {
+  // "Select all" covers the fixed marketplaces only; "Other…" needs a typed name, so it stays a manual choice.
+  const fixed = [...$("multiList").querySelectorAll('input:not([data-all]):not([value="__other__"])')];
+  if (e.target.dataset.all) fixed.forEach((i) => { i.checked = e.target.checked; });
+  else $("multiList").querySelector("[data-all]").checked = fixed.every((i) => i.checked);
+  const other = $("multiList").querySelector('input[value="__other__"]');
+  $("multiOther").classList.toggle("hidden", !(other && other.checked));
+  if (other && other.checked) $("multiOther").focus();
+});
 $("multiToggle").addEventListener("change", applyMultiMode);
 
 function renderMulti() {
@@ -1142,6 +1164,7 @@ async function runMulti(marketplaces, models, createdBy) {
   multi.length = 0;
   $("models").disabled = true; $("createdBy").disabled = true; $("multiToggle").disabled = true;
   $("multiList").querySelectorAll("input").forEach((i) => { i.disabled = true; });
+  $("multiOther").disabled = true;
   $("go").disabled = true;
   setGo("lg.submitting");
   $("resumeCard").classList.add("hidden");
