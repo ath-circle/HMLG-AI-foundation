@@ -146,8 +146,8 @@ web/
                                 — the UPC IS the Supplier SKU and the Dropbox
                                 filename match) and gets a single assembly-
                                 instructions PDF field. Links come back as
-                                raw=1 for Overstock/Walmart, dl=1 for Amazon/
-                                Boscov (MarketplaceConfig.linkFormat).
+                                raw=1 for Overstock/Walmart/Boscov, dl=1 for
+                                Amazon (MarketplaceConfig.linkFormat).
                                 Reuses export-template's shared.js/tool.css
                                 for auth, i18n, and the
                                 theme toggle.

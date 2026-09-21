@@ -147,8 +147,8 @@ const WALMART_IMAGE_FIELDS = [
 const BOSCOV_IMAGE_FIELDS = Array.from({ length: 20 }, (_, i) => `Image ${i + 1}`);
 
 // linkFormat: these links get copied straight into real marketplace upload
-// templates. Overstock/Walmart need "raw=1" (the raw file bytes, no Dropbox
-// download-page redirect); Amazon/Boscov need "dl=1" instead — see
+// templates. Overstock/Walmart/Boscov need "raw=1" (the raw file bytes, no Dropbox
+// download-page redirect); Amazon needs "dl=1" instead — see
 // directLinkFor().
 type MarketplaceConfig = { kind: "sequentialImages"; dropboxRoot: string; airtableTableId: string; imageFields: string[]; linkFormat: "raw" | "dl" };
 
@@ -167,7 +167,7 @@ const MARKETPLACE: Record<string, MarketplaceConfig> = {
   // others), and pointed at "Pic_New Item Setup_202607" itself rather than
   // its parent would miss any future dated batch folder Boscov adds later —
   // rooted one level up so search_v2 covers every batch automatically.
-  Boscov: { kind: "sequentialImages", dropboxRoot: "/Boscov Image", airtableTableId: "tblge2JAD2VObZ3aF", imageFields: BOSCOV_IMAGE_FIELDS, linkFormat: "dl" },
+  Boscov: { kind: "sequentialImages", dropboxRoot: "/Boscov Image", airtableTableId: "tblge2JAD2VObZ3aF", imageFields: BOSCOV_IMAGE_FIELDS, linkFormat: "raw" },
 };
 
 const IMAGE_EXT = new Set(["jpg", "jpeg", "png", "webp", "gif", "tif", "tiff", "bmp"]);
@@ -579,7 +579,23 @@ async function collectByModelNumber(
 // download — what Amazon/Boscov use instead). Per-marketplace, not a global
 // choice — see MarketplaceConfig.linkFormat and the two callers that pass
 // "dl" explicitly (Overstock/Walmart get it via cfg.linkFormat too).
-async function directLinkFor(accessToken: string, path: string, format: "raw" | "dl" = "raw"): Promise<string> {
+// A shared link for a file never changes, and the same file often needs one
+// several times (Product Image and Variation Image both list it). Reuse the
+// answer instead of spending another Dropbox call, which also helps stay
+// under Dropbox's rate limit.
+const linkCache = new Map<string, Promise<string>>();
+function directLinkFor(accessToken: string, path: string, format: "raw" | "dl" = "raw"): Promise<string> {
+  const key = `${path}|${format}`;
+  let hit = linkCache.get(key);
+  if (!hit) {
+    hit = fetchDirectLink(accessToken, path, format);
+    linkCache.set(key, hit);
+    hit.catch(() => linkCache.delete(key));
+  }
+  return hit;
+}
+
+async function fetchDirectLink(accessToken: string, path: string, format: "raw" | "dl"): Promise<string> {
   const existing = await dbxPost(accessToken, "sharing/list_shared_links", { path, direct_only: true });
   let url: string | undefined = existing?.links?.[0]?.url;
   if (!url) {

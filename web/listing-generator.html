@@ -990,6 +990,20 @@ $("cancelBatch").addEventListener("click", async () => {
   }
 });
 
+// Marketplaces ticked in the admin multi-select (the fixed ones plus any
+// custom names typed under "Other…"). Shared by Generate and Sync Prompts.
+function pickedMarketplaces() {
+  let picked = [...$("multiList").querySelectorAll("input:checked:not([data-all])")].map((i) => i.value);
+  if (picked.includes("__other__")) {
+    const customs = $("multiOther").value.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
+    if (!customs.length) return { error: "lg.err.otherMp", focus: "multiOther" };
+    picked = picked.filter((v) => v !== "__other__").concat(customs);
+  }
+  picked = [...new Set(picked)];
+  if (!picked.length) return { error: "lg.multi.none" };
+  return { list: picked };
+}
+
 $("go").addEventListener("click", async () => {
   if (batchDone) {
     location.reload();
@@ -1010,14 +1024,9 @@ $("go").addEventListener("click", async () => {
   }
 
   if (multiMode) {
-    let picked = [...$("multiList").querySelectorAll("input:checked:not([data-all])")].map((i) => i.value);
-    if (picked.includes("__other__")) {
-      const customs = $("multiOther").value.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
-      if (!customs.length) { $("formErr").textContent = t("lg.err.otherMp"); $("formErr").classList.remove("hidden"); $("multiOther").focus(); return; }
-      picked = picked.filter((v) => v !== "__other__").concat(customs);
-    }
-    picked = [...new Set(picked)];
-    if (!picked.length) { $("formErr").textContent = t("lg.multi.none"); $("formErr").classList.remove("hidden"); return; }
+    const pick = pickedMarketplaces();
+    if (pick.error) { $("formErr").textContent = t(pick.error); $("formErr").classList.remove("hidden"); if (pick.focus) $(pick.focus).focus(); return; }
+    const picked = pick.list;
     if (models.length === 0) { $("formErr").textContent = t("lg.err.noModels"); $("formErr").classList.remove("hidden"); return; }
     runMulti(picked, models, createdBy);
     return;
@@ -1474,17 +1483,12 @@ $("runImportSample").addEventListener("click", () => { if (parsedCatalogRows) ru
 // it for whichever marketplace is selected above, and reports right here
 // whether it actually published something (or why it didn't) — instead of
 // ticking Publish and having no way to tell.
-$("syncPrompts").addEventListener("click", async () => {
-  $("formErr").classList.add("hidden");
-  $("syncPrompts").disabled = true;
-  $("syncPromptsLine").textContent = "";
-  const marketplace = selectedMarketplace();
-
-  // One retry, no more: a real config error (bad Output Schema, a scope
-  // clash) fails the same way every time and a second attempt would just
-  // waste a round trip, but a dropped connection or an Airtable/Supabase
-  // hiccup often doesn't repeat — worth one silent extra try before
-  // bothering the user with it.
+// One retry, no more: a real config error (bad Output Schema, a scope
+// clash) fails the same way every time and a second attempt would just
+// waste a round trip, but a dropped connection or an Airtable/Supabase
+// hiccup often doesn't repeat — worth one silent extra try before
+// bothering the user with it.
+async function syncOne(marketplace) {
   let data, lastErr;
   for (let attempt = 1; attempt <= 2 && !data; attempt++) {
     $("syncPrompts").textContent = attempt === 1 ? t("lg.syncing") : t("lg.retrying");
@@ -1494,33 +1498,65 @@ $("syncPrompts").addEventListener("click", async () => {
       lastErr = e;
     }
   }
+  return data ? { data } : { err: lastErr };
+}
 
-  if (!data) {
-    $("syncPromptsLine").textContent = "";
-    $("formErr").textContent = lastErr.message + t("lg.retryHint");
-    $("formErr").classList.remove("hidden");
+function syncLine(data, marketplace) {
+  const rows = data.prompts ?? [];
+  // publish/refresh report a version per call (Call 1 · SELECT, Call 2 ·
+  // WRITE — see the guide's "Edit / add a prompt" section); retire/error
+  // rows have neither.
+  const line = rows.length
+    ? rows.map((r) => {
+        const versions = (r.call1_version || r.call2_version)
+          ? ` Call 1 v${r.call1_version ?? "?"} / Call 2 v${r.call2_version ?? "?"}`
+          : "";
+        return `${r.promptCode}: ${r.action}${versions}${r.error ? " — " + r.error : ""}`;
+      }).join(" · ")
+    : t("lg.sync.noRow", { mp: marketplace });
+  // Still ACTIVE in Supabase under a Prompt Code no Airtable row has any
+  // more — a rename or deleted row leaves this behind, still live, still
+  // holding its scope, invisible until it silently blocks something else.
+  const orphans = data.orphans ?? [];
+  const orphanLine = orphans.length
+    ? t("lg.sync.orphans") +
+      orphans.map((o) => `${o.prompt_code} v${o.version} (${o.scope})`).join(", ")
+    : "";
+  return line + orphanLine;
+}
+
+$("syncPrompts").addEventListener("click", async () => {
+  $("formErr").classList.add("hidden");
+  $("syncPromptsLine").textContent = "";
+  const multiMode = isAdmin && $("multiToggle").checked;
+  let marketplaces;
+  if (multiMode) {
+    const pick = pickedMarketplaces();
+    if (pick.error) { $("formErr").textContent = t(pick.error); $("formErr").classList.remove("hidden"); if (pick.focus) $(pick.focus).focus(); return; }
+    marketplaces = pick.list;
   } else {
-    const rows = data.prompts ?? [];
-    // publish/refresh report a version per call (Call 1 · SELECT, Call 2 ·
-    // WRITE — see the guide's "Edit / add a prompt" section); retire/error
-    // rows have neither.
-    const line = rows.length
-      ? rows.map((r) => {
-          const versions = (r.call1_version || r.call2_version)
-            ? ` Call 1 v${r.call1_version ?? "?"} / Call 2 v${r.call2_version ?? "?"}`
-            : "";
-          return `${r.promptCode}: ${r.action}${versions}${r.error ? " — " + r.error : ""}`;
-        }).join(" · ")
-      : t("lg.sync.noRow", { mp: marketplace });
-    // Still ACTIVE in Supabase under a Prompt Code no Airtable row has any
-    // more — a rename or deleted row leaves this behind, still live, still
-    // holding its scope, invisible until it silently blocks something else.
-    const orphans = data.orphans ?? [];
-    const orphanLine = orphans.length
-      ? t("lg.sync.orphans") +
-        orphans.map((o) => `${o.prompt_code} v${o.version} (${o.scope})`).join(", ")
-      : "";
-    $("syncPromptsLine").textContent = line + orphanLine;
+    marketplaces = [selectedMarketplace()];
+  }
+  $("syncPrompts").disabled = true;
+
+  if (!multiMode) {
+    const { data, err } = await syncOne(marketplaces[0]);
+    if (!data) {
+      $("formErr").textContent = err.message + t("lg.retryHint");
+      $("formErr").classList.remove("hidden");
+    } else {
+      $("syncPromptsLine").textContent = syncLine(data, marketplaces[0]);
+    }
+  } else {
+    // One at a time, one result line per marketplace: a failure on one must
+    // not stop (or hide the result of) the others.
+    $("syncPromptsLine").style.whiteSpace = "pre-line";
+    const lines = [];
+    for (const mp of marketplaces) {
+      const { data, err } = await syncOne(mp);
+      lines.push(`${mp} — ` + (data ? syncLine(data, mp) : err.message));
+      $("syncPromptsLine").textContent = lines.join("\n");
+    }
   }
 
   $("syncPrompts").disabled = false;
