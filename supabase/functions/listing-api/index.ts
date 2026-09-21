@@ -935,6 +935,7 @@ async function handleProcess(payload: ProcessPayload) {
                 "Created By": createdBy,
                 Status: "Error",
                 "Raw AI Output": selRaw.slice(0, 100_000),
+                "Call 1 Raw Outcome": selRaw.slice(0, 100_000),
                 "Prompt Used": `${baseCode(item.select_prompt!.prompt_code)} v${item.select_prompt!.version}`,
                 "Supabase Item ID": item.batch_item_id,
                 Notes: "The content-planning (SELECT) stage response could not be read as JSON, even after a retry. The writing (WRITE) stage did not run.",
@@ -1012,6 +1013,9 @@ async function handleProcess(payload: ProcessPayload) {
               "Romance Copy": String(parsed?.["romance_copy"] ?? ""),
               "Feature Bullets": Array.isArray(bullets) ? bullets.join("\n") : "",
               "Raw AI Output": raw.slice(0, 100_000),
+              // Call 1 (SELECT) response as returned, before parsing. Raw AI
+              // Output above is Call 2 (WRITE); this is what led up to it.
+              "Call 1 Raw Outcome": selRaw.slice(0, 100_000),
               "Prompt Used": `${baseCode(item.write_prompt.prompt_code)} v${item.write_prompt.version}`,
               "Supabase Item ID": item.batch_item_id,
               "Image URL": item.image_url ?? "",

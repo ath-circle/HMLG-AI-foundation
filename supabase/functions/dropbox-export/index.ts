@@ -400,15 +400,38 @@ async function dbxAccessToken(): Promise<string> {
   return cachedAccessToken.token;
 }
 
+// Dropbox answers 429 too_many_requests (with retry_after seconds) when a
+// batch fires a lot of link requests at once. Wait it out and retry instead
+// of failing the row; give up after a few tries so one bad stretch can't
+// hang the whole request.
 async function dbxPost(accessToken: string, api: string, body: unknown): Promise<any> {
-  const r = await fetch(`https://api.dropboxapi.com/2/${api}`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const text = await r.text();
-  if (!r.ok) throw new Error(`Dropbox ${api} ${r.status}: ${text.slice(0, 400)}`);
-  return text ? JSON.parse(text) : null;
+  for (let attempt = 0; ; attempt++) {
+    const r = await fetch(`https://api.dropboxapi.com/2/${api}`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const text = await r.text();
+    if (r.status === 429 && attempt < 4) {
+      let wait = Number(r.headers.get("retry-after"));
+      if (!wait) { try { wait = JSON.parse(text)?.error?.retry_after; } catch { /* not JSON */ } }
+      await new Promise((res) => setTimeout(res, (Math.min(Number(wait) || 5, 30) + 1) * 1000));
+      continue;
+    }
+    if (!r.ok) throw new Error(`Dropbox ${api} ${r.status}: ${text.slice(0, 400)}`);
+    return text ? JSON.parse(text) : null;
+  }
+}
+
+// Like Promise.all(items.map(fn)) but at most `limit` in flight, so a
+// 40-image family doesn't fire 40 Dropbox calls at the same moment.
+async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (next < items.length) { const i = next++; out[i] = await fn(items[i]); }
+  }));
+  return out;
 }
 
 type DbxFile = { path_lower: string; path_display: string; name: string };
@@ -751,8 +774,8 @@ async function processOverstockFamily(accessToken: string, groupItems: Item[], p
       const variationImages = (isMultiVariant ? OVERSTOCK_FULL_GALLERY_ORDER.flatMap((role) => member.roles[role] ?? []) : member.roles.Main ?? []).slice(0, 20);
 
       const [productUrls, variationUrls] = await Promise.all([
-        Promise.all(productImages.map((f) => directLinkFor(accessToken, f.path_lower, "raw"))),
-        Promise.all(variationImages.map((f) => directLinkFor(accessToken, f.path_lower, "raw"))),
+        mapLimit(productImages, 5, (f) => directLinkFor(accessToken, f.path_lower, "raw")),
+        mapLimit(variationImages, 5, (f) => directLinkFor(accessToken, f.path_lower, "raw")),
       ]);
 
       const fields: Record<string, unknown> = {
@@ -986,7 +1009,7 @@ Deno.serve(async (req: Request) => {
         const images = sortedImages(files).slice(0, cfg!.imageFields.length);
         images.forEach((file, i) => slots.push({ field: cfg!.imageFields[i], file }));
 
-        const urls = await Promise.all(slots.map((s) => directLinkFor(accessToken, s.file.path_lower, cfg!.linkFormat)));
+        const urls = await mapLimit(slots, 5, (s) => directLinkFor(accessToken, s.file.path_lower, cfg!.linkFormat));
 
         const fields: Record<string, unknown> = {
           "Supplier SKU": item.supplierSku,
