@@ -212,6 +212,21 @@
   .app .a-topbar .sp{flex:1}
   .app .a-blank{display:block; height:1.7em; background:rgba(194,65,12,.13); border-radius:4px; margin:2px -6px; padding:0 6px; color:#c2410c; font-size:11px}
   .app .a-textarea{white-space:pre-line}
+  /* ---- Airtable grid replica ---- */
+  .at{background:#fff; color:#1d1f24; border-radius:6px; overflow:hidden; font:12.5px/1.3 -apple-system,"Segoe UI",Roboto,sans-serif; border:1px solid #d9dce1}
+  .at .tabs{display:flex; gap:2px; background:#f3f4f6; padding:6px 8px 0; border-bottom:1px solid #d9dce1; overflow-x:auto}
+  .at .tabs > span{padding:6px 12px; border-radius:6px 6px 0 0; color:#555b66; white-space:nowrap; font-weight:600}
+  .at .tabs > span.on{background:#fff; color:#1d1f24}
+  .at .bar{display:flex; gap:18px; padding:9px 12px; border-bottom:1px solid #e6e8ec; color:#555b66; font-weight:600}
+  .at .scroll{overflow-x:auto}
+  .at table{border-collapse:collapse; margin:0; width:max-content; min-width:100%}
+  .at th{background:#f7f8fa; color:#3b4049; font-weight:600; text-align:left; padding:6px 10px; border:1px solid #e6e8ec; white-space:nowrap; font-size:12px}
+  .at td{padding:6px 10px; border:1px solid #e6e8ec; white-space:nowrap; max-width:190px; overflow:hidden; text-overflow:ellipsis; color:#1d1f24; font-size:12px}
+  .at td.lnk{color:#166ee1}
+  .at td.rn{color:#8a909b; text-align:center; padding:6px 8px}
+  .at td.empty{background:#fafafa}
+  .legend{display:flex; gap:18px; flex-wrap:wrap; font-size:12.5px; color:var(--a-muted); margin-top:14px}
+  .legend .mk{position:static; display:inline-block; margin-right:6px; vertical-align:middle}
   .compare{width:100%; border-collapse:collapse; font-size:14px; margin:0 0 26px}
   .compare th,.compare td{border:1px solid var(--line); padding:9px 12px; text-align:left; vertical-align:top}
   .compare th{background:var(--code-bg); font-weight:600}
@@ -240,10 +255,10 @@
     <a class="rail-back" href="/dropbox-export"><span>&larr;</span><span data-zh="返回 Dropbox 照片导出">Back to Dropbox Photo Export</span></a>
     <nav>
       <a href="#search" class="active"><span class="n">01</span><span data-zh="跑一次搜索">Run a search</span></a>
-      <a href=&quot;#overstock&quot;><span class="n">02</span><span data-zh="Overstock：按 family 分组">Overstock: group by family</span></a>
-      <a href=&quot;#amazon&quot;><span class="n">03</span><span data-zh="Amazon：按 UPC 搜">Amazon: search by UPC</span></a>
-      <a href=&quot;#results&quot;><span class="n">04</span><span data-zh="看结果">Read the results</span></a>
-      <a href=&quot;#airtable&quot;><span class="n">05</span><span data-zh="链接写到哪里">Where the links go</span></a>
+      <a href="#overstock"><span class="n">02</span><span data-zh="Overstock：按 family 分组">Overstock: group by family</span></a>
+      <a href="#amazon"><span class="n">03</span><span data-zh="Amazon：按 UPC 搜">Amazon: search by UPC</span></a>
+      <a href="#results"><span class="n">04</span><span data-zh="看结果">Read the results</span></a>
+      <a href="#airtable"><span class="n">05</span><span data-zh="链接写到哪里">Where the links go</span></a>
     </nav>
     <p class="rail-foot" data-zh="内容按 2026-09-21 的实际系统状态整理。如果网页版或 Airtable 界面有变动，以实际界面为准。">Reflects the system as of 2026-09-21. If the live app or Airtable looks different, trust what's actually there over this page.</p>
   </aside>
@@ -402,6 +417,56 @@
     <div class="chapter-head"><span class="chapter-num">05</span><h2 data-zh="链接写到哪里">Where the links go</h2></div>
     <p class="chapter-sub" data-zh="Airtable 每个平台一张表，Supabase 里所有平台共用一张。">Airtable has one table per marketplace. Supabase has a single table shared by all of them.</p>
 
+
+    <div class="screen-frame">
+      <div class="screen-chrome"><i></i><i></i><i></i><span>airtable.com — Dropbox Image URL</span></div>
+      <div class="screen-body app" style="padding:16px">
+        <div class="at">
+          <div class="tabs"><span class="on"><span class="hl"><i class="mk">1</i>Overstock (Product+Variation Pic)</span></span><span>Amazon</span><span>Walmart</span><span>Boscov</span></div>
+          <div class="bar"><span>Grid view</span><span class="hl"><i class="mk">2</i>Filter</span><span>Sort</span></div>
+          <div class="scroll"><table>
+            <thead><tr><th></th><th>Supplier SKU</th><th>Internal Model Number</th><th>Product PDF 1</th><th>PDF 1 Type</th><th>Product Image 1</th><th>Product Image 2</th><th>Variation Image 1</th><th>Variation Image 2</th><th>Created Date</th></tr></thead>
+            <tbody>
+              <tr><td class="rn">1</td><td>194S9516BLK-1PWH</td><td>9516BLK-1PWH</td><td class="lnk">https://www.dropbox.com/scl/fi/…/AI_194S9516BLK-1PWH.pdf?…&amp;raw=1</td><td>Installation/Assembly Instructions</td><td class="lnk">https://www.dropbox.com/scl/fi/…/194S9516BLK-1PWH_1.jpg?…&amp;raw=1</td><td class="lnk">https://www.dropbox.com/scl/fi/…/194S9516BRW-1PWH_1.jpg?…&amp;raw=1</td><td class="lnk">https://www.dropbox.com/scl/fi/…/194S9516BLK-1PWH_1.jpg?…&amp;raw=1</td><td class="lnk">https://www.dropbox.com/scl/fi/…/194S9516BLK-1PWH_2.jpg?…&amp;raw=1</td><td>2026-09-21</td></tr>
+              <tr><td class="rn">2</td><td>194S9516BRW-1PWH</td><td>9516BRW-1PWH</td><td class="empty"></td><td class="empty"></td><td class="empty"></td><td class="empty"></td><td class="lnk">https://www.dropbox.com/scl/fi/…/194S9516BRW-1PWH_1.jpg?…&amp;raw=1</td><td class="lnk">https://www.dropbox.com/scl/fi/…/194S9516BRW-1PWH_2.jpg?…&amp;raw=1</td><td>2026-09-21</td></tr>
+              <tr><td class="rn">3</td><td>194S9516TPE-1PWH</td><td>9516TPE-1PWH</td><td class="empty"></td><td class="empty"></td><td class="empty"></td><td class="empty"></td><td class="lnk">https://www.dropbox.com/scl/fi/…/194S9516TPE-1PWH_1.jpg?…&amp;raw=1</td><td class="lnk">https://www.dropbox.com/scl/fi/…/194S9516TPE-1PWH_2.jpg?…&amp;raw=1</td><td>2026-09-21</td></tr>
+            </tbody>
+          </table></div>
+        </div>
+        <div class="legend">
+          <span><i class="mk">3</i><span data-zh="第 1 行是 anchor：PDF 和 Product Image 只写在这里">Row 1 is the anchor: PDF and Product Image live here only</span></span>
+          <span><i class="mk">4</i><span data-zh="其余颜色：只有 Variation Image">Other colors: Variation Image only</span></span>
+        </div>
+      </div>
+    </div>
+
+    <ol class="steps">
+      <li><span class="n">1</span><span class="t" data-zh="每个平台一张表，在 base 顶部的标签里切换。Overstock 的表叫 <code>Overstock (Product+Variation Pic)</code>。">One table per marketplace, switched with the tabs at the top of the base. Overstock's is called <code>Overstock (Product+Variation Pic)</code>.</span></li>
+      <li><span class="n">2</span><span class="t" data-zh="点 <code>Filter</code>，选 <code>Created Date</code>，就能只看某一天跑的那批。">Click <code>Filter</code> and pick <code>Created Date</code> to see only the batch from one day.</span></li>
+      <li><span class="n">3</span><span class="t" data-zh="多颜色 family 的<b>第 1 行</b>（anchor）带着 <code>Product PDF 1</code>、<code>PDF 1 Type</code> 和 <code>Product Image</code>。">The <b>first row</b> (anchor) of a multi-color family carries <code>Product PDF 1</code>, <code>PDF 1 Type</code>, and the <code>Product Image</code> columns.</span></li>
+      <li><span class="n">4</span><span class="t" data-zh="同一个 family 的其他颜色各占一行，只填 <code>Variation Image</code>。">Each other color in the family gets its own row and only fills <code>Variation Image</code>.</span></li>
+    </ol>
+
+    <p style="margin:26px 0 14px;font-weight:600;font-size:14.5px" data-zh="Amazon 那张表只有一个链接字段：">Amazon's table has just one link field:</p>
+
+    <div class="screen-frame">
+      <div class="screen-chrome"><i></i><i></i><i></i><span>airtable.com — Dropbox Image URL</span></div>
+      <div class="screen-body app" style="padding:16px">
+        <div class="at">
+          <div class="tabs"><span>Overstock (Product+Variation Pic)</span><span class="on">Amazon</span><span>Walmart</span><span>Boscov</span></div>
+          <div class="scroll"><table>
+            <thead><tr><th></th><th>Supplier SKU</th><th>Internal Model Number</th><th><span class="hl"><i class="mk">1</i>Assembly Instructions</span></th><th>Created Date</th></tr></thead>
+            <tbody>
+              <tr><td class="rn">1</td><td>194840303640</td><td>4208BLK-1</td><td class="lnk">https://www.dropbox.com/scl/fi/…/InstallationManual_194840303640.pdf?…&amp;dl=1</td><td>2026-09-21</td></tr>
+            </tbody>
+          </table></div>
+        </div>
+      </div>
+    </div>
+    <ol class="steps">
+      <li><span class="n">1</span><span class="t" data-zh="<code>Supplier SKU</code> 列放的是你输入的 UPC，<code>Assembly Instructions</code> 是 PDF 链接，结尾是 <code>dl=1</code>。<code>Internal Model Number</code> 只有在我们的数据库里查得到这个 UPC 时才有值，查不到就留空，不影响链接。">The <code>Supplier SKU</code> column holds the UPC you typed, and <code>Assembly Instructions</code> is the PDF link, ending in <code>dl=1</code>. <code>Internal Model Number</code> only has a value when our database knows that UPC; otherwise it stays blank and the link is unaffected.</span></li>
+    </ol>
+
     <div class="compare-wrap"><table class="compare">
       <thead><tr><th data-zh="平台">Marketplace</th><th data-zh="Airtable 表">Airtable table</th><th data-zh="写入的字段">Fields written</th><th data-zh="链接结尾">Link ends in</th></tr></thead>
       <tbody>
@@ -458,6 +523,21 @@
   try { savedTheme = localStorage.getItem('guide_theme') || ''; } catch { /* private mode */ }
   const systemPrefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
   setTheme(savedTheme ? savedTheme === 'dark' : systemPrefersDark);
+  // Highlight the rail entry for the section currently in view.
+  (function () {
+    const links = Array.from(document.querySelectorAll('.rail nav a'));
+    const secs = links.map((a) => document.querySelector(a.getAttribute('href'))).filter(Boolean);
+    function mark(id) { links.forEach((a) => a.classList.toggle('active', a.getAttribute('href') === '#' + id)); }
+    function onScroll() {
+      let cur = secs[0].id;
+      secs.forEach((sec) => { if (sec.getBoundingClientRect().top <= 120) cur = sec.id; });
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) cur = secs[secs.length - 1].id;
+      mark(cur);
+    }
+    window.addEventListener('scroll', onScroll, { passive: true });
+    links.forEach((a) => a.addEventListener('click', () => mark(a.getAttribute('href').slice(1))));
+    onScroll();
+  })();
 </script>
 </body>
 </html>
