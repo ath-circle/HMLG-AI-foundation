@@ -151,6 +151,17 @@
     max-height:280px;overflow-y:auto;margin:0 0 16px;
   }
   td.overridden{color:var(--warn)}
+  /* Admin-only multi-marketplace test mode: one compact progress block per batch. */
+  .chk{display:inline-flex;align-items:center;gap:7px;font-weight:600;font-size:13px;margin:0;cursor:pointer}
+  .chk input{margin:0}
+  .mp-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .mp-list .chk{font-weight:400;padding:5px 11px;border:1px solid var(--line);border-radius:20px;background:var(--bg)}
+  .mb{padding:14px 0;border-top:1px solid var(--line)}
+  .mb:first-child{border-top:0;padding-top:0}
+  .mb-head{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px}
+  .mb .bar{margin:8px 0 6px}
+  .mb .btn-link{font-size:13px;padding:7px 14px;margin-top:8px}
+  .mb-cancel{padding:4px 11px;font-size:12px;background:transparent;color:var(--bad);border:1px solid color-mix(in srgb,var(--bad) 45%,transparent)}
 </style>
 </head>
 <body>
@@ -185,7 +196,7 @@
     <input type="text" id="createdBy" autocomplete="name" style="max-width:280px">
 
     <div class="row" style="margin-top:16px">
-      <div>
+      <div id="mpCol">
         <label for="mp" data-i18n="lg.marketplace">Marketplace</label>
         <select id="mp">
           <option>Wayfair</option>
@@ -199,6 +210,11 @@
         </select>
         <input type="text" id="mpOther" class="hidden" style="margin-top:8px">
         <div class="hint hidden" id="mpOtherHint" style="margin-top:6px;line-height:1.4" data-i18n="lg.mpOtherHint">Must already exist as a Marketplace option in Airtable</div>
+      </div>
+      <div id="multiBox" class="hidden" style="flex:1;min-width:260px">
+        <label class="chk"><input type="checkbox" id="multiToggle"> <span data-i18n="lg.multi.toggle">Test several marketplaces at once (admin)</span></label>
+        <div class="hint" style="margin-top:4px" data-i18n="lg.multi.hint">Each ticked marketplace gets its own batch.</div>
+        <div class="mp-list hidden" id="multiList"></div>
       </div>
     </div>
 
@@ -236,6 +252,8 @@
     <div class="warn hidden" id="warn"></div>
     <div class="foot" id="doneFoot"></div>
   </div>
+
+  <div class="card hidden" id="multiCard"></div>
 
   <div class="tabs hidden" id="tabs">
     <button class="tab-btn active" id="tabGenerate" type="button" data-i18n="lg.tab.generate">Generate</button>
@@ -325,7 +343,7 @@
 </div>
 
 <script type="module">
-import { initPrefs, initAuth, addStrings, t } from '/export-template/shared.js';
+import { sb, initPrefs, initAuth, addStrings, t } from '/export-template/shared.js';
 
 addStrings({
   zh: {
@@ -383,6 +401,10 @@ addStrings({
     'lg.retryHint': ' 请再点一次“同步提示词”重试。',
     'lg.sync.noRow': '{mp} 还没有 Prompt Manager 记录。',
     'lg.sync.orphans': ' · ⚠ Supabase 里仍在用，但 Airtable 里已没有对应行：',
+    'lg.multi.toggle': '同时测试多个平台（admin）',
+    'lg.multi.hint': '勾选的每个平台各自建一个 batch。',
+    'lg.multi.none': '请至少勾选一个平台。',
+    'lg.multi.startFailed': '启动失败：',
     'lg.tab.generate': '生成',
     'lg.tab.payload': 'Payload 查看器',
     'lg.tab.upload': '上传目录',
@@ -493,6 +515,10 @@ addStrings({
     'lg.retryHint': ' Click Sync Prompts again to retry.',
     'lg.sync.noRow': 'No Prompt Manager row for {mp} yet.',
     'lg.sync.orphans': ' · ⚠ live but no Airtable row: ',
+    'lg.multi.toggle': 'Test several marketplaces at once (admin)',
+    'lg.multi.hint': 'Each ticked marketplace gets its own batch.',
+    'lg.multi.none': 'Tick at least one marketplace.',
+    'lg.multi.startFailed': 'Could not start: ',
     'lg.tab.generate': 'Generate',
     'lg.tab.payload': 'Payload Viewer',
     'lg.tab.upload': 'Upload Catalog',
@@ -586,6 +612,10 @@ const ui = {
   countN: 0,
 };
 
+// Admin multi-marketplace mode: one entry per batch started from a single
+// Generate click. { mp, batchId, batchCode, airtableBatchId, st, error, cancelled, cancelling }
+const multi = [];
+
 function repaintLang() {
   $("resumeBatchCode").placeholder = t("lg.resumePh");
   $("resumeBatchCode").title = t("lg.resumeTitle");
@@ -597,6 +627,7 @@ function repaintLang() {
   paintProgressLine();
   paintCount();
   if (ui.status) render(ui.status);
+  renderMulti();
 }
 
 function paintProgressLine() {
@@ -614,7 +645,22 @@ function paintCount() {
 }
 
 initPrefs(repaintLang);
-initAuth();
+// Admin = an active app_users row with role 'admin' (RLS lets a signed-in
+// user read only their own row). This only decides whether the multi-
+// marketplace controls are shown — it is a UI gate, not a security boundary.
+let isAdmin = false;
+async function refreshAdmin(session) {
+  isAdmin = false;
+  if (session) {
+    try {
+      const { data } = await sb.from("app_users").select("role,active").eq("user_id", session.user.id).maybeSingle();
+      isAdmin = !!data && data.active && data.role === "admin";
+    } catch { /* treat as non-admin */ }
+  }
+  $("multiBox").classList.toggle("hidden", !isAdmin);
+  if (!isAdmin && $("multiToggle").checked) { $("multiToggle").checked = false; applyMultiMode(); }
+}
+initAuth(refreshAdmin);
 repaintLang();
 setProgressLine("lg.starting");
 
@@ -679,6 +725,7 @@ function selectTab(name) {
   Object.entries(TAB_BTNS).forEach(([k, btn]) => btn.classList.toggle("active", k === name));
   $("formCard").classList.toggle("hidden", name !== "generate");
   $("progressCard").classList.toggle("hidden", name !== "generate" || !$("batchCode").textContent);
+  $("multiCard").classList.toggle("hidden", name !== "generate" || !multi.length);
   $("adminCard").classList.toggle("hidden", name !== "admin");
   $("uploadCard").classList.toggle("hidden", name !== "upload");
   if (name === "admin" && !$("batchPick").options.length) loadBatches();
@@ -945,13 +992,22 @@ $("go").addEventListener("click", async () => {
 
   const models = parseModels($("models").value);
   const createdBy = $("createdBy").value.trim();
-  const marketplace = selectedMarketplace();
+  const multiMode = isAdmin && $("multiToggle").checked;
+  const marketplace = multiMode ? "-" : selectedMarketplace();
   $("formErr").classList.add("hidden");
 
   if (!createdBy) {
     $("formErr").textContent = t("lg.err.name");
     $("formErr").classList.remove("hidden");
     $("createdBy").focus();
+    return;
+  }
+
+  if (multiMode) {
+    const picked = [...$("multiList").querySelectorAll("input:checked")].map((i) => i.value);
+    if (!picked.length) { $("formErr").textContent = t("lg.multi.none"); $("formErr").classList.remove("hidden"); return; }
+    if (models.length === 0) { $("formErr").textContent = t("lg.err.noModels"); $("formErr").classList.remove("hidden"); return; }
+    runMulti(picked, models, createdBy);
     return;
   }
 
@@ -998,6 +1054,121 @@ $("go").addEventListener("click", async () => {
     setGo("lg.generate");
   }
 });
+
+// ---------------------------------------------------------------
+// Admin multi-marketplace mode (for testing prompts side by side). The
+// backend still has exactly one marketplace per batch, so this just calls
+// "start" once per ticked marketplace and polls each batch on its own. It
+// is not persisted: a refresh drops this view, the batches keep running,
+// and each can be picked up again with "Resume a batch" and its code.
+// ---------------------------------------------------------------
+function applyMultiMode() {
+  const on = isAdmin && $("multiToggle").checked;
+  $("multiList").classList.toggle("hidden", !on);
+  $("mpCol").classList.toggle("hidden", on);
+  if (on && !$("multiList").children.length) {
+    $("multiList").innerHTML = [...$("mp").options].filter((o) => o.value !== "__other__").map((o) =>
+      `<label class="chk"><input type="checkbox" value="${esc(o.value || o.textContent)}"> ${esc(o.textContent)}</label>`
+    ).join("");
+  }
+}
+$("multiToggle").addEventListener("change", applyMultiMode);
+
+function renderMulti() {
+  if (!multi.length) return;
+  $("multiCard").innerHTML = multi.map((m, i) => {
+    if (m.error) {
+      return `<div class="mb"><div class="mb-head"><strong>${esc(m.mp)}</strong></div>` +
+             `<div class="err" style="margin-top:8px">${esc(t("lg.multi.startFailed") + m.error)}</div></div>`;
+    }
+    const st = m.st;
+    const total = st ? st.total || 0 : 0;
+    const finished = st ? (st.generated || 0) + (st.failed || 0) : 0;
+    const pct = total ? Math.round((finished / total) * 100) : 0;
+    const done = !!st && st.pending === 0;
+    const line = m.cancelled ? t("lg.stopped")
+      : st ? t("lg.progress", { done: finished, total }) + (st.failed ? t("lg.progressFailed", { n: st.failed }) : "")
+      : t("lg.starting");
+    const cancelBtn = !done && !m.cancelled
+      ? `<button type="button" class="mb-cancel" data-cancel="${i}"${m.cancelling ? " disabled" : ""}>${t(m.cancelling ? "lg.cancelling" : "lg.cancel")}</button>` : "";
+    const link = done || m.cancelled
+      ? `<a class="btn-link" href="${REVIEW_URL}" target="_blank" rel="noopener">${t("lg.openAirtable")}</a>` : "";
+    return `<div class="mb"><div class="mb-head"><span><strong>${esc(m.mp)}</strong> ` +
+      `<span class="hint mono">${esc(m.batchCode)}</span></span>${cancelBtn}</div>` +
+      `<div class="bar"><i style="width:${pct}%"></i></div><div class="hint">${esc(line)}</div>` +
+      (m.warning ? `<div class="warn">${esc(m.warning)}</div>` : "") + link + `</div>`;
+  }).join("");
+  const allSettled = multi.every((m) => m.error || m.cancelled || (m.st && m.st.pending === 0));
+  if (allSettled && multi.every((m) => m.started)) finishMulti();
+}
+
+$("multiCard").addEventListener("click", async (e) => {
+  const btn = e.target.closest("[data-cancel]");
+  if (!btn) return;
+  const m = multi[Number(btn.dataset.cancel)];
+  if (!m || m.cancelling || !confirm(t("lg.confirmCancel"))) return;
+  m.cancelling = true; renderMulti();
+  try {
+    await call({ action: "cancel", batch_id: m.batchId, airtable_batch_id: m.airtableBatchId });
+    m.cancelled = true;
+  } catch (err) {
+    $("formErr").textContent = t("lg.cancelFail") + err.message;
+    $("formErr").classList.remove("hidden");
+  }
+  m.cancelling = false; renderMulti();
+});
+
+function finishMulti() {
+  if (batchDone) return;
+  batchDone = true;
+  setGo("lg.another");
+  $("go").disabled = false;
+}
+
+function pollMulti(m) {
+  const tick = async () => {
+    if (m.cancelled) return;
+    try {
+      m.st = await call({ action: "status", batch_id: m.batchId });
+      renderMulti();
+      if (m.st.pending === 0) return;
+    } catch { /* keep polling; a dropped request should not end the batch view */ }
+    setTimeout(tick, POLL_MS);
+  };
+  tick();
+}
+
+async function runMulti(marketplaces, models, createdBy) {
+  multi.length = 0;
+  $("models").disabled = true; $("createdBy").disabled = true; $("multiToggle").disabled = true;
+  $("multiList").querySelectorAll("input").forEach((i) => { i.disabled = true; });
+  $("go").disabled = true;
+  setGo("lg.submitting");
+  $("resumeCard").classList.add("hidden");
+  $("multiCard").classList.remove("hidden");
+  $("progressCard").classList.add("hidden");
+  batchDone = false;
+
+  // One at a time: each "start" writes a batch row to Airtable too, and
+  // firing them all at once risks tripping Airtable's per-base rate limit.
+  for (const mp of marketplaces) {
+    const m = { mp, started: false };
+    multi.push(m);
+    renderMulti();
+    try {
+      const res = await call({ action: "start", marketplace: mp, model_numbers: models, created_by: createdBy });
+      Object.assign(m, { batchId: res.batch_id, batchCode: res.batch_code, airtableBatchId: res.airtable_batch_id, warning: res.airtable_warning || "" });
+      m.started = true;
+      renderMulti();
+      pollMulti(m);
+    } catch (e) {
+      m.error = e.message; m.started = true;
+      renderMulti();
+    }
+  }
+  if (!batchDone) setGo("lg.generating");
+  renderMulti();
+}
 
 // ---------------------------------------------------------------
 // Resume a batch after a refresh — either automatically (this browser
