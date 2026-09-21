@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dropbox Photo Export Guide</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;600;700&family=Noto+Sans+SC:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+  :root{
+    --bg:#faf8f4; --surface:#ffffff; --sidebar:#211d16; --ink:#211d16; --muted:#6f6656;
+    --line:#e7e0d3; --line-strong:#d8cfbd;
+    --accent:#3a5a40; --accent-ink:#ffffff; --accent-soft:#e7efe6;
+    --warn:#8a6d1f; --warn-soft:#f5efdd;
+    --code-bg:#f1eee3;
+    --side-ink:#f1eee3; --side-muted:#a89e88; --side-line:#3a352a;
+    --radius:14px;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#16140f; --surface:#1e1b15; --sidebar:#100e0a; --ink:#eee8db; --muted:#a89e88;
+      --line:#332e23; --line-strong:#463f2e;
+      --accent:#7fa683; --accent-ink:#14211a; --accent-soft:#22301f;
+      --warn:#d4b25c; --warn-soft:#332c17;
+      --code-bg:#211d16;
+      --side-ink:#eee8db; --side-muted:#8d8571; --side-line:#2b271e;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#16140f; --surface:#1e1b15; --sidebar:#100e0a; --ink:#eee8db; --muted:#a89e88;
+    --line:#332e23; --line-strong:#463f2e;
+    --accent:#7fa683; --accent-ink:#14211a; --accent-soft:#22301f;
+    --warn:#d4b25c; --warn-soft:#332c17;
+    --code-bg:#211d16;
+    --side-ink:#eee8db; --side-muted:#8d8571; --side-line:#2b271e;
+    color-scheme: dark;
+  }
+
+  *{box-sizing:border-box}
+  html[lang="zh"] body{font-family:"Noto Sans SC","Source Sans 3",-apple-system,"Segoe UI",sans-serif}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Source Sans 3",-apple-system,"Segoe UI",sans-serif;
+    font-size:16px; line-height:1.6;
+  }
+
+  .layout{display:flex; min-height:100vh; align-items:flex-start}
+
+  .rail{
+    flex:none; width:230px; background:var(--sidebar); color:var(--side-ink);
+    position:sticky; top:0; height:100vh; overflow-y:auto;
+    padding:28px 20px; display:flex; flex-direction:column; gap:18px;
+  }
+  .rail-brand .kicker{color:#8fb894; margin-bottom:6px}
+  .rail-brand strong{
+    font-family:"Fraunces",Georgia,serif; font-weight:600; font-size:19px;
+    display:block; line-height:1.2; text-wrap:balance;
+  }
+  html[lang="zh"] .rail-brand strong{font-family:"Noto Sans SC",sans-serif}
+  .rail-top{display:flex; align-items:center; justify-content:space-between; gap:10px}
+  .lang-toggle{
+    flex:none; display:inline-flex; border:1px solid var(--side-line); border-radius:20px;
+    overflow:hidden; font-family:"JetBrains Mono",monospace; font-size:11px; font-weight:500;
+  }
+  .lang-toggle button{
+    border:0; background:transparent; color:var(--side-muted); padding:5px 9px; cursor:pointer;
+    font:inherit;
+  }
+  .lang-toggle button.on{background:rgba(127,166,131,.22); color:var(--side-ink)}
+  .rail-back{
+    display:inline-flex; align-items:center; gap:6px; font-size:12.5px; font-weight:600;
+    color:var(--side-muted); text-decoration:none;
+  }
+  .rail-back:hover{color:var(--side-ink)}
+  .rail nav{display:flex; flex-direction:column; gap:2px}
+  .rail nav a{
+    display:flex; align-items:center; gap:10px; padding:9px 10px; border-radius:8px;
+    color:var(--side-muted); text-decoration:none; font-size:14px; font-weight:600;
+    border-left:2px solid transparent;
+  }
+  .rail nav a .n{
+    font-family:"JetBrains Mono",monospace; font-size:11px; font-weight:500;
+    color:var(--side-muted); width:18px;
+  }
+  .rail nav a.active{color:var(--side-ink); background:rgba(127,166,131,.14); border-left-color:#7fa683}
+  .rail nav a.active .n{color:#8fb894}
+  .rail nav a:hover:not(.active){color:var(--side-ink)}
+  .rail-foot{margin-top:auto; font-size:11.5px; color:var(--side-muted); line-height:1.55; border-top:1px solid var(--side-line); padding-top:16px}
+
+  .main{flex:1; min-width:0; padding:56px 40px 90px}
+  .page{max-width:720px; margin:0 auto}
+
+  .kicker{
+    font-family:"JetBrains Mono",ui-monospace,monospace; font-size:12px;
+    text-transform:uppercase; letter-spacing:.11em; color:var(--accent);
+    font-weight:500; margin:0 0 14px;
+  }
+  h1{
+    font-family:"Fraunces",Georgia,serif; font-weight:600;
+    font-size:clamp(28px,4vw,38px); line-height:1.1; letter-spacing:-.01em;
+    margin:0 0 16px; text-wrap:balance;
+  }
+  html[lang="zh"] h1, html[lang="zh"] h2, html[lang="zh"] .chapter-num, html[lang="zh"] .rail-brand strong{
+    font-family:"Noto Sans SC",sans-serif;
+  }
+  .lede{color:var(--muted); font-size:17px; max-width:56ch; margin:0 0 48px}
+  .lede b{color:var(--ink); font-weight:600}
+
+  section.chapter{margin-bottom:64px; scroll-margin-top:24px}
+  section.chapter:last-of-type{margin-bottom:32px}
+
+  .chapter-head{display:flex; align-items:baseline; gap:14px; margin-bottom:6px}
+  .chapter-num{font-family:"Fraunces",serif; font-weight:600; font-size:15px; color:var(--accent); flex:none}
+  h2{font-family:"Fraunces",Georgia,serif; font-weight:600; font-size:25px; margin:0; letter-spacing:-.005em; text-wrap:balance}
+  .chapter-sub{color:var(--muted); font-size:14.5px; margin:10px 0 26px; max-width:60ch}
+
+  ol.steps{list-style:none; margin:0 0 26px; padding:0}
+  ol.steps > li{
+    display:flex; align-items:flex-start; gap:14px;
+    padding:12px 0; border-top:1px solid var(--line);
+    font-size:15px;
+  }
+  ol.steps > li:first-child{border-top:none}
+  ol.steps > li > .n{
+    flex:none; width:26px; height:26px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center; margin-top:1px;
+    font-family:"JetBrains Mono",monospace; font-size:13px; font-weight:500;
+    color:var(--accent); background:var(--accent-soft);
+  }
+  ol.steps > li > .t{flex:1; min-width:0}
+  ol.steps code, p code{
+    font-family:"JetBrains Mono",monospace; font-size:.86em;
+    background:var(--code-bg); padding:.1em .42em; border-radius:5px;
+  }
+
+  .callout{
+    background:var(--warn-soft); border:1px solid color-mix(in srgb, var(--warn) 40%, transparent);
+    border-radius:10px; padding:14px 16px; font-size:14px; color:var(--ink);
+    margin:0 0 26px;
+  }
+  .callout b{color:var(--warn)}
+
+  .screen-frame{
+    border-radius:var(--radius); overflow:hidden;
+    border:1px solid var(--line); box-shadow:0 1px 2px rgba(0,0,0,.04);
+    margin:0 0 28px;
+  }
+  .screen-chrome{display:flex; align-items:center; gap:6px; padding:9px 12px; background:var(--surface); border-bottom:1px solid var(--line)}
+  .screen-chrome i{width:9px;height:9px;border-radius:50%;background:var(--line-strong)}
+  .screen-chrome span{margin-left:8px; font-family:"JetBrains Mono",monospace; font-size:11px; color:var(--muted)}
+  .screen-body{padding:26px 24px}
+  .app{
+    --a-bg:#fbfaf9; --a-panel:#fff; --a-ink:#1f1d1b; --a-muted:#6b6560;
+    --a-line:#e4e0db; --a-accent:#3a5a40; --a-accent-ink:#fff;
+    background:var(--a-bg); color:var(--a-ink);
+    font:15px/1.55 ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  @media (prefers-color-scheme: dark){
+    .app{
+      --a-bg:#171615; --a-panel:#201f1d; --a-ink:#efece8; --a-muted:#9c948c; --a-line:#332f2c;
+      --a-accent:#7fa683; --a-accent-ink:#14211a;
+    }
+  }
+  .app h3{font-size:18px;margin:0 0 4px;letter-spacing:-.01em;font-weight:700}
+  .app .a-sub{color:var(--a-muted);font-size:13px;margin:0 0 20px}
+  .app .a-card{background:var(--a-panel);border:1px solid var(--a-line);border-radius:10px;padding:18px}
+  .app label{display:block;font-weight:600;font-size:12.5px;margin-bottom:6px}
+  .app .a-select,.app .a-textarea,.app .a-input{
+    padding:9px 11px; font-size:14px; color:var(--a-ink);
+    background:var(--a-bg); border:1px solid var(--a-line); border-radius:7px;
+  }
+  .app .a-select{display:inline-block}
+  .app .a-row{display:flex;gap:12px;align-items:flex-end;margin-bottom:16px;flex-wrap:wrap}
+  .app .a-btn{font-weight:600;font-size:14px;padding:9px 18px;border:0;border-radius:7px;background:var(--a-accent);color:var(--a-accent-ink);display:inline-block}
+
+  hr.div{border:none; border-top:1px solid var(--line); margin:0 0 52px}
+  footer{color:var(--muted); font-size:13px; margin-top:8px}
+
+  @media (max-width:820px){
+    .layout{flex-direction:column}
+    .rail{position:relative; width:100%; height:auto; flex-direction:row; flex-wrap:wrap; align-items:center}
+    .rail-brand{margin-right:auto}
+    .rail-top{width:100%}
+    .rail nav{flex-direction:row; flex-wrap:wrap}
+    .rail-foot{display:none}
+    .main{padding:36px 20px 70px}
+  }
+  /* ---- click markers over the replica screens ---- */
+  .hl{position:relative; display:inline-block}
+  .hl.block{display:block}
+  .mk{
+    position:absolute; top:-11px; left:-11px; z-index:2;
+    width:22px; height:22px; border-radius:50%; background:#c2410c; color:#fff;
+    font:700 12px/22px "JetBrains Mono",monospace; text-align:center; font-style:normal;
+    box-shadow:0 0 0 2px var(--a-panel,#fff), 0 1px 4px rgba(0,0,0,.3);
+  }
+  .app .a-seg{display:inline-flex; border:1px solid var(--a-line); border-radius:8px; overflow:hidden; font-size:13px; font-weight:600}
+  .app .a-seg span{padding:8px 13px; color:var(--a-muted)}
+  .app .a-seg span.on{background:var(--a-accent); color:var(--a-accent-ink)}
+  .app .a-warnbox{
+    margin:0 0 14px; padding:8px 12px; border-left:3px solid #b7791f; border-radius:0 8px 8px 0;
+    background:rgba(183,121,31,.12); font-size:13px;
+  }
+  .app table{width:100%; border-collapse:collapse; font-size:12.5px; margin-top:10px}
+  .app th{text-align:left; color:var(--a-muted); font-weight:600; padding:6px 8px; border-bottom:1px solid var(--a-line)}
+  .app td{padding:7px 8px; border-bottom:1px solid var(--a-line)}
+  .app td.mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+  .app td.err{color:#9b3232}
+  .app .a-pill{display:inline-block; padding:1px 9px; border-radius:20px; font-size:11.5px; font-weight:600; background:rgba(58,90,64,.14); color:var(--a-accent)}
+  .app .a-topbar{display:flex; align-items:center; gap:14px; margin-bottom:16px; font-size:13px}
+  .app .a-topbar .sp{flex:1}
+  .app .a-blank{display:block; height:1.7em; background:rgba(194,65,12,.13); border-radius:4px; margin:2px -6px; padding:0 6px; color:#c2410c; font-size:11px}
+  .app .a-textarea{white-space:pre-line}
+  .compare{width:100%; border-collapse:collapse; font-size:14px; margin:0 0 26px}
+  .compare th,.compare td{border:1px solid var(--line); padding:9px 12px; text-align:left; vertical-align:top}
+  .compare th{background:var(--code-bg); font-weight:600}
+  .compare code{font-family:"JetBrains Mono",monospace; font-size:.86em; background:var(--code-bg); padding:.1em .4em; border-radius:5px}
+  .compare-wrap{overflow-x:auto}
+</style>
+</head>
+<body>
+<div class="layout">
+
+  <aside class="rail">
+    <div class="rail-top">
+      <div class="rail-brand">
+        <p class="kicker" data-zh="操作手册">Operator's Guide</p>
+        <strong data-zh="Dropbox 照片导出">Dropbox Photo Export</strong>
+      </div>
+      <div class="lang-toggle">
+        <button type="button" id="langEn" class="on">EN</button>
+        <button type="button" id="langZh">中文</button>
+      </div>
+    </div>
+    <div class="lang-toggle" id="themeToggle" style="align-self:flex-start">
+      <button type="button" id="themeLight">Light</button>
+      <button type="button" id="themeDark">Dark</button>
+    </div>
+    <a class="rail-back" href="/dropbox-export"><span>&larr;</span><span data-zh="返回 Dropbox 照片导出">Back to Dropbox Photo Export</span></a>
+    <nav>
+      <a href="#search" class="active"><span class="n">01</span><span data-zh="跑一次搜索">Run a search</span></a>
+      <a href=&quot;#overstock&quot;><span class="n">02</span><span data-zh="Overstock：按 family 分组">Overstock: group by family</span></a>
+      <a href=&quot;#amazon&quot;><span class="n">03</span><span data-zh="Amazon：按 UPC 搜">Amazon: search by UPC</span></a>
+      <a href=&quot;#results&quot;><span class="n">04</span><span data-zh="看结果">Read the results</span></a>
+      <a href=&quot;#airtable&quot;><span class="n">05</span><span data-zh="链接写到哪里">Where the links go</span></a>
+    </nav>
+    <p class="rail-foot" data-zh="内容按 2026-09-21 的实际系统状态整理。如果网页版或 Airtable 界面有变动，以实际界面为准。">Reflects the system as of 2026-09-21. If the live app or Airtable looks different, trust what's actually there over this page.</p>
+  </aside>
+
+  <div class="main">
+  <div class="page">
+
+  <p class="kicker" data-zh="上架自动化">Listing Automation</p>
+  <h1 data-zh="怎么把 Dropbox 里的图片和 PDF 链接批量填进 Airtable">How to fill Airtable with Dropbox photo and PDF links in bulk</h1>
+  <p class="lede" data-zh="粘一列 SKU，工具去 Dropbox 找对应的<b>图片和说明书 PDF</b>，生成分享链接，写进 <b>Airtable</b> 的「Dropbox Image URL」base，同时在 Supabase 留一份。这份指南只讲操作：怎么搜、Overstock 和 Amazon 各自的规矩、结果怎么看。">Paste a list of SKUs. The tool finds the matching <b>photos and assembly PDFs</b> in Dropbox, builds share links, writes them into the <b>Airtable</b> "Dropbox Image URL" base, and keeps a copy in Supabase. This guide covers operation only: how to search, the rules that differ for Overstock and Amazon, and how to read the results.</p>
+
+  <!-- ============ 01 ============ -->
+  <section class="chapter" id="search">
+    <div class="chapter-head"><span class="chapter-num">01</span><h2 data-zh="跑一次搜索">Run a search</h2></div>
+    <p class="chapter-sub" data-zh="四个平台用同一个页面。图中橙色数字对应下面的步骤。">One page for all four marketplaces. The orange numbers on the screen match the steps below.</p>
+
+    <div class="screen-frame">
+      <div class="screen-chrome"><i></i><i></i><i></i><span>hmlg-ai-listing.pages.dev/dropbox-export</span></div>
+      <div class="screen-body app">
+        <div class="a-topbar">
+          <strong style="font-size:16px" data-zh="Dropbox 照片导出">Dropbox Photo Export</strong>
+          <span class="sp"></span>
+          <span class="hl"><i class="mk">1</i><span class="a-btn a-ghost" style="padding:5px 12px;font-size:12.5px" data-zh="登录">Sign in</span></span>
+        </div>
+        <div class="a-row" style="align-items:center">
+          <span class="hl"><i class="mk">2</i><span class="a-select">Walmart &#9662;</span></span>
+          <span class="hl"><i class="mk">3</i><span class="a-seg"><span class="on" data-zh="按 Supplier SKU 搜">Search by Supplier SKU</span><span data-zh="按内部型号搜">Search by internal model number</span></span></span>
+        </div>
+        <span class="hl block"><i class="mk">4</i><div class="a-textarea" style="min-height:76px">210A458B-PU
+210T5606-31
+5714</div></span>
+        <div class="a-row" style="margin:16px 0 0">
+          <span class="hl"><i class="mk">5</i><span class="a-btn" data-zh="查找并写入 Airtable">Search &amp; write to Airtable</span></span>
+          <span class="hl"><i class="mk">6</i><span class="a-btn a-ghost" data-zh="查看表格">View table</span></span>
+        </div>
+      </div>
+    </div>
+
+    <ol class="steps">
+      <li><span class="n">1</span><span class="t" data-zh="右上角<b>登录</b>。没登录就点搜索，会弹出登录框。没有账号，找 admin 在 <a href=&quot;/admin&quot;>Accounts 页面</a>建一个。">Click <b>Sign in</b> at the top right. Clicking Search while signed out opens the login box instead. No account yet: ask an admin to make one on the <a href="/admin">Accounts page</a>.</span></li>
+      <li><span class="n">2</span><span class="t" data-zh="选<b>平台</b>：Overstock、Amazon、Walmart 或 Boscov。">Pick the <b>marketplace</b>: Overstock, Amazon, Walmart, or Boscov.</span></li>
+      <li><span class="n">3</span><span class="t" data-zh="选<b>搜索方式</b>：<code>按 Supplier SKU 搜</code>（默认）或 <code>按内部型号搜</code>。Amazon 没有这个开关，只能按 UPC 搜，见<a href=&quot;#amazon&quot;>第 3 节</a>。">Pick the <b>search method</b>: <code>Search by Supplier SKU</code> (default) or <code>Search by internal model number</code>. Amazon has no toggle and only searches by UPC (<a href="#amazon">Section 3</a>).</span></li>
+      <li><span class="n">4</span><span class="t" data-zh="在大框里<b>每行粘一个</b>值，一次可以放很多个。Overstock 要按 family 分组，见<a href=&quot;#overstock&quot;>第 2 节</a>。">Paste <b>one value per line</b> in the big box, as many as you like. Overstock needs the values grouped by family (<a href="#overstock">Section 2</a>).</span></li>
+      <li><span class="n">5</span><span class="t" data-zh="点 <code>查找并写入 Airtable</code>。按钮旁显示「处理中…」，跑完出现结果表，见<a href=&quot;#results&quot;>第 4 节</a>。">Click <code>Search &amp; write to Airtable</code>. The status line shows "Working…" and the results table appears when it's done (<a href="#results">Section 4</a>).</span></li>
+      <li><span class="n">6</span><span class="t" data-zh="想直接看 Airtable 里的数据，点 <code>查看表格</code>。">To look at the data in Airtable itself, click <code>View table</code>.</span></li>
+    </ol>
+    <div class="callout" data-zh="<b>Supplier SKU 和内部型号的区别</b>：Supplier SKU 是平台那边用的编号，例如 <code>194S1031BR-1</code>。内部型号是我们自己的，例如 <code>1031BR-1</code>。两种都能搜，但同一批只能用一种，不要混着粘。">
+      <b>Supplier SKU vs. internal model number</b>: the Supplier SKU is the marketplace-side code, like <code>194S1031BR-1</code>. The internal model number is ours, like <code>1031BR-1</code>. Either works, but use one kind per batch and don't mix them.
+    </div>
+  </section>
+
+  <!-- ============ 02 ============ -->
+  <section class="chapter" id="overstock">
+    <div class="chapter-head"><span class="chapter-num">02</span><h2 data-zh="Overstock：按 family 分组">Overstock: group by family</h2></div>
+    <p class="chapter-sub" data-zh="只有 Overstock 需要这样做。其他平台一行一个就行，空行没有任何作用。">Only Overstock needs this. On every other marketplace one value per line is enough, and blank lines do nothing.</p>
+
+    <div class="screen-frame">
+      <div class="screen-chrome"><i></i><i></i><i></i><span>hmlg-ai-listing.pages.dev/dropbox-export</span></div>
+      <div class="screen-body app">
+        <div class="a-row" style="align-items:center">
+          <span class="a-select">Overstock &#9662;</span>
+        </div>
+        <div class="a-warnbox" data-zh="Overstock <strong>必须</strong>按 family 分组：同一个 family（比如同款不同色）放一起，<strong>中间要空一行</strong>再放下一个 family——不空行会被当成同一个 family，结果算错。">Overstock <strong>must</strong> be grouped by family: put one family's colorways together, with a <strong>blank line between families</strong> — skip the blank line and it gets treated as one family, which gives the wrong result.</div>
+        <span class="hl block"><i class="mk">1</i><div class="a-textarea" style="min-height:120px">194S9516BLK-1PWH
+194S9516BRW-1PWH
+194S9516TPE-1PWH
+<span class="a-blank" data-zh="↑ 空一行 ↓">&uarr; blank line &darr;</span>194S1031BGY-1</div></span>
+      </div>
+    </div>
+
+    <ol class="steps">
+      <li><span class="n">1</span><span class="t" data-zh="上面三行是同一款的三个颜色，属于一个 family。空一行之后的 <code>194S1031BGY-1</code> 是另一个 family。">The top three lines are three colors of one product, so they are one family. <code>194S1031BGY-1</code>, after the blank line, is a second family.</span></li>
+    </ol>
+
+    <p style="margin:26px 0 14px;font-weight:600;font-size:14.5px" data-zh="为什么要分组：Overstock 的模板是父子结构，一个 family 是一个父项加若干颜色。工具给 family 里的每个成员写一行 Airtable：">Why the grouping matters: Overstock's template has a parent/child structure, where one family is a parent plus its colors. The tool writes one Airtable row per family member:</p>
+
+    <div class="compare-wrap"><table class="compare">
+      <thead><tr><th data-zh="字段">Field</th><th data-zh="单品（family 只有 1 个）">Single item (family of 1)</th><th data-zh="多颜色 family">Multi-color family</th></tr></thead>
+      <tbody>
+        <tr><td><code>Product Image 1–20</code></td><td data-zh="完整图册，全部放在这一行">Full gallery, all on this row</td><td data-zh="只写在第一行（anchor）：每个颜色的主图，加一张线稿">First row (anchor) only: each color's main image, plus one line drawing</td></tr>
+        <tr><td><code>Variation Image 1–20</code></td><td data-zh="只放主图（<code>_1</code>）">Main image only (<code>_1</code>)</td><td data-zh="每个颜色一行，放该颜色的完整图册">One row per color, with that color's full gallery</td></tr>
+        <tr><td><code>Product PDF 1</code> / <code>PDF 1 Type</code></td><td data-zh="写在这一行">On this row</td><td data-zh="只写在第一行（anchor）">First row (anchor) only</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout" data-zh="<b>每组的第一行就是 anchor</b>，所以想排在最前面的颜色要写在这个 family 的第一行。背景图（<code>_BG</code>）不会写进任何图片字段。">
+      <b>The first line of each group is the anchor</b>, so put the color you want to lead with on the first line of its family. Background shots (<code>_BG</code>) never go into any image field.
+    </div>
+  </section>
+
+  <!-- ============ 03 ============ -->
+  <section class="chapter" id="amazon">
+    <div class="chapter-head"><span class="chapter-num">03</span><h2 data-zh="Amazon：按 UPC 搜">Amazon: search by UPC</h2></div>
+    <p class="chapter-sub" data-zh="Amazon 只找说明书 PDF，不写图片，只能按 UPC 搜。">Amazon only looks for the assembly PDF, not photos, and only searches by UPC.</p>
+
+    <div class="screen-frame">
+      <div class="screen-chrome"><i></i><i></i><i></i><span>hmlg-ai-listing.pages.dev/dropbox-export</span></div>
+      <div class="screen-body app">
+        <div class="a-row" style="align-items:center">
+          <span class="hl"><i class="mk">1</i><span class="a-select">Amazon &#9662;</span></span>
+          <span class="hl"><i class="mk">2</i><span style="font-size:13px;color:var(--a-muted)" data-zh="按 UPC 搜">Search by UPC</span></span>
+        </div>
+        <span class="hl block"><i class="mk">3</i><div class="a-textarea" style="min-height:56px">194840303640
+194840333838</div></span>
+      </div>
+    </div>
+
+    <ol class="steps">
+      <li><span class="n">1</span><span class="t" data-zh="平台选 <code>Amazon</code>。">Set the marketplace to <code>Amazon</code>.</span></li>
+      <li><span class="n">2</span><span class="t" data-zh="搜索方式的切换按钮消失，换成一行「按 UPC 搜」的文字。这是唯一的方式。">The search-method toggle disappears and a plain "Search by UPC" label takes its place. It's the only method.</span></li>
+      <li><span class="n">3</span><span class="t" data-zh="每行粘一个 UPC，例如 <code>194840303640</code>。工具去 Dropbox 的 <code>/Ying/Amazon/Amazon_AI</code> 里找名字正好是 <code>InstallationManual_194840303640.pdf</code> 的文件，把链接写进 Airtable 的 <code>Assembly Instructions</code> 字段。">Paste one UPC per line, like <code>194840303640</code>. The tool looks in Dropbox <code>/Ying/Amazon/Amazon_AI</code> for a file named exactly <code>InstallationManual_194840303640.pdf</code> and writes its link into the Airtable <code>Assembly Instructions</code> field.</span></li>
+    </ol>
+    <div class="callout" data-zh="<b>文件名要一字不差</b>：只认 <code>InstallationManual_&lt;UPC&gt;.pdf</code>。文件叫别的名字，或者放在别的文件夹，结果表里的图片数就是 0，Airtable 里 <code>Assembly Instructions</code> 保持空白。这一行的 Supplier SKU 列存的就是这个 UPC。">
+      <b>The file name has to match exactly</b>: only <code>InstallationManual_&lt;UPC&gt;.pdf</code> counts. If the file has another name or sits somewhere else, the results table shows 0 images and <code>Assembly Instructions</code> stays empty in Airtable. The Supplier SKU column on that row holds the UPC.
+    </div>
+  </section>
+
+  <!-- ============ 04 ============ -->
+  <section class="chapter" id="results">
+    <div class="chapter-head"><span class="chapter-num">04</span><h2 data-zh="看结果">Read the results</h2></div>
+    <p class="chapter-sub" data-zh="每个输入一行。">One row per input.</p>
+
+    <div class="screen-frame">
+      <div class="screen-chrome"><i></i><i></i><i></i><span>hmlg-ai-listing.pages.dev/dropbox-export</span></div>
+      <div class="screen-body app">
+        <div style="color:var(--a-muted);font-size:13px" data-zh="完成 3 条">Done — 3 items</div>
+        <table>
+          <thead><tr>
+            <th data-zh="输入">Input</th><th>Supplier SKU</th><th data-zh="内部型号">Model #</th>
+            <th data-zh="图片数">Images</th><th>Airtable</th><th data-zh="错误">Error</th>
+          </tr></thead>
+          <tbody>
+            <tr><td class="mono">210A458B-PU</td><td class="mono">210A458B-PU</td><td class="mono">458B-PU</td>
+              <td><span class="hl">13<i class="mk" style="left:auto;right:-26px">1</i></span></td>
+              <td><span class="hl"><span class="a-pill" data-zh="新建">created</span><i class="mk" style="left:auto;right:-26px">2</i></span></td><td></td></tr>
+            <tr><td class="mono">5714</td><td class="mono">5714</td><td class="mono">—</td>
+              <td>16</td>
+              <td><span class="a-pill" data-zh="更新">updated</span></td><td></td></tr>
+            <tr><td class="mono">9999XX</td><td class="mono">—</td><td class="mono">—</td>
+              <td>0</td><td>—</td>
+              <td class="err"><span class="hl"><i class="mk" style="left:-24px">3</i>Could not find a Supplier SKU…</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <ol class="steps">
+      <li><span class="n">1</span><span class="t" data-zh="<b>图片数</b>：这一行写进 Airtable 的链接数量。Amazon 找到 PDF 是 1，没找到是 0。">The <b>Images</b> count is how many links this row wrote to Airtable. For Amazon it's 1 if the PDF was found and 0 if not.</span></li>
+      <li><span class="n">2</span><span class="t" data-zh="<b>Airtable</b> 列：<code>新建</code> 表示表里原来没有这个 SKU，<code>更新</code> 表示原来有，旧链接已被新链接覆盖。同一个 SKU 重复跑不会产生重复行。">The <b>Airtable</b> column says <code>created</code> when the SKU wasn't in the table yet, or <code>updated</code> when it was and the new links replaced the old ones. Re-running a SKU never makes a duplicate row.</span></li>
+      <li><span class="n">3</span><span class="t" data-zh="<b>错误</b>列：这一行失败的原因，别的行照常处理。最常见的是找不到 Supplier SKU：内部型号拼错了，或者 Dropbox 里还没有这个产品的文件夹。">The <b>Error</b> column says why a row failed. Other rows carry on. The usual one is "could not find a Supplier SKU": a typo in the model number, or no Dropbox folder for that product yet.</span></li>
+    </ol>
+  </section>
+
+  <!-- ============ 05 ============ -->
+  <section class="chapter" id="airtable">
+    <div class="chapter-head"><span class="chapter-num">05</span><h2 data-zh="链接写到哪里">Where the links go</h2></div>
+    <p class="chapter-sub" data-zh="Airtable 每个平台一张表，Supabase 里所有平台共用一张。">Airtable has one table per marketplace. Supabase has a single table shared by all of them.</p>
+
+    <div class="compare-wrap"><table class="compare">
+      <thead><tr><th data-zh="平台">Marketplace</th><th data-zh="Airtable 表">Airtable table</th><th data-zh="写入的字段">Fields written</th><th data-zh="链接结尾">Link ends in</th></tr></thead>
+      <tbody>
+        <tr><td>Overstock</td><td>Overstock (Product+Variation Pic)</td><td><code>Product Image 1–20</code>, <code>Variation Image 1–20</code>, <code>Product PDF 1</code>, <code>PDF 1 Type</code></td><td><code>raw=1</code></td></tr>
+        <tr><td>Amazon</td><td>Amazon</td><td><code>Assembly Instructions</code></td><td><code>dl=1</code></td></tr>
+        <tr><td>Walmart</td><td>Walmart</td><td data-zh="按顺序填图片字段">Image fields, filled in order</td><td><code>raw=1</code></td></tr>
+        <tr><td>Boscov</td><td>Boscov</td><td data-zh="按顺序填图片字段">Image fields, filled in order</td><td><code>dl=1</code></td></tr>
+      </tbody>
+    </table></div>
+
+    <ol class="steps">
+      <li><span class="n">1</span><span class="t" data-zh="<code>raw=1</code> 的链接直接指向文件本身，Overstock 和 Walmart 的上传模板需要这种。<code>dl=1</code> 的链接一点开就下载，Amazon 和 Boscov 用这种。后缀由工具自动加，不用手改。"><code>raw=1</code> links point at the file itself, which the Overstock and Walmart upload templates need. <code>dl=1</code> links start a download when opened, which is what Amazon and Boscov use. The tool adds the suffix, so don't edit it by hand.</span></li>
+      <li><span class="n">2</span><span class="t" data-zh="每张表都有 <code>Created Date</code> 字段，Airtable 自动记录创建时间。想只看今天跑的，在 Airtable 里按这个字段做 filter。">Every table has a <code>Created Date</code> field that Airtable fills in automatically. To see only what was run today, filter on it in Airtable.</span></li>
+      <li><span class="n">3</span><span class="t" data-zh="同一批数据也存进 Supabase 的 <code>dropbox_media_links</code> 表，按「平台 + Supplier SKU」区分。重复跑同一个 SKU 会覆盖旧的一行，不会累加。">The same data is also saved to the Supabase table <code>dropbox_media_links</code>, keyed by marketplace + Supplier SKU. Re-running a SKU overwrites its row instead of adding another.</span></li>
+    </ol>
+    <div class="callout" data-zh="<b>同一个 SKU 的旧链接会被整体替换。</b>如果你在 Airtable 里手动改过某个图片字段，再跑一次同一个 SKU，你改的内容会被 Dropbox 里当前的文件覆盖。">
+      <b>Old links for a SKU are replaced.</b> If you hand-edited an image field in Airtable and then re-run the same SKU, your edit is overwritten by whatever is in Dropbox now.
+    </div>
+  </section>
+
+  <hr class="div">
+  <footer data-zh="内容按 2026-09-21 的实际系统状态整理；网页版链接与字段名如有变动，以 Airtable / hmlg-ai-listing.pages.dev 上的实际界面为准。">Reflects the system's actual state as of 2026-09-21; if the web form's URL or field names have changed since, trust what's actually in Airtable / hmlg-ai-listing.pages.dev over this page.</footer>
+
+  </div>
+  </div>
+</div>
+
+<script>
+  function setLang(zh) {
+    document.querySelectorAll('[data-zh]').forEach((el) => {
+      if (el.dataset.en === undefined) el.dataset.en = el.innerHTML;
+      el.innerHTML = zh ? el.dataset.zh : el.dataset.en;
+    });
+    document.documentElement.lang = zh ? 'zh' : 'en';
+    document.getElementById('langEn').classList.toggle('on', !zh);
+    document.getElementById('langZh').classList.toggle('on', zh);
+    try { localStorage.setItem('guide_lang', zh ? 'zh' : 'en'); } catch { /* private mode */ }
+  }
+  document.getElementById('langEn').addEventListener('click', () => setLang(false));
+  document.getElementById('langZh').addEventListener('click', () => setLang(true));
+  let saved = '';
+  try { saved = localStorage.getItem('guide_lang') || ''; } catch { /* private mode */ }
+  if (saved === 'zh') setLang(true);
+
+  function setTheme(dark) {
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    document.getElementById('themeLight').classList.toggle('on', !dark);
+    document.getElementById('themeDark').classList.toggle('on', dark);
+    try { localStorage.setItem('guide_theme', dark ? 'dark' : 'light'); } catch { /* private mode */ }
+  }
+  document.getElementById('themeLight').addEventListener('click', () => setTheme(false));
+  document.getElementById('themeDark').addEventListener('click', () => setTheme(true));
+  let savedTheme = '';
+  try { savedTheme = localStorage.getItem('guide_theme') || ''; } catch { /* private mode */ }
+  const systemPrefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  setTheme(savedTheme ? savedTheme === 'dark' : systemPrefersDark);
+</script>
+</body>
+</html>
