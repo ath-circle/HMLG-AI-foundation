@@ -597,6 +597,17 @@ async function airtableFindByField(tableId: string, fieldName: string, value: st
   return data.records?.[0]?.id ?? null;
 }
 
+// One per request. Airtable keeps an updated row in its old position, so
+// "created order" alone doesn't match the pasted order on a re-run. Every
+// row gets "Last Run" (same timestamp for the whole request) and "Batch
+// Order" (1-based position in what was pasted); sort by those two.
+type Run = { at: string; n: number };
+function newRun(): Run { return { at: new Date().toISOString(), n: 0 }; }
+function stampRun(fields: Record<string, unknown>, run: Run): void {
+  fields["Last Run"] = run.at;
+  fields["Batch Order"] = ++run.n;
+}
+
 async function airtableUpsert(tableId: string, recordId: string | null, fields: Record<string, unknown>): Promise<{ id: string; action: "created" | "updated" }> {
   const url = recordId
     ? `https://api.airtable.com/v0/${AIRTABLE_BASE_ID}/${tableId}/${recordId}`
@@ -621,7 +632,7 @@ async function supabaseUpsertMediaLinks(marketplace: string, supplierSku: string
   const marketplaceCode = MARKETPLACE_CODE[marketplace] ?? marketplace;
   const media: Record<string, string> = {};
   for (const [k, v] of Object.entries(mediaFields)) {
-    if (k === "Supplier SKU" || k === "Internal Model Number") continue;
+    if (k === "Supplier SKU" || k === "Internal Model Number" || k === "Last Run" || k === "Batch Order") continue;
     if (typeof v === "string") media[k] = v; // drop nulls — a cleared field just isn't in the JSONB
   }
   const r = await fetch(`${SB_URL}/rest/v1/dropbox_media_links?on_conflict=marketplace_code,supplier_sku`, {
@@ -663,7 +674,7 @@ type Result = {
 // the assembly PDF; every member gets its own full Variation Image gallery
 // and its own row. A single-item "family" (one member) is the degenerate
 // case: that one member is its own anchor.
-async function processOverstockFamily(accessToken: string, groupItems: Item[], prefixes: string[]): Promise<Result[]> {
+async function processOverstockFamily(accessToken: string, groupItems: Item[], prefixes: string[], run: Run): Promise<Result[]> {
   const members: { input: string; supplierSku: string; modelNumber: string | null; roles: Partial<Record<OverstockRole, DbxFile[]>> }[] = [];
   const unresolved: Item[] = [];
   for (const item of groupItems) {
@@ -755,6 +766,7 @@ async function processOverstockFamily(accessToken: string, groupItems: Item[], p
         fields[`Variation Image ${i + 1}`] = variationUrls[i] ?? null;
       }
 
+      stampRun(fields, run);
       const existingId = await airtableFindByField(OVERSTOCK_FAMILY_TABLE_ID, "Supplier SKU", member.supplierSku);
       const { id, action } = await airtableUpsert(OVERSTOCK_FAMILY_TABLE_ID, existingId, fields);
       await supabaseUpsertMediaLinks("Overstock", member.supplierSku, member.modelNumber, fields);
@@ -788,7 +800,7 @@ async function processOverstockFamily(accessToken: string, groupItems: Item[], p
 // the UPC itself IS the Supplier SKU (matches how real Amazon Vendor
 // Central listings work) and the Dropbox filename match. modelNumber is a
 // best-effort reverse lookup purely for the "Internal Model Number" column.
-async function processAmazonByUpc(accessToken: string, upc: string, modelNumber: string | null): Promise<Result> {
+async function processAmazonByUpc(accessToken: string, upc: string, modelNumber: string | null, run: Run): Promise<Result> {
   try {
     const pdf = await findAmazonAssemblyPdf(accessToken, upc);
     const pdfUrl = pdf ? await directLinkFor(accessToken, pdf.path_lower, "dl") : null;
@@ -799,6 +811,7 @@ async function processAmazonByUpc(accessToken: string, upc: string, modelNumber:
       "Assembly Instructions": pdfUrl,
     };
 
+    stampRun(fields, run);
     const existingId = await airtableFindByField(AMAZON_TABLE_ID, "Supplier SKU", upc);
     const { id, action } = await airtableUpsert(AMAZON_TABLE_ID, existingId, fields);
     await supabaseUpsertMediaLinks("Amazon", upc, modelNumber, fields);
@@ -866,7 +879,8 @@ Deno.serve(async (req: Request) => {
       const accessToken = await dbxAccessToken();
       const modelNumbers = await lookupModelNumbersByUpcs(values);
       const results: Result[] = [];
-      for (const upc of values) results.push(await processAmazonByUpc(accessToken, upc, modelNumbers.get(upc) ?? null));
+      const run = newRun();
+      for (const upc of values) results.push(await processAmazonByUpc(accessToken, upc, modelNumbers.get(upc) ?? null, run));
       return json({ marketplace, searchBy: "upc", results });
     }
 
@@ -919,14 +933,16 @@ Deno.serve(async (req: Request) => {
     }
 
     if (isOverstock) {
+      const run = newRun();
       const itemByValue = new Map(items.map((it) => [it.input, it]));
       for (const group of groups) {
         const groupItems = group.map((v) => itemByValue.get(v)).filter((it): it is Item => !!it);
-        results.push(...(await processOverstockFamily(accessToken, groupItems, prefixes)));
+        results.push(...(await processOverstockFamily(accessToken, groupItems, prefixes, run)));
       }
       return json({ marketplace, searchBy, results });
     }
 
+    const run = newRun();
     for (const item of items) {
       try {
         let files: DbxFile[];
@@ -981,6 +997,7 @@ Deno.serve(async (req: Request) => {
           fields[s.field] = urls[i];
         });
 
+        stampRun(fields, run);
         const existingId = await airtableFindByField(cfg!.airtableTableId, "Supplier SKU", item.supplierSku);
         const { id, action } = await airtableUpsert(cfg!.airtableTableId, existingId, fields);
         await supabaseUpsertMediaLinks(marketplace, item.supplierSku, item.modelNumber, fields);
