@@ -284,12 +284,6 @@ function httpError(status: number, message: string): Error & { status: number } 
   return err;
 }
 
-async function requireUser(authHeader: string | null): Promise<void> {
-  if (!authHeader) throw httpError(401, "Sign in first.");
-  const r = await fetch(`${SB_URL}/auth/v1/user`, { headers: { apikey: SB_ANON, Authorization: authHeader } });
-  if (!r.ok) throw httpError(401, "Sign in first.");
-}
-
 // ---------- Supabase: batch-check which candidate strings are real model_numbers ----------
 async function checkModelNumbers(candidates: string[]): Promise<Set<string>> {
   if (!candidates.length) return new Set();
@@ -836,7 +830,6 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
 
   try {
-    await requireUser(req.headers.get("authorization"));
 
     const body = await req.json().catch(() => ({}));
     const marketplace = String(body.marketplace ?? "").trim();

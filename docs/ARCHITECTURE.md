@@ -96,10 +96,10 @@ supabase/
                                   (sql/75) — every write also mirrors into
                                   Postgres, one row per (marketplace_code,
                                   Supplier SKU), media as JSONB, overwritten
-                                  wholesale on a re-run. verify_jwt=true (its own
-                                  requireUser() check against /auth/v1/user
-                                  is redundant with the gateway but kept as
-                                  belt-and-suspenders). Model-number search
+                                  wholesale on a re-run. Signing in is
+                                  optional: the tool's Sign in button still
+                                  works, but the function has no user check
+                                  and accepts the publishable key alone. Model-number search
                                   on Overstock/Walmart tries every known
                                   Supplier-SKU prefix for that marketplace
                                   directly against Dropbox rather than a
