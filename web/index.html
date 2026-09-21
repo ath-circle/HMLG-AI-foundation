@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HMLG AI Tools</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;600;700&family=Noto+Sans+SC:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
   :root{
     --bg:#faf8f4; --panel:#ffffff; --ink:#211d16; --muted:#6f6656;
@@ -27,19 +27,24 @@
     --bad:#d98080;
     color-scheme: dark;
   }
+  /* Top bar: same structure as the Dropbox Export / Listing Generator pages —
+     language and theme switches, then sign-in, grouped on the right. */
   .topbar{
-    position:fixed; top:18px; right:20px; display:flex; align-items:flex-start; gap:8px; z-index:10;
+    display:flex; align-items:center; gap:14px; padding:10px 20px;
+    border-bottom:1px solid var(--line); background:var(--panel); flex-wrap:wrap;
   }
-  .theme-toggle{
-    display:inline-flex;
-    border:1px solid var(--line); border-radius:20px; overflow:hidden;
-    font-family:"JetBrains Mono",monospace; font-size:11px; font-weight:500; background:var(--panel);
+  .topbar .brand{font-family:"JetBrains Mono",monospace; font-size:12px; font-weight:500; color:var(--muted); letter-spacing:.04em}
+  .topbar .spacer{flex:1}
+  .prefs{display:flex; gap:8px; align-items:center}
+  .seg{
+    display:inline-flex; border:1px solid var(--line); border-radius:20px; overflow:hidden;
+    font-size:12px; font-weight:600; background:var(--bg);
   }
-  .theme-toggle button{
-    border:0; background:transparent; color:var(--muted); padding:6px 12px; cursor:pointer;
-    font:inherit;
+  .seg button{
+    border:0; background:transparent; color:var(--muted); padding:5px 11px; cursor:pointer;
+    font:inherit; font-size:12px; font-weight:600;
   }
-  .theme-toggle button.on{background:var(--accent-soft); color:var(--accent)}
+  .seg button.on{background:var(--accent); color:var(--accent-ink)}
   .auth-widget{position:relative}
   .auth-pill{
     display:inline-flex; align-items:center; border:1px solid var(--line); border-radius:20px;
@@ -75,11 +80,12 @@
   .auth-pop .link-btn:hover{color:var(--accent)}
   *{box-sizing:border-box}
   body{
-    margin:0; padding:72px 20px; background:var(--bg); color:var(--ink);
+    margin:0; padding:0; background:var(--bg); color:var(--ink);
     font-family:"Source Sans 3",-apple-system,"Segoe UI",sans-serif;
     font-size:16px; line-height:1.6;
   }
-  .wrap{max-width:640px;margin:0 auto}
+  html[lang="zh"] body{font-family:"Noto Sans SC","Source Sans 3",-apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+  .wrap{max-width:640px;margin:0 auto;padding:56px 20px 72px}
   .kicker{
     font-family:"JetBrains Mono",ui-monospace,monospace; font-size:12px;
     text-transform:uppercase; letter-spacing:.11em; color:var(--accent);
@@ -122,70 +128,53 @@
 </head>
 <body>
 <div class="topbar">
+  <span class="brand">HMLG AI Tools</span>
+  <div class="spacer"></div>
+  <div class="prefs" id="prefs"></div>
   <div class="auth-widget" id="authWidget">
-    <button type="button" class="auth-pill" id="authPill">Sign in</button>
+    <button type="button" class="auth-pill" id="authPill"></button>
     <div class="auth-pop hidden" id="authPop"></div>
-  </div>
-  <div class="theme-toggle" id="themeToggle">
-    <button type="button" id="themeLight">Light</button>
-    <button type="button" id="themeDark">Dark</button>
   </div>
 </div>
 <div class="wrap">
-  <p class="kicker">HMLG Internal</p>
-  <h1>AI Tools</h1>
-  <p class="sub">Pick a tool.</p>
+  <p class="kicker" data-i18n="home.kicker">HMLG Internal</p>
+  <h1 data-i18n="home.title">AI Tools</h1>
+  <p class="sub" data-i18n="home.sub">Pick a tool.</p>
 
   <div class="apps">
     <a class="app-card" href="/listing-generator">
       <span class="num">01</span>
       <span class="body">
-        <h2>Listing Generator</h2>
-        <p>Paste model numbers, pick a marketplace, and the AI writes the listing copy. Results land in Airtable for review.</p>
+        <h2 data-i18n="home.lg.title">Listing Generator</h2>
+        <p data-i18n="home.lg.desc">Paste model numbers, pick a marketplace, and the AI writes the listing copy. Results land in Airtable for review.</p>
       </span>
       <span class="arrow">&rarr;</span>
     </a>
-    <div class="app-card disabled" aria-disabled="true">
+    <a class="app-card" href="/dropbox-export/">
       <span class="num">02</span>
       <span class="body">
-        <h2>Dropbox Photo Export<span class="badge">Coming soon</span></h2>
-        <p>Look up a model number, get its Dropbox photo links in order, copy them straight into the marketplace's Airtable image fields.</p>
+        <h2 data-i18n="home.dx.title">Dropbox Photo Export</h2>
+        <p data-i18n="home.dx.desc">Look up a model number, get its Dropbox photo links in order, copy them straight into the marketplace's Airtable image fields.</p>
       </span>
-    </div>
-    <div class="app-card disabled" aria-disabled="true">
+      <span class="arrow">&rarr;</span>
+    </a>
+    <a class="app-card" href="/export-template">
       <span class="num">03</span>
       <span class="body">
-        <h2>Export Template<span class="badge">Coming soon</span></h2>
-        <p>Save reviewed Airtable records into Supabase for reuse in a marketplace's official export template.</p>
+        <h2 data-i18n="home.et.title">Export Template</h2>
+        <p data-i18n="home.et.desc">Save reviewed Airtable records into Supabase for reuse in a marketplace's official export template.</p>
       </span>
-    </div>
+      <span class="arrow">&rarr;</span>
+    </a>
     <div class="app-card disabled hidden" aria-disabled="true" id="adminCard">
       <span class="num">04</span>
       <span class="body">
-        <h2>Accounts<span class="badge">Coming soon</span></h2>
-        <p>Create and manage who can sign in to the tools, and what role they have.</p>
+        <h2><span data-i18n="home.ac.title">Accounts</span><span class="badge" data-i18n="home.soon">Coming soon</span></h2>
+        <p data-i18n="home.ac.desc">Create and manage who can sign in to the tools, and what role they have.</p>
       </span>
     </div>
   </div>
 </div>
-
-<script>
-// Same toggle as the other pages, so the choice carries the same visual
-// language even though localStorage itself doesn't cross these page origins'
-// separate keys (each page sets its own — a deliberate no-op if it doesn't).
-function applyTheme(mode) {
-  document.documentElement.setAttribute("data-theme", mode);
-  document.getElementById("themeLight").classList.toggle("on", mode === "light");
-  document.getElementById("themeDark").classList.toggle("on", mode === "dark");
-  try { localStorage.setItem("theme", mode); } catch { /* private mode */ }
-}
-document.getElementById("themeLight").addEventListener("click", () => applyTheme("light"));
-document.getElementById("themeDark").addEventListener("click", () => applyTheme("dark"));
-let savedTheme = "";
-try { savedTheme = localStorage.getItem("theme") || ""; } catch { /* private mode */ }
-const systemPrefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-applyTheme(savedTheme || (systemPrefersDark ? "dark" : "light"));
-</script>
 
 <script type="module">
 // The Accounts card starts hidden (see .hidden in the stylesheet above) so a
@@ -193,11 +182,46 @@ applyTheme(savedTheme || (systemPrefersDark ? "dark" : "light"));
 // checks for *any* signed-in session, not specifically an admin one — the
 // real admin-only check already happens server-side in the admin-users
 // Edge Function; this is just about not advertising the page to everyone.
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.58.0';
-const sb = createClient(
-  "https://hblbiephzplhcjiyhugd.supabase.co",
-  "sb_publishable_jwoSe50x5Ad1s0KWJWbVuQ_vreiZDis",
-);
+// One shared Supabase client (and one language / theme implementation) for
+// every page, instead of each page creating its own.
+import { sb, initPrefs, addStrings, t } from '/export-template/shared.js';
+
+addStrings({
+  zh: {
+    'home.kicker': 'HMLG 内部工具', 'home.title': 'AI 工具', 'home.sub': '选一个工具。',
+    'home.lg.title': 'Listing 文案生成器',
+    'home.lg.desc': '粘贴型号、选一个平台，AI 帮你写好 listing 文案，结果会写进 Airtable 等你审核。',
+    'home.dx.title': 'Dropbox 照片导出',
+    'home.dx.desc': '输入型号，按顺序拿到它的 Dropbox 照片链接，直接复制进平台对应的 Airtable 图片字段。',
+    'home.et.title': '导出模板',
+    'home.et.desc': '把审核过的 Airtable 记录存进 Supabase，用来套平台的官方导出模板。',
+    'home.ac.title': '账号管理', 'home.ac.desc': '创建和管理谁能登录这些工具，以及他们的角色。',
+    'home.soon': '即将上线',
+    'home.forgot': '忘记密码？', 'home.forgotHint': '输入邮箱，我们会给你发一封重置链接。',
+    'home.sendReset': '发送重置链接', 'home.sending': '发送中…', 'home.backToSignin': '← 返回登录',
+    'home.enterEmail': '请先输入邮箱。', 'home.checkEmail': '请查收邮件里的重置链接。',
+    'home.newPwHint': '设置新密码。', 'home.newPw': '新密码', 'home.confirmPw': '确认新密码',
+    'home.setPw': '设置密码', 'home.saving': '保存中…',
+    'home.pwShort': '至少 8 个字符。', 'home.pwMismatch': '两次输入的密码不一致。',
+  },
+  en: {
+    'home.kicker': 'HMLG Internal', 'home.title': 'AI Tools', 'home.sub': 'Pick a tool.',
+    'home.lg.title': 'Listing Generator',
+    'home.lg.desc': 'Paste model numbers, pick a marketplace, and the AI writes the listing copy. Results land in Airtable for review.',
+    'home.dx.title': 'Dropbox Photo Export',
+    'home.dx.desc': "Look up a model number, get its Dropbox photo links in order, copy them straight into the marketplace's Airtable image fields.",
+    'home.et.title': 'Export Template',
+    'home.et.desc': "Save reviewed Airtable records into Supabase for reuse in a marketplace's official export template.",
+    'home.ac.title': 'Accounts', 'home.ac.desc': 'Create and manage who can sign in to the tools, and what role they have.',
+    'home.soon': 'Coming soon',
+    'home.forgot': 'Forgot password?', 'home.forgotHint': "Enter your email, then we'll send a reset link.",
+    'home.sendReset': 'Send reset link', 'home.sending': 'Sending…', 'home.backToSignin': '← Back to sign in',
+    'home.enterEmail': 'Enter your email first.', 'home.checkEmail': 'Check your email for a reset link.',
+    'home.newPwHint': 'Set a new password.', 'home.newPw': 'New password', 'home.confirmPw': 'Confirm new password',
+    'home.setPw': 'Set password', 'home.saving': 'Saving…',
+    'home.pwShort': 'At least 8 characters.', 'home.pwMismatch': "Passwords don't match.",
+  },
+});
 
 const pill = document.getElementById("authPill");
 const pop = document.getElementById("authPop");
@@ -215,10 +239,10 @@ let recoveryMode = false;
 
 function renderForgotForm(email, message) {
   pop.innerHTML = `
-    <div class="hint" style="font-size:12px">Enter your email, then we'll send a reset link.</div>
-    <input type="email" id="authForgotEmail" placeholder="Email" autocomplete="username" value="${esc(email ?? "")}">
-    <button type="button" id="authForgotSend">Send reset link</button>
-    <button type="button" class="link-btn" id="authForgotBack">&larr; Back to sign in</button>
+    <div class="hint" style="font-size:12px">${t("home.forgotHint")}</div>
+    <input type="email" id="authForgotEmail" placeholder="${t("auth.email")}" autocomplete="username" value="${esc(email ?? "")}">
+    <button type="button" id="authForgotSend">${t("home.sendReset")}</button>
+    <button type="button" class="link-btn" id="authForgotBack">${t("home.backToSignin")}</button>
     <div class="err hidden" id="authForgotErr"></div>
     <div class="ok-msg hidden" id="authForgotOk"></div>`;
   if (message) { document.getElementById("authForgotOk").textContent = message; document.getElementById("authForgotOk").classList.remove("hidden"); }
@@ -228,37 +252,37 @@ function renderForgotForm(email, message) {
     const ok = document.getElementById("authForgotOk");
     err.classList.add("hidden"); ok.classList.add("hidden");
     const emailVal = document.getElementById("authForgotEmail").value.trim();
-    if (!emailVal) { err.textContent = "Enter your email first."; err.classList.remove("hidden"); return; }
+    if (!emailVal) { err.textContent = t("home.enterEmail"); err.classList.remove("hidden"); return; }
     const btn = document.getElementById("authForgotSend");
-    btn.disabled = true; btn.textContent = "Sending…";
+    btn.disabled = true; btn.textContent = t("home.sending");
     const { error } = await sb.auth.resetPasswordForEmail(emailVal, {
       redirectTo: window.location.origin + "/",
     });
-    btn.disabled = false; btn.textContent = "Send reset link";
+    btn.disabled = false; btn.textContent = t("home.sendReset");
     if (error) { err.textContent = error.message; err.classList.remove("hidden"); return; }
-    ok.textContent = "Check your email for a reset link.";
+    ok.textContent = t("home.checkEmail");
     ok.classList.remove("hidden");
   };
 }
 
 function renderRecoveryForm() {
   pop.innerHTML = `
-    <div class="hint" style="font-size:12px">Set a new password.</div>
-    <input type="password" id="recoveryPw1" placeholder="New password" autocomplete="new-password">
-    <input type="password" id="recoveryPw2" placeholder="Confirm new password" autocomplete="new-password">
-    <button type="button" id="recoverySubmit">Set password</button>
+    <div class="hint" style="font-size:12px">${t("home.newPwHint")}</div>
+    <input type="password" id="recoveryPw1" placeholder="${t("home.newPw")}" autocomplete="new-password">
+    <input type="password" id="recoveryPw2" placeholder="${t("home.confirmPw")}" autocomplete="new-password">
+    <button type="button" id="recoverySubmit">${t("home.setPw")}</button>
     <div class="err hidden" id="recoveryErr"></div>`;
   const go = async () => {
     const err = document.getElementById("recoveryErr");
     err.classList.add("hidden");
     const pw1 = document.getElementById("recoveryPw1").value;
     const pw2 = document.getElementById("recoveryPw2").value;
-    if (pw1.length < 8) { err.textContent = "At least 8 characters."; err.classList.remove("hidden"); return; }
-    if (pw1 !== pw2) { err.textContent = "Passwords don't match."; err.classList.remove("hidden"); return; }
+    if (pw1.length < 8) { err.textContent = t("home.pwShort"); err.classList.remove("hidden"); return; }
+    if (pw1 !== pw2) { err.textContent = t("home.pwMismatch"); err.classList.remove("hidden"); return; }
     const btn = document.getElementById("recoverySubmit");
-    btn.disabled = true; btn.textContent = "Saving…";
+    btn.disabled = true; btn.textContent = t("home.saving");
     const { error } = await sb.auth.updateUser({ password: pw1 });
-    btn.disabled = false; btn.textContent = "Set password";
+    btn.disabled = false; btn.textContent = t("home.setPw");
     if (error) { err.textContent = error.message; err.classList.remove("hidden"); return; }
     recoveryMode = false;
     const { data } = await sb.auth.getSession();
@@ -273,15 +297,15 @@ function renderPop(session) {
   if (session) {
     pop.innerHTML = `
       <div class="signed-in-email">${esc(session.user.email)}</div>
-      <button type="button" id="authSignOut">Sign out</button>`;
+      <button type="button" id="authSignOut">${t("auth.signout")}</button>`;
     document.getElementById("authSignOut").onclick = () => sb.auth.signOut();
     return;
   }
   pop.innerHTML = `
-    <input type="email" id="authEmail" placeholder="Email" autocomplete="username">
-    <input type="password" id="authPassword" placeholder="Password" autocomplete="current-password">
-    <button type="button" id="authSubmit">Sign in</button>
-    <button type="button" class="link-btn" id="authForgot">Forgot password?</button>
+    <input type="email" id="authEmail" placeholder="${t("auth.email")}" autocomplete="username">
+    <input type="password" id="authPassword" placeholder="${t("auth.password")}" autocomplete="current-password">
+    <button type="button" id="authSubmit">${t("auth.signin")}</button>
+    <button type="button" class="link-btn" id="authForgot">${t("home.forgot")}</button>
     <div class="err hidden" id="authErr"></div>`;
   const go = async () => {
     const err = document.getElementById("authErr");
@@ -316,16 +340,26 @@ sb.auth.onAuthStateChange((event, session) => {
     renderRecoveryForm();
     return;
   }
-  pill.textContent = session ? session.user.email : "Sign in";
+  pill.textContent = session ? session.user.email : t("auth.signin");
   document.getElementById("adminCard").classList.toggle("hidden", !session);
   renderPop(session);
   if (session && !recoveryMode) pop.classList.add("hidden");
 });
 sb.auth.getSession().then(({ data }) => {
-  pill.textContent = data.session ? data.session.user.email : "Sign in";
+  pill.textContent = data.session ? data.session.user.email : t("auth.signin");
   document.getElementById("adminCard").classList.toggle("hidden", !data.session);
   renderPop(data.session);
 });
+
+// Language / theme switches in the top bar. Switching language re-draws the
+// sign-in popover (its text is built in JS, not marked up with data-i18n).
+async function repaintAuth() {
+  const { data } = await sb.auth.getSession();
+  pill.textContent = data.session ? data.session.user.email : t("auth.signin");
+  if (recoveryMode) renderRecoveryForm(); else renderPop(data.session);
+}
+initPrefs(repaintAuth);
+pill.textContent = t("auth.signin");
 </script>
 </body>
 </html>

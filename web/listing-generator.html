@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Listing Generator</title>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;600;700&family=Noto+Sans+SC:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
   :root{
     --bg:#faf8f4; --panel:#ffffff; --ink:#211d16; --muted:#6f6656;
@@ -28,25 +28,48 @@
     --ok:#7fa683; --warn:#d4b25c; --warn-soft:#332c17; --bad:#d98080;
     color-scheme: dark;
   }
-  .theme-toggle{
-    position:fixed; top:18px; right:20px; display:inline-flex;
-    border:1px solid var(--line); border-radius:20px; overflow:hidden;
-    font-family:"JetBrains Mono",monospace; font-size:11px; font-weight:500; background:var(--panel);
+  /* Top bar: same structure as the Dropbox Export page — back link on the
+     left, then language / theme / sign-in / Guide grouped on the right. The
+     overrides below are scoped to .topbar because this page's own global
+     button / input rules (big padding, width:100%) would otherwise stretch
+     the bar's small controls. */
+  .topbar{
+    display:flex; align-items:center; gap:14px; padding:10px 20px;
+    border-bottom:1px solid var(--line); background:var(--panel); flex-wrap:wrap;
   }
-  .theme-toggle button{
-    border:0; background:transparent; color:var(--muted); padding:6px 12px; cursor:pointer;
-    font:inherit;
+  .topbar .spacer{flex:1}
+  .topbar .home-link{color:var(--muted);font-size:13px;text-decoration:none}
+  .topbar .home-link:hover{color:var(--ink)}
+  .prefs{display:flex;gap:8px;align-items:center}
+  .seg{
+    display:inline-flex;border:1px solid var(--line);border-radius:20px;overflow:hidden;
+    font-size:12px;font-weight:600;background:var(--bg);
   }
-  .theme-toggle button.on{background:var(--accent-soft); color:var(--accent)}
+  .topbar .seg button{
+    border:0;background:transparent;color:var(--muted);padding:5px 11px;
+    cursor:pointer;font:inherit;font-size:12px;font-weight:600;border-radius:0;
+  }
+  .topbar .seg button.on{background:var(--accent);color:var(--accent-ink)}
+  .auth{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted)}
+  .topbar .auth input{
+    width:140px;padding:6px 9px;font-size:12px;border-radius:6px;
+    background:var(--bg);border:1px solid var(--line);color:var(--ink);
+  }
+  .topbar button.btn, .topbar a.btn{
+    font:inherit;font-weight:600;font-size:12.5px;padding:7px 14px;border:0;border-radius:7px;
+    background:var(--accent);color:var(--accent-ink);cursor:pointer;
+    display:inline-flex;align-items:center;text-decoration:none;
+  }
+  .topbar button.ghost{background:transparent;border:1px solid var(--line);color:var(--muted)}
+  .topbar button.ghost:hover{color:var(--ink)}
   *{box-sizing:border-box}
   body{
-    margin:0; padding:36px 20px 64px; background:var(--bg); color:var(--ink);
+    margin:0; padding:0; background:var(--bg); color:var(--ink);
     font-family:"Source Sans 3",-apple-system,"Segoe UI",sans-serif;
     font-size:16px; line-height:1.6;
   }
-  .wrap{max-width:760px;margin:0 auto}
-  .home-link{display:inline-block;color:var(--muted);font-size:13px;text-decoration:none;margin-bottom:14px}
-  .home-link:hover{color:var(--ink)}
+  html[lang="zh"] body{font-family:"Noto Sans SC","Source Sans 3",-apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+  .wrap{max-width:760px;margin:0 auto;padding:28px 20px 64px}
   h1{
     font-family:"Fraunces",Georgia,serif; font-weight:600;
     font-size:24px;margin:0 0 5px;letter-spacing:-.01em;
@@ -131,38 +154,39 @@
 </style>
 </head>
 <body>
-<div class="theme-toggle" id="themeToggle">
-  <button type="button" id="themeLight">Light</button>
-  <button type="button" id="themeDark">Dark</button>
+<div class="topbar">
+  <a class="home-link" href="/" data-i18n="home">&larr; Home</a>
+  <div class="spacer"></div>
+  <a class="btn" href="/listing-generator/guide" data-i18n="lg.guide">Guide</a>
+  <div class="prefs" id="prefs"></div>
+  <div class="auth" id="auth"></div>
 </div>
 <div class="wrap">
 
-  <a class="home-link" href="/">&larr; Home</a>
-
   <div style="display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap">
     <div style="flex:1;min-width:260px">
-      <p class="kicker">Listing Automation</p>
-      <h1>Listing Generator</h1>
-      <p class="sub">Paste model numbers, pick a marketplace, and the AI writes the listing copy. Results land in Airtable for review.</p>
+      <p class="kicker" data-i18n="lg.kicker">Listing Automation</p>
+      <h1 data-i18n="lg.title">Listing Generator</h1>
+      <p class="sub" data-i18n="lg.sub">Paste model numbers, pick a marketplace, and the AI writes the listing copy. Results land in Airtable for review.</p>
     </div>
 
     <div class="card hidden" id="resumeCard" style="padding:10px 16px;flex:0 1 300px;margin-bottom:0">
-      <label for="resumeBatchCode" style="margin-bottom:5px;font-size:12px">Resume a batch</label>
+      <label for="resumeBatchCode" style="margin-bottom:5px;font-size:12px" data-i18n="lg.resume">Resume a batch</label>
       <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
-        <input type="text" id="resumeBatchCode" placeholder="e.g. WF-...-bs8f" title="Paste a Batch Code to get back to its progress bar and Cancel button." style="max-width:none;flex:1;padding:7px 10px;font-size:12.5px">
-        <button id="resumeBatch" type="button" style="background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:7px 12px;font-size:12.5px">Look up</button>
+        <input type="text" id="resumeBatchCode" style="max-width:none;flex:1;padding:7px 10px;font-size:12.5px">
+        <button id="resumeBatch" type="button" data-i18n="lg.lookup" style="background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:7px 12px;font-size:12.5px">Look up</button>
       </div>
       <div class="err hidden" id="resumeErr" style="margin-top:6px;padding:8px 10px;font-size:12px"></div>
     </div>
   </div>
 
   <div class="card hidden" id="formCard" style="margin-top:26px">
-    <label for="createdBy">Your Name</label>
-    <input type="text" id="createdBy" placeholder="e.g. Xing Yuan" autocomplete="name" style="max-width:280px">
+    <label for="createdBy" data-i18n="lg.yourName">Your Name</label>
+    <input type="text" id="createdBy" autocomplete="name" style="max-width:280px">
 
     <div class="row" style="margin-top:16px">
       <div>
-        <label for="mp">Marketplace</label>
+        <label for="mp" data-i18n="lg.marketplace">Marketplace</label>
         <select id="mp">
           <option>Wayfair</option>
           <option>Amazon</option>
@@ -171,23 +195,23 @@
           <option>Wayfair LA</option>
           <option>Walmart</option>
           <option>Website</option>
-          <option value="__other__">Other&hellip;</option>
+          <option value="__other__" data-i18n="lg.other">Other&hellip;</option>
         </select>
-        <input type="text" id="mpOther" class="hidden" placeholder="e.g. wayfair-xingyuan" style="margin-top:8px">
-        <div class="hint hidden" id="mpOtherHint" style="margin-top:6px;line-height:1.4">Must already exist as a Marketplace option in Airtable</div>
+        <input type="text" id="mpOther" class="hidden" style="margin-top:8px">
+        <div class="hint hidden" id="mpOtherHint" style="margin-top:6px;line-height:1.4" data-i18n="lg.mpOtherHint">Must already exist as a Marketplace option in Airtable</div>
       </div>
     </div>
 
     <div class="row" style="margin-bottom:8px;align-items:baseline">
-      <label for="models" style="margin-bottom:0">Model Numbers <span class="hint">— one per line</span></label>
-      <div class="count" id="count" style="padding-bottom:0">0 model numbers</div>
+      <label for="models" style="margin-bottom:0"><span data-i18n="lg.models">Model Numbers</span> <span class="hint" data-i18n="lg.modelsHint">— one per line</span></label>
+      <div class="count" id="count" style="padding-bottom:0"></div>
     </div>
     <textarea id="models" placeholder="1003DGY-1&#10;1003GRN-1&#10;1003DTL-1" spellcheck="false"></textarea>
 
     <div style="margin-top:16px">
-      <button id="go">Generate</button>
-      <button id="syncPrompts" type="button" style="margin-left:8px;background:var(--panel);color:var(--ink);border:1px solid var(--line)">Sync Prompts</button>
-      <a href="https://airtable.com/invite/l?inviteId=inv1gY1PI4qDF4ln3&inviteToken=40dfdb7e117e988612a83e96d6ba89442acdbeddcb189bb87f2ed82fba428a90&utm_medium=email&utm_source=product_team&utm_content=transactional-alerts" target="_blank" rel="noopener" class="btn-link" style="margin-left:8px;background:var(--panel);color:var(--ink);border:1px solid var(--line);font-size:14px;padding:10px 18px">View Table &#8599;</a>
+      <button id="go"></button>
+      <button id="syncPrompts" type="button" data-i18n="lg.syncPrompts" style="margin-left:8px;background:var(--panel);color:var(--ink);border:1px solid var(--line)">Sync Prompts</button>
+      <a href="https://airtable.com/invite/l?inviteId=inv1gY1PI4qDF4ln3&inviteToken=40dfdb7e117e988612a83e96d6ba89442acdbeddcb189bb87f2ed82fba428a90&utm_medium=email&utm_source=product_team&utm_content=transactional-alerts" target="_blank" rel="noopener" class="btn-link" data-i18n="lg.viewTable" style="margin-left:8px;background:var(--panel);color:var(--ink);border:1px solid var(--line);font-size:14px;padding:10px 18px">View Table &#8599;</a>
     </div>
     <div class="hint" id="syncPromptsLine" style="margin-top:8px"></div>
     <div id="formErr" class="err hidden" style="margin-top:14px"></div>
@@ -195,17 +219,17 @@
 
   <div class="card hidden" id="progressCard">
     <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px">
-      <strong id="progressTitle">Generating…</strong>
+      <strong id="progressTitle"></strong>
       <span style="display:flex;align-items:baseline;gap:10px">
         <span class="hint mono" id="batchCode"></span>
-        <button id="cancelBatch" type="button" class="hidden" style="padding:5px 12px;font-size:12.5px;background:transparent;color:var(--bad);border:1px solid color-mix(in srgb,var(--bad) 45%,transparent)">Cancel</button>
+        <button id="cancelBatch" type="button" class="hidden" style="padding:5px 12px;font-size:12.5px;background:transparent;color:var(--bad);border:1px solid color-mix(in srgb,var(--bad) 45%,transparent)"></button>
       </span>
     </div>
     <div class="bar"><i id="barFill"></i></div>
-    <div class="hint" id="progressLine">Starting…</div>
+    <div class="hint" id="progressLine"></div>
 
     <table style="margin-top:16px">
-      <thead><tr><th>Model</th><th>Status</th><th>Generated name</th></tr></thead>
+      <thead><tr><th data-i18n="lg.th.model">Model</th><th data-i18n="lg.th.status">Status</th><th data-i18n="lg.th.name">Generated name</th></tr></thead>
       <tbody id="rows"></tbody>
     </table>
 
@@ -214,56 +238,55 @@
   </div>
 
   <div class="tabs hidden" id="tabs">
-    <button class="tab-btn active" id="tabGenerate" type="button">Generate</button>
-    <button class="tab-btn" id="tabAdmin" type="button">Payload Viewer</button>
-    <button class="tab-btn" id="tabUpload" type="button">Upload Catalog</button>
-    <a class="tab-btn" href="/listing-generator/guide" style="text-decoration:none;display:inline-block">Guide</a>
+    <button class="tab-btn active" id="tabGenerate" type="button" data-i18n="lg.tab.generate">Generate</button>
+    <button class="tab-btn" id="tabAdmin" type="button" data-i18n="lg.tab.payload">Payload Viewer</button>
+    <button class="tab-btn" id="tabUpload" type="button" data-i18n="lg.tab.upload">Upload Catalog</button>
   </div>
 
   <div class="card hidden" id="adminCard">
-    <label for="batchPick">Batch <span class="hint">— pick a recent one</span></label>
+    <label for="batchPick"><span data-i18n="lg.batch">Batch</span> <span class="hint" data-i18n="lg.batchHint">— pick a recent one</span></label>
     <div class="row">
       <div style="flex:1"><select id="batchPick"></select></div>
-      <div style="padding-bottom:0"><button id="refreshBatches" type="button">Refresh</button></div>
+      <div style="padding-bottom:0"><button id="refreshBatches" type="button" data-i18n="lg.refresh">Refresh</button></div>
     </div>
 
-    <label for="itemPick">Item <span class="hint">— every model in that batch</span></label>
+    <label for="itemPick"><span data-i18n="lg.item">Item</span> <span class="hint" data-i18n="lg.itemHint">— every model in that batch</span></label>
     <select id="itemPick" style="margin-bottom:16px"></select>
 
-    <div id="adminEmpty" class="hint">Pick a batch to see what was actually sent to OpenAI for each model.</div>
+    <div id="adminEmpty" class="hint" data-i18n="lg.adminEmpty">Pick a batch to see what was actually sent to OpenAI for each model.</div>
 
     <div id="adminDetail" class="hidden">
       <div class="detail-meta hint" id="detailMeta"></div>
 
       <div id="selectionDetail" class="hidden">
-        <label>Content Plan <span class="hint">— from the SELECT (content-planning) stage, before copy was written</span></label>
+        <label><span data-i18n="lg.p.plan">Content Plan</span> <span class="hint" data-i18n="lg.p.planHint">— from the SELECT (content-planning) stage, before copy was written</span></label>
         <pre class="payload" id="pPlan"></pre>
 
-        <label>Selection Config <span class="hint">— model + request settings actually sent for Call 1</span></label>
+        <label><span data-i18n="lg.p.selConfig">Selection Config</span> <span class="hint" data-i18n="lg.p.selConfigHint">— model + request settings actually sent for Call 1</span></label>
         <pre class="payload" id="pSelConfig"></pre>
 
-        <label>Selection System Prompt</label>
+        <label data-i18n="lg.p.selSystem">Selection System Prompt</label>
         <pre class="payload" id="pSelSystem"></pre>
 
-        <label>Selection User Message</label>
+        <label data-i18n="lg.p.selUser">Selection User Message</label>
         <pre class="payload" id="pSelUser"></pre>
       </div>
 
-      <label>Config <span class="hint" id="writeConfigHint">— model + request settings actually sent</span></label>
+      <label><span data-i18n="lg.p.config">Config</span> <span class="hint" id="writeConfigHint"></span></label>
       <pre class="payload" id="pConfig"></pre>
 
-      <label>System Prompt <span class="hint" id="writeLabelHint"></span></label>
+      <label><span data-i18n="lg.p.system">System Prompt</span> <span class="hint" id="writeLabelHint"></span></label>
       <pre class="payload" id="pSystem"></pre>
 
-      <label>User Message <span class="hint">— real product data, as sent</span></label>
+      <label><span data-i18n="lg.p.user">User Message</span> <span class="hint" data-i18n="lg.p.userHint">— real product data, as sent</span></label>
       <pre class="payload" id="pUser"></pre>
 
-      <label>Raw Response</label>
+      <label data-i18n="lg.p.raw">Raw Response</label>
       <pre class="payload" id="pRaw"></pre>
 
-      <label>Fields Written</label>
+      <label data-i18n="lg.p.fields">Fields Written</label>
       <table>
-        <thead><tr><th>Field</th><th>Value</th><th></th></tr></thead>
+        <thead><tr><th data-i18n="lg.p.th.field">Field</th><th data-i18n="lg.p.th.value">Value</th><th></th></tr></thead>
         <tbody id="pFields"></tbody>
       </table>
     </div>
@@ -271,28 +294,28 @@
   </div>
 
   <div class="card hidden" id="uploadCard">
-    <label for="catalogFile">Website Export file <span class="hint">— the .xlsx from the website dashboard. Reads the "Catalog" sheet (required), plus "Bundle" and "Image Link" if present.</span></label>
+    <label for="catalogFile"><span data-i18n="lg.u.file">Website Export file</span> <span class="hint" data-i18n="lg.u.fileHint">— the .xlsx from the website dashboard. Reads the "Catalog" sheet (required), plus "Bundle" and "Image Link" if present.</span></label>
     <input type="file" id="catalogFile" accept=".xlsx">
-    <div class="hint" style="margin-top:8px">
+    <div class="hint" style="margin-top:8px" data-i18n="lg.u.note">
       Parsed in this browser tab, then sent for writing. Existing values are never blanked by an
       empty cell in the file — a column left blank here simply leaves the current value alone.
       "Bundle" rows write component relations; "Image Link" rows write product images. Both are
       skipped (not an error) if the sheet isn't in the file.
     </div>
 
-    <div style="margin-top:16px"><button id="parseFile" type="button">Read file</button></div>
+    <div style="margin-top:16px"><button id="parseFile" type="button" data-i18n="lg.u.read">Read file</button></div>
 
     <div id="uploadPreview" class="hidden" style="margin-top:18px">
       <div class="detail-meta hint" id="uploadSummary"></div>
       <div style="margin-top:10px">
-        <button id="runImport" type="button">Import all rows</button>
-        <button id="runImportSample" type="button" style="margin-left:8px;background:var(--panel);color:var(--ink);border:1px solid var(--line)">Try 25 rows first</button>
+        <button id="runImport" type="button" data-i18n="lg.u.importAll">Import all rows</button>
+        <button id="runImportSample" type="button" data-i18n="lg.u.trySample" style="margin-left:8px;background:var(--panel);color:var(--ink);border:1px solid var(--line)">Try 25 rows first</button>
       </div>
     </div>
 
     <div id="uploadProgress" class="hidden" style="margin-top:16px">
       <div class="bar"><i id="uploadBarFill"></i></div>
-      <div class="hint" id="uploadLine">Writing…</div>
+      <div class="hint" id="uploadLine"></div>
     </div>
 
     <div id="uploadResult" class="hidden" style="margin-top:16px"></div>
@@ -301,7 +324,232 @@
 
 </div>
 
-<script>
+<script type="module">
+import { initPrefs, initAuth, addStrings, t } from '/export-template/shared.js';
+
+addStrings({
+  zh: {
+    'lg.guide': '使用说明',
+    'lg.kicker': '文案自动化',
+    'lg.title': 'Listing 文案生成器',
+    'lg.sub': '粘贴型号、选一个平台，AI 帮你写好 listing 文案，结果会写进 Airtable 等你审核。',
+    'lg.resume': '恢复批次',
+    'lg.resumePh': '例如 WF-...-bs8f',
+    'lg.resumeTitle': '粘贴 Batch Code，回到这个批次的进度条和取消按钮。',
+    'lg.lookup': '查找',
+    'lg.lookingUp': '查找中…',
+    'lg.yourName': '你的名字',
+    'lg.yourNamePh': '例如 Xing Yuan',
+    'lg.marketplace': '平台',
+    'lg.other': '其他…',
+    'lg.otherPh': '例如 wayfair-xingyuan',
+    'lg.mpOtherHint': '必须已经是 Airtable 里存在的 Marketplace 选项',
+    'lg.models': '型号',
+    'lg.modelsHint': '— 每行一个',
+    'lg.count.one': '1 个型号',
+    'lg.count.n': '{n} 个型号',
+    'lg.generate': '生成',
+    'lg.submitting': '提交中…',
+    'lg.generating': '生成中…',
+    'lg.another': '再生成一批',
+    'lg.syncPrompts': '同步提示词',
+    'lg.syncing': '同步中…',
+    'lg.retrying': '重试中…',
+    'lg.viewTable': '查看表格 ↗',
+    'lg.cancel': '取消',
+    'lg.cancelling': '取消中…',
+    'lg.starting': '启动中…',
+    'lg.complete': '生成完成',
+    'lg.cancelled': '已取消',
+    'lg.th.model': '型号',
+    'lg.th.status': '状态',
+    'lg.th.name': '生成的名称',
+    'lg.tag.done': '完成',
+    'lg.tag.wait': '等待中',
+    'lg.tag.fail': '失败',
+    'lg.progress': '已完成 {done} / {total}',
+    'lg.progressFailed': '  ·  {n} 个生成失败',
+    'lg.lostContact': '查询进度时断开连接：',
+    'lg.openAirtable': '在 Airtable 里打开结果',
+    'lg.doneNote': '那里的每个单元格都可以直接编辑。你的修改会和 AI 原始输出分开保存，所以重新跑同一批不会覆盖它们。',
+    'lg.confirmCancel': '要停止这个批次吗？已经生成的会保留，还在等待的不会再生成。',
+    'lg.stopped': '已停止。已生成的内容保留在下面的表格里。',
+    'lg.cancelFail': '取消失败：',
+    'lg.err.name': '请输入你的名字。',
+    'lg.err.otherMp': '请输入自定义平台名称。',
+    'lg.err.noModels': '请至少输入一个型号。',
+    'lg.err.resumeEmpty': '请先粘贴 Batch Code。',
+    'lg.err.resumeNone': '最近 200 个批次里没有代码为“{code}”的批次。',
+    'lg.retryHint': ' 请再点一次“同步提示词”重试。',
+    'lg.sync.noRow': '{mp} 还没有 Prompt Manager 记录。',
+    'lg.sync.orphans': ' · ⚠ Supabase 里仍在用，但 Airtable 里已没有对应行：',
+    'lg.tab.generate': '生成',
+    'lg.tab.payload': 'Payload 查看器',
+    'lg.tab.upload': '上传目录',
+    'lg.batch': '批次',
+    'lg.batchHint': '— 选一个最近的',
+    'lg.refresh': '刷新',
+    'lg.item': '型号',
+    'lg.itemHint': '— 该批次里的每个型号',
+    'lg.adminEmpty': '选一个批次，就能看到每个型号实际发给 OpenAI 的内容。',
+    'lg.noItems': '这个批次里没有型号。',
+    'lg.noRecord': '这个型号没有记录。',
+    'lg.p.plan': '内容规划',
+    'lg.p.planHint': '— 来自 SELECT（内容规划）阶段，在写文案之前',
+    'lg.p.selConfig': 'Selection 配置',
+    'lg.p.selConfigHint': '— Call 1 实际发送的模型和请求参数',
+    'lg.p.selSystem': 'Selection System Prompt',
+    'lg.p.selUser': 'Selection User Message',
+    'lg.p.config': '配置',
+    'lg.p.configHint': '— 实际发送的模型和请求参数',
+    'lg.p.configHintTwo': '— Call 2（WRITE）；Call 1 见上方 Selection 配置',
+    'lg.p.system': 'System Prompt',
+    'lg.p.systemHintTwo': '— 收到的是上面的内容规划，不是原始产品事实',
+    'lg.p.user': 'User Message',
+    'lg.p.userHint': '— 实际发送的真实产品数据',
+    'lg.p.raw': '原始返回',
+    'lg.p.fields': '写入的字段',
+    'lg.p.th.field': '字段',
+    'lg.p.th.value': '值',
+    'lg.p.edited': '已编辑',
+    'lg.p.noFields': '没有写入任何字段。',
+    'lg.p.noJson': '（SELECT 阶段没有返回有效 JSON）',
+    'lg.p.notRecorded': '（未记录）',
+    'lg.p.notRecordedOld': '（未记录——生成时还没有这个查看器）',
+    'lg.p.none': '（无）',
+    'lg.u.file': '网站导出文件',
+    'lg.u.fileHint': '— 从网站后台导出的 .xlsx。读取“Catalog”表（必需），如果有的话也读取“Bundle”和“Image Link”。',
+    'lg.u.note': '文件在这个浏览器标签页里解析，然后再发去写入。文件里的空单元格永远不会清空已有的值——这一列留空，就是保持现有值不变。“Bundle”行写入组件关系；“Image Link”行写入产品图片。文件里没有这两个表时会直接跳过（不算错误）。',
+    'lg.u.read': '读取文件',
+    'lg.u.reading': '读取中…',
+    'lg.u.importAll': '导入全部行',
+    'lg.u.trySample': '先试 25 行',
+    'lg.u.chooseFile': '请先选择文件。',
+    'lg.u.noCatalog': '这个文件里没有“Catalog”表。找到的表：{sheets}',
+    'lg.u.noData': 'Catalog 表里没有数据行。',
+    'lg.u.noModelCol': '没找到“Model”列。看到的表头：{headers}',
+    'lg.u.noModelRows': '没有任何一行有 Model 值。',
+    'lg.u.sumCatalog': 'Catalog 里有 {n} 个产品',
+    'lg.u.sumBundle': 'Bundle 里有 {n} 条组件关系',
+    'lg.u.sumNoBundle': '没有 Bundle 表',
+    'lg.u.sumImage': 'Image Link 里有 {n} 张图片',
+    'lg.u.sumNoImage': '没有 Image Link 表',
+    'lg.u.sumTail': '，来自“{file}”。目前还没有写入任何内容。',
+    'lg.u.writing': '正在写入 {kind}（{n} 行）…',
+    'lg.u.done': '完成。',
+  },
+  en: {
+    'lg.guide': 'Guide',
+    'lg.kicker': 'Listing Automation',
+    'lg.title': 'Listing Generator',
+    'lg.sub': 'Paste model numbers, pick a marketplace, and the AI writes the listing copy. Results land in Airtable for review.',
+    'lg.resume': 'Resume a batch',
+    'lg.resumePh': 'e.g. WF-...-bs8f',
+    'lg.resumeTitle': 'Paste a Batch Code to get back to its progress bar and Cancel button.',
+    'lg.lookup': 'Look up',
+    'lg.lookingUp': 'Looking up…',
+    'lg.yourName': 'Your Name',
+    'lg.yourNamePh': 'e.g. Xing Yuan',
+    'lg.marketplace': 'Marketplace',
+    'lg.other': 'Other…',
+    'lg.otherPh': 'e.g. wayfair-xingyuan',
+    'lg.mpOtherHint': 'Must already exist as a Marketplace option in Airtable',
+    'lg.models': 'Model Numbers',
+    'lg.modelsHint': '— one per line',
+    'lg.count.one': '1 model number',
+    'lg.count.n': '{n} model numbers',
+    'lg.generate': 'Generate',
+    'lg.submitting': 'Submitting…',
+    'lg.generating': 'Generating…',
+    'lg.another': 'Generate another batch',
+    'lg.syncPrompts': 'Sync Prompts',
+    'lg.syncing': 'Syncing…',
+    'lg.retrying': 'Retrying…',
+    'lg.viewTable': 'View Table ↗',
+    'lg.cancel': 'Cancel',
+    'lg.cancelling': 'Cancelling…',
+    'lg.starting': 'Starting…',
+    'lg.complete': 'Generation complete',
+    'lg.cancelled': 'Cancelled',
+    'lg.th.model': 'Model',
+    'lg.th.status': 'Status',
+    'lg.th.name': 'Generated name',
+    'lg.tag.done': 'Done',
+    'lg.tag.wait': 'Waiting',
+    'lg.tag.fail': 'Failed',
+    'lg.progress': '{done} of {total} done',
+    'lg.progressFailed': '  ·  {n} could not be generated',
+    'lg.lostContact': 'Lost contact while checking progress: ',
+    'lg.openAirtable': 'Open results in Airtable',
+    'lg.doneNote': 'Every cell is editable there. Your edits are kept separately from the original AI output, so re-running a batch will not overwrite them.',
+    'lg.confirmCancel': 'Stop this batch? Items already generated are kept; anything still waiting will not be generated.',
+    'lg.stopped': 'Stopped. Items already generated were kept — see the table below.',
+    'lg.cancelFail': 'Could not cancel: ',
+    'lg.err.name': 'Enter your name.',
+    'lg.err.otherMp': 'Enter the custom marketplace name.',
+    'lg.err.noModels': 'Enter at least one model number.',
+    'lg.err.resumeEmpty': 'Paste a Batch Code first.',
+    'lg.err.resumeNone': 'No batch found with code "{code}" in the last 200 batches.',
+    'lg.retryHint': ' Click Sync Prompts again to retry.',
+    'lg.sync.noRow': 'No Prompt Manager row for {mp} yet.',
+    'lg.sync.orphans': ' · ⚠ live but no Airtable row: ',
+    'lg.tab.generate': 'Generate',
+    'lg.tab.payload': 'Payload Viewer',
+    'lg.tab.upload': 'Upload Catalog',
+    'lg.batch': 'Batch',
+    'lg.batchHint': '— pick a recent one',
+    'lg.refresh': 'Refresh',
+    'lg.item': 'Item',
+    'lg.itemHint': '— every model in that batch',
+    'lg.adminEmpty': 'Pick a batch to see what was actually sent to OpenAI for each model.',
+    'lg.noItems': 'This batch has no items.',
+    'lg.noRecord': 'No record for this model.',
+    'lg.p.plan': 'Content Plan',
+    'lg.p.planHint': '— from the SELECT (content-planning) stage, before copy was written',
+    'lg.p.selConfig': 'Selection Config',
+    'lg.p.selConfigHint': '— model + request settings actually sent for Call 1',
+    'lg.p.selSystem': 'Selection System Prompt',
+    'lg.p.selUser': 'Selection User Message',
+    'lg.p.config': 'Config',
+    'lg.p.configHint': '— model + request settings actually sent',
+    'lg.p.configHintTwo': '— Call 2 (WRITE); see Selection Config above for Call 1',
+    'lg.p.system': 'System Prompt',
+    'lg.p.systemHintTwo': '— receives the Content Plan above, not raw product facts',
+    'lg.p.user': 'User Message',
+    'lg.p.userHint': '— real product data, as sent',
+    'lg.p.raw': 'Raw Response',
+    'lg.p.fields': 'Fields Written',
+    'lg.p.th.field': 'Field',
+    'lg.p.th.value': 'Value',
+    'lg.p.edited': 'edited',
+    'lg.p.noFields': 'No fields written.',
+    'lg.p.noJson': '(SELECT stage did not return valid JSON)',
+    'lg.p.notRecorded': '(not recorded)',
+    'lg.p.notRecordedOld': '(not recorded — generated before this viewer existed)',
+    'lg.p.none': '(none)',
+    'lg.u.file': 'Website Export file',
+    'lg.u.fileHint': '— the .xlsx from the website dashboard. Reads the "Catalog" sheet (required), plus "Bundle" and "Image Link" if present.',
+    'lg.u.note': 'Parsed in this browser tab, then sent for writing. Existing values are never blanked by an empty cell in the file — a column left blank here simply leaves the current value alone. "Bundle" rows write component relations; "Image Link" rows write product images. Both are skipped (not an error) if the sheet isn\'t in the file.',
+    'lg.u.read': 'Read file',
+    'lg.u.reading': 'Reading…',
+    'lg.u.importAll': 'Import all rows',
+    'lg.u.trySample': 'Try 25 rows first',
+    'lg.u.chooseFile': 'Choose a file first.',
+    'lg.u.noCatalog': 'This file has no "Catalog" sheet. Sheets found: {sheets}',
+    'lg.u.noData': 'Catalog sheet has no data rows.',
+    'lg.u.noModelCol': 'No "Model" column found. Headers seen: {headers}',
+    'lg.u.noModelRows': 'No rows had a Model value.',
+    'lg.u.sumCatalog': '{n} product(s) in "Catalog"',
+    'lg.u.sumBundle': '{n} component relation(s) in "Bundle"',
+    'lg.u.sumNoBundle': 'no "Bundle" sheet',
+    'lg.u.sumImage': '{n} image(s) in "Image Link"',
+    'lg.u.sumNoImage': 'no "Image Link" sheet',
+    'lg.u.sumTail': ', from "{file}". Nothing has been written yet.',
+    'lg.u.writing': 'Writing {kind} ({n} row(s))…',
+    'lg.u.done': 'Done.',
+  },
+});
+
 // ---------------------------------------------------------------
 // Only the Supabase URL and anon key live here. The anon key grants
 // nothing on its own — the Airtable token, the OpenAI key and the service
@@ -322,22 +570,53 @@ const POLL_MS = 5000;
 
 const $ = (id) => document.getElementById(id);
 
-// Appearance toggle. Defaults to whatever prefers-color-scheme already gave
-// the page (no flash, since CSS applied it before any JS ran) — an explicit
-// click overrides that via [data-theme] and remembers the choice, same
-// pattern as the guide page's language toggle.
-function applyTheme(mode) {
-  document.documentElement.setAttribute("data-theme", mode);
-  $("themeLight").classList.toggle("on", mode === "light");
-  $("themeDark").classList.toggle("on", mode === "dark");
-  try { localStorage.setItem("theme", mode); } catch { /* private mode */ }
+// Language + theme + sign-in live in the top bar and come from the same
+// shared module the Dropbox Export page uses. Everything on this page that
+// JS writes into the DOM (button labels that change by state, the progress
+// line, the count) is repainted from state in repaintLang(), which
+// initPrefs() calls whenever the language is switched.
+// Labels that change with what the page is doing are stored as state (a key
+// and its vars), not as text, so a language switch mid-batch repaints them.
+const ui = {
+  go: "lg.generate",            // #go label key
+  cancel: "lg.cancel",          // #cancelBatch label key
+  title: "lg.generating",       // #progressTitle key
+  line: { key: "lg.starting", vars: {}, prefix: "" }, // #progressLine
+  status: null,                 // last status payload, so rows/footer can be re-rendered
+  countN: 0,
+};
+
+function repaintLang() {
+  $("resumeBatchCode").placeholder = t("lg.resumePh");
+  $("resumeBatchCode").title = t("lg.resumeTitle");
+  $("createdBy").placeholder = t("lg.yourNamePh");
+  $("mpOther").placeholder = t("lg.otherPh");
+  $("go").textContent = t(ui.go);
+  $("cancelBatch").textContent = t(ui.cancel);
+  $("progressTitle").textContent = t(ui.title);
+  paintProgressLine();
+  paintCount();
+  if (ui.status) render(ui.status);
 }
-$("themeLight").addEventListener("click", () => applyTheme("light"));
-$("themeDark").addEventListener("click", () => applyTheme("dark"));
-let savedTheme = "";
-try { savedTheme = localStorage.getItem("theme") || ""; } catch { /* private mode */ }
-const systemPrefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-applyTheme(savedTheme || (systemPrefersDark ? "dark" : "light"));
+
+function paintProgressLine() {
+  $("progressLine").textContent = (ui.line.prefix || "") + (ui.line.key ? t(ui.line.key, ui.line.vars) : "") + (ui.line.suffix || "");
+}
+function setProgressLine(key, vars, prefix, suffix) {
+  ui.line = { key, vars: vars || {}, prefix: prefix || "", suffix: suffix || "" };
+  paintProgressLine();
+}
+function setGo(key) { ui.go = key; $("go").textContent = t(key); }
+function setCancelLabel(key) { ui.cancel = key; $("cancelBatch").textContent = t(key); }
+function setProgressTitle(key) { ui.title = key; $("progressTitle").textContent = t(key); }
+function paintCount() {
+  $("count").textContent = ui.countN === 1 ? t("lg.count.one") : t("lg.count.n", { n: ui.countN });
+}
+
+initPrefs(repaintLang);
+initAuth();
+repaintLang();
+setProgressLine("lg.starting");
 
 function call(payload) {
   return fetch(API, {
@@ -430,7 +709,7 @@ async function loadItems(batchId) {
   ).join("");
   $("itemPick").dataset.batchId = id;
   if (items && items.length) await showItemDetail(id, items[0].model_number);
-  else { $("adminDetail").classList.add("hidden"); $("adminEmpty").textContent = "This batch has no items."; $("adminEmpty").classList.remove("hidden"); }
+  else { $("adminDetail").classList.add("hidden"); $("adminEmpty").textContent = t("lg.noItems"); $("adminEmpty").classList.remove("hidden"); }
 }
 
 async function showItemDetail(batchId, modelNumber) {
@@ -438,7 +717,7 @@ async function showItemDetail(batchId, modelNumber) {
   $("adminEmpty").classList.add("hidden");
   try {
     const d = await call({ action: "item_detail", batch_id: batchId, model_number: modelNumber });
-    if (!d || !d.batch_item_id) { $("adminEmpty").textContent = "No record for this model."; $("adminEmpty").classList.remove("hidden"); $("adminDetail").classList.add("hidden"); return; }
+    if (!d || !d.batch_item_id) { $("adminEmpty").textContent = t("lg.noRecord"); $("adminEmpty").classList.remove("hidden"); $("adminDetail").classList.add("hidden"); return; }
     $("adminDetail").classList.remove("hidden");
     const promptLabel = d.selection_prompt_code
       ? `select ${d.selection_prompt_code} v${d.selection_prompt_version || "?"} → write ${d.prompt_code || "?"} v${d.prompt_version || "?"}`
@@ -459,27 +738,27 @@ async function showItemDetail(batchId, modelNumber) {
       $("selectionDetail").classList.remove("hidden");
       $("pPlan").textContent = d.selection_parsed_response
         ? JSON.stringify(d.selection_parsed_response, null, 2)
-        : (d.selection_raw_response || "(SELECT stage did not return valid JSON)");
-      $("pSelConfig").textContent = d.selection_model_config ? JSON.stringify(d.selection_model_config, null, 2) : "(not recorded)";
-      $("pSelSystem").textContent = d.selection_sent_system_prompt || "(not recorded)";
-      $("pSelUser").textContent = d.selection_sent_user_message || "(not recorded)";
-      $("writeLabelHint").textContent = "— receives the Content Plan above, not raw product facts";
-      $("writeConfigHint").textContent = "— Call 2 (WRITE); see Selection Config above for Call 1";
+        : (d.selection_raw_response || t("lg.p.noJson"));
+      $("pSelConfig").textContent = d.selection_model_config ? JSON.stringify(d.selection_model_config, null, 2) : t("lg.p.notRecorded");
+      $("pSelSystem").textContent = d.selection_sent_system_prompt || t("lg.p.notRecorded");
+      $("pSelUser").textContent = d.selection_sent_user_message || t("lg.p.notRecorded");
+      $("writeLabelHint").textContent = t("lg.p.systemHintTwo");
+      $("writeConfigHint").textContent = t("lg.p.configHintTwo");
     } else {
       $("selectionDetail").classList.add("hidden");
       $("writeLabelHint").textContent = "";
-      $("writeConfigHint").textContent = "— model + request settings actually sent";
+      $("writeConfigHint").textContent = t("lg.p.configHint");
     }
 
-    $("pConfig").textContent = d.model_config ? JSON.stringify(d.model_config, null, 2) : "(not recorded — generated before this viewer existed)";
-    $("pSystem").textContent = d.sent_system_prompt || "(not recorded — generated before this viewer existed)";
-    $("pUser").textContent = d.sent_user_message || "(not recorded — generated before this viewer existed)";
-    $("pRaw").textContent = d.raw_response || "(none)";
+    $("pConfig").textContent = d.model_config ? JSON.stringify(d.model_config, null, 2) : t("lg.p.notRecordedOld");
+    $("pSystem").textContent = d.sent_system_prompt || t("lg.p.notRecordedOld");
+    $("pUser").textContent = d.sent_user_message || t("lg.p.notRecordedOld");
+    $("pRaw").textContent = d.raw_response || t("lg.p.none");
     $("pFields").innerHTML = (d.field_values || []).map((f) =>
       `<tr><td class="mono">${esc(f.field_key)}${f.instance > 1 ? "#" + f.instance : ""}</td>` +
       `<td>${esc(String(f.final_value ?? ""))}</td>` +
-      `<td>${f.overridden ? '<span class="tag t-wait">edited</span>' : ""}</td></tr>`
-    ).join("") || "<tr><td colspan='3' class='hint'>No fields written.</td></tr>";
+      `<td>${f.overridden ? `<span class="tag t-wait">${t("lg.p.edited")}</span>` : ""}</td></tr>`
+    ).join("") || `<tr><td colspan='3' class='hint'>${t("lg.p.noFields")}</td></tr>`;
   } catch (e) {
     $("adminErr").textContent = e.message;
     $("adminErr").classList.remove("hidden");
@@ -493,27 +772,31 @@ $("itemPick").addEventListener("change", (e) => {
 });
 
 $("models").addEventListener("input", () => {
-  const n = parseModels($("models").value).length;
-  $("count").textContent = n === 1 ? "1 model number" : n + " model numbers";
+  ui.countN = parseModels($("models").value).length;
+  paintCount();
 });
 
 const TAG = {
-  GENERATED: ["t-ok", "Done"],
-  PENDING:   ["t-wait", "Waiting"],
-  FAILED:    ["t-bad", "Failed"],
+  GENERATED: ["t-ok", "lg.tag.done"],
+  PENDING:   ["t-wait", "lg.tag.wait"],
+  FAILED:    ["t-bad", "lg.tag.fail"],
 };
 
 function render(st) {
+  ui.status = st;
   const total = st.total || 0;
   const finished = (st.generated || 0) + (st.failed || 0);
   const pct = total ? Math.round((finished / total) * 100) : 0;
 
   $("barFill").style.width = pct + "%";
-  $("progressLine").textContent =
-    finished + " of " + total + " done" + (st.failed ? "  ·  " + st.failed + " could not be generated" : "");
+  if (!ui.cancelled) {
+    setProgressLine("lg.progress", { done: finished, total },
+      "", st.failed ? t("lg.progressFailed", { n: st.failed }) : "");
+  }
 
   $("rows").innerHTML = (st.items || []).map((it) => {
-    const [cls, label] = TAG[it.status] || ["t-wait", it.status];
+    const [cls, labelKey] = TAG[it.status] || ["t-wait", null];
+    const label = labelKey ? t(labelKey) : it.status;
     return "<tr><td class='mono'>" + esc(it.model_number) + "</td>" +
            "<td><span class='tag " + cls + "'>" + label + "</span>" +
            (it.note ? " <span class='hint'>" + esc(it.note) + "</span>" : "") + "</td>" +
@@ -521,12 +804,11 @@ function render(st) {
   }).join("");
 
   if (st.pending === 0) {
-    $("progressTitle").textContent = "Generation complete";
+    if (!ui.cancelled) setProgressTitle("lg.complete");
     $("doneFoot").innerHTML =
       '<a class="btn-link" href="' + REVIEW_URL + '" target="_blank" rel="noopener">' +
-      "Open results in Airtable</a>" +
-      '<div style="margin-top:12px">Every cell is editable there. Your edits are kept ' +
-      "separately from the original AI output, so re-running a batch will not overwrite them.</div>";
+      t("lg.openAirtable") + "</a>" +
+      '<div style="margin-top:12px">' + t("lg.doneNote") + "</div>";
     return true;
   }
   return false;
@@ -571,11 +853,15 @@ function enterProgressMode(batchId, batchCode, airtableBatchId) {
   currentBatchId = batchId;
   currentAirtableBatchId = airtableBatchId || "";
   cancelRequested = false;
+  ui.cancelled = false;
+  ui.status = null;
   batchDone = false;
   $("resumeCard").classList.add("hidden");
   $("cancelBatch").classList.remove("hidden");
   $("cancelBatch").disabled = false;
-  $("cancelBatch").textContent = "Cancel";
+  setCancelLabel("lg.cancel");
+  setProgressTitle("lg.generating");
+  setProgressLine("lg.starting");
   $("batchCode").textContent = batchCode;
   $("progressCard").classList.remove("hidden");
   // The form stays visible but locked, so it is obvious which submission
@@ -585,7 +871,7 @@ function enterProgressMode(batchId, batchCode, airtableBatchId) {
   $("mpOther").disabled = true;
   $("createdBy").disabled = true;
   $("go").disabled = true;
-  $("go").textContent = "Generating…";
+  setGo("lg.generating");
 }
 
 // Poll rather than wait on one long request: generating 30 models takes
@@ -600,7 +886,7 @@ function pollBatch(batchId) {
         clearActiveBatch();
         $("cancelBatch").classList.add("hidden");
         $("go").disabled = false;
-        $("go").textContent = "Generate another batch";
+        setGo("lg.another");
         $("models").disabled = false;
         $("mp").disabled = false;
         $("mpOther").disabled = false;
@@ -609,7 +895,7 @@ function pollBatch(batchId) {
         return;
       }
     } catch (e) {
-      $("progressLine").textContent = "Lost contact while checking progress: " + e.message;
+      setProgressLine(null, {}, t("lg.lostContact"), e.message);
     }
     setTimeout(tick, POLL_MS);
   };
@@ -618,11 +904,11 @@ function pollBatch(batchId) {
 
 $("cancelBatch").addEventListener("click", async () => {
   if (!currentBatchId || cancelRequested) return;
-  if (!confirm("Stop this batch? Items already generated are kept; anything still waiting will not be generated.")) return;
+  if (!confirm(t("lg.confirmCancel"))) return;
 
   cancelRequested = true;
   $("cancelBatch").disabled = true;
-  $("cancelBatch").textContent = "Cancelling…";
+  setCancelLabel("lg.cancelling");
 
   try {
     await call({
@@ -631,11 +917,12 @@ $("cancelBatch").addEventListener("click", async () => {
       airtable_batch_id: currentAirtableBatchId,
     });
     clearActiveBatch();
-    $("progressTitle").textContent = "Cancelled";
-    $("progressLine").textContent = "Stopped. Items already generated were kept — see the table below.";
+    ui.cancelled = true;
+    setProgressTitle("lg.cancelled");
+    setProgressLine("lg.stopped");
     $("cancelBatch").classList.add("hidden");
     $("go").disabled = false;
-    $("go").textContent = "Generate another batch";
+    setGo("lg.another");
     $("models").disabled = false;
     $("mp").disabled = false;
     $("createdBy").disabled = false;
@@ -644,8 +931,8 @@ $("cancelBatch").addEventListener("click", async () => {
     // Let the user try again rather than leaving the batch stuck running.
     cancelRequested = false;
     $("cancelBatch").disabled = false;
-    $("cancelBatch").textContent = "Cancel";
-    $("formErr").textContent = "Could not cancel: " + e.message;
+    setCancelLabel("lg.cancel");
+    $("formErr").textContent = t("lg.cancelFail") + e.message;
     $("formErr").classList.remove("hidden");
   }
 });
@@ -662,27 +949,27 @@ $("go").addEventListener("click", async () => {
   $("formErr").classList.add("hidden");
 
   if (!createdBy) {
-    $("formErr").textContent = "Enter your name.";
+    $("formErr").textContent = t("lg.err.name");
     $("formErr").classList.remove("hidden");
     $("createdBy").focus();
     return;
   }
 
   if (!marketplace) {
-    $("formErr").textContent = "Enter the custom marketplace name.";
+    $("formErr").textContent = t("lg.err.otherMp");
     $("formErr").classList.remove("hidden");
     $("mpOther").focus();
     return;
   }
 
   if (models.length === 0) {
-    $("formErr").textContent = "Enter at least one model number.";
+    $("formErr").textContent = t("lg.err.noModels");
     $("formErr").classList.remove("hidden");
     return;
   }
 
   $("go").disabled = true;
-  $("go").textContent = "Submitting…";
+  setGo("lg.submitting");
 
   try {
     const res = await call({
@@ -708,7 +995,7 @@ $("go").addEventListener("click", async () => {
     $("formErr").textContent = e.message;
     $("formErr").classList.remove("hidden");
     $("go").disabled = false;
-    $("go").textContent = "Generate";
+    setGo("lg.generate");
   }
 });
 
@@ -721,17 +1008,17 @@ $("resumeBatch").addEventListener("click", async () => {
   $("resumeErr").classList.add("hidden");
   const code = $("resumeBatchCode").value.trim();
   if (!code) {
-    $("resumeErr").textContent = "Paste a Batch Code first.";
+    $("resumeErr").textContent = t("lg.err.resumeEmpty");
     $("resumeErr").classList.remove("hidden");
     return;
   }
   $("resumeBatch").disabled = true;
-  $("resumeBatch").textContent = "Looking up…";
+  $("resumeBatch").textContent = t("lg.lookingUp");
   try {
     const batches = await call({ action: "list_batches", limit: 200 });
     const match = (batches || []).find((b) => b.batch_code.toLowerCase() === code.toLowerCase());
     if (!match) {
-      $("resumeErr").textContent = `No batch found with code "${code}" in the last 200 batches.`;
+      $("resumeErr").textContent = t("lg.err.resumeNone", { code });
       $("resumeErr").classList.remove("hidden");
       return;
     }
@@ -743,7 +1030,7 @@ $("resumeBatch").addEventListener("click", async () => {
     $("resumeErr").classList.remove("hidden");
   } finally {
     $("resumeBatch").disabled = false;
-    $("resumeBatch").textContent = "Look up";
+    $("resumeBatch").textContent = t("lg.lookup");
   }
 });
 
@@ -849,21 +1136,21 @@ $("parseFile").addEventListener("click", async () => {
   $("uploadPreview").classList.add("hidden");
   const file = $("catalogFile").files[0];
   if (!file) {
-    $("uploadErr").textContent = "Choose a file first.";
+    $("uploadErr").textContent = t("lg.u.chooseFile");
     $("uploadErr").classList.remove("hidden");
     return;
   }
   $("parseFile").disabled = true;
-  $("parseFile").textContent = "Reading…";
+  $("parseFile").textContent = t("lg.u.reading");
   try {
     const buf = await file.arrayBuffer();
     const fileHash = await sha256Hex(buf);
     const wb = XLSX.read(buf, { type: "array" });
     if (!wb.SheetNames.includes("Catalog")) {
-      throw new Error(`This file has no "Catalog" sheet. Sheets found: ${wb.SheetNames.join(", ")}`);
+      throw new Error(t("lg.u.noCatalog", { sheets: wb.SheetNames.join(", ") }));
     }
     const raw = XLSX.utils.sheet_to_json(wb.Sheets["Catalog"], { header: 1, defval: null, blankrows: true });
-    if (raw.length < 2) throw new Error("Catalog sheet has no data rows.");
+    if (raw.length < 2) throw new Error(t("lg.u.noData"));
 
     const header = raw[0].map((h) => String(h ?? "").replace(/\s+/g, " ").trim());
     const col = (name) => header.indexOf(name);
@@ -879,7 +1166,7 @@ $("parseFile").addEventListener("click", async () => {
       oversea: col("OVERSEA DIRECT PRICE"), avail: col("AVAILABILITY"),
       confirmed: col("CONFIRMED"), estimated: col("ESTIMATED?"), url: col("URL"),
     };
-    if (H.model === -1) throw new Error(`No "Model" column found. Headers seen: ${header.join(", ")}`);
+    if (H.model === -1) throw new Error(t("lg.u.noModelCol", { headers: header.join(", ") }));
     const featureCols = Array.from({ length: 10 }, (_, i) => col(`Feature ${i + 1}`));
     const dimCols = Array.from({ length: 10 }, (_, i) => col(`Additional Dimension ${i + 1}`));
 
@@ -903,24 +1190,24 @@ $("parseFile").addEventListener("click", async () => {
         url: xlsxCell(r, H.url), features, additional_dimensions: dims,
       });
     }
-    if (rows.length === 0) throw new Error("No rows had a Model value.");
+    if (rows.length === 0) throw new Error(t("lg.u.noModelRows"));
 
     parsedCatalogRows = rows;
     parsedBundleRows = parseBundleSheet(wb);
     parsedImageRows = parseImageSheet(wb);
     parsedFileMeta = { file_name: file.name, file_hash: fileHash };
 
-    const parts = [`${rows.length} product(s) in "Catalog"`];
-    parts.push(parsedBundleRows === null ? `no "Bundle" sheet` : `${parsedBundleRows.length} component relation(s) in "Bundle"`);
-    parts.push(parsedImageRows === null ? `no "Image Link" sheet` : `${parsedImageRows.length} image(s) in "Image Link"`);
-    $("uploadSummary").textContent = `${parts.join(" · ")}, from "${file.name}". Nothing has been written yet.`;
+    const parts = [t("lg.u.sumCatalog", { n: rows.length })];
+    parts.push(parsedBundleRows === null ? t("lg.u.sumNoBundle") : t("lg.u.sumBundle", { n: parsedBundleRows.length }));
+    parts.push(parsedImageRows === null ? t("lg.u.sumNoImage") : t("lg.u.sumImage", { n: parsedImageRows.length }));
+    $("uploadSummary").textContent = parts.join(" · ") + t("lg.u.sumTail", { file: file.name });
     $("uploadPreview").classList.remove("hidden");
   } catch (e) {
     $("uploadErr").textContent = e.message;
     $("uploadErr").classList.remove("hidden");
   } finally {
     $("parseFile").disabled = false;
-    $("parseFile").textContent = "Read file";
+    $("parseFile").textContent = t("lg.u.read");
   }
 });
 
@@ -967,12 +1254,12 @@ async function runFullImport(sample) {
       const [kind, allRows] = stages[i];
       const rows = sample ? allRows.slice(0, 25) : allRows;
       $("uploadBarFill").style.width = `${Math.round(((i + 0.5) / stages.length) * 100)}%`;
-      $("uploadLine").textContent = `Writing ${kind} (${rows.length} row(s))…`;
+      $("uploadLine").textContent = t("lg.u.writing", { kind, n: rows.length });
       const data = await runImportKind(kind, rows);
       summaries.push(`<strong>${kind}:</strong> ${summarizeImportResult(data)}`);
     }
     $("uploadBarFill").style.width = "100%";
-    $("uploadLine").textContent = "Done.";
+    $("uploadLine").textContent = t("lg.u.done");
     $("uploadResult").innerHTML = summaries.join("<br>");
     $("uploadResult").classList.remove("hidden");
   } catch (e) {
@@ -1006,7 +1293,7 @@ $("syncPrompts").addEventListener("click", async () => {
   // bothering the user with it.
   let data, lastErr;
   for (let attempt = 1; attempt <= 2 && !data; attempt++) {
-    $("syncPrompts").textContent = attempt === 1 ? "Syncing…" : "Retrying…";
+    $("syncPrompts").textContent = attempt === 1 ? t("lg.syncing") : t("lg.retrying");
     try {
       data = await call({ action: "sync_prompts", marketplace });
     } catch (e) {
@@ -1016,7 +1303,7 @@ $("syncPrompts").addEventListener("click", async () => {
 
   if (!data) {
     $("syncPromptsLine").textContent = "";
-    $("formErr").textContent = lastErr.message + " Click Sync Prompts again to retry.";
+    $("formErr").textContent = lastErr.message + t("lg.retryHint");
     $("formErr").classList.remove("hidden");
   } else {
     const rows = data.prompts ?? [];
@@ -1030,20 +1317,20 @@ $("syncPrompts").addEventListener("click", async () => {
             : "";
           return `${r.promptCode}: ${r.action}${versions}${r.error ? " — " + r.error : ""}`;
         }).join(" · ")
-      : `No Prompt Manager row for ${marketplace} yet.`;
+      : t("lg.sync.noRow", { mp: marketplace });
     // Still ACTIVE in Supabase under a Prompt Code no Airtable row has any
     // more — a rename or deleted row leaves this behind, still live, still
     // holding its scope, invisible until it silently blocks something else.
     const orphans = data.orphans ?? [];
     const orphanLine = orphans.length
-      ? " · ⚠ live but no Airtable row: " +
+      ? t("lg.sync.orphans") +
         orphans.map((o) => `${o.prompt_code} v${o.version} (${o.scope})`).join(", ")
       : "";
     $("syncPromptsLine").textContent = line + orphanLine;
   }
 
   $("syncPrompts").disabled = false;
-  $("syncPrompts").textContent = "Sync Prompts";
+  $("syncPrompts").textContent = t("lg.syncPrompts");
 });
 </script>
 </body>
