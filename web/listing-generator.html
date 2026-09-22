@@ -1505,10 +1505,14 @@ function syncLine(data, marketplace) {
   const rows = data.prompts ?? [];
   // publish/refresh report a version per call (Call 1 · SELECT, Call 2 ·
   // WRITE — see the guide's "Edit / add a prompt" section); retire/error
-  // rows have neither.
+  // rows have neither. single_call means Call 2 System Prompt was left
+  // blank — Call 1's fields published alone (as WRITE), so there is only
+  // one version to show, not a "Call 1 v? / Call 2 vN" pair.
   const line = rows.length
     ? rows.map((r) => {
-        const versions = (r.call1_version || r.call2_version)
+        const versions = r.single_call
+          ? (r.call2_version ? ` single call v${r.call2_version}` : "")
+          : (r.call1_version || r.call2_version)
           ? ` Call 1 v${r.call1_version ?? "?"} / Call 2 v${r.call2_version ?? "?"}`
           : "";
         return `${r.promptCode}: ${r.action}${versions}${r.error ? " — " + r.error : ""}`;

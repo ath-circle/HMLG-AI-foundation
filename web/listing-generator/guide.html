@@ -609,6 +609,10 @@
       </div>
     </div>
 
+    <div class="callout" data-zh="<b>只想调一次 API？</b>把这个字段留空即可——发布时会识别成「单步」：<b>Call 1 的字段变成整个 prompt</b>（它本来就有 Fact for AI / Attributes for AI 这些取数设置，Call 2 没有），直接发布成正式文案，跳过 Content Plan 这一步，一个型号只调一次 AI，不再调两次。Call 2 User Template / Output Schema 留空即可，不会被用到；<b>Call 2 Validation Rules 仍然生效</b>（内容校验规则始终跟着最终产出的那一步）。后面想改回两步，把 Call 2 System Prompt 填回去、正常发布就行，旧的单步版本会自动退役。">
+      <b>Only need one API call?</b> Leave this field blank — publishing detects it as <b>single-call</b>: Call 1's fields become the entire prompt (it already has the Fact for AI / Attributes for AI pickers; Call 2 never did) and publish straight as the final copy step, skipping the Content Plan stage — one AI call per model instead of two. Leave Call 2 User Template / Output Schema blank too, they go unused; <b>Call 2 Validation Rules still applies</b> (content validation always belongs to whichever step produces the final text). To switch back to two-stage later, just fill Call 2 System Prompt back in and publish — the old single-call version retires automatically.
+    </div>
+
     <div class="field-card">
       <div class="fname">Call 2 User Template <span class="pill" style="font-size:10.5px;padding:1px 7px;margin-left:6px">Call 2</span></div>
       <div>

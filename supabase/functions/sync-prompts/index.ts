@@ -423,12 +423,17 @@ Deno.serve(async (req) => {
         });
 
         const cur = await currentPair(promptCode);
-        const unused = res.call1?.unused_whitelist ?? [];
+        // Single-call (Call 2 System Prompt left blank): prompt_publish_pair
+        // published only one row, under call2, built from Call 1's fields —
+        // that's where its unused_whitelist and scope_count live too.
+        const unused = (res.single_call ? res.call2?.unused_whitelist : res.call1?.unused_whitelist) ?? [];
+        const summary = res.single_call
+          ? `Published and made live · single call (Call 1 fields, no content-planning step) v${res.call2?.version} · ${res.call2?.scope_count ?? 0} scope(s)`
+          : `Published and made live · Call 1 v${res.call1?.version} / Call 2 v${res.call2?.version} · ${res.call1?.scope_count ?? 0} scope(s)`;
         await atPatch(rec.id, {
           ...liveFieldsPair(
             cur,
-            `Published and made live · Call 1 v${res.call1?.version} / Call 2 v${res.call2?.version} · ` +
-            `${res.call1?.scope_count ?? 0} scope(s)` +
+            summary +
             (unused.length
               ? `\nNote: these are whitelisted on Call 1 but never used in its template — ${unused.join(", ")}`
               : ""),
@@ -437,7 +442,11 @@ Deno.serve(async (req) => {
           "Synced At": new Date().toISOString(),
           "Publish": false,
         });
-        report.push({ promptCode, action: "publish", call1_version: res.call1?.version, call2_version: res.call2?.version });
+        report.push({
+          promptCode, action: "publish",
+          call1_version: res.call1?.version, call2_version: res.call2?.version,
+          single_call: !!res.single_call,
+        });
         continue;
       }
 
@@ -445,7 +454,11 @@ Deno.serve(async (req) => {
       const cur = await currentPair(promptCode);
       if (cur.call1 || cur.call2) {
         await atPatch(rec.id, liveFieldsPair(cur));
-        report.push({ promptCode, action: "refresh", call1_version: cur.call1?.version, call2_version: cur.call2?.version });
+        report.push({
+          promptCode, action: "refresh",
+          call1_version: cur.call1?.version, call2_version: cur.call2?.version,
+          single_call: !cur.call1 && !!cur.call2,
+        });
       } else {
         await atPatch(rec.id, {
           "Live Status": "Not Published",
