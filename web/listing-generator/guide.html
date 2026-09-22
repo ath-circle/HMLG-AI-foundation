@@ -10,7 +10,7 @@
     --bg:#faf8f4; --surface:#ffffff; --sidebar:#211d16; --ink:#211d16; --muted:#6f6656;
     --line:#e7e0d3; --line-strong:#d8cfbd;
     --accent:#3a5a40; --accent-ink:#ffffff; --accent-soft:#e7efe6;
-    --warn:#8a6d1f; --warn-soft:#f5efdd;
+    --warn:#8a6d1f; --warn-soft:#f5efdd; --bad:#9b3232;
     --code-bg:#f1eee3;
     --side-ink:#f1eee3; --side-muted:#a89e88; --side-line:#3a352a;
     --radius:14px;
@@ -21,7 +21,7 @@
       --bg:#16140f; --surface:#1e1b15; --sidebar:#100e0a; --ink:#eee8db; --muted:#a89e88;
       --line:#332e23; --line-strong:#463f2e;
       --accent:#7fa683; --accent-ink:#14211a; --accent-soft:#22301f;
-      --warn:#d4b25c; --warn-soft:#332c17;
+      --warn:#d4b25c; --warn-soft:#332c17; --bad:#d98080;
       --code-bg:#211d16;
       --side-ink:#eee8db; --side-muted:#8d8571; --side-line:#2b271e;
       color-scheme: dark;
@@ -31,7 +31,7 @@
     --bg:#16140f; --surface:#1e1b15; --sidebar:#100e0a; --ink:#eee8db; --muted:#a89e88;
     --line:#332e23; --line-strong:#463f2e;
     --accent:#7fa683; --accent-ink:#14211a; --accent-soft:#22301f;
-    --warn:#d4b25c; --warn-soft:#332c17;
+    --warn:#d4b25c; --warn-soft:#332c17; --bad:#d98080;
     --code-bg:#211d16;
     --side-ink:#eee8db; --side-muted:#8d8571; --side-line:#2b271e;
     color-scheme: dark;
@@ -75,6 +75,12 @@
   }
   .rail-back:hover{color:var(--side-ink)}
   .rail nav{display:flex; flex-direction:column; gap:2px}
+  .nav-group{
+    margin:14px 0 2px; padding:0 10px; font-family:"JetBrains Mono",monospace;
+    font-size:10.5px; font-weight:600; letter-spacing:.08em; text-transform:uppercase;
+    color:var(--side-muted);
+  }
+  .nav-group:first-child{margin-top:0}
   .rail nav a{
     display:flex; align-items:center; gap:10px; padding:9px 10px; border-radius:8px;
     color:var(--side-muted); text-decoration:none; font-size:14px; font-weight:600;
@@ -192,6 +198,17 @@
   .app .a-tabs{display:flex;gap:5px;margin-top:18px}
   .app .a-tab{font-weight:600;font-size:12.5px;padding:7px 13px;border:1px solid var(--a-line);border-bottom:none;border-radius:7px 7px 0 0;background:var(--a-bg);color:var(--a-muted)}
   .app .a-tab.active{background:var(--a-panel);color:var(--a-ink)}
+  .app .a-chk{display:inline-flex;align-items:center;gap:6px;font-weight:400;font-size:13px;padding:5px 11px;border:1px solid var(--a-line);border-radius:20px;background:var(--a-bg);margin:0 6px 6px 0}
+  .app .a-chk .hint{color:var(--a-muted);font-size:11.5px}
+  .app table.a-table{width:100%;border-collapse:collapse;font-size:13px;margin-top:4px}
+  .app table.a-table th,.app table.a-table td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--a-line);vertical-align:top}
+  .app table.a-table th{font-family:"JetBrains Mono",monospace;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--a-muted);font-weight:500}
+  .app table.a-table td.a-input-cell{padding:4px 8px}
+  .app table.a-table td.a-input-cell span{display:block;padding:6px 8px;border:1px solid var(--a-line);border-radius:6px;background:var(--a-bg);font-size:12.5px}
+  .app .a-tag{font-size:11px;font-weight:600;padding:2px 8px;border-radius:20px;white-space:nowrap;display:inline-block}
+  .app .a-tag.ok{background:color-mix(in srgb,var(--a-accent) 16%,transparent);color:var(--a-accent)}
+  .app .a-tag.wait{background:color-mix(in srgb,var(--a-muted) 18%,transparent);color:var(--a-muted)}
+  .app .a-tag.bad{background:color-mix(in srgb,var(--bad) 16%,transparent);color:var(--bad)}
 
   /* ---- replica of the Homelegance dealer dashboard (structure/colors only) ---- */
   .dash-frame{border-radius:var(--radius); overflow:hidden; border:1px solid var(--line); margin:0 0 28px}
@@ -228,6 +245,30 @@
     font-family:"JetBrains Mono",monospace;
   }
 
+  /* ---- click-to-expand section (native <details>, no JS needed) ---- */
+  details.disclosure{
+    border:1px solid var(--line); border-radius:var(--radius); background:var(--surface);
+    margin:0 0 26px; overflow:hidden;
+  }
+  details.disclosure > summary{
+    list-style:none; cursor:pointer; padding:16px 20px; display:flex; align-items:center; gap:10px;
+    font-family:"Fraunces",Georgia,serif; font-weight:600; font-size:17px;
+  }
+  html[lang="zh"] details.disclosure > summary{font-family:"Noto Sans SC",sans-serif}
+  details.disclosure > summary::-webkit-details-marker{display:none}
+  details.disclosure > summary::before{
+    content:"›"; flex:none; display:inline-flex; align-items:center; justify-content:center;
+    width:20px; height:20px; border-radius:50%; background:var(--accent-soft); color:var(--accent);
+    font-size:15px; font-weight:700; transition:transform .15s ease;
+  }
+  details.disclosure[open] > summary::before{transform:rotate(90deg)}
+  details.disclosure > summary .sub{
+    font-family:"Source Sans 3",-apple-system,"Segoe UI",sans-serif; font-weight:400; font-size:13.5px;
+    color:var(--muted); margin-left:2px;
+  }
+  html[lang="zh"] details.disclosure > summary .sub{font-family:"Noto Sans SC",sans-serif}
+  details.disclosure > .disclosure-body{padding:2px 20px 20px}
+
   hr.div{border:none; border-top:1px solid var(--line); margin:0 0 52px}
   footer{color:var(--muted); font-size:13px; margin-top:8px}
 
@@ -262,15 +303,18 @@
     </div>
     <a class="rail-back" href="/listing-generator"><span>&larr;</span><span data-zh="返回 Listing Generator">Back to Listing Generator</span></a>
     <nav>
-      <a href="#generate" class="active"><span class="n">01</span><span data-zh="生成文案">Generate copy</span></a>
-      <a href="#airtable"><span class="n">02</span><span data-zh="逛一逛 Airtable">Around the Airtable base</span></a>
-      <a href="#prompt"><span class="n">03</span><span data-zh="改 / 新增 Prompt">Edit / add a prompt</span></a>
-      <a href="#sync"><span class="n">04</span><span data-zh="同步 Prompt">Sync prompts</span></a>
-      <a href="#other-marketplace"><span class="n">05</span><span data-zh="测试自定义 Marketplace">Test a custom marketplace</span></a>
-      <a href="#retire"><span class="n">06</span><span data-zh="退休 Prompt">Retire a prompt</span></a>
-      <a href="#catalog"><span class="n">07</span><span data-zh="更新目录数据">Update catalog data</span></a>
+      <p class="nav-group" data-zh="生成内容">Generate contents</p>
+      <a href="#collection-names" class="active"><span class="n">1</span><span data-zh="生成 Marketplace Collection 名称">Generate marketplace collection name</span></a>
+      <a href="#generate"><span class="n">2</span><span data-zh="生成文案">Generate copy</span></a>
+      <a href="#airtable"><span class="n">3</span><span data-zh="逛一逛 Airtable">Around the Airtable base</span></a>
+      <p class="nav-group" data-zh="管理 Prompt">Manage prompts</p>
+      <a href="#prompt"><span class="n">1</span><span data-zh="改 / 新增 Prompt">Edit / add a prompt</span></a>
+      <a href="#sync"><span class="n">2</span><span data-zh="同步 Prompt">Sync prompts</span></a>
+      <a href="#other-marketplace"><span class="n">3</span><span data-zh="测试自定义 Marketplace">Test a custom marketplace</span></a>
+      <a href="#retire"><span class="n">4</span><span data-zh="退休 Prompt">Retire a prompt</span></a>
+      <a href="#catalog"><span class="n">5</span><span data-zh="更新目录数据">Update catalog data</span></a>
     </nav>
-    <p class="rail-foot" data-zh="内容按 2026-09-09 的实际系统状态整理（含 SELECT/WRITE 两段式发布、批次 Cancel）。如果网页版或 Airtable 界面有变动，以实际界面为准。">Reflects the system as of 2026-09-09 (includes the SELECT/WRITE two-call split and batch Cancel). If the live app or Airtable looks different, trust what's actually there over this page.</p>
+    <p class="rail-foot" data-zh="内容按 2026-09-22 的实际系统状态整理（含 Collection Name 生成、单步/两步 Prompt、批次 Cancel）。如果网页版或 Airtable 界面有变动，以实际界面为准。">Reflects the system as of 2026-09-22 (includes Collection Name generation, single-call/two-stage prompts, and batch Cancel). If the live app or Airtable looks different, trust what's actually there over this page.</p>
   </aside>
 
   <div class="main">
@@ -278,15 +322,127 @@
 
   <p class="kicker" data-zh="上架自动化">Listing Automation</p>
   <h1 data-zh="怎么用这套 AI 上架文案流水线">How to run the AI listing pipeline</h1>
-  <p class="lede" data-zh="型号丢进去，<b>AI 写文案</b>，结果自动进 <b>Airtable</b> 给人审。这份指南只讲操作，不讲原理——七件事：生成文案、逛一逛 Airtable、改/新增 prompt、同步 prompt、测试自定义 marketplace、退休 prompt、更新目录数据。">
-    Drop in model numbers, <b>the AI writes the copy</b>, results land in <b>Airtable</b> for review.
-    This guide only covers operation, not the internals — seven things: generating copy,
-    getting around the Airtable base, editing/adding a prompt, syncing prompts, testing a
-    custom marketplace, retiring a prompt, updating catalog data.
+  <p class="lede" data-zh="型号丢进去，<b>AI 写文案</b>，结果自动进 <b>Airtable</b> 给人审；同一套页面也能给每个 collection 生成对应平台的名字。这份指南只讲操作，不讲原理，分两块——<b>生成内容</b>：生成 marketplace collection 名称、生成文案、逛一逛 Airtable；<b>管理 Prompt</b>：改/新增 prompt、同步 prompt、测试自定义 marketplace、退休 prompt、更新目录数据。">
+    Drop in model numbers, <b>the AI writes the copy</b>, results land in <b>Airtable</b> for review — the
+    same pages also generate each collection's own name per marketplace. This guide only covers
+    operation, not the internals, split into two parts — <b>Generate contents</b>: generating a
+    marketplace collection name, generating copy, getting around the Airtable base; <b>Manage
+    prompts</b>: editing/adding a prompt, syncing prompts, testing a custom marketplace, retiring
+    a prompt, updating catalog data.
   </p>
 
+  <section class="chapter" id="collection-names">
+    <div class="chapter-head"><span class="chapter-num">1</span><h2 data-zh="生成 Marketplace Collection 名称">Generate marketplace collection name</h2></div>
+    <p class="chapter-sub" data-zh="网页版 <b>Collection Names</b> 标签页——同一个内部 collection，在不同平台上要用不同的名字，这里帮你生成、审、存。">The web form's <b>Collection Names</b> tab — the same internal collection needs a different name per marketplace; this generates, reviews, and saves it.</p>
+
+    <div class="callout" data-zh="内部 collection name 是目录里的原始名字（导入自 <a href=&quot;#catalog&quot;>第 5 节</a>说的那份导出文件），不是给顾客看的。这一页做的事：挑几个型号 &rarr; 找到它们的内部 collection &rarr; 为选中的平台生成一个<b>确实不一样</b>的名字 &rarr; 人工审/改 &rarr; 确认后存进 Supabase 并同步到 Airtable 的 <span class=&quot;pill&quot; style=&quot;font-size:11px;padding:2px 8px&quot;>Marketplace Collection Names</span> 表。">The internal collection name is the raw name from the catalog (imported via the export file described in <a href="#catalog">Section 5</a> of Manage prompts) — not something a customer ever sees. What this page does: pick a few model numbers &rarr; resolve their internal collection &rarr; generate a <b>genuinely different</b> name for the marketplace you pick &rarr; a person reviews/edits it &rarr; confirming saves it to Supabase and syncs it to Airtable's <span class="pill" style="font-size:11px;padding:2px 8px">Marketplace Collection Names</span> table.</div>
+
+    <div class="screen-frame">
+      <div class="screen-chrome"><i></i><i></i><i></i><span>hmlg-ai-listing.pages.dev</span></div>
+      <div class="screen-body app">
+        <div class="a-tabs" style="margin-top:0;margin-bottom:18px">
+          <span class="a-tab">Generate</span>
+          <span class="a-tab">Payload Viewer</span>
+          <span class="a-tab">Upload Catalog</span>
+          <span class="a-tab active">Collection Names</span>
+        </div>
+        <div class="a-card">
+          <label>Marketplace</label>
+          <select class="a-select" style="margin-bottom:16px"><option>Wayfair</option></select>
+          <label>Model Numbers <span style="font-weight:400;color:var(--a-muted);font-size:12px">— one per line, to find their internal Collection Name</span></label>
+          <div class="a-textarea">1003DGY-1
+1003GRN-1</div>
+          <div style="margin-top:16px"><span class="a-btn">Look up collections</span></div>
+        </div>
+      </div>
+    </div>
+
+    <ol class="steps">
+      <li><span class="n">1</span><span class="t" data-zh="选<b>一个</b> Marketplace——这个页面一次只针对一个平台，因为是否已经有名字、算不算撞名，都是按平台分开算的。">Pick <b>one</b> Marketplace — this page works one marketplace at a time, because "already has a name" and "collides with something" are both evaluated per marketplace.</span></li>
+      <li><span class="n">2</span><span class="t" data-zh="贴 <b>Model Numbers</b>，一行一个，点 <code>Look up collections</code>——系统会去 Supabase 查这些型号各自属于哪个内部 collection。">Paste <b>Model Numbers</b>, one per line, and click <code>Look up collections</code> — the system looks up which internal collection each model belongs to in Supabase.</span></li>
+      <li><span class="n">3</span><span class="t" data-zh="查不到 collection 的型号（还没导入目录，或者目录里那一格是空的）会单独列出来提醒，不会拦住其他型号继续走流程。">Models with no collection found (not imported yet, or the catalog cell was blank) are called out separately — they don't block the rest from continuing.</span></li>
+    </ol>
+
+    <div class="screen-frame">
+      <div class="screen-chrome"><i></i><i></i><i></i><span>hmlg-ai-listing.pages.dev</span></div>
+      <div class="screen-body app">
+        <div class="a-card">
+          <label data-zh="哪些 Collection 需要为这个平台生成名称？" style="margin-bottom:8px">Which collections need a name for this marketplace?</label>
+          <div>
+            <span class="a-chk">Poppy</span>
+            <span class="a-chk">Bristol <span class="hint">Already has: "Whitfield"</span></span>
+          </div>
+          <div style="margin-top:14px"><span class="a-btn">Generate names</span></div>
+        </div>
+      </div>
+    </div>
+
+    <ol class="steps">
+      <li><span class="n">4</span><span class="t" data-zh="每个找到的 collection 都会列成一个勾选项——<b>已经给这个平台确认过名字的默认不勾</b>，其余默认勾上。勾上「已经有名字」的那个，就是明确要求重新生成，会覆盖原来的建议（原来<b>确认过</b>的名字在被重新确认之前不受影响）。">Every collection found gets its own checkbox — <b>one that already has a confirmed name for this marketplace starts unticked</b>, everything else starts ticked. Ticking an "already has one" collection anyway is how you ask for a fresh suggestion — it replaces the old one (the previously <b>confirmed</b> name is untouched until you confirm again).</span></li>
+      <li><span class="n">5</span><span class="t" data-zh="点 <code>Generate names</code>，只对<b>勾选的</b>那些调用 AI。">Click <code>Generate names</code> — only the <b>ticked</b> collections get an AI call.</span></li>
+    </ol>
+
+    <div class="screen-frame">
+      <div class="screen-chrome"><i></i><i></i><i></i><span>hmlg-ai-listing.pages.dev</span></div>
+      <div class="screen-body app">
+        <div class="a-card">
+          <table class="a-table">
+            <thead><tr><th>Collection</th><th>Marketplace</th><th>Name</th><th>Status</th></tr></thead>
+            <tbody>
+              <tr><td>Bristol</td><td>Wayfair</td><td class="a-input-cell"><span>Whitfield</span></td><td><span class="a-tag ok">Confirmed</span></td></tr>
+              <tr><td>Poppy</td><td>Wayfair</td><td class="a-input-cell"><span>Marigold</span></td><td><span class="a-tag ok">New</span></td></tr>
+            </tbody>
+          </table>
+          <div style="margin-top:14px"><span class="a-btn">Save &amp; confirm</span></div>
+        </div>
+      </div>
+    </div>
+
+    <ol class="steps">
+      <li><span class="n">6</span><span class="t" data-zh="生成结果直接摆进一张可编辑的表，<code>Name</code> 那一格是输入框——AI 给的建议不满意，直接改。之前已确认的 collection（比如这里的 Bristol）也会一起列出来，方便一次性看全。">Results land directly in an editable table — the <code>Name</code> cell is a text box, so an AI suggestion you don't like can just be typed over. Already-confirmed collections (Bristol here) are listed too, so everything's visible in one place.</span></li>
+      <li><span class="n">7</span><span class="t" data-zh="点 <code>Save &amp; confirm</code>：编辑过的（或者 AI 给的）名字存进 Supabase，状态变成 <b>Confirmed</b>，同时同步一条到 Airtable 的 <span class=&quot;pill&quot; style=&quot;font-size:11px;padding:2px 8px&quot;>Marketplace Collection Names</span> 表。<b>在这之前，AI 的建议只在这个浏览器标签页里，不会存进 Supabase</b>——刷新页面或者重新查找就没了，没有真的发生过。">Click <code>Save &amp; confirm</code>: the edited (or AI-given) name is saved to Supabase, status becomes <b>Confirmed</b>, and a row syncs to Airtable's <span class="pill" style="font-size:11px;padding:2px 8px">Marketplace Collection Names</span> table. <b>Before that, an AI suggestion only lives in this browser tab — it's never saved to Supabase</b>; refresh or look up again and it's gone, as if it never happened.</span></li>
+    </ol>
+
+    <p style="margin:26px 0 14px;font-weight:600;font-size:14.5px" data-zh="表格里可能出现的状态——">The statuses that can show up in that table —</p>
+    <div class="field-card">
+      <div class="fname"><span class="a-tag ok" style="margin:0">New</span> / <span class="a-tag ok" style="margin:0">Confirmed</span></div>
+      <div><p class="fdesc" data-zh="New = 刚生成、还没保存；Confirmed = 已经保存并同步。两个都是绿色，代表没有问题。">New = just generated, not saved yet; Confirmed = saved and synced. Both green — nothing wrong.</p></div>
+    </div>
+    <div class="field-card">
+      <div class="fname"><span class="a-tag wait" style="margin:0">Already had one</span></div>
+      <div><p class="fdesc" data-zh="这一行是从「已确认」的记录里直接带出来的，不是这次现生成的——查找的时候就已经有了。">This row was pulled in from an already-confirmed record, not generated just now — it existed before this lookup.</p></div>
+    </div>
+    <div class="field-card">
+      <div class="fname"><span class="a-tag wait" style="margin:0">Needs a manual name</span></div>
+      <div><p class="fdesc" data-zh="AI 试了几次（默认 4 次）都想不出一个没问题的名字，输入框留空、可以编辑——自己打一个进去，正常走 Save &amp; confirm。">The AI tried several times (4 by default) and couldn't land on a name that passed every check — the box is left blank and stays editable; type one in yourself and confirm as usual.</p></div>
+    </div>
+    <div class="field-card">
+      <div class="fname"><span class="a-tag bad" style="margin:0">Already used</span></div>
+      <div><p class="fdesc" data-zh="点 Save &amp; confirm 的时候，这一条起了冲突（见下面的判重规则），<b>没有保存</b>——改个名字再确认一次就行，改完标签会立刻消失，不用等重新提交。">This specific name collided with something when you clicked Save &amp; confirm (see the uniqueness rules below) and <b>was not saved</b> — edit the name and confirm again; the tag clears the moment you start typing, no need to wait for a round trip.</p></div>
+    </div>
+    <div class="field-card">
+      <div class="fname"><span class="a-tag bad" style="margin:0">Failed</span></div>
+      <div><p class="fdesc" data-zh="真正的技术错误（比如 AI 调用失败），不是撞名——输入框会被禁用，重新点一次 Generate names 再试。">A real technical failure (an AI call error, say), not a naming collision — the box is disabled; click Generate names again to retry.</p></div>
+    </div>
+
+    <details class="disclosure">
+    <summary><span data-zh="重名判定规则是什么？">What exactly counts as a duplicate name?</span> <span class="sub" data-zh="— 想改这背后的 Prompt 的话，也在这里">— also where the prompt behind this lives</span></summary>
+    <div class="disclosure-body">
+      <p style="margin-bottom:14px" data-zh="只有<b>已确认</b>（Confirmed）的名字才算数——AI 生成但还没保存的建议不算「已经被占用」，两个不同 collection 在同一批里拿到一样的建议完全没问题，只有真去点确认的时候才会拦。一个名字被判定为重复，如果它：">Only a <b>confirmed</b> name counts — an AI suggestion that hasn't been saved isn't "taken," so two different collections landing on the same unconfirmed suggestion in one batch is completely fine; it's only blocked at the moment someone actually tries to confirm it. A name is rejected if it's:</p>
+      <ol class="steps">
+        <li><span class="n">1</span><span class="t" data-zh="跟自己的内部 collection name 一模一样——包括只是加了 &quot;Collection&quot; 这种通用词的小变体，那也不算真的不一样。">the same as its own internal collection name — including a trivial variant of it (just appending a generic word like "Collection" doesn't count as different).</span></li>
+        <li><span class="n">2</span><span class="t" data-zh="跟<b>另一个</b> collection 的内部名字撞了。">already the internal name of a <b>different</b> collection.</span></li>
+        <li><span class="n">3</span><span class="t" data-zh="跟<b>另一个</b> collection 在<b>任何</b>平台上已确认的名字撞了——不只是当前这个平台，跨平台也算。">already a <b>different</b> collection's confirmed name on <b>any</b> marketplace — not just this one, a different marketplace counts too.</span></li>
+        <li><span class="n">4</span><span class="t" data-zh="AI 生成的建议里出现了 &quot;Collection&quot;/&quot;Collections&quot; 这个词——不管是不是搭配了别的词，一律不行（这条只管 AI 生成，人手编辑没有这个限制）。">the AI's own suggestion contains the word "Collection"/"Collections" at all, alongside anything else or not (this one only applies to AI output — a person's manual edit has no such restriction).</span></li>
+      </ol>
+      <p style="margin-bottom:14px" data-zh="AI 生成时撞到规则 1–4，会自动重试（把刚才失败的名字列成「不能用这些」再问一次），最多 4 次；人手改名撞到规则 1–3，直接在确认的时候被拦下，不会重试，需要自己改。">A collision with rules 1–4 during generation triggers an automatic retry (the failed name gets added to a "don't use these" list for the next attempt), up to 4 times. A collision with rules 1–3 from a person's manual edit is rejected right at confirm time, with no retry — it needs a person to change it.</p>
+      <div class="side-note" data-zh="Prompt 本身（怎么起名字的系统提示词）在管理员账号登录后，这个标签页最下面能改；模型固定用 gpt-5.6-luna，不能改。">The prompt itself (the system instructions for how to come up with a name) is editable at the bottom of this tab once signed in as an admin; the model is fixed to gpt-5.6-luna and can't be changed.</div>
+    </div>
+    </details>
+  </section>
+
   <section class="chapter" id="generate">
-    <div class="chapter-head"><span class="chapter-num">01</span><h2 data-zh="生成文案">Generate copy</h2></div>
+    <div class="chapter-head"><span class="chapter-num">2</span><h2 data-zh="生成文案">Generate copy</h2></div>
     <p class="chapter-sub" data-zh="网页版 Generate 页——贴型号，选 marketplace，一键生成。">The web form's Generate tab — paste model numbers, pick a marketplace, one click.</p>
 
     <div class="screen-frame">
@@ -386,7 +542,7 @@
   </section>
 
   <section class="chapter" id="airtable">
-    <div class="chapter-head"><span class="chapter-num">02</span><h2 data-zh="逛一逛 Airtable">Around the Airtable base</h2></div>
+    <div class="chapter-head"><span class="chapter-num">3</span><h2 data-zh="逛一逛 Airtable">Around the Airtable base</h2></div>
     <p class="chapter-sub" data-zh="改 prompt、审文案都在这个 base 里操作——先认一下里面有什么，后面几节才看得懂。">Editing prompts and reviewing copy both happen in this base — worth a quick tour before the sections that use it.</p>
 
     <p style="margin-bottom:14px;font-weight:600;font-size:14.5px" data-zh="顶上一排是 5 张表——">Along the top are 5 tables —</p>
@@ -437,14 +593,125 @@
   </section>
 
   <section class="chapter" id="prompt">
-    <div class="chapter-head"><span class="chapter-num">03</span><h2 data-zh="改 / 新增 Prompt">Edit / add a prompt</h2></div>
+    <div class="chapter-head"><span class="chapter-num">1</span><h2 data-zh="改 / 新增 Prompt">Edit / add a prompt</h2></div>
     <p class="chapter-sub" data-zh="全部在 Airtable 的 <span class=&quot;pill&quot;>Prompt Manager</span> 表里操作，改完记得回<a href=&quot;#sync&quot;>第 4 节</a>点 Sync。网页版的 <code>View Table</code> 按钮能直接打开它。">All done in Airtable's <span class="pill">Prompt Manager</span> table — sync it (<a href="#sync">Section 4</a>) once you're done. The web form's <code>View Table</code> button opens it directly.</p>
 
     <div class="callout" data-zh="<b>不用从零开始填。</b>如果同一个 marketplace 已经有别的 prompt 了，去 Prompt Manager 复制一行现有的（优先选范围是 <code>ALL</code> 或某个 <code>Category</code> 的通用行），在这份复制出来的行上改字段，比空白新建更不容易漏填、格式也更不容易错。">
       <b>Don't start from a blank row.</b> If the same marketplace already has another prompt, duplicate an existing row in Prompt Manager — ideally one scoped broadly (<code>ALL</code> or a whole <code>Category</code>) — and edit the fields on that copy. It's harder to miss a field or get the format wrong than building one from nothing.
     </div>
 
-    <p style="margin-bottom:14px;font-weight:600;font-size:14.5px" data-zh="现在每一行都是两次 AI 调用，先认一下这两步是干嘛的——">Every row now runs as two AI calls — worth understanding what each one does before touching the fields —</p>
+    <p style="margin-bottom:14px;font-weight:600;font-size:14.5px" data-zh="默认情况下一行 Prompt 只调用一次 AI——填 <code>Call 1</code> 开头的那组字段就够了。">By default, one row calls the AI exactly once — filling in the fields under <code>Call 1</code> is all it takes.</p>
+
+    <div class="field-card system">
+      <div class="fname"><span class="pill" style="font-size:11px;padding:2px 8px" data-zh="单步（默认）">Single call (default)</span></div>
+      <div>
+        <p class="fdesc" data-zh="一次调用直接产出最终文案。取名叫「Call 1」是历史原因（早期版本只有一次调用，两步是后来才加的），单步模式下不用管这个名字——它就是你的整个 prompt：<code>Fact for AI</code> / <code>Attributes for AI</code> 决定 AI 能看到哪些真实商品数据，<code>System Prompt</code> / <code>User Template</code> / <code>Output Schema</code> 决定它怎么写、写成什么形状。">One call, straight to the final copy. The name "Call 1" is historical (an early version only ever made one call; the second call came later) — in single-call mode, ignore the name: these fields <b>are</b> the entire prompt. <code>Fact for AI</code> / <code>Attributes for AI</code> decide which real product data the AI sees; <code>System Prompt</code> / <code>User Template</code> / <code>Output Schema</code> decide how it writes and what shape comes back.</p>
+      </div>
+    </div>
+
+    <div class="side-note" data-zh="想看某一条实际发生了什么？网页版 <b>Payload Viewer</b> 标签页里选中一个型号，能看到实际发给 AI 的 System Prompt / User Message，以及它原样返回了什么——不用猜。">Want to see this run for a real item? The web form's <b>Payload Viewer</b> tab, per model number, shows the exact System Prompt / User Message sent to the AI and what it returned, raw.</div>
+
+    <p style="margin-bottom:14px;font-weight:600;font-size:14.5px" data-zh="新建或编辑一行，按顺序填这几个字段——">Create or edit a row, filling in these fields in order —</p>
+
+    <div class="field-card">
+      <div class="fname">Prompt Name</div>
+      <div>
+        <p class="fdesc" data-zh="只是这一行的名字，方便自己认——不会被发送到任何地方。">Just a label for the row — this is what you see in the list, it isn't sent anywhere.</p>
+        <div class="fval">Wayfair Accent Chair Listing</div>
+      </div>
+    </div>
+
+    <div class="field-card system">
+      <div class="fname">Call 1 System Prompt</div>
+      <div>
+        <p class="fdesc" data-zh="核心指令：角色、任务、硬性规则、语气、字数、格式。">The core instructions: role, task, hard rules, tone, word count, format.</p>
+        <div class="fval">You are an e-commerce copywriter for Homelegance...</div>
+      </div>
+    </div>
+
+    <div class="field-card">
+      <div class="fname">Call 1 Fact for AI</div>
+      <div>
+        <p class="fdesc" data-zh="商品的哪些字段允许给 AI 看——<b>从列表里选</b>，不是手打，选错不可能发生。">Which product fields the AI is allowed to see — <b>pick from a list</b>, not typed by hand, so picking wrong isn't possible.</p>
+        <div class="fval">features · long_description</div>
+      </div>
+    </div>
+
+    <div class="field-card">
+      <div class="fname">Call 1 User Template</div>
+      <div>
+        <p class="fdesc" data-zh="直接照抄对应 marketplace 的 <code>ALL</code> 通用行就行，不用自己写。">Just copy this straight from the corresponding marketplace's <code>ALL</code> row — no need to write it from scratch.</p>
+        <div class="fval">Existing features:
+{features}</div>
+      </div>
+    </div>
+
+    <div class="field-card">
+      <div class="fname">Call 1 Output Schema</div>
+      <div>
+        <p class="fdesc" data-zh="最终文案必须长成什么形状——比如 <code>product_name</code> / <code>romance_copy</code> / <code>feature_bullets</code> 这些字段。同样直接照抄对应 marketplace 的 <code>ALL</code> 通用行。">The shape the final copy must come back in — fields like <code>product_name</code> / <code>romance_copy</code> / <code>feature_bullets</code>. Also just copy this from the corresponding marketplace's <code>ALL</code> row.</p>
+      </div>
+    </div>
+
+    <div class="field-card">
+      <div class="fname">Call 2 Validation Rules</div>
+      <div>
+        <p class="fdesc" data-zh="不管单步还是两步，管的都是<b>最终文案</b>那一步。留空 = 不做额外检查。填了的话，是<b>确定性</b>规则检查（字数范围之类，跟 AI 判断无关）——某个字段没通过，系统会针对<b>那一个字段</b>单独重新生成一次，不会推倒整条文案重写。">Governs whatever step produces the <b>final copy</b>, single-call or two-stage. Blank = no extra checks. If filled in, these are <b>deterministic</b> rules (word-count ranges and the like — nothing that requires AI judgment). A field that fails gets a single targeted retry for <b>just that field</b>, not a full rewrite of the whole item.</p>
+      </div>
+    </div>
+
+    <div class="field-card">
+      <div class="fname">Model <span class="pill" style="font-size:10.5px;padding:1px 7px;margin-left:6px" data-zh="共用">Shared</span></div>
+      <div>
+        <p class="fdesc" data-zh="调用哪个 OpenAI 模型。建议用 <code>gpt-5.6-luna</code>。换成推理类模型（比如带 reasoning 的型号）之前，先确认后台的 token 预算配置够用，见下面的提醒。如果后面加了 Call 2 拆成两步，两个 Call 会共用同一个模型配置，不能分开设置。">Which OpenAI model this prompt calls. <code>gpt-5.6-luna</code> is the suggested default. Before switching to a reasoning-family model, confirm the backend's token budget is sized for it — see the callout below. If Call 2 is later added to split this into two stages, both calls share this same model config — there's no way to set them separately.</p>
+        <div class="fval">gpt-5.6-luna</div>
+      </div>
+    </div>
+
+    <div class="field-card">
+      <div class="fname">Call 1 Photo</div>
+      <div>
+        <p class="fdesc" data-zh="要不要带上产品照片。<b>Always attach</b> = 每次尝试都带；<b>First attempt only</b> = 只有第一次带，重试改纯文字（留空时的默认行为）；<b>Never attach</b> = 完全不带，直接跳过下载/压缩这一步。如果后面加了 Call 2 拆成两步，这个设置只管 Call 1，Call 2（WRITE）永远不会收到照片。">Whether this call attaches the product photo. <b>Always attach</b> = every attempt; <b>First attempt only</b> = photo on the first try, plain text on any retry (the default when left blank); <b>Never attach</b> = always text-only, skips the download/compress step entirely. If Call 2 is later added to split this into two stages, this setting only governs Call 1 — Call 2 (WRITE) never receives a photo either way.</p>
+      </div>
+    </div>
+
+    <div class="field-card">
+      <div class="fname">Scope</div>
+      <div>
+        <p class="fdesc" data-zh="这个 prompt 管哪些品类。选一个具体品类（如 <code>Seating | Accent Chairs</code>），或者选 <code>ALL — every category (fallback)</code> 当兜底。">Which categories this prompt covers. Pick a specific category (e.g. <code>Seating | Accent Chairs</code>), or pick <code>ALL — every category (fallback)</code> as the catch-all.</p>
+        <div class="fval">Seating | Accent Chairs</div>
+        <div class="side-note" data-zh="<b>命中顺序：</b>&nbsp;Item Type &gt; Category &gt; ALL，自动选最具体的一个。同一 marketplace、同一步骤下，两个 prompt 的 scope 不能重叠——发布时会被直接拒绝。"><b>Resolution order:</b>&nbsp;Item Type &gt; Category &gt; ALL — most specific wins automatically. Two prompts can't overlap the same marketplace and stage — publishing the second one gets rejected.</div>
+        <div class="side-note" data-zh="<b>想退休而不是发布：</b>&nbsp;这里别选 Category，去<a href=&quot;#retire&quot;>第 6 节</a>看怎么退休。"><b>Want to retire instead of publish?</b>&nbsp;Don't pick a category here — see <a href="#retire">Section 6</a>.</div>
+      </div>
+    </div>
+
+    <div class="field-card">
+      <div class="fname">Publish</div>
+      <div>
+        <p class="fdesc" data-zh="打勾 = 申请发布这一行。发布成功后会自动清空，不用手动取消勾选。">Ticked = publish this row. Clears itself automatically once it succeeds — no need to untick it.</p>
+        <div class="fval">☑</div>
+        <div class="side-note warn" data-zh="<b>光勾没用</b>——还得去<a href=&quot;#sync&quot;>第 4 节</a>点 Sync Prompts。"><b>Doesn't take effect alone</b> — still needs Sync Prompts (<a href="#sync">Section 4</a>).</div>
+      </div>
+    </div>
+
+    <div class="field-card system">
+      <div class="fname">Then: Sync</div>
+      <div>
+        <p class="fdesc" data-zh="发布完，回<a href=&quot;#sync&quot;>第 4 节</a>，点网页表单上的这个按钮——才会真的生效。">Once published, go to <a href="#sync">Section 4</a> and click this button on the web form — that's what actually makes it live.</p>
+        <div class="fval" style="background:none;padding:0">
+          <span style="display:inline-flex;align-items:center;padding:5px 14px;font-size:13px;font-weight:600;border-radius:7px;border:1px solid var(--line);background:var(--surface);color:var(--ink)">Sync Prompts</span>
+        </div>
+      </div>
+    </div>
+
+    <details class="disclosure">
+    <summary><span data-zh="要不要拆成两步？">Want to split this into two steps instead?</span> <span class="sub" data-zh="— 大多数 prompt 用不到，点开看什么时候需要、怎么开">— most prompts don't need this; click to see when it's worth it and how to turn it on</span></summary>
+    <div class="disclosure-body">
+    <p style="margin-bottom:14px" data-zh="想让 AI 先做一轮独立的「内容规划」——挑出最值得说的卖点、排好优先级——再用<b>另一次调用</b>把这份规划重新组织成正式文案，才需要两步。大部分 prompt 用不到这个：只有当同一份规划要喂给差异很大的写作风格，或者想把「选什么说」和「怎么说」分开调试时才值得多付一次 API 调用的成本。">Only worth doing if you want the AI to run a separate "content planning" pass first — pick the facts worth leading with and rank them — then use a <b>second call</b> to turn that plan into finished copy. Most prompts don't need this: it's worth the extra API call mainly when the same plan needs to feed very different writing styles, or you want to debug "what to say" and "how to say it" separately.</p>
+
+    <div class="callout" data-zh="<b>怎么开：</b>把下面这几个 Call 2 字段填上（至少 System Prompt），再正常 Publish。系统会自动识别成两步——不用另外开关。之前用单步模式活着的版本会自动退役。想改回单步？把 Call 2 System Prompt 清空、重新 Publish 就行。">
+      <b>How to turn it on:</b> fill in the Call 2 fields below (at minimum, System Prompt), then Publish as usual — the system detects two-stage automatically, there's no separate switch. A version that was live in single-call mode retires automatically. To go back to single-call, clear Call 2 System Prompt and Publish again.
+    </div>
 
     <div class="field-card system">
       <div class="fname"><span class="pill" style="font-size:11px;padding:2px 8px">Call 1 · SELECT</span></div>
@@ -560,57 +827,13 @@
       </svg>
     </div>
 
-    <p style="margin-bottom:14px;font-weight:600;font-size:14.5px" data-zh="新建或编辑一行，按顺序填这几个字段——">Create or edit a row, filling in these fields in order —</p>
+    <p style="margin-bottom:14px;font-weight:600;font-size:14.5px" data-zh="两步专属的三个字段——">The three fields that only exist for two-stage —</p>
 
     <div class="field-card">
-      <div class="fname">Prompt Name</div>
-      <div>
-        <p class="fdesc" data-zh="只是这一行的名字，方便自己认——不会被发送到任何地方。">Just a label for the row — this is what you see in the list, it isn't sent anywhere.</p>
-        <div class="fval">Wayfair Accent Chair Listing</div>
-      </div>
-    </div>
-
-    <div class="field-card system">
-      <div class="fname">Call 1 System Prompt</div>
-      <div>
-        <p class="fdesc" data-zh="给 Call 1（SELECT）的核心指令：角色、任务、硬性规则。">The core instructions for Call 1 (SELECT): role, task, hard rules.</p>
-        <div class="fval">You are an e-commerce copywriter for Homelegance...</div>
-      </div>
-    </div>
-
-    <div class="field-card">
-      <div class="fname">Call 1 Fact for AI</div>
-      <div>
-        <p class="fdesc" data-zh="商品的哪些字段允许给 Call 1 看——<b>从列表里选</b>，不是手打，选错不可能发生。Call 2 看不到这些原始字段，只看 Call 1 产出的 Content Plan。">Which product fields Call 1 is allowed to see — <b>pick from a list</b>, not typed by hand, so picking wrong isn't possible. Call 2 never sees these raw fields, only the Content Plan Call 1 produces from them.</p>
-        <div class="fval">features · long_description</div>
-      </div>
-    </div>
-
-    <div class="field-card">
-      <div class="fname">Call 1 User Template</div>
-      <div>
-        <p class="fdesc" data-zh="直接照抄对应 marketplace 的 <code>ALL</code> 通用行就行，不用自己写。">Just copy this straight from the corresponding marketplace's <code>ALL</code> row — no need to write it from scratch.</p>
-        <div class="fval">Existing features:
-{features}</div>
-      </div>
-    </div>
-
-    <div class="field-card">
-      <div class="fname">Call 1 Output Schema</div>
-      <div>
-        <p class="fdesc" data-zh="同样直接照抄对应 marketplace 的 <code>ALL</code> 通用行。">Also just copy this from the corresponding marketplace's <code>ALL</code> row.</p>
-      </div>
-    </div>
-
-    <div class="field-card system">
       <div class="fname">Call 2 System Prompt <span class="pill" style="font-size:10.5px;padding:1px 7px;margin-left:6px">Call 2</span></div>
       <div>
-        <p class="fdesc" data-zh="给 Call 2（WRITE）的核心指令——这里假设它手上只有 Content Plan，不要在这里假设它能看到原始商品数据。">The core instructions for Call 2 (WRITE) — write these assuming it only has the Content Plan in hand, never assume it can see the raw product data.</p>
+        <p class="fdesc" data-zh="给 Call 2（WRITE）的核心指令——这里假设它手上只有 Content Plan，不要在这里假设它能看到原始商品数据。填了这个字段，这一行就变成两步。">The core instructions for Call 2 (WRITE) — write these assuming it only has the Content Plan in hand, never assume it can see the raw product data. Filling this in is what makes the row two-stage.</p>
       </div>
-    </div>
-
-    <div class="callout" data-zh="<b>只想调一次 API？</b>把这个字段留空即可——发布时会识别成「单步」：<b>Call 1 的字段变成整个 prompt</b>（它本来就有 Fact for AI / Attributes for AI 这些取数设置，Call 2 没有），直接发布成正式文案，跳过 Content Plan 这一步，一个型号只调一次 AI，不再调两次。Call 2 User Template / Output Schema 留空即可，不会被用到；<b>Call 2 Validation Rules 仍然生效</b>（内容校验规则始终跟着最终产出的那一步）。后面想改回两步，把 Call 2 System Prompt 填回去、正常发布就行，旧的单步版本会自动退役。">
-      <b>Only need one API call?</b> Leave this field blank — publishing detects it as <b>single-call</b>: Call 1's fields become the entire prompt (it already has the Fact for AI / Attributes for AI pickers; Call 2 never did) and publish straight as the final copy step, skipping the Content Plan stage — one AI call per model instead of two. Leave Call 2 User Template / Output Schema blank too, they go unused; <b>Call 2 Validation Rules still applies</b> (content validation always belongs to whichever step produces the final text). To switch back to two-stage later, just fill Call 2 System Prompt back in and publish — the old single-call version retires automatically.
     </div>
 
     <div class="field-card">
@@ -625,68 +848,19 @@
     <div class="field-card">
       <div class="fname">Call 2 Output Schema <span class="pill" style="font-size:10.5px;padding:1px 7px;margin-left:6px">Call 2</span></div>
       <div>
-        <p class="fdesc" data-zh="最终文案必须长成什么形状——跟 Output Schema 是同一个道理，只是管的是 Call 2 的输出（比如 product_name / romance_copy / feature_bullets 这些字段）。">The shape the final copy must come back in — same idea as Call 1's Output Schema, just governing Call 2's output (fields like <code>product_name</code> / <code>romance_copy</code> / <code>feature_bullets</code>).</p>
-      </div>
-    </div>
-
-    <div class="field-card">
-      <div class="fname">Call 2 Validation Rules</div>
-      <div>
-        <p class="fdesc" data-zh="留空 = 不做额外检查。填了的话，是对 Call 2 输出的<b>确定性</b>规则检查（字数范围之类，跟 AI 判断无关）——某个字段没通过，系统会针对<b>那一个字段</b>单独重新生成一次，不会推倒整条文案重写。">Blank = no extra checks. If filled in, these are <b>deterministic</b> rules checked against Call 2's output (word-count ranges and the like — nothing that requires AI judgment). A field that fails gets a single targeted retry for <b>just that field</b>, not a full rewrite of the whole item.</p>
-      </div>
-    </div>
-
-    <div class="field-card">
-      <div class="fname">Model <span class="pill" style="font-size:10.5px;padding:1px 7px;margin-left:6px">Shared</span></div>
-      <div>
-        <p class="fdesc" data-zh="这个 prompt 调用哪个 OpenAI 模型——两个 Call 共用同一个模型配置，不能分开设置。建议用 <code>gpt-5.6-luna</code>。换成推理类模型（比如带 reasoning 的型号）之前，先确认后台的 token 预算配置够用，见下面的提醒。">Which OpenAI model this prompt calls — shared by both calls, there's no way to set them separately. <code>gpt-5.6-luna</code> is the suggested default. Before switching to a reasoning-family model, confirm the backend's token budget is sized for it — see the callout below.</p>
-        <div class="fval">gpt-5.6-luna</div>
-      </div>
-    </div>
-
-    <div class="field-card">
-      <div class="fname">Call 1 Photo</div>
-      <div>
-        <p class="fdesc" data-zh="Call 1（SELECT）要不要带上产品照片。<b>Always attach</b> = 每次尝试都带；<b>First attempt only</b> = 只有第一次带，重试改纯文字（留空时的默认行为）；<b>Never attach</b> = 完全不带，直接跳过下载/压缩这一步。Call 2（WRITE）从来不会收到照片，这个字段跟它无关。">Whether Call 1 (SELECT) attaches the product photo. <b>Always attach</b> = every attempt; <b>First attempt only</b> = photo on the first try, plain text on any retry (the default when left blank); <b>Never attach</b> = always text-only, skips the download/compress step entirely. Call 2 (WRITE) never receives a photo either way — this field doesn't affect it.</p>
+        <p class="fdesc" data-zh="最终文案必须长成什么形状——跟 Call 1 Output Schema 是同一个道理，只是这里管的是 Call 2 的输出（比如 product_name / romance_copy / feature_bullets 这些字段）。填了这个，上面的 Call 1 Output Schema 就变回只管 Content Plan 的形状，不再是最终文案的形状。">The shape the final copy must come back in — same idea as Call 1 Output Schema, just governing Call 2's output (fields like <code>product_name</code> / <code>romance_copy</code> / <code>feature_bullets</code>). Once this is filled in, Call 1 Output Schema above goes back to shaping just the Content Plan, not the final copy.</p>
       </div>
     </div>
 
     <div class="callout" data-zh="<b>换更大/更&quot;聪明&quot;的模型之前先想清楚 token 预算。</b>有的模型会把一部分输出配额花在看不见的&quot;内部思考&quot;上，跟真正写出来的文字共用同一个预算——预算给少了，模型可能把配额全花在思考上，最后一个字都没写出来，报错看起来像&quot;AI 回复解析失败&quot;，其实是预算不够。换模型先小批量测一下，确认真的有文字写出来，而不是直接大批量上。">
       <b>Think about the token budget before switching to a bigger/"smarter" model.</b> Some models spend part of their output budget on invisible "thinking" tokens that share the same budget as the actual visible text — too small a budget and a model can spend the whole thing thinking and write nothing at all, which shows up looking like "the AI's response couldn't be parsed" when the real cause is a starved budget. Test any model switch on a small batch first and confirm real text actually comes back before running it at scale.
     </div>
-
-    <div class="field-card">
-      <div class="fname">Scope</div>
-      <div>
-        <p class="fdesc" data-zh="这个 prompt 管哪些品类。选一个具体品类（如 <code>Seating | Accent Chairs</code>），或者选 <code>ALL — every category (fallback)</code> 当兜底。">Which categories this prompt covers. Pick a specific category (e.g. <code>Seating | Accent Chairs</code>), or pick <code>ALL — every category (fallback)</code> as the catch-all.</p>
-        <div class="fval">Seating | Accent Chairs</div>
-        <div class="side-note" data-zh="<b>命中顺序：</b>&nbsp;Item Type &gt; Category &gt; ALL，自动选最具体的一个。同一 marketplace、同一 Call 下，两个 prompt 的 scope 不能重叠——发布时会被直接拒绝。"><b>Resolution order:</b>&nbsp;Item Type &gt; Category &gt; ALL — most specific wins automatically. Two prompts can't overlap the same marketplace and call — publishing the second one gets rejected.</div>
-        <div class="side-note" data-zh="<b>想退休而不是发布：</b>&nbsp;这里别选 Category，去<a href=&quot;#retire&quot;>第 6 节</a>看怎么退休。"><b>Want to retire instead of publish?</b>&nbsp;Don't pick a category here — see <a href="#retire">Section 6</a>.</div>
-      </div>
     </div>
-
-    <div class="field-card">
-      <div class="fname">Publish</div>
-      <div>
-        <p class="fdesc" data-zh="打勾 = 申请发布这一行。发布成功后会自动清空，不用手动取消勾选。">Ticked = publish this row. Clears itself automatically once it succeeds — no need to untick it.</p>
-        <div class="fval">☑</div>
-        <div class="side-note warn" data-zh="<b>光勾没用</b>——还得去<a href=&quot;#sync&quot;>第 4 节</a>点 Sync Prompts。"><b>Doesn't take effect alone</b> — still needs Sync Prompts (<a href="#sync">Section 4</a>).</div>
-      </div>
-    </div>
-
-    <div class="field-card system">
-      <div class="fname">Then: Sync</div>
-      <div>
-        <p class="fdesc" data-zh="发布完，回<a href=&quot;#sync&quot;>第 4 节</a>，点网页表单上的这个按钮——才会真的生效。">Once published, go to <a href="#sync">Section 4</a> and click this button on the web form — that's what actually makes it live.</p>
-        <div class="fval" style="background:none;padding:0">
-          <span style="display:inline-flex;align-items:center;padding:5px 14px;font-size:13px;font-weight:600;border-radius:7px;border:1px solid var(--line);background:var(--surface);color:var(--ink)">Sync Prompts</span>
-        </div>
-      </div>
-    </div>
+    </details>
   </section>
 
   <section class="chapter" id="sync">
-    <div class="chapter-head"><span class="chapter-num">04</span><h2 data-zh="同步 Prompt">Sync prompts</h2></div>
+    <div class="chapter-head"><span class="chapter-num">2</span><h2 data-zh="同步 Prompt">Sync prompts</h2></div>
     <p class="chapter-sub" data-zh="在 Airtable 改完 prompt，必须手动点一下才会真的生效。">Editing a prompt in Airtable doesn't take effect until someone syncs it.</p>
 
     <div class="screen-frame">
@@ -722,7 +896,7 @@
   </section>
 
   <section class="chapter" id="other-marketplace">
-    <div class="chapter-head"><span class="chapter-num">05</span><h2 data-zh="测试自定义 Marketplace">Test a custom marketplace</h2></div>
+    <div class="chapter-head"><span class="chapter-num">3</span><h2 data-zh="测试自定义 Marketplace">Test a custom marketplace</h2></div>
     <p class="chapter-sub" data-zh="想改 prompt 又不想动到正式的 Wayfair 之类的 scope？Marketplace 下拉最后的 <code>Other&hellip;</code> 就是干这个的。">Want to try a prompt change without touching a real scope like Wayfair's? The Marketplace dropdown's last option, <code>Other&hellip;</code>, is exactly for that.</p>
 
     <p style="margin:0 0 14px;font-size:15px" data-zh="要用一个像 <code>Wayfair-xingyuan</code> 这样的自定义名字，三个地方都要建、而且拼写要一字不差：">A custom name like <code>Wayfair-xingyuan</code> needs setting up in three places, spelled identically in each:</p>
@@ -739,7 +913,7 @@
   </section>
 
   <section class="chapter" id="retire">
-    <div class="chapter-head"><span class="chapter-num">06</span><h2 data-zh="退休 Prompt">Retire a prompt</h2></div>
+    <div class="chapter-head"><span class="chapter-num">4</span><h2 data-zh="退休 Prompt">Retire a prompt</h2></div>
     <p class="chapter-sub" data-zh="把某个 prompt 彻底下架，不发布新版本，也在 Airtable 的 <span class=&quot;pill&quot;>Prompt Manager</span> 表里操作。">Taking a prompt down for good, with no new version published — also done in Airtable's <span class="pill">Prompt Manager</span> table.</p>
 
     <ol class="steps">
@@ -755,7 +929,7 @@
   </section>
 
   <section class="chapter" id="catalog">
-    <div class="chapter-head"><span class="chapter-num">07</span><h2 data-zh="更新目录数据">Update catalog data</h2></div>
+    <div class="chapter-head"><span class="chapter-num">5</span><h2 data-zh="更新目录数据">Update catalog data</h2></div>
     <p class="chapter-sub" data-zh="只有商品信息缺失或过期时才需要——下载最新导出文件，再上传。">Only needed when product facts are missing or stale — grab the latest export, then upload it.</p>
 
     <p style="font-weight:600;font-size:14.5px;margin-bottom:10px" data-zh="第一步，从 Homelegance 后台下载最新文件——">First, get the latest file from the Homelegance dashboard —</p>

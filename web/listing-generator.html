@@ -260,6 +260,7 @@
     <button class="tab-btn active" id="tabGenerate" type="button" data-i18n="lg.tab.generate">Generate</button>
     <button class="tab-btn" id="tabAdmin" type="button" data-i18n="lg.tab.payload">Payload Viewer</button>
     <button class="tab-btn" id="tabUpload" type="button" data-i18n="lg.tab.upload">Upload Catalog</button>
+    <button class="tab-btn" id="tabCollections" type="button" data-i18n="lg.tab.collections">Collection Names</button>
   </div>
 
   <div class="card hidden" id="adminCard">
@@ -341,6 +342,68 @@
     <div id="uploadErr" class="err hidden" style="margin-top:14px"></div>
   </div>
 
+  <div class="card hidden" id="collectionsCard">
+    <div class="row">
+      <div>
+        <label for="collMarketplace" data-i18n="lg.coll.marketplace">Marketplace</label>
+        <select id="collMarketplace">
+          <option>Wayfair</option>
+          <option>Amazon</option>
+          <option>Home Depot</option>
+          <option>Overstock</option>
+          <option>Walmart</option>
+        </select>
+      </div>
+    </div>
+
+    <label for="collModels"><span data-i18n="lg.coll.models">Model Numbers</span> <span class="hint" data-i18n="lg.coll.modelsHint">— one per line, to find their internal Collection Name</span></label>
+    <textarea id="collModels" placeholder="1003DGY-1&#10;1003GRN-1" spellcheck="false" style="min-height:110px"></textarea>
+    <div style="margin-top:12px"><button id="lookupCollections" type="button" data-i18n="lg.coll.lookup">Look up collections</button></div>
+
+    <div id="collResolveResult" class="hidden" style="margin-top:16px">
+      <div class="detail-meta hint" id="collResolveSummary"></div>
+      <div id="collUnresolved" class="warn hidden" style="margin-top:10px"></div>
+
+      <label style="margin-top:16px"><span data-i18n="lg.coll.which">Which collections need a name for this marketplace?</span> <span class="hint" data-i18n="lg.coll.whichHint">— ones that already have one start unticked; tick to regenerate</span></label>
+      <div class="mp-list" id="collCollectionList"></div>
+
+      <div style="margin-top:14px"><button id="generateCollNames" type="button" data-i18n="lg.coll.generate">Generate names</button></div>
+    </div>
+
+    <div id="collGenProgress" class="hidden" style="margin-top:16px">
+      <div class="bar"><i id="collGenBarFill" style="width:100%"></i></div>
+      <div class="hint" id="collGenLine"></div>
+    </div>
+
+    <div id="collResultsWrap" class="hidden" style="margin-top:18px">
+      <table>
+        <thead><tr>
+          <th data-i18n="lg.coll.th.collection">Collection</th>
+          <th data-i18n="lg.coll.th.marketplace">Marketplace</th>
+          <th data-i18n="lg.coll.th.name">Name</th>
+          <th data-i18n="lg.coll.th.status">Status</th>
+        </tr></thead>
+        <tbody id="collResultsRows"></tbody>
+      </table>
+      <div style="margin-top:14px"><button id="confirmCollNames" type="button" data-i18n="lg.coll.confirm">Save &amp; confirm</button></div>
+    </div>
+
+    <div id="collConfirmResult" class="hidden" style="margin-top:16px"></div>
+    <div id="collErr" class="err hidden" style="margin-top:14px"></div>
+
+    <div id="collPromptAdmin" class="hidden" style="margin-top:30px;padding-top:20px;border-top:1px solid var(--line)">
+      <p class="kicker" data-i18n="lg.coll.promptKicker">Admin</p>
+      <label for="collPromptSystem" data-i18n="lg.coll.promptSystem">Shared System Prompt</label>
+      <textarea id="collPromptSystem" style="min-height:90px"></textarea>
+      <label for="collPromptUser" style="margin-top:10px" data-i18n="lg.coll.promptUser">Shared User Template <span class="hint" data-i18n="lg.coll.promptUserHint">— must include {collection_name} and {marketplace}</span></label>
+      <textarea id="collPromptUser" style="min-height:70px"></textarea>
+      <div style="margin-top:10px">
+        <button id="saveCollPrompt" type="button" data-i18n="lg.coll.promptSave">Save prompt</button>
+      </div>
+      <div class="hint" id="collPromptLine" style="margin-top:8px"></div>
+    </div>
+  </div>
+
 </div>
 
 <script type="module">
@@ -411,6 +474,40 @@ addStrings({
     'lg.tab.generate': '生成',
     'lg.tab.payload': 'Payload 查看器',
     'lg.tab.upload': '上传目录',
+    'lg.tab.collections': 'Collection 名称',
+    'lg.coll.models': '型号',
+    'lg.coll.modelsHint': '— 每行一个，用来查它们的内部 Collection Name',
+    'lg.coll.lookup': '查找 Collection',
+    'lg.coll.lookingUp': '查找中…',
+    'lg.coll.foundN': '找到 {n} 个 Collection：{list}',
+    'lg.coll.foundNone': '没有找到任何 Collection——这些型号可能还没导入目录，或者目录里没填 Collection Name。',
+    'lg.coll.unresolved': '这些型号没查到 Collection（可能还没导入，或者目录里没填）：{list}',
+    'lg.coll.marketplace': '平台',
+    'lg.coll.which': '这个平台上，哪些 Collection 需要生成名称？',
+    'lg.coll.whichHint': '— 已经有名称的默认不勾选；勾上表示要重新生成',
+    'lg.coll.alreadyHas': '已有：“{name}”',
+    'lg.coll.noneTicked': '请至少勾选一个 Collection。',
+    'lg.coll.generate': '生成名称',
+    'lg.coll.generating': '生成中……可能要调用 AI，请稍等。',
+    'lg.coll.th.collection': 'Collection',
+    'lg.coll.th.marketplace': '平台',
+    'lg.coll.th.name': '名称',
+    'lg.coll.th.status': '状态',
+    'lg.coll.tag.new': '新生成',
+    'lg.coll.tag.reused': '已有（复用）',
+    'lg.coll.tag.confirmed': '已确认',
+    'lg.coll.tag.duplicate': '需要手动改名',
+    'lg.coll.tag.alreadyUsed': '已被占用',
+    'lg.coll.tag.error': '失败',
+    'lg.coll.confirm': '保存并确认',
+    'lg.coll.confirming': '保存中…',
+    'lg.coll.confirmedN': '已确认并保存 {n} 条，同步到 Airtable。',
+    'lg.coll.promptKicker': '管理员',
+    'lg.coll.promptSystem': '共用 System Prompt',
+    'lg.coll.promptUser': '共用 User Template',
+    'lg.coll.promptUserHint': '— 必须包含 {collection_name} 和 {marketplace}',
+    'lg.coll.promptSave': '保存 Prompt',
+    'lg.coll.promptSaved': '已保存。下次生成会用新的 Prompt。',
     'lg.batch': '批次',
     'lg.batchHint': '— 选一个最近的',
     'lg.refresh': '刷新',
@@ -527,6 +624,40 @@ addStrings({
     'lg.tab.generate': 'Generate',
     'lg.tab.payload': 'Payload Viewer',
     'lg.tab.upload': 'Upload Catalog',
+    'lg.tab.collections': 'Collection Names',
+    'lg.coll.models': 'Model Numbers',
+    'lg.coll.modelsHint': '— one per line, to find their internal Collection Name',
+    'lg.coll.lookup': 'Look up collections',
+    'lg.coll.lookingUp': 'Looking up…',
+    'lg.coll.foundN': 'Found {n} collection(s): {list}',
+    'lg.coll.foundNone': "No collections found — these models may not be imported into the catalog yet, or the catalog has no Collection Name for them.",
+    'lg.coll.unresolved': "No collection found for these models (not imported yet, or blank in the catalog): {list}",
+    'lg.coll.marketplace': 'Marketplace',
+    'lg.coll.which': 'Which collections need a name for this marketplace?',
+    'lg.coll.whichHint': '— ones that already have one start unticked; tick to regenerate',
+    'lg.coll.alreadyHas': 'Already has: "{name}"',
+    'lg.coll.noneTicked': 'Tick at least one collection.',
+    'lg.coll.generate': 'Generate names',
+    'lg.coll.generating': 'Generating… this may call the AI, hang on.',
+    'lg.coll.th.collection': 'Collection',
+    'lg.coll.th.marketplace': 'Marketplace',
+    'lg.coll.th.name': 'Name',
+    'lg.coll.th.status': 'Status',
+    'lg.coll.tag.new': 'New',
+    'lg.coll.tag.reused': 'Already had one',
+    'lg.coll.tag.confirmed': 'Confirmed',
+    'lg.coll.tag.duplicate': 'Needs a manual name',
+    'lg.coll.tag.alreadyUsed': 'Already used',
+    'lg.coll.tag.error': 'Failed',
+    'lg.coll.confirm': 'Save & confirm',
+    'lg.coll.confirming': 'Saving…',
+    'lg.coll.confirmedN': 'Confirmed and saved {n} — synced to Airtable.',
+    'lg.coll.promptKicker': 'Admin',
+    'lg.coll.promptSystem': 'Shared System Prompt',
+    'lg.coll.promptUser': 'Shared User Template',
+    'lg.coll.promptUserHint': '— must include {collection_name} and {marketplace}',
+    'lg.coll.promptSave': 'Save prompt',
+    'lg.coll.promptSaved': 'Saved. The next generation will use the new prompt.',
     'lg.batch': 'Batch',
     'lg.batchHint': '— pick a recent one',
     'lg.refresh': 'Refresh',
@@ -608,6 +739,13 @@ const $ = (id) => document.getElementById(id);
 // initPrefs() calls whenever the language is switched.
 // Labels that change with what the page is doing are stored as state (a key
 // and its vars), not as text, so a language switch mid-batch repaints them.
+// Declared here (ahead of repaintLang() below, which reads it) rather than
+// down in the Collection Names section where it's otherwise used — a `let`
+// referenced before its own declaration line throws even under a `typeof`
+// guard, and repaintLang() runs during initial page setup, long before the
+// script reaches that section.
+let collRows = [];
+
 const ui = {
   go: "lg.generate",            // #go label key
   cancel: "lg.cancel",          // #cancelBatch label key
@@ -634,6 +772,7 @@ function repaintLang() {
   paintCount();
   if (ui.status) render(ui.status);
   renderMulti();
+  if (collRows.length) renderCollRows();
 }
 
 function paintProgressLine() {
@@ -655,7 +794,9 @@ initPrefs(repaintLang);
 // user read only their own row). This only decides whether the multi-
 // marketplace controls are shown — it is a UI gate, not a security boundary.
 let isAdmin = false;
+let currentSession = null;
 async function refreshAdmin(session) {
+  currentSession = session;
   isAdmin = false;
   if (session) {
     try {
@@ -665,8 +806,29 @@ async function refreshAdmin(session) {
   }
   $("multiBox").classList.toggle("hidden", !isAdmin);
   if (!isAdmin && $("multiToggle").checked) { $("multiToggle").checked = false; applyMultiMode(); }
+  $("collPromptAdmin").classList.toggle("hidden", !isAdmin);
 }
 initAuth(refreshAdmin);
+
+// Like call(), but forwards the signed-in user's own access token instead of
+// the shared anon key — needed for actions requireAdminRole() gates
+// server-side (get/save_collection_prompt). Falls back to the anon key when
+// signed out, same as every other action, which then correctly gets refused
+// with "Sign in first."
+function callAuthed(payload) {
+  return fetch(API, {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + (currentSession?.access_token || SUPABASE_ANON_KEY),
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  }).then(async (r) => {
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || ("HTTP " + r.status));
+    return data;
+  });
+}
 repaintLang();
 setProgressLine("lg.starting");
 
@@ -726,7 +888,10 @@ showForm();
 // model, and what did it hand back. list_batches / item_detail are the same
 // Edge Function, just two more read-only actions on it.
 // ---------------------------------------------------------------
-const TAB_BTNS = { generate: $("tabGenerate"), admin: $("tabAdmin"), upload: $("tabUpload") };
+const TAB_BTNS = {
+  generate: $("tabGenerate"), admin: $("tabAdmin"), upload: $("tabUpload"),
+  collections: $("tabCollections"),
+};
 function selectTab(name) {
   Object.entries(TAB_BTNS).forEach(([k, btn]) => btn.classList.toggle("active", k === name));
   $("formCard").classList.toggle("hidden", name !== "generate");
@@ -734,11 +899,14 @@ function selectTab(name) {
   $("multiCard").classList.toggle("hidden", name !== "generate" || !multi.length);
   $("adminCard").classList.toggle("hidden", name !== "admin");
   $("uploadCard").classList.toggle("hidden", name !== "upload");
+  $("collectionsCard").classList.toggle("hidden", name !== "collections");
   if (name === "admin" && !$("batchPick").options.length) loadBatches();
+  if (name === "collections") refreshCollectionsAdminPanel();
 }
 $("tabGenerate").addEventListener("click", () => selectTab("generate"));
 $("tabAdmin").addEventListener("click", () => selectTab("admin"));
 $("tabUpload").addEventListener("click", () => selectTab("upload"));
+$("tabCollections").addEventListener("click", () => selectTab("collections"));
 
 async function loadBatches() {
   $("adminErr").classList.add("hidden");
@@ -1477,6 +1645,246 @@ async function runFullImport(sample) {
 
 $("runImport").addEventListener("click", () => { if (parsedCatalogRows) runFullImport(false); });
 $("runImportSample").addEventListener("click", () => { if (parsedCatalogRows) runFullImport(true); });
+
+// ---------------------------------------------------------------
+// Collection Names tab — paste model numbers, resolve their internal
+// collection_name (set by a Website Export catalog upload) for one
+// marketplace at a time, tick which collections need a name generated
+// (ones that already have one for this marketplace start unticked), ask
+// the AI, let the person review/edit inline, then confirm to save to
+// Supabase and push to the "Marketplace Collection Names" Airtable table.
+// A confirmed name can never collide with another collection's name on the
+// same marketplace — the backend retries the AI on a collision and
+// re-checks again at confirm time (sql/77's comment covers the schema).
+// ---------------------------------------------------------------
+let collResolved = null; // last resolve_collections() response
+// collRows (rows shown in the results table, editable, keyed by collection_name)
+// is declared earlier, near `ui` — see the comment there.
+
+// "existing" only ever comes back for a CONFIRMED row (server-side, per
+// sql/83 — an unconfirmed suggestion doesn't count as "already has one"),
+// so it always has a final_name whenever it's present at all.
+function renderCollCollectionList() {
+  const box = $("collCollectionList");
+  box.innerHTML = collResolved.collections.map((c) => {
+    const has = !!c.existing;
+    const hint = has
+      ? ` <span class="hint">${t("lg.coll.alreadyHas", { name: esc(c.existing.final_name) })}</span>`
+      : "";
+    return `<label class="chk"><input type="checkbox" value="${esc(c.collection_name)}" ${has ? "" : "checked"}> ${esc(c.collection_name)}${hint}</label>`;
+  }).join("");
+}
+
+// Rows for collections that already have a confirmed name for this
+// marketplace are shown right away (no AI call needed to see them);
+// Generate only adds to or updates this list for whichever collections got
+// ticked.
+function seedCollRowsFromExisting() {
+  collRows = collResolved.collections
+    .filter((c) => c.existing)
+    .map((c) => ({
+      collection_name: c.collection_name, marketplace: collResolved.marketplace,
+      marketplace_id: collResolved.marketplace_id, id: c.existing.id,
+      generated_name: null, final_name: c.existing.final_name,
+      status: c.existing.status, reused: true,
+    }));
+}
+
+$("lookupCollections").addEventListener("click", async () => {
+  $("collErr").classList.add("hidden");
+  $("collResolveResult").classList.add("hidden");
+  $("collResultsWrap").classList.add("hidden");
+  $("collConfirmResult").classList.add("hidden");
+  const models = parseModels($("collModels").value);
+  if (!models.length) {
+    $("collErr").textContent = t("lg.err.noModels");
+    $("collErr").classList.remove("hidden");
+    return;
+  }
+  $("lookupCollections").disabled = true;
+  $("lookupCollections").textContent = t("lg.coll.lookingUp");
+  try {
+    collResolved = await call({ action: "resolve_collections", model_numbers: models, marketplace: $("collMarketplace").value });
+    $("collResolveSummary").textContent = collResolved.collections.length
+      ? t("lg.coll.foundN", { n: collResolved.collections.length, list: collResolved.collections.map((c) => c.collection_name).join(", ") })
+      : t("lg.coll.foundNone");
+    if (collResolved.unresolved.length) {
+      $("collUnresolved").textContent = t("lg.coll.unresolved", { list: collResolved.unresolved.join(", ") });
+      $("collUnresolved").classList.remove("hidden");
+    } else {
+      $("collUnresolved").classList.add("hidden");
+    }
+    renderCollCollectionList();
+    seedCollRowsFromExisting();
+    renderCollRows();
+    $("collResultsWrap").classList.toggle("hidden", collRows.length === 0);
+    $("collResolveResult").classList.remove("hidden");
+    $("generateCollNames").disabled = collResolved.collections.length === 0;
+  } catch (e) {
+    $("collErr").textContent = e.message;
+    $("collErr").classList.remove("hidden");
+  } finally {
+    $("lookupCollections").disabled = false;
+    $("lookupCollections").textContent = t("lg.coll.lookup");
+  }
+});
+
+// Priority: a hard fetch/API error > this exact name got rejected at
+// confirm time (someone else's, so red — same severity as a hard error,
+// just a different cause) > the AI couldn't find a free one > already
+// saved > pulled in from an earlier generation > brand new.
+function collRowTag(r) {
+  const hardError = r.error && !r.duplicate;
+  const tagClass = hardError ? "t-bad" : r.rejectedReason ? "t-bad" : r.duplicate ? "t-wait"
+    : r.status === "CONFIRMED" ? "t-ok" : r.reused ? "t-wait" : "t-ok";
+  const tagText = hardError ? t("lg.coll.tag.error") : r.rejectedReason ? t("lg.coll.tag.alreadyUsed")
+    : r.duplicate ? t("lg.coll.tag.duplicate")
+    : r.status === "CONFIRMED" ? t("lg.coll.tag.confirmed")
+    : r.reused ? t("lg.coll.tag.reused") : t("lg.coll.tag.new");
+  const hintText = r.rejectedReason || r.error;
+  return { hardError, tagClass, tagText, hintText };
+}
+function collRowStatusHtml(r) {
+  const { tagClass, tagText, hintText } = collRowTag(r);
+  return `<span class="tag ${tagClass}">${tagText}</span>${hintText ? ` <span class="hint">${esc(hintText)}</span>` : ""}`;
+}
+
+function renderCollRows() {
+  $("collResultsRows").innerHTML = collRows.map((r, i) => {
+    const { hardError } = collRowTag(r);
+    const value = esc(r.final_name ?? r.generated_name ?? "");
+    return `<tr><td>${esc(r.collection_name)}</td><td>${esc(r.marketplace)}</td>` +
+      `<td><input type="text" data-row="${i}" value="${value}" style="width:100%;padding:6px 8px;font-size:13px" ${hardError ? "disabled" : ""}></td>` +
+      `<td data-status-row="${i}">${collRowStatusHtml(r)}</td></tr>`;
+  }).join("");
+}
+
+$("generateCollNames").addEventListener("click", async () => {
+  $("collErr").classList.add("hidden");
+  $("collConfirmResult").classList.add("hidden");
+  if (!collResolved || !collResolved.collections.length) return;
+  const ticked = [...$("collCollectionList").querySelectorAll("input:checked")].map((i) => i.value);
+  if (!ticked.length) {
+    $("collErr").textContent = t("lg.coll.noneTicked");
+    $("collErr").classList.remove("hidden");
+    return;
+  }
+  $("generateCollNames").disabled = true;
+  $("collGenProgress").classList.remove("hidden");
+  $("collGenLine").textContent = t("lg.coll.generating");
+  try {
+    const createdBy = $("createdBy").value.trim();
+    const data = await callAuthed({
+      action: "generate_collection_names",
+      collection_names: ticked, marketplace: collResolved.marketplace, created_by: createdBy,
+    });
+    // Merge into collRows by collection_name — a ticked collection that
+    // already had a row (a regenerate) replaces its old entry instead of
+    // duplicating it.
+    for (const fresh of data.results) {
+      const idx = collRows.findIndex((r) => r.collection_name === fresh.collection_name);
+      if (idx >= 0) collRows[idx] = fresh; else collRows.push(fresh);
+    }
+    renderCollRows();
+    $("collResultsWrap").classList.remove("hidden");
+  } catch (e) {
+    $("collErr").textContent = e.message;
+    $("collErr").classList.remove("hidden");
+  } finally {
+    $("generateCollNames").disabled = false;
+    $("collGenProgress").classList.add("hidden");
+  }
+});
+
+$("collResultsRows").addEventListener("input", (e) => {
+  const idx = Number(e.target.dataset.row);
+  if (Number.isNaN(idx)) return;
+  collRows[idx].final_name = e.target.value;
+  // Editing the name is how someone fixes an "already used" rejection —
+  // clear the red tag right away. Updates just the status cell (not a full
+  // renderCollRows(), which would replace the input mid-keystroke and
+  // steal focus/cursor position from whoever is still typing).
+  if (collRows[idx].rejectedReason) {
+    collRows[idx].rejectedReason = null;
+    const cell = $("collResultsRows").querySelector(`td[data-status-row="${idx}"]`);
+    if (cell) cell.innerHTML = collRowStatusHtml(collRows[idx]);
+  }
+});
+
+$("confirmCollNames").addEventListener("click", async () => {
+  $("collErr").classList.add("hidden");
+  $("collConfirmResult").classList.add("hidden");
+  const items = collRows
+    .filter((r) => r.id && !(r.error && !r.duplicate) && String(r.final_name ?? r.generated_name ?? "").trim())
+    .map((r) => ({
+      id: r.id, final_name: String(r.final_name ?? r.generated_name ?? "").trim(),
+      marketplace_id: r.marketplace_id, collection_name: r.collection_name,
+    }));
+  if (!items.length) return;
+  $("confirmCollNames").disabled = true;
+  $("confirmCollNames").textContent = t("lg.coll.confirming");
+  try {
+    const createdBy = $("createdBy").value.trim();
+    const data = await callAuthed({ action: "confirm_collection_names", items, confirmed_by: createdBy });
+    const rejectedById = new Map((data.rejected ?? []).map((r) => [r.id, r.reason]));
+    collRows.forEach((r) => {
+      const saved = items.find((it) => it.id === r.id);
+      if (!saved) return;
+      if (rejectedById.has(r.id)) { r.rejectedReason = rejectedById.get(r.id); return; }
+      r.status = "CONFIRMED"; r.final_name = saved.final_name; r.duplicate = false; r.error = null; r.rejectedReason = null;
+    });
+    renderCollRows();
+    const lines = [t("lg.coll.confirmedN", { n: data.confirmed })];
+    if (data.rejected?.length) {
+      lines.push(`<div class="warn" style="margin-top:8px">${
+        data.rejected.map((r) => esc(`${r.collection_name}: ${r.reason}`)).join("<br>")
+      }</div>`);
+    }
+    if (data.airtable_warning) lines.push(`<div class="warn" style="margin-top:8px">${esc(data.airtable_warning)}</div>`);
+    $("collConfirmResult").innerHTML = lines.join("");
+    $("collConfirmResult").classList.remove("hidden");
+  } catch (e) {
+    $("collErr").textContent = e.message;
+    $("collErr").classList.remove("hidden");
+  } finally {
+    $("confirmCollNames").disabled = false;
+    $("confirmCollNames").textContent = t("lg.coll.confirm");
+  }
+});
+
+// Admin-only shared prompt editor. Loaded lazily the first time an admin
+// opens this tab, not on page load, so a signed-out visitor never even
+// triggers the (refused) request.
+let collPromptLoaded = false;
+async function refreshCollectionsAdminPanel() {
+  if (!isAdmin || collPromptLoaded) return;
+  try {
+    const data = await callAuthed({ action: "get_collection_prompt" });
+    $("collPromptSystem").value = data.system_prompt || "";
+    $("collPromptUser").value = data.user_template || "";
+    collPromptLoaded = true;
+  } catch (e) {
+    $("collPromptLine").textContent = e.message;
+  }
+}
+
+$("saveCollPrompt").addEventListener("click", async () => {
+  $("collPromptLine").textContent = "";
+  $("saveCollPrompt").disabled = true;
+  try {
+    await callAuthed({
+      action: "save_collection_prompt",
+      system_prompt: $("collPromptSystem").value,
+      user_template: $("collPromptUser").value,
+      updated_by: $("createdBy").value.trim(),
+    });
+    $("collPromptLine").textContent = t("lg.coll.promptSaved");
+  } catch (e) {
+    $("collPromptLine").textContent = e.message;
+  } finally {
+    $("saveCollPrompt").disabled = false;
+  }
+});
 
 // Nothing polls sync-prompts automatically today, so ticking Publish in
 // Airtable does not take effect until something calls it. This button calls

@@ -57,6 +57,7 @@ const APP_PASSCODE = Deno.env.get("APP_PASSCODE") ?? "";
 
 const T_BATCHES = "Batches";
 const T_ITEMS = "Generation Items";
+const T_COLLECTIONS = "Marketplace Collection Names";
 
 // Generation Items' "Notes" field is reserved for the human reviewer — a
 // normal successful generation (Status: Needs Review) leaves it empty
@@ -193,6 +194,32 @@ async function rpc(fn: string, args: Record<string, unknown>) {
   return text ? JSON.parse(text) : null;
 }
 
+// Direct PostgREST access for the Collection Names feature's two tables
+// (collection_marketplace_names, collection_name_prompt) and simple lookups
+// against existing tables (product_info_master, marketplaces, app_users).
+// Always the service role key — same trust boundary as rpc() above; there's
+// no SQL function to write for what's just "look this row up, insert or
+// update it" (see sql/77's own comment on why).
+async function sbTable(
+  path: string,
+  init: RequestInit & { prefer?: string } = {},
+): Promise<unknown> {
+  const { prefer, ...rest } = init;
+  const resp = await fetch(`${SB_URL}/rest/v1/${path}`, {
+    ...rest,
+    headers: {
+      apikey: SB_KEY,
+      Authorization: `Bearer ${SB_KEY}`,
+      "Content-Type": "application/json",
+      ...(prefer ? { Prefer: prefer } : {}),
+      ...(rest.headers as Record<string, string> | undefined),
+    },
+  });
+  const text = await resp.text();
+  if (!resp.ok) throw new Error(`${path}: ${text}`);
+  return text ? JSON.parse(text) : null;
+}
+
 // Real per-person permissions, layered on top of the passcode every action
 // here already requires. Only save_reviewed (Export Template's "Save
 // reviewed record" button) uses this today — every other action stays
@@ -202,24 +229,67 @@ async function rpc(fn: string, args: Record<string, unknown>) {
 // role, and throws unless they're an active editor or admin — a reviewer
 // can generate and review copy but not move it into the export pipeline.
 const EXPORT_ROLES = ["editor", "admin"];
-async function requireExportRole(req: Request): Promise<void> {
+
+// Resolves the caller's own Supabase Auth access token (sent as Authorization
+// by a signed-in page, not the shared anon key every other action here
+// accepts) to their app_users role. Null if there's no token, it doesn't
+// belong to a real user, or they have no app_users row.
+async function callerRole(req: Request): Promise<{ role: string; active: boolean } | null> {
   const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
-  if (!token) throw new Error("Sign in first.");
+  if (!token) return null;
 
   const userResp = await fetch(`${SB_URL}/auth/v1/user`, {
     headers: { apikey: SB_KEY, Authorization: `Bearer ${token}` },
   });
   const user = userResp.ok ? await userResp.json().catch(() => null) : null;
-  if (!user?.id) throw new Error("Sign in first.");
+  if (!user?.id) return null;
 
   const roleResp = await fetch(
     `${SB_URL}/rest/v1/app_users?user_id=eq.${user.id}&select=role,active`,
     { headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` } },
   );
   const rows = roleResp.ok ? await roleResp.json().catch(() => []) : [];
-  const row = rows?.[0];
+  return rows?.[0] ?? null;
+}
+
+// The signed-in caller's email, if there is one — for the Collection Names
+// tab, which records who generated/confirmed a name for real accountability
+// (the free-text "Your Name" field elsewhere in this app can say anything).
+// Unlike callerRole(), this never requires an app_users row: someone signed
+// in but not yet granted a role still has a real email worth recording.
+// Null for a signed-out caller (the shared anon key), same as every other
+// action here — Collection Names doesn't require login, this just captures
+// identity when it's there.
+async function callerEmail(req: Request): Promise<string | null> {
+  const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
+  if (!token) return null;
+  try {
+    const userResp = await fetch(`${SB_URL}/auth/v1/user`, {
+      headers: { apikey: SB_KEY, Authorization: `Bearer ${token}` },
+    });
+    const user = userResp.ok ? await userResp.json().catch(() => null) : null;
+    return user?.email ?? null;
+  } catch {
+    return null;
+  }
+}
+
+// Export Template's "Save reviewed record" button — a reviewer can generate
+// and review copy but not move it into the export pipeline.
+async function requireExportRole(req: Request): Promise<void> {
+  const row = await callerRole(req);
   if (!row?.active || !EXPORT_ROLES.includes(row.role)) {
     throw new Error("Your account doesn't have permission to export — ask an admin for editor access.");
+  }
+}
+
+// The Collection Names tab's shared prompt editor. Everyone can generate and
+// confirm collection names; only admin can change the prompt every
+// marketplace's generation uses.
+async function requireAdminRole(req: Request): Promise<void> {
+  const row = await callerRole(req);
+  if (!row?.active || row.role !== "admin") {
+    throw new Error("Your account doesn't have permission to edit this — ask an admin.");
   }
 }
 
@@ -1578,6 +1648,439 @@ async function handleDiag() {
 }
 
 // -------------------------------------------------------------
+// Collection Names tab — resolve/generate/confirm
+//
+// Paste model numbers -> look up their internal collection_name in
+// product_info_master (set by a Website Export catalog upload, see
+// sql/74/import-catalog) -> for each ticked marketplace, ask the AI what
+// that collection should be called there -> user reviews/edits -> confirm
+// writes the final value to collection_marketplace_names and pushes it to
+// the "Marketplace Collection Names" Airtable table.
+//
+// One shared prompt for every marketplace (collection_name_prompt, a single
+// row) rather than a Prompt Manager row per marketplace — confirmed with
+// the person who asked for this: marketplace is just a template variable,
+// there's no per-marketplace tone/rule difference worth the extra
+// configuration surface today. If that changes, this is the one place that
+// would grow a marketplace-scoped lookup instead of a single row.
+// -------------------------------------------------------------
+
+interface ResolvedModel { model_number: string; collection_name: string | null }
+
+interface CollectionNameRow {
+  id: string;
+  collection_name: string;
+  marketplace_id: string;
+  final_name: string | null;
+  status: string;
+  airtable_record_id: string | null;
+}
+
+// Fixed, not configurable from the admin panel — asked for explicitly:
+// always gpt-5.6-luna, and the output shape is one field, so there's
+// nothing here worth exposing as an editable setting. The admin panel only
+// edits system_prompt/user_template (see handleSaveCollectionPrompt).
+const COLLECTION_MODEL_CONFIG: PromptModelConfig = {
+  provider: "openai", model: "gpt-5.6-luna",
+  response_format: "json_schema", schema_name: "collection_name",
+  max_completion_tokens: 300,
+};
+const COLLECTION_OUTPUT_SCHEMA = {
+  type: "object",
+  properties: { collection_name: { type: "string" } },
+  required: ["collection_name"],
+  additionalProperties: false,
+};
+// How many times to ask the AI for a different name before giving up and
+// asking a person to type one — see the uniqueness check in
+// handleGenerateCollectionNames below.
+const MAX_NAME_ATTEMPTS = 4;
+
+async function handleResolveCollections(payload: { model_numbers?: string[]; marketplace?: string }) {
+  const models = [...new Set(
+    (Array.isArray(payload.model_numbers) ? payload.model_numbers : [])
+      .map((m) => String(m ?? "").trim()).filter(Boolean),
+  )];
+  const marketplace = String(payload.marketplace ?? "").trim();
+  if (!models.length) return json({ error: "model_numbers is required" }, 400);
+  if (!marketplace) return json({ error: "marketplace is required" }, 400);
+
+  const inList = `(${models.map((m) => `"${m.replace(/"/g, '\\"')}"`).join(",")})`;
+  const rows = await sbTable(
+    `product_info_master?model_number=in.${encodeURIComponent(inList)}&select=model_number,collection_name`,
+  ) as { model_number: string; collection_name: string | null }[];
+
+  const byModel = new Map(rows.map((r) => [r.model_number, r.collection_name]));
+  const resolved: ResolvedModel[] = models.map((m) => ({
+    model_number: m,
+    collection_name: byModel.get(m) ? String(byModel.get(m)).trim() || null : null,
+  }));
+
+  const collectionNames = [...new Set(
+    resolved.map((r) => r.collection_name).filter((c): c is string => !!c),
+  )].sort((a, b) => a.localeCompare(b));
+  const unresolved = resolved.filter((r) => !r.collection_name).map((r) => r.model_number);
+
+  const mpCode = resolveMarketplaceCode(marketplace);
+  const marketplaceId = await rpc("wf0_ensure_marketplace", { p_marketplace_code: mpCode, p_marketplace_name: marketplace }) as string;
+
+  // "Existing" means confirmed (final_name set) — a row that only ever got
+  // as far as a generated, never-confirmed suggestion doesn't count as
+  // "already has one" any more than it counts toward uniqueness (see
+  // sql/83): nobody signed off on it, so the checklist should still offer
+  // to generate a real one.
+  let existingByCollection = new Map<string, CollectionNameRow>();
+  if (collectionNames.length) {
+    const inList2 = `(${collectionNames.map((c) => `"${c.replace(/"/g, '\\"')}"`).join(",")})`;
+    const existingRows = await sbTable(
+      `collection_marketplace_names?marketplace_id=eq.${marketplaceId}` +
+      `&collection_name=in.${encodeURIComponent(inList2)}&final_name=not.is.null&select=*`,
+    ) as CollectionNameRow[];
+    existingByCollection = new Map(existingRows.map((r) => [r.collection_name, r]));
+  }
+
+  // Ticked by default only when there's nothing confirmed yet for this
+  // marketplace — "已经有了的默认不用" (already have one, so leave it
+  // unticked by default; the person can still tick it to force a
+  // regenerate).
+  const collections = collectionNames.map((c) => ({
+    collection_name: c,
+    existing: existingByCollection.get(c) ?? null,
+  }));
+
+  return json({ resolved, collections, unresolved, marketplace, marketplace_id: marketplaceId });
+}
+
+function renderCollectionTemplate(tpl: string, collectionName: string, marketplace: string): string {
+  return tpl
+    .replace(/\{collection_name\}/g, collectionName)
+    .replace(/\{marketplace\}/g, marketplace);
+}
+
+// Uniqueness is global, not per-marketplace: a marketplace name must never
+// equal its own internal collection name, a *different* collection's
+// internal name, or a different collection's name on ANY marketplace
+// (same one being generated for, or a different one) - confirmed after
+// seeing the AI hand back the internal name unchanged, and after noticing
+// nothing stopped the same name landing on two unrelated collections
+// across marketplaces.
+
+// Every internal collection_name in the catalog, lowercased -> itself
+// (case-preserved). Goes through collection_names_distinct() (sql/81)
+// rather than a plain PostgREST table query on product_info_master: a
+// table query has no server-side DISTINCT, so getting every name means
+// pulling one row per product - and this project's PostgREST caps an
+// unfiltered query at 1000 rows by default, silently truncating a 5000+
+// row catalog. That truncation is exactly what let a real collision slip
+// through once already (see sql/81's own comment).
+async function allInternalCollectionNames(): Promise<Map<string, string>> {
+  const names = await rpc("collection_names_distinct", {}) as string[];
+  const map = new Map<string, string>();
+  for (const raw of names) {
+    const name = (raw ?? "").trim();
+    if (name) map.set(name.toLowerCase(), name);
+  }
+  return map;
+}
+
+// Every collection's CONFIRMED name across every marketplace, lowercased ->
+// which collection holds it. Only final_name counts (sql/83) — a name the
+// AI merely suggested but nobody confirmed isn't "taken": two different
+// collections can freely land on the same unconfirmed suggestion, only a
+// collision between two *confirmed* names is a real problem. Used by
+// confirm (re-checked against a person's own edit, updated in memory as
+// items are actually confirmed so two colliding edits in the same batch
+// also catch each other).
+async function allMarketplaceNames(): Promise<Map<string, string>> {
+  const rows = await rpc("collection_marketplace_names_all", {}) as
+    { collection_name: string; final_name: string | null }[];
+  const owner = new Map<string, string>();
+  for (const r of rows) {
+    const name = (r.final_name ?? "").trim();
+    if (name) owner.set(name.toLowerCase(), r.collection_name);
+  }
+  return owner;
+}
+
+// The one place both call sites decide "does this candidate collide with
+// something it shouldn't". A collection's own internal name is always
+// rejected outright (that's the "give me something actually different"
+// complaint); a match belonging to any *other* collection - internal name
+// or marketplace name, same marketplace or a different one - is rejected
+// too. A match that belongs to this same collection (its own
+// already-picked name on another marketplace, e.g.) is fine.
+// "Frances" -> "Frances Collection" passed the exact-match self-check
+// above (it isn't identical) but is exactly the trivial non-answer that
+// check exists to catch - asked for explicitly: no genuinely different
+// word means it doesn't count, and "Collection"/"Collections" specifically
+// must never appear in the output at all (checked ahead of everything
+// else in the retry loop, alongside collisionReason).
+const BANNED_WORD_RE = /\bcollections?\b/i;
+function bannedWordReason(candidate: string): string | null {
+  return BANNED_WORD_RE.test(candidate)
+    ? `contains the word "Collection", which is not allowed in this field`
+    : null;
+}
+
+function collisionReason(
+  candidate: string, collectionName: string,
+  internalNames: Map<string, string>, marketplaceNames: Map<string, string>,
+): string | null {
+  const lower = candidate.toLowerCase();
+  const self = collectionName.trim().toLowerCase();
+  if (lower === self) return `same as the internal collection name ("${collectionName}")`;
+  const internalOwner = internalNames.get(lower);
+  if (internalOwner && internalOwner.toLowerCase() !== self) {
+    return `already the internal name of a different collection ("${internalOwner}")`;
+  }
+  const mpOwner = marketplaceNames.get(lower);
+  if (mpOwner && mpOwner.toLowerCase() !== self) {
+    return `already used by a different collection ("${mpOwner}")`;
+  }
+  return null;
+}
+
+async function handleGenerateCollectionNames(
+  payload: { collection_names?: string[]; marketplace?: string; created_by?: string },
+  req: Request,
+) {
+  const collectionNames = [...new Set(
+    (Array.isArray(payload.collection_names) ? payload.collection_names : [])
+      .map((c) => String(c ?? "").trim()).filter(Boolean),
+  )];
+  const marketplace = String(payload.marketplace ?? "").trim();
+  if (!collectionNames.length) return json({ error: "collection_names is required" }, 400);
+  if (!marketplace) return json({ error: "marketplace is required" }, 400);
+  const createdBy = String(payload.created_by ?? "").trim();
+  const createdByEmail = await callerEmail(req);
+
+  const mpCode = resolveMarketplaceCode(marketplace);
+  const marketplaceId = await rpc("wf0_ensure_marketplace", { p_marketplace_code: mpCode, p_marketplace_name: marketplace }) as string;
+
+  const promptRows = await sbTable(
+    `collection_name_prompt?id=eq.1&select=system_prompt,user_template`,
+  ) as Pick<CollectionPromptRow, "system_prompt" | "user_template">[];
+  const prompt = promptRows[0];
+  if (!prompt) return json({ error: "collection_name_prompt row is missing — this should never happen." }, 500);
+
+  const [internalNames, marketplaceNames] = await Promise.all([
+    allInternalCollectionNames(),
+    allMarketplaceNames(),
+  ]);
+
+  // Ticking a collection that already has a row (per the checklist the
+  // front end builds from resolve_collections) means "regenerate it" —
+  // fetch what's there so this becomes an update, not a duplicate insert.
+  const inList = `(${collectionNames.map((c) => `"${c.replace(/"/g, '\\"')}"`).join(",")})`;
+  const existingRows = await sbTable(
+    `collection_marketplace_names?marketplace_id=eq.${marketplaceId}&collection_name=in.${encodeURIComponent(inList)}&select=*`,
+  ) as CollectionNameRow[];
+  const existingByCollection = new Map(existingRows.map((r) => [r.collection_name, r]));
+
+  const results: Array<{
+    collection_name: string; marketplace: string; marketplace_id: string;
+    id: string; generated_name: string | null; final_name: string | null;
+    status: string; reused: boolean; duplicate?: boolean; error?: string;
+  }> = [];
+
+  // Sequential, not Promise.all: one fresh OpenAI call per collection (more
+  // with a name collision - see below), and there's no batch endpoint to
+  // spread that load across — same reasoning as runFullImport() sending its
+  // stages one at a time rather than firing every request at once.
+  for (const collectionName of collectionNames) {
+    const existing = existingByCollection.get(collectionName) ?? null;
+    let generatedName: string | null = null;
+    let raw = "", systemMsg = "", userMsg = "";
+    let duplicate = false;
+
+    try {
+      // Each failed attempt's name is added to the next attempt's prompt as
+      // something to avoid, rather than just blindly retrying — telling the
+      // model what's taken converges much faster than hoping for variation.
+      const avoid: string[] = [];
+      let lastReason: string | null = null;
+      for (let attempt = 0; attempt < MAX_NAME_ATTEMPTS; attempt++) {
+        systemMsg = renderCollectionTemplate(prompt.system_prompt, collectionName, marketplace);
+        userMsg = renderCollectionTemplate(prompt.user_template, collectionName, marketplace) +
+          (avoid.length
+            ? `\n\nDo not use any of these names — do not repeat the internal collection name either: ${avoid.join(", ")}.`
+            : "");
+        const out = await callLLMWithRetries(systemMsg, userMsg, COLLECTION_MODEL_CONFIG, COLLECTION_OUTPUT_SCHEMA);
+        raw = out.raw;
+        const candidate = typeof out.parsed?.["collection_name"] === "string"
+          ? (out.parsed["collection_name"] as string).trim() : null;
+        if (!candidate) continue;
+        const reason = bannedWordReason(candidate) ?? collisionReason(candidate, collectionName, internalNames, marketplaceNames);
+        if (reason) { avoid.push(candidate); lastReason = reason; continue; }
+        generatedName = candidate;
+        break;
+      }
+
+      if (!generatedName) duplicate = true;
+
+      // generated_name is never written (sql/83) — it's not "taken" until
+      // confirmed, so persisting it would only invite something to read it
+      // back as if it were. The raw AI response already has it if anyone
+      // needs to see what was suggested before a person edited/confirmed
+      // it; the response below carries it back to the browser for the
+      // editable box, same as always.
+      const fields = {
+        collection_name: collectionName, marketplace_id: marketplaceId,
+        final_name: null, status: "PENDING",
+        raw_response: raw, sent_system_prompt: systemMsg, sent_user_message: userMsg,
+        model_config: COLLECTION_MODEL_CONFIG, created_by: createdBy || null, created_by_email: createdByEmail,
+      };
+      const row = existing
+        ? (await sbTable(`collection_marketplace_names?id=eq.${existing.id}`, {
+            method: "PATCH", prefer: "return=representation", body: JSON.stringify(fields),
+          }) as CollectionNameRow[])[0]
+        : (await sbTable("collection_marketplace_names", {
+            method: "POST", prefer: "return=representation", body: JSON.stringify(fields),
+          }) as CollectionNameRow[])[0];
+
+      results.push({
+        collection_name: collectionName, marketplace, marketplace_id: marketplaceId,
+        id: row.id, generated_name: generatedName, final_name: row.final_name,
+        status: row.status, reused: false, duplicate,
+        ...(duplicate ? { error: `The AI couldn't find a free name (last try was ${lastReason ?? "rejected"}) — enter one manually.` } : {}),
+      });
+    } catch (err) {
+      results.push({
+        collection_name: collectionName, marketplace, marketplace_id: marketplaceId,
+        id: existing?.id ?? "", generated_name: null, final_name: null, status: "ERROR", reused: false,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  return json({ results });
+}
+
+async function handleConfirmCollectionNames(
+  payload: {
+    items?: Array<{ id?: string; final_name?: string; marketplace_id?: string; collection_name?: string }>;
+    confirmed_by?: string;
+  },
+  req: Request,
+) {
+  const items = (Array.isArray(payload.items) ? payload.items : [])
+    .map((it) => ({
+      id: String(it.id ?? "").trim(), final_name: String(it.final_name ?? "").trim(),
+      marketplace_id: String(it.marketplace_id ?? "").trim(), collection_name: String(it.collection_name ?? "").trim(),
+    }))
+    .filter((it) => it.id && it.final_name && it.marketplace_id && it.collection_name);
+  if (!items.length) {
+    return json({ error: "items (with id, final_name, marketplace_id, collection_name) is required" }, 400);
+  }
+  const confirmedBy = String(payload.confirmed_by ?? "").trim() || null;
+  const confirmedByEmail = await callerEmail(req);
+  const confirmedAt = new Date().toISOString();
+
+  // Same global uniqueness rule as generation, re-checked here because a
+  // person's own edit is exactly as capable of colliding with another
+  // collection (or with the internal name) as an AI suggestion is. Fetched
+  // once and updated as items are actually confirmed, so two colliding
+  // edits submitted together also catch each other.
+  const [internalNames, marketplaceNames] = await Promise.all([
+    allInternalCollectionNames(),
+    allMarketplaceNames(),
+  ]);
+
+  let confirmed = 0;
+  const rejected: Array<{ id: string; collection_name: string; reason: string }> = [];
+
+  for (const item of items) {
+    const reason = collisionReason(item.final_name, item.collection_name, internalNames, marketplaceNames);
+    if (reason) {
+      rejected.push({ id: item.id, collection_name: item.collection_name, reason: `"${item.final_name}" is ${reason}.` });
+      continue;
+    }
+
+    const updated = await sbTable(`collection_marketplace_names?id=eq.${item.id}`, {
+      method: "PATCH",
+      prefer: "return=representation",
+      body: JSON.stringify({
+        final_name: item.final_name, status: "CONFIRMED",
+        confirmed_by: confirmedBy, confirmed_by_email: confirmedByEmail, confirmed_at: confirmedAt,
+      }),
+    }) as CollectionNameRow[];
+    const row = updated[0];
+    if (!row) continue;
+    confirmed++;
+    marketplaceNames.set(item.final_name.toLowerCase(), item.collection_name);
+
+    // Best-effort, same tryAirtable pattern as everywhere else in this
+    // file: a failed Airtable write does not lose the Supabase confirm,
+    // the row's Airtable Record ID just stays unset until a later confirm
+    // (of the same row, e.g. after an edit) tries again.
+    const [{ marketplace_name }] = await sbTable(
+      `marketplaces?id=eq.${row.marketplace_id}&select=marketplace_name`,
+    ) as { marketplace_name: string }[];
+    const airtableRecordId = row.airtable_record_id;
+    const fields = {
+      "Collection Name": row.collection_name,
+      "Marketplace": marketplace_name,
+      "Final Name": row.final_name ?? "",
+      "Status": "Confirmed",
+      "Confirmed By": confirmedBy ?? "",
+      "Supabase Row ID": row.id,
+    };
+    await tryAirtable("writing a confirmed collection name", async () => {
+      if (airtableRecordId) {
+        await atPatch(T_COLLECTIONS, airtableRecordId, fields);
+      } else {
+        const created = await atCreate(T_COLLECTIONS, [fields]);
+        const newId = created.records?.[0]?.id;
+        if (newId) {
+          await sbTable(`collection_marketplace_names?id=eq.${row.id}`, {
+            method: "PATCH",
+            body: JSON.stringify({ airtable_record_id: newId }),
+          });
+        }
+      }
+    });
+  }
+
+  return json({ confirmed, rejected, airtable_warning: airtableWarning });
+}
+
+interface CollectionPromptRow {
+  system_prompt: string; user_template: string;
+  updated_by: string | null; updated_at: string;
+}
+
+async function handleGetCollectionPrompt() {
+  const rows = await sbTable(
+    `collection_name_prompt?id=eq.1&select=system_prompt,user_template,updated_by,updated_at`,
+  ) as CollectionPromptRow[];
+  return json(rows[0] ?? {});
+}
+
+// Model and output shape are fixed (COLLECTION_MODEL_CONFIG /
+// COLLECTION_OUTPUT_SCHEMA above) — only these two fields are ever writable
+// from the admin panel.
+async function handleSaveCollectionPrompt(payload: {
+  system_prompt?: string; user_template?: string; updated_by?: string;
+}) {
+  const systemPrompt = String(payload.system_prompt ?? "").trim();
+  const userTemplate = String(payload.user_template ?? "").trim();
+  if (!systemPrompt) return json({ error: "System Prompt cannot be empty." }, 400);
+  if (!userTemplate.includes("{collection_name}") || !userTemplate.includes("{marketplace}")) {
+    return json({ error: "User Template must include both {collection_name} and {marketplace}." }, 400);
+  }
+  await sbTable(`collection_name_prompt?id=eq.1`, {
+    method: "PATCH",
+    body: JSON.stringify({
+      system_prompt: systemPrompt,
+      user_template: userTemplate,
+      updated_by: String(payload.updated_by ?? "").trim() || null,
+      updated_at: new Date().toISOString(),
+    }),
+  });
+  return json({ saved: true });
+}
+
+// -------------------------------------------------------------
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
 
@@ -1653,6 +2156,39 @@ Deno.serve(async (req) => {
     if (action === "save_reviewed") {
       await requireExportRole(req);
       return await handleSaveReviewed(payload as { marketplace?: string });
+    }
+    // Collection Names tab. resolve/generate/confirm are open to anyone who
+    // can already reach this endpoint (same as Generate itself); only the
+    // shared prompt editor is admin-gated, via the caller's own Supabase
+    // session token rather than the passcode every action here already
+    // shares.
+    if (action === "resolve_collections") {
+      return await handleResolveCollections(payload as { model_numbers?: string[]; marketplace?: string });
+    }
+    if (action === "generate_collection_names") {
+      return await handleGenerateCollectionNames(
+        payload as { collection_names?: string[]; marketplace?: string; created_by?: string },
+        req,
+      );
+    }
+    if (action === "confirm_collection_names") {
+      return await handleConfirmCollectionNames(
+        payload as {
+          items?: Array<{ id?: string; final_name?: string; marketplace_id?: string; collection_name?: string }>;
+          confirmed_by?: string;
+        },
+        req,
+      );
+    }
+    if (action === "get_collection_prompt") {
+      await requireAdminRole(req);
+      return await handleGetCollectionPrompt();
+    }
+    if (action === "save_collection_prompt") {
+      await requireAdminRole(req);
+      return await handleSaveCollectionPrompt(payload as {
+        system_prompt?: string; user_template?: string; updated_by?: string;
+      });
     }
     return json({ error: `Unknown action: ${action}` }, 400);
   } catch (err) {
