@@ -436,7 +436,7 @@
         <li><span class="n">4</span><span class="t" data-zh="AI 生成的建议里出现了 &quot;Collection&quot;/&quot;Collections&quot; 这个词——不管是不是搭配了别的词，一律不行（这条只管 AI 生成，人手编辑没有这个限制）。">the AI's own suggestion contains the word "Collection"/"Collections" at all, alongside anything else or not (this one only applies to AI output — a person's manual edit has no such restriction).</span></li>
       </ol>
       <p style="margin-bottom:14px" data-zh="AI 生成时撞到规则 1–4，会自动重试（把刚才失败的名字列成「不能用这些」再问一次），最多 4 次；人手改名撞到规则 1–3，直接在确认的时候被拦下，不会重试，需要自己改。">A collision with rules 1–4 during generation triggers an automatic retry (the failed name gets added to a "don't use these" list for the next attempt), up to 4 times. A collision with rules 1–3 from a person's manual edit is rejected right at confirm time, with no retry — it needs a person to change it.</p>
-      <div class="side-note" data-zh="Prompt 本身（怎么起名字的系统提示词）在管理员账号登录后，这个标签页最下面能改；模型固定用 gpt-5.6-luna，不能改。">The prompt itself (the system instructions for how to come up with a name) is editable at the bottom of this tab once signed in as an admin; the model is fixed to gpt-5.6-luna and can't be changed.</div>
+      <div class="side-note" data-zh="Prompt 本身（怎么起名字的系统提示词）在管理员账号登录后，这个标签页最下面能改；模型固定用 gpt-6-luna，不能改。">The prompt itself (the system instructions for how to come up with a name) is editable at the bottom of this tab once signed in as an admin; the model is fixed to gpt-6-luna and can't be changed.</div>
     </div>
     </details>
   </section>
@@ -663,8 +663,8 @@
     <div class="field-card">
       <div class="fname">Call 1 Model</div>
       <div>
-        <p class="fdesc" data-zh="调用哪个 OpenAI 模型。建议用 <code>gpt-5.6-luna</code>。单步模式（Call 2 留空）下，这就是整条 Prompt 用的模型；拆成两步时，它只管 Call 1。换成推理类模型（比如带 reasoning 的型号）之前，先确认后台的 token 预算配置够用，见下面的提醒。">Which OpenAI model this prompt calls. <code>gpt-5.6-luna</code> is the suggested default. In single-call mode (Call 2 left blank) this is the model for the whole prompt; once you split into two stages it governs Call 1 only. Before switching to a reasoning-family model, confirm the backend's token budget is sized for it — see the callout below.</p>
-        <div class="fval">gpt-5.6-luna</div>
+        <p class="fdesc" data-zh="调用哪个 OpenAI 模型。建议用 <code>gpt-6-luna</code>。单步模式（Call 2 留空）下，这就是整条 Prompt 用的模型；拆成两步时，它只管 Call 1。换成推理类模型（比如带 reasoning 的型号）之前，先确认后台的 token 预算配置够用，见下面的提醒。">Which OpenAI model this prompt calls. <code>gpt-6-luna</code> is the suggested default. In single-call mode (Call 2 left blank) this is the model for the whole prompt; once you split into two stages it governs Call 1 only. Before switching to a reasoning-family model, confirm the backend's token budget is sized for it — see the callout below.</p>
+        <div class="fval">gpt-6-luna</div>
       </div>
     </div>
 

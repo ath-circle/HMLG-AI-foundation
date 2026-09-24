@@ -1677,11 +1677,11 @@ interface CollectionNameRow {
 }
 
 // Fixed, not configurable from the admin panel — asked for explicitly:
-// always gpt-5.6-luna, and the output shape is one field, so there's
+// always gpt-6-luna, and the output shape is one field, so there's
 // nothing here worth exposing as an editable setting. The admin panel only
 // edits system_prompt/user_template (see handleSaveCollectionPrompt).
 const COLLECTION_MODEL_CONFIG: PromptModelConfig = {
-  provider: "openai", model: "gpt-5.6-luna",
+  provider: "openai", model: "gpt-6-luna",
   response_format: "json_schema", schema_name: "collection_name",
   max_completion_tokens: 300,
 };
