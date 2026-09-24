@@ -661,10 +661,17 @@
     </div>
 
     <div class="field-card">
-      <div class="fname">Model <span class="pill" style="font-size:10.5px;padding:1px 7px;margin-left:6px" data-zh="共用">Shared</span></div>
+      <div class="fname">Call 1 Model</div>
       <div>
-        <p class="fdesc" data-zh="调用哪个 OpenAI 模型。建议用 <code>gpt-5.6-luna</code>。换成推理类模型（比如带 reasoning 的型号）之前，先确认后台的 token 预算配置够用，见下面的提醒。如果后面加了 Call 2 拆成两步，两个 Call 会共用同一个模型配置，不能分开设置。">Which OpenAI model this prompt calls. <code>gpt-5.6-luna</code> is the suggested default. Before switching to a reasoning-family model, confirm the backend's token budget is sized for it — see the callout below. If Call 2 is later added to split this into two stages, both calls share this same model config — there's no way to set them separately.</p>
+        <p class="fdesc" data-zh="调用哪个 OpenAI 模型。建议用 <code>gpt-5.6-luna</code>。单步模式（Call 2 留空）下，这就是整条 Prompt 用的模型；拆成两步时，它只管 Call 1。换成推理类模型（比如带 reasoning 的型号）之前，先确认后台的 token 预算配置够用，见下面的提醒。">Which OpenAI model this prompt calls. <code>gpt-5.6-luna</code> is the suggested default. In single-call mode (Call 2 left blank) this is the model for the whole prompt; once you split into two stages it governs Call 1 only. Before switching to a reasoning-family model, confirm the backend's token budget is sized for it — see the callout below.</p>
         <div class="fval">gpt-5.6-luna</div>
+      </div>
+    </div>
+
+    <div class="field-card">
+      <div class="fname">Call 2 Model <span class="pill" style="font-size:10.5px;padding:1px 7px;margin-left:6px" data-zh="两步模式才用">Two-call only</span></div>
+      <div>
+        <p class="fdesc" data-zh="Call 2（写最终文案）用哪个模型。<b>留空 = 跟 Call 1 Model 一样</b>。单步模式下这一栏被忽略。这样 Call 1 可以用便宜的模型做内容规划，Call 2 再用更强的模型写文案，反过来也行。">Which model Call 2 (the final copywriting step) uses. <b>Blank = same as Call 1 Model.</b> Ignored in single-call mode. This lets Call 1 plan with a cheaper model while Call 2 writes with a stronger one, or the other way round.</p>
       </div>
     </div>
 
@@ -795,9 +802,9 @@
 
         <!-- Arrows down to OpenAI (automatic) -->
         <line x1="176" y1="316" x2="176" y2="344" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#dgArrow)"/>
-        <text x="186" y="334" font-size="10.5" fill="var(--muted)" data-zh="调用 AI · Model 字段">Calls the AI · Model field</text>
+        <text x="186" y="334" font-size="10.5" fill="var(--muted)" data-zh="调用 AI · Call 1 Model">Calls the AI · Call 1 Model</text>
         <line x1="544" y1="316" x2="544" y2="344" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#dgArrow)"/>
-        <text x="554" y="334" font-size="10.5" fill="var(--muted)" data-zh="调用 AI · 同一个 Model 字段">Calls the AI · same Model field</text>
+        <text x="554" y="334" font-size="10.5" fill="var(--muted)" data-zh="调用 AI · Call 2 Model">Calls the AI · Call 2 Model</text>
 
         <!-- Row E: output (shape editable via Output Schema) -->
         <rect x="16" y="350" width="320" height="66" rx="8" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="4 3"/>

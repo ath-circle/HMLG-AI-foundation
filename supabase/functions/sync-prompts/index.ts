@@ -9,9 +9,9 @@
 //     Call 1 System Prompt / Call 1 Optimization Preferences /
 //     Call 1 User Template / Call 1 Fact for AI / Call 1 Attributes for AI /
 //     Call 1 Required Any Of / Call 1 Output Schema / Call 1 Photo /
-//     Model / Marketplace / Scope / Prompt Code /
+//     Call 1 Model / Marketplace / Scope / Prompt Code /
 //     Call 2 System Prompt / Call 2 User Template / Call 2 Output Schema /
-//     Call 2 Validation Rules
+//     Call 2 Validation Rules / Call 2 Model
 //
 //   "Call 1 Fact for AI" / "Call 1 Attributes for AI" / "Call 1 Required Any
 //   Of" are linked records into the Fact Fields / Attribute Fields reference
@@ -389,8 +389,10 @@ Deno.serve(async (req) => {
           continue;
         }
 
-        const modelName = String(f["Model"] ?? "gpt-5.4-mini");
-        const modelConfig = {
+        // "Call 1 Model" drives Call 1, or the whole prompt when Call 2 is
+        // blank (single call). "Call 2 Model" only matters for a two-call
+        // pair; blank means "same as Call 1 Model".
+        const buildModelConfig = (modelName: string) => ({
           provider: "openai",
           model: modelName,
           max_completion_tokens: MAX_COMPLETION_TOKENS_BY_MODEL[modelName] ?? DEFAULT_MAX_COMPLETION_TOKENS,
@@ -399,7 +401,11 @@ Deno.serve(async (req) => {
           // Read by listing-api's SELECT-stage call only (Call 2 never gets a
           // photo, so it just ignores this) - see CALL1_PHOTO_ATTEMPTS above.
           image_attempts: CALL1_PHOTO_ATTEMPTS[String(f["Call 1 Photo"] ?? "")] ?? DEFAULT_CALL1_PHOTO_ATTEMPTS,
-        };
+        });
+        const call1Model = String(f["Call 1 Model"] ?? "gpt-5.4-mini");
+        const call2Model = String(f["Call 2 Model"] ?? "").trim();
+        const modelConfig = buildModelConfig(call1Model);
+        const call2ModelConfig = call2Model ? buildModelConfig(call2Model) : null;
 
         const res = await rpc("prompt_publish_pair", {
           p_prompt_code:      promptCode,
@@ -418,6 +424,7 @@ Deno.serve(async (req) => {
           p_call2_user_template: String(f["Call 2 User Template"] ?? ""),
           p_call2_output_schema: parseJsonOr(f["Call 2 Output Schema"], {}),
           p_model_config: modelConfig,
+          p_call2_model_config: call2ModelConfig,
           p_notes: "Published from Airtable",
           p_call2_validation_config: parseJsonOr(f["Call 2 Validation Rules"], {}),
         });
