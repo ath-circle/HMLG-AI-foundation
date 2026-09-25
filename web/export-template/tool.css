@@ -1,22 +1,22 @@
 /* 模板 / 映射工具页共用样式。配色沿用站点其余页面，浅深色都支持。 */
 :root{
-  --bg:#fbfaf9; --panel:#fff; --ink:#1f1d1b; --muted:#6b6560;
-  --line:#e4e0db; --accent:#3a5a40; --accent-ink:#fff;
+  --bg:#f5eee6; --panel:#fffbf6; --ink:#2b1d12; --muted:#7a6553;
+  --line:#e3d3c2; --accent:#c57535; --accent-text:#9a531d; --accent-ink:#fff;
   --ok:#3a5a40; --bad:#9b3232; --warn:#8a6d1f;
   --radius:10px;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
-    --bg:#171615; --panel:#201f1d; --ink:#efece8; --muted:#9c948c;
-    --line:#332f2c; --accent:#7fa683; --accent-ink:#14211a;
+    --bg:#1c1510; --panel:#261d16; --ink:#f0e6da; --muted:#b3a08e;
+    --line:#3b2e23; --accent:#e08f50; --accent-text:#e08f50; --accent-ink:#1f1108;
     --ok:#7fa683; --bad:#d98080; --warn:#d3b268;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"]{
-  --bg:#171615; --panel:#201f1d; --ink:#efece8; --muted:#9c948c;
-  --line:#332f2c; --accent:#7fa683; --accent-ink:#14211a;
+  --bg:#1c1510; --panel:#261d16; --ink:#f0e6da; --muted:#b3a08e;
+  --line:#3b2e23; --accent:#e08f50; --accent-text:#e08f50; --accent-ink:#1f1108;
   --ok:#7fa683; --bad:#d98080; --warn:#d3b268;
   color-scheme: dark;
 }
@@ -93,7 +93,7 @@ button.ghost:hover:not(:disabled), a.ghost:hover{color:var(--ink)}
 .side .grp{padding:12px 14px 5px;font-size:11px;color:var(--muted);font-weight:700;letter-spacing:.05em}
 .side .item{padding:7px 14px;cursor:pointer;font-size:13px;display:flex;justify-content:space-between;gap:8px}
 .side .item:hover{background:var(--bg)}
-.side .item.on{background:var(--bg);color:var(--accent);font-weight:600}
+.side .item.on{background:var(--bg);color:var(--accent-text);font-weight:600}
 .side .item .n{color:var(--muted);font-size:11px;font-weight:400}
 
 .main{flex:1;overflow:auto;padding:16px 20px 40px}
@@ -225,7 +225,7 @@ details.vals div{margin-top:5px;color:var(--muted);font-size:12px;max-width:520p
 .why{color:var(--muted);font-size:12px}
 .ai-act{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
 .ai-act .btn{padding:4px 10px;font-size:12px}
-.pill.ai{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
+.pill.ai{color:var(--accent-text);border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
 .pill.ai.LOW{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 45%,transparent)}
 .aibar{padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--panel)}
 .routebar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:12px}

@@ -7,23 +7,23 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
   :root{
-    --bg:#faf8f4; --panel:#ffffff; --ink:#211d16; --muted:#6f6656;
-    --line:#e7e0d3; --accent:#3a5a40; --accent-ink:#ffffff; --accent-soft:#e7efe6;
+    --bg:#f5eee6; --panel:#fffbf6; --ink:#2b1d12; --muted:#7a6553;
+    --line:#e3d3c2; --accent:#c57535; --accent-text:#9a531d; --accent-ink:#ffffff; --accent-soft:#f6e1cf;
     --ok:#3a5a40; --bad:#9b3232;
     --radius:14px;
     color-scheme: light;
   }
   @media (prefers-color-scheme: dark){
     :root:not([data-theme="light"]){
-      --bg:#16140f; --panel:#1e1b15; --ink:#eee8db; --muted:#a89e88;
-      --line:#332e23; --accent:#7fa683; --accent-ink:#14211a; --accent-soft:#22301f;
+      --bg:#1c1510; --panel:#261d16; --ink:#f0e6da; --muted:#b3a08e;
+      --line:#3b2e23; --accent:#e08f50; --accent-text:#e08f50; --accent-ink:#1f1108; --accent-soft:#3a2616;
       --ok:#7fa683; --bad:#d98080;
       color-scheme: dark;
     }
   }
   :root[data-theme="dark"]{
-    --bg:#16140f; --panel:#1e1b15; --ink:#eee8db; --muted:#a89e88;
-    --line:#332e23; --accent:#7fa683; --accent-ink:#14211a; --accent-soft:#22301f;
+    --bg:#1c1510; --panel:#261d16; --ink:#f0e6da; --muted:#b3a08e;
+    --line:#3b2e23; --accent:#e08f50; --accent-text:#e08f50; --accent-ink:#1f1108; --accent-soft:#3a2616;
     --ok:#7fa683; --bad:#d98080;
     color-scheme: dark;
   }
@@ -36,7 +36,7 @@
     border:0; background:transparent; color:var(--muted); padding:6px 12px; cursor:pointer;
     font:inherit;
   }
-  .theme-toggle button.on{background:var(--accent-soft); color:var(--accent)}
+  .theme-toggle button.on{background:var(--accent-soft); color:var(--accent-text)}
   *{box-sizing:border-box}
   body{
     margin:0; padding:36px 20px 64px; background:var(--bg); color:var(--ink);
@@ -48,7 +48,7 @@
   .home-link:hover{color:var(--ink)}
   .kicker{
     font-family:"JetBrains Mono",ui-monospace,monospace; font-size:11px;
-    text-transform:uppercase; letter-spacing:.11em; color:var(--accent);
+    text-transform:uppercase; letter-spacing:.11em; color:var(--accent-text);
     font-weight:500; margin:0 0 6px;
   }
   h1{
@@ -96,7 +96,7 @@
   .auth-bar button{padding:7px 14px;font-size:13px}
   .role-tag{
     display:inline-block; font-family:"JetBrains Mono",monospace; font-size:10.5px; font-weight:500;
-    color:var(--accent); background:var(--accent-soft); padding:2px 8px; border-radius:20px;
+    color:var(--accent-text); background:var(--accent-soft); padding:2px 8px; border-radius:20px;
   }
 </style>
 </head>

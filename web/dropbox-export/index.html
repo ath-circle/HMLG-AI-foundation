@@ -52,6 +52,7 @@
 
 <script type="module">
 import { sb, $, esc, initPrefs, initAuth, promptLogin, toast, t, addStrings } from '../export-template/shared.js'
+import { initTour } from '../export-template/tour.js'
 
 addStrings({
   zh: {
@@ -74,6 +75,7 @@ addStrings({
     'pg.th.input': '输入', 'pg.th.sku': 'Supplier SKU', 'pg.th.model': '内部型号',
     'pg.th.images': '图片数', 'pg.th.action': 'Airtable', 'pg.th.err': '错误',
     'pg.created': '新建', 'pg.updated': '更新',
+    'pg.tourNotFound': 'Dropbox 里没找到这个 SKU 的文件夹',
   },
   en: {
     'pg.title': 'Dropbox Photo Export',
@@ -95,6 +97,7 @@ addStrings({
     'pg.th.input': 'Input', 'pg.th.sku': 'Supplier SKU', 'pg.th.model': 'Model #',
     'pg.th.images': 'Images', 'pg.th.action': 'Airtable', 'pg.th.err': 'Error',
     'pg.created': 'created', 'pg.updated': 'updated',
+    'pg.tourNotFound': 'No folder found in Dropbox for this SKU',
   },
 })
 
@@ -135,10 +138,80 @@ Array.from(searchByBox.querySelectorAll('button[data-value]')).forEach((btn, i) 
 })
 $('marketplace').addEventListener('change', applyPlaceholder)
 
-initPrefs(applyPlaceholder)
+initPrefs(() => { applyPlaceholder(); tour?.refresh() })
 applyPlaceholder()
 let session = null
 initAuth(s => { session = s })
+
+// ---- Guided tour (opt-in popup on first visit; "Tour" button afterwards) ----
+// Steps about what appears AFTER clicking Search use made-up demo data; the
+// demo touches only the textarea / status / results and is put back when the
+// tour ends. Nothing here calls the API.
+const TOUR_DEMO_SKUS = '194S1031BR-1\n210A458B-PU\n194S0000XX-1'
+let tourSnap = null
+function tourTakeSnap() {
+  tourSnap = { values: $('values').value, results: $('results').innerHTML, status: $('status').textContent }
+}
+function tourRestoreSnap() {
+  if (!tourSnap) return
+  $('values').value = tourSnap.values
+  $('results').innerHTML = tourSnap.results
+  setStatus(tourSnap.status)
+  tourSnap = null
+}
+function tourView({ fill = false, results = false } = {}) {
+  if (!tourSnap) return
+  $('values').value = fill && !tourSnap.values.trim() ? TOUR_DEMO_SKUS : tourSnap.values
+  $('results').innerHTML = tourSnap.results
+  setStatus(tourSnap.status)
+  if (results) {
+    renderResults({ results: [
+      { input: '194S1031BR-1', supplierSku: '194S1031BR-1', modelNumber: '1031BR-1', imageCount: 6, airtableAction: 'created' },
+      { input: '210A458B-PU', supplierSku: '210A458B-PU', modelNumber: '458B-PU', imageCount: 4, airtableAction: 'updated' },
+      { input: '194S0000XX-1', supplierSku: null, modelNumber: null, imageCount: 0, airtableAction: null, error: t('pg.tourNotFound') },
+    ] })
+  }
+}
+
+var tour = initTour({
+  id: 'dropbox-export',
+  onStart: tourTakeSnap,
+  onEnd: tourRestoreSnap,
+  steps: [
+    { target: '.main > p.hint', enter: () => tourView(),
+      title: { zh: 'Dropbox 照片导出', en: 'Dropbox Photo Export' },
+      body: { zh: '<p>按 SKU 去 Dropbox 里找产品图，把<b>图片链接</b>一次性写进 Airtable「Dropbox Image URL」表，不用一张张手动复制。</p><p>流程：选平台 → 贴 SKU → 点查找 → 看结果。中间会出现<b>示例数据</b>，只是演示，不会真的搜索或写入。</p>',
+              en: '<p>Looks up product photos in Dropbox by SKU and writes the <b>image links</b> into the "Dropbox Image URL" Airtable table in one go — no copying links by hand.</p><p>Flow: pick a marketplace → paste SKUs → search → check the results. Screens after a click use <b>sample data</b> — just a demo, nothing is searched or written.</p>' } },
+    { target: '#auth', enter: () => tourView(),
+      title: { zh: '先登录', en: 'Sign in first' },
+      body: { zh: '写入 Airtable 需要登录。用公司账号邮箱 + 密码登录；没登录点查找会提示你先登录。', en: 'Writing to Airtable requires an account. Sign in with your company email and password; searching while signed out will ask you to sign in first.' } },
+    { target: '#marketplace', enter: () => tourView(),
+      title: { zh: 'Step 1：选平台', en: 'Step 1: Pick a marketplace' },
+      body: { zh: '不同平台的图片命名和分组规则不一样，结果会写进对应平台的记录。选错平台，图片就会对不上。', en: "Each marketplace names and groups its photos differently, and results are written to that marketplace's records. Pick the wrong one and the photos won't match." } },
+    { target: '#searchByOpts', enter: () => tourView(),
+      title: { zh: '选搜索方式', en: 'Choose how to search' },
+      body: { zh: '<p><b>Supplier SKU</b>：供应商货号（默认）。</p><p><b>内部型号</b>：我们自己的型号。</p><p>Amazon 只能按 <b>UPC</b> 搜，所以选 Amazon 时这个开关会隐藏。</p>', en: '<p><b>Supplier SKU</b> — the supplier’s item number (default).</p><p><b>Internal model number</b> — our own model number.</p><p>Amazon can only be searched by <b>UPC</b>, so this switch is hidden for Amazon.</p>' } },
+    { target: '#values', enter: () => tourView({ fill: true }), demo: true,
+      title: { zh: 'Step 2：贴 SKU', en: 'Step 2: Paste SKUs' },
+      body: { zh: '<p><b>一行一个</b>，可以直接从 Excel 整列复制，一次搜很多个。</p><p><b>Overstock 特别注意：</b>同一个 family（同款不同色）放在一起，<b>不同 family 之间空一行</b>，否则会被当成同一个 family，结果算错。</p>', en: '<p><b>One per line</b> — paste a whole Excel column and search many at once.</p><p><b>Overstock:</b> keep one family (same style, different colors) together and put a <b>blank line between families</b>, otherwise they are treated as one family and the result is wrong.</p>' } },
+    { target: '#search', enter: () => tourView({ fill: true }), demo: true,
+      title: { zh: 'Step 3：查找并写入', en: 'Step 3: Search & write' },
+      body: { zh: '点击后系统逐个去 Dropbox 找图，并把链接写进 Airtable：表里已有的更新，没有的新建。下一步看看点完后的结果。', en: 'The system checks Dropbox for each entry and writes the links to Airtable — existing rows are updated, missing ones created. Next: the result after you click.' } },
+    { target: '#results table', enter: () => tourView({ fill: true, results: true }), demo: true,
+      title: { zh: '结果表', en: 'The results table' },
+      body: { zh: '<p>每个输入一行：对应的 <b>Supplier SKU</b>、<b>内部型号</b>、找到的<b>图片数</b>，以及 Airtable 里是<b>新建</b>还是<b>更新</b>。</p><p>表格上方的小字会写「完成 N 条」。</p>', en: '<p>One row per input: its <b>Supplier SKU</b>, <b>model number</b>, the <b>image count</b> found, and whether the Airtable row was <b>created</b> or <b>updated</b>.</p><p>A small line above the table reads "Done — N items".</p>' } },
+    { target: '#results tbody tr:last-child', enter: () => tourView({ fill: true, results: true }), demo: true,
+      title: { zh: '出错的行', en: 'A row with an error' },
+      body: { zh: '<b>图片数是 0，「错误」列有红字</b>，说明这一条在 Dropbox 里没找到（多半是 SKU 写错或图片还没上传）。检查 SKU 后把它单独再搜一次即可，其他行不受影响。', en: 'An <b>image count of 0 with red text in the Error column</b> means nothing was found in Dropbox for that entry (usually a typo in the SKU or photos not uploaded yet). Fix the SKU and search that one again — the other rows are unaffected.' } },
+    { target: 'a.btn.ghost[data-i18n="pg.viewTable"]', enter: () => tourView({ fill: true, results: true }),
+      title: { zh: 'Step 4：查看表格', en: 'Step 4: View the table' },
+      body: { zh: '直接打开 Airtable 里的「Dropbox Image URL」表，确认图片链接已经写好，后续 listing 上架会用到它们。', en: 'Opens the "Dropbox Image URL" table in Airtable so you can confirm the links were written — later listing steps use them.' } },
+    { target: '.topbar a[href$="guide"]', enter: () => tourView(),
+      title: { zh: '还有疑问？', en: 'Still stuck?' },
+      body: { zh: '「使用说明」里有更详细的图文步骤和常见问题。随时可以点右下角的「导览」重看这个流程。', en: 'The Guide has fuller illustrated steps and FAQs. You can replay this tour any time from the "Tour" button at the bottom right.' } },
+  ],
+})
+
 
 function setStatus(msg) { $('status').textContent = msg ?? '' }
 

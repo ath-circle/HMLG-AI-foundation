@@ -8,23 +8,23 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;600;700&family=Noto+Sans+SC:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
   :root{
-    --bg:#faf8f4; --panel:#ffffff; --ink:#211d16; --muted:#6f6656;
-    --line:#e7e0d3; --accent:#3a5a40; --accent-ink:#ffffff; --accent-soft:#e7efe6;
+    --bg:#f5eee6; --panel:#fffbf6; --ink:#2b1d12; --muted:#7a6553;
+    --line:#e3d3c2; --accent:#c57535; --accent-text:#9a531d; --accent-ink:#ffffff; --accent-soft:#f6e1cf;
     --ok:#3a5a40; --warn:#8a6d1f; --warn-soft:#f5efdd; --bad:#9b3232;
     --radius:14px;
     color-scheme: light;
   }
   @media (prefers-color-scheme: dark){
     :root:not([data-theme="light"]){
-      --bg:#16140f; --panel:#1e1b15; --ink:#eee8db; --muted:#a89e88;
-      --line:#332e23; --accent:#7fa683; --accent-ink:#14211a; --accent-soft:#22301f;
+      --bg:#1c1510; --panel:#261d16; --ink:#f0e6da; --muted:#b3a08e;
+      --line:#3b2e23; --accent:#e08f50; --accent-text:#e08f50; --accent-ink:#1f1108; --accent-soft:#3a2616;
       --ok:#7fa683; --warn:#d4b25c; --warn-soft:#332c17; --bad:#d98080;
       color-scheme: dark;
     }
   }
   :root[data-theme="dark"]{
-    --bg:#16140f; --panel:#1e1b15; --ink:#eee8db; --muted:#a89e88;
-    --line:#332e23; --accent:#7fa683; --accent-ink:#14211a; --accent-soft:#22301f;
+    --bg:#1c1510; --panel:#261d16; --ink:#f0e6da; --muted:#b3a08e;
+    --line:#3b2e23; --accent:#e08f50; --accent-text:#e08f50; --accent-ink:#1f1108; --accent-soft:#3a2616;
     --ok:#7fa683; --warn:#d4b25c; --warn-soft:#332c17; --bad:#d98080;
     color-scheme: dark;
   }
@@ -121,7 +121,7 @@
     font-size:13.5px; margin-top:14px;
   }
   .hidden{display:none}
-  a{color:var(--accent)}
+  a{color:var(--accent-text)}
   .foot{color:var(--muted);font-size:12.5px;margin-top:22px}
   /* Same shape as the Generate button so the finished state has an obvious
      next step rather than a sentence the eye slides past. */
@@ -140,7 +140,7 @@
   .tab-btn.active{background:var(--panel);color:var(--ink)}
   .kicker{
     font-family:"JetBrains Mono",ui-monospace,monospace; font-size:11px;
-    text-transform:uppercase; letter-spacing:.11em; color:var(--accent);
+    text-transform:uppercase; letter-spacing:.11em; color:var(--accent-text);
     font-weight:500; margin:0 0 6px;
   }
   .detail-meta{margin-bottom:14px;font-family:"JetBrains Mono",monospace;font-size:12px}
@@ -176,7 +176,7 @@
 <div class="wrap">
 
   <div style="display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap">
-    <div style="flex:1;min-width:260px">
+    <div id="lgHead" style="flex:1;min-width:260px">
       <p class="kicker" data-i18n="lg.kicker">Listing Automation</p>
       <h1 data-i18n="lg.title">Listing Generator</h1>
       <p class="sub" data-i18n="lg.sub">Paste model numbers, pick a marketplace, and the AI writes the listing copy. Results land in Airtable for review.</p>
@@ -407,7 +407,8 @@
 </div>
 
 <script type="module">
-import { sb, initPrefs, initAuth, addStrings, t } from '/export-template/shared.js';
+import { sb, initPrefs, initAuth, addStrings, t, lang } from '/export-template/shared.js';
+import { initTour } from '/export-template/tour.js';
 
 addStrings({
   zh: {
@@ -789,7 +790,197 @@ function paintCount() {
   $("count").textContent = ui.countN === 1 ? t("lg.count.one") : t("lg.count.n", { n: ui.countN });
 }
 
-initPrefs(repaintLang);
+initPrefs(() => { repaintLang(); tour?.refresh(); });
+// ---- Guided tour (opt-in popup on first visit; "Tour" button afterwards) ----
+// One continuous walk-through: Collection Names first (prepares the
+// marketplace-specific collection name), then Listing Generation. Steps that
+// are about what appears AFTER a button click (lookup results, progress
+// table, confirm...) show made-up demo data; everything the demo touches is
+// snapshotted when the tour starts and put back when it ends, and none of
+// it ever calls the API.
+const TOUR_DEMO_MODELS = "1003DGY-1\n1003GRN-1\n1003DTL-1";
+const TOUR_INPUTS = ["models", "collModels"];
+const TOUR_CLASS_IDS = ["progressCard", "cancelBatch", "collResolveResult", "collResultsWrap", "collUnresolved", "collGenProgress", "collConfirmResult"];
+const TOUR_HTML_IDS = ["rows", "doneFoot", "collResolveSummary", "collUnresolved", "collCollectionList", "collResultsRows", "progressLine", "progressTitle", "batchCode", "cancelBatch"];
+let tourSnap = null;
+
+function tourCurrentTab() {
+  return Object.keys(TAB_BTNS).find((k) => TAB_BTNS[k].classList.contains("active")) || "generate";
+}
+function tourTakeSnap() {
+  tourSnap = {
+    values: TOUR_INPUTS.map((id) => [id, $(id).value]),
+    classes: TOUR_CLASS_IDS.map((id) => [id, $(id).className]),
+    html: TOUR_HTML_IDS.map((id) => [id, $(id).innerHTML]),
+    barWidth: $("barFill").style.width,
+    status: ui.status, resolved: collResolved, rows: collRows,
+    tab: tourCurrentTab(),
+  };
+}
+function tourRestoreSnap() {
+  if (!tourSnap) return;
+  const s = tourSnap; tourSnap = null;
+  s.values.forEach(([id, v]) => { $(id).value = v; });
+  s.classes.forEach(([id, c]) => { $(id).className = c; });
+  s.html.forEach(([id, h]) => { $(id).innerHTML = h; });
+  $("barFill").style.width = s.barWidth;
+  ui.status = s.status; collResolved = s.resolved; collRows = s.rows;
+  ui.countN = parseModels($("models").value).length; paintCount();
+  selectTab(s.tab);
+}
+// Put everything back to the untouched state, then let the step apply its own.
+function tourReset() {
+  if (!tourSnap) return;
+  const keep = tourSnap;
+  tourRestoreSnap();
+  tourTakeSnap();
+  tourSnap.tab = keep.tab; tourSnap.values = keep.values; // originals, not the demo fill
+}
+function tourFill(id, text) {
+  if (!tourSnap.values.find(([k]) => k === id)[1].trim()) {
+    $(id).value = text;
+    if (id === "models") { ui.countN = parseModels(text).length; paintCount(); }
+  }
+}
+function tourView(name, opts = {}) {
+  tourReset();
+  selectTab(name);
+  if (opts.models) tourFill("models", TOUR_DEMO_MODELS);
+  if (opts.collModels) tourFill("collModels", TOUR_DEMO_MODELS);
+}
+const tourL = (zh, en) => (lang() === "zh" ? zh : en);
+
+function tourMockResolved() {
+  collResolved = {
+    marketplace: $("collMarketplace").value, marketplace_id: "demo",
+    collections: [
+      { collection_name: "LAUREL", existing: null },
+      { collection_name: "HARPER", existing: { id: "demo", final_name: "Harper Lane", status: "CONFIRMED" } },
+    ],
+    unresolved: ["9999XXX-1"],
+  };
+  $("collResolveSummary").textContent = t("lg.coll.foundN", { n: 2, list: "LAUREL, HARPER" });
+  $("collUnresolved").textContent = t("lg.coll.unresolved", { list: "9999XXX-1" });
+  $("collUnresolved").classList.remove("hidden");
+  renderCollCollectionList();
+  collRows = [{
+    collection_name: "HARPER", marketplace: collResolved.marketplace, marketplace_id: "demo", id: "demo",
+    generated_name: null, final_name: "Harper Lane", status: "CONFIRMED", reused: true,
+  }];
+  renderCollRows();
+  $("collResultsWrap").classList.remove("hidden");
+  $("collResolveResult").classList.remove("hidden");
+}
+function tourMockCollResults() {
+  tourMockResolved();
+  collRows = [
+    { collection_name: "LAUREL", marketplace: collResolved.marketplace, marketplace_id: "demo", id: null,
+      generated_name: "Laurel Ridge", final_name: null, status: "SUGGESTED" },
+    ...collRows,
+  ];
+  renderCollRows();
+}
+function tourMockProgress(final) {
+  const note = tourL("产品库里没有这个型号", "Model not found in the catalog");
+  const items = final
+    ? [
+        { model_number: "1003DGY-1", status: "GENERATED", product_name: "Dalton Gray Velvet Accent Chair" },
+        { model_number: "1003GRN-1", status: "GENERATED", product_name: "Dalton Green Velvet Accent Chair" },
+        { model_number: "1003XXX-1", status: "FAILED", note, product_name: "" },
+      ]
+    : [
+        { model_number: "1003DGY-1", status: "GENERATED", product_name: "Dalton Gray Velvet Accent Chair" },
+        { model_number: "1003GRN-1", status: "PENDING", product_name: "" },
+        { model_number: "1003DTL-1", status: "PENDING", product_name: "" },
+      ];
+  $("batchCode").textContent = "WF-DEMO-0001";
+  $("progressCard").classList.remove("hidden");
+  $("cancelBatch").classList.toggle("hidden", !!final);
+  if (!final) { setCancelLabel("lg.cancel"); setProgressTitle("lg.generating"); $("doneFoot").innerHTML = ""; }
+  render(final
+    ? { total: 3, generated: 2, failed: 1, pending: 0, items }
+    : { total: 3, generated: 1, failed: 0, pending: 2, items });
+}
+
+var tour = initTour({
+  id: "listing-generator",
+  onStart: tourTakeSnap,
+  onEnd: tourRestoreSnap,
+  steps: [
+    { target: "#lgHead", enter: () => tourView("generate"),
+      title: { zh: "Listing 文案生成器", en: "Listing Generator" },
+      body: { zh: "<p>这个页面做两件事：</p><ul><li><b>Collection Names</b>：给每个平台生成并确认各自的系列名（Collection Name）。</li><li><b>Listing 生成</b>：贴型号、选平台，AI 按该平台提示词写标题、卖点、描述，结果落到 Airtable 供 review。</li></ul><p>导览会先带你走一遍 Collection Names，再回来走 Listing 生成。中间会出现<b>示例数据</b>，只是演示，不会真的提交。</p>",
+              en: "<p>This page does two things:</p><ul><li><b>Collection Names</b> — generate and confirm each marketplace's own collection name.</li><li><b>Listing generation</b> — paste model numbers, pick a marketplace, and the AI writes the title, bullets and description with that marketplace's prompt. Results land in Airtable for review.</li></ul><p>The tour walks Collection Names first, then listing generation. Screens that appear <b>after</b> a click use <b>sample data</b> — it's only a demo, nothing is submitted.</p>" } },
+    { target: "#auth", enter: () => tourView("generate"),
+      title: { zh: "先登录", en: "Sign in first" },
+      body: { zh: "用公司账号邮箱 + 密码登录。生成名字、生成文案这些会写入数据的操作都需要登录。", en: "Sign in with your company email and password. Anything that writes data — generating names or copy — needs you to be signed in." } },
+    { target: "#tabs", enter: () => tourView("generate"),
+      title: { zh: "功能标签", en: "The tabs" },
+      body: { zh: "<p><b>Generate</b>：生成 Listing 文案。</p><p><b>Payload Viewer</b>：查看每条实际发给 AI 的内容。</p><p><b>Upload Catalog</b>：导入产品目录。</p><p><b>Collection Names</b>：生成各平台的系列名。</p><p>先切到 Collection Names 看看。</p>", en: "<p><b>Generate</b> — write listing copy.</p><p><b>Payload Viewer</b> — see exactly what was sent to the AI per item.</p><p><b>Upload Catalog</b> — import the product catalog.</p><p><b>Collection Names</b> — generate per-marketplace collection names.</p><p>Let's open Collection Names first.</p>" } },
+
+    // ---- Collection Names ----
+    { target: "#tabCollections", enter: () => tourView("collections"),
+      title: { zh: "Collection Names：为什么要它", en: "Collection Names: why" },
+      body: { zh: "同一个系列（Collection）在每个平台上要用<b>各自不同、不能重名</b>的系列名。这里让 AI 帮你起，人工确认后存下来；写 listing 时提示词就能引用这个平台专属的系列名。", en: "The same collection needs a <b>different, non-duplicate</b> name on each marketplace. Here the AI proposes names, you confirm them, and they are stored so a prompt can use that marketplace's own collection name when writing listings." } },
+    { target: "#collMarketplace", enter: () => tourView("collections"),
+      title: { zh: "Step 1：选平台", en: "Step 1: Pick the marketplace" },
+      body: { zh: "系列名是<b>按平台</b>存的，先选这次要为哪个平台起名。", en: "Names are stored <b>per marketplace</b> — choose which one you're naming for." } },
+    { target: "#collModels", enter: () => tourView("collections", { collModels: true }), demo: true,
+      title: { zh: "Step 2：贴型号", en: "Step 2: Paste model numbers" },
+      body: { zh: "<b>一行一个</b>型号。系统会用目录里的信息，查出它们各自属于哪个 Collection（内部系列名）。", en: "<b>One per line.</b> The system uses the catalog to find which internal Collection each model belongs to." } },
+    { target: "#lookupCollections", enter: () => tourView("collections", { collModels: true }), demo: true,
+      title: { zh: "Step 3：查找 Collection", en: "Step 3: Look up collections" },
+      body: { zh: "点击后系统去查这些型号的 Collection。下一步看看查完是什么样。", en: "Click to look up the collections for these models. Next: what you see afterwards." } },
+    { target: "#collResolveResult", enter: () => { tourView("collections", { collModels: true }); tourMockResolved(); $("collResultsWrap").classList.add("hidden"); }, demo: true,
+      title: { zh: "查找结果", en: "Lookup result" },
+      body: { zh: "<p>列出找到的 Collection。<b>已经有确认名字的默认不勾选</b>（会显示「已有：…」），要重新起名就勾上它。</p><p>顶部黄色提示是<b>没查到 Collection 的型号</b>——多半是目录还没导入，或目录里这一栏没填。</p>", en: "<p>Lists the collections found. Ones that <b>already have a confirmed name are unticked</b> (shown as \"Already has: …\") — tick one to regenerate it.</p><p>The yellow note lists <b>models with no collection</b> — usually the catalog isn't imported yet or that column is blank.</p>" } },
+    { target: "#generateCollNames", enter: () => { tourView("collections", { collModels: true }); tourMockResolved(); $("collResultsWrap").classList.add("hidden"); }, demo: true,
+      title: { zh: "Step 4：生成名字", en: "Step 4: Generate names" },
+      body: { zh: "对勾选的 Collection 让 AI 各起一个名字。系统会保证<b>同一平台内不重名</b>：撞名就自动让 AI 重起。", en: "Asks the AI for a name for each ticked collection. The system guarantees <b>no duplicates on the same marketplace</b> — on a clash it retries automatically." } },
+    { target: "#collResultsWrap", enter: () => { tourView("collections", { collModels: true }); tourMockCollResults(); }, demo: true,
+      title: { zh: "生成结果，可以直接改", en: "Results — edit inline" },
+      body: { zh: "<p><b>Name</b> 一栏是文本框，AI 起的名字不满意可以直接改。</p><p>右侧状态：<b>新</b> = 刚生成还没保存；<b>已确认</b> = 之前已保存；红色 = 出错或撞名，需要处理。</p>", en: "<p>The <b>Name</b> column is an input — edit any name you don't like.</p><p>Status: <b>new</b> = just generated, not saved; <b>confirmed</b> = already saved; red = error or name clash, needs attention.</p>" } },
+    { target: "#confirmCollNames", enter: () => { tourView("collections", { collModels: true }); tourMockCollResults(); }, demo: true,
+      title: { zh: "Step 5：保存并确认", en: "Step 5: Save & confirm" },
+      body: { zh: "确认后名字才算数：保存到系统，并同步到 Airtable 的「Marketplace Collection Names」表。只有<b>确认过</b>的名字才会被提示词用到。", en: "A name only counts once confirmed: it's saved to the system and pushed to the \"Marketplace Collection Names\" Airtable table. Only <b>confirmed</b> names are used by prompts." } },
+
+    // ---- Listing generation ----
+    { target: "#tabGenerate", enter: () => tourView("generate"),
+      title: { zh: "回到 Generate：生成 Listing", en: "Back to Generate" },
+      body: { zh: "Collection 名字备好了，回到 <b>Generate</b> 写 listing 文案。", en: "With collection names ready, switch back to <b>Generate</b> to write the listing copy." } },
+    { target: "#createdBy", enter: () => tourView("generate", { models: true }),
+      title: { zh: "Step 1：填你的名字", en: "Step 1: Your name" },
+      body: { zh: "记在这一批（Batch）上，之后在 Airtable 里能看出是谁跑的。浏览器会记住，下次不用再填。", en: "Stamped on the batch so people can tell in Airtable who ran it. Your browser remembers it for next time." } },
+    { target: "#mpCol", enter: () => tourView("generate", { models: true }),
+      title: { zh: "Step 2：选平台", en: "Step 2: Pick a marketplace" },
+      body: { zh: "每个平台用<b>各自的提示词和字数规则</b>（在 Airtable 的 Prompt Manager 里维护）。选错平台，文案格式就不对。", en: "Each marketplace uses <b>its own prompt and word-count rules</b> (maintained in the Airtable Prompt Manager). Pick the wrong one and the copy comes out in the wrong format." } },
+    { target: "#models", enter: () => tourView("generate", { models: true }), demo: true,
+      title: { zh: "Step 3：贴型号", en: "Step 3: Paste model numbers" },
+      body: { zh: "<p><b>一行一个</b>，可以直接从 Excel 整列复制。右上角实时显示识别到几个。</p><p>系统会从产品库取这些型号的资料，再交给 AI 写。</p>", en: "<p><b>One per line</b> — paste a whole Excel column. The counter above shows how many were recognised.</p><p>The system pulls each model's product data from the catalog and hands it to the AI.</p>" } },
+    { target: "#syncPrompts", enter: () => tourView("generate", { models: true }),
+      title: { zh: "同步提示词（按需）", en: "Sync Prompts (when needed)" },
+      body: { zh: "刚在 Airtable 改了提示词并勾了 Publish？先点这里让改动<b>发布到系统</b>，再提交，否则用的还是旧版本。", en: "Just edited a prompt in Airtable and ticked Publish? Click here first to <b>publish the change</b>, then submit — otherwise the old version is still used." } },
+    { target: "#go", enter: () => tourView("generate", { models: true }), demo: true,
+      title: { zh: "Step 4：点「生成」", en: "Step 4: Click Generate" },
+      body: { zh: "点击后会新建一批任务，并开始逐个型号写文案。下一步看看点完后的界面。", en: "This creates a new batch and starts writing copy model by model. Next: what appears after you click." } },
+    { target: "#progressCard", enter: () => { tourView("generate", { models: true }); tourMockProgress(false); }, demo: true,
+      title: { zh: "生成中：进度", en: "While it runs: progress" },
+      body: { zh: "<p>顶部是<b>批次号</b>和进度条；下面每个型号一行，状态从「等待」变成「完成」，并显示生成的产品名。</p><p>可以放心留着页面等；中途想停，点右上的<b>取消</b>。</p>", en: "<p>The top shows the <b>batch code</b> and a progress bar; each model gets a row that goes from Waiting to Done, with the generated product name.</p><p>Feel free to leave the page open; to stop midway, hit <b>Cancel</b> at the top right.</p>" } },
+    { target: "#progressCard", enter: () => { tourView("generate", { models: true }); tourMockProgress(true); }, demo: true,
+      title: { zh: "完成，以及失败的情况", en: "Done — and failures" },
+      body: { zh: "<p>全部跑完标题会变成「完成」。失败的型号会标红并写明原因（比如产品库里没有这个型号），其余照常生成，改好后可以单独再跑。</p><p>下方是<b>打开 Airtable</b> 的按钮。</p>", en: "<p>When everything has run the title becomes Complete. A failed model is marked red with the reason (e.g. not in the catalog); the others are unaffected, and you can re-run just that one after fixing it.</p><p>The <b>Open Airtable</b> button sits at the bottom.</p>" } },
+    { target: "#doneFoot", enter: () => { tourView("generate", { models: true }); tourMockProgress(true); }, demo: true,
+      title: { zh: "Step 5：去 Airtable 审核", en: "Step 5: Review in Airtable" },
+      body: { zh: "生成的文案都在 Airtable 表里。逐条检查、修改，确认无误再进入后续上架流程。", en: "All generated copy lives in the Airtable table. Check and edit each listing before it moves on to publishing." } },
+    { target: 'a.btn-link[data-i18n="lg.viewTable"]', enter: () => tourView("generate", { models: true }),
+      title: { zh: "随时查看表格", en: "Open the table any time" },
+      body: { zh: "不用等生成，也可以随时点这里直接打开 Airtable 结果表。", en: "You don't have to wait for a run — open the Airtable results table any time from here." } },
+    { target: "#resumeCard", enter: () => tourView("generate", { models: true }),
+      title: { zh: "找回一批任务", en: "Resume a batch" },
+      body: { zh: "页面刷新或关掉了？输入批次号（Batch Code）就能重新看到那批的进度。<br><br>导览到这里结束，右下角「导览」按钮可以随时重看。", en: "Refreshed or closed the page? Enter the Batch Code to see that batch's progress again.<br><br>That's the tour — replay it any time from the Tour button at the bottom right." } },
+  ],
+});
+
 // Admin = an active app_users row with role 'admin' (RLS lets a signed-in
 // user read only their own row). This only decides whether the multi-
 // marketplace controls are shown — it is a UI gate, not a security boundary.
