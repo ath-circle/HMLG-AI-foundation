@@ -1,12 +1,14 @@
 // 模板 / 字段对照两个工具页共用：Supabase 客户端、语言、主题、登录条、复制导出。
 // 只用 anon key（本来就是公开的）；写操作靠登录后的 authenticated 身份 + RLS 放行。
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.58.0'
+import { authStorage, setRemember } from './auth-storage.js'
 
 export const SUPABASE_URL = 'https://hblbiephzplhcjiyhugd.supabase.co'
 // 2026-09-15 项目切到 Supabase 新版 API key 体系，旧 anon key 已停用，改用新的 publishable key
 export const SUPABASE_ANON_KEY = 'sb_publishable_jwoSe50x5Ad1s0KWJWbVuQ_vreiZDis'
 
-export const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+// 登录会话默认只存 sessionStorage（不记住）；登录时勾「记住我」才存 localStorage。见 auth-storage.js
+export const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { storage: authStorage } })
 
 export const $ = id => document.getElementById(id)
 export const esc = s => String(s ?? '').replace(/[&<>"]/g,
@@ -20,7 +22,7 @@ const DICT = {
     home: '← 首页', 'nav.export': '导出', 'nav.templates': '平台模板',
     'nav.mapping': '字段对照', 'nav.guide': '说明',
     'theme.light': '浅色', 'theme.dark': '深色',
-    'auth.email': '邮箱', 'auth.password': '密码', 'auth.signin': '登录', 'auth.signout': '退出',
+    'auth.email': '邮箱', 'auth.password': '密码', 'auth.signin': '登录', 'auth.signout': '退出', 'auth.remember': '记住我',
     need_login: '要先登录才能修改',
     loading: '读取中…', search: '搜字段名…', all: '全部',
     copy_list: '复制这份清单', csv: '下载 CSV',
@@ -66,7 +68,7 @@ const DICT = {
     home: '← Home', 'nav.export': 'Export', 'nav.templates': 'Templates',
     'nav.mapping': 'Field Mapping', 'nav.guide': 'Guide',
     'theme.light': 'Light', 'theme.dark': 'Dark',
-    'auth.email': 'Email', 'auth.password': 'Password', 'auth.signin': 'Sign in', 'auth.signout': 'Sign out',
+    'auth.email': 'Email', 'auth.password': 'Password', 'auth.signin': 'Sign in', 'auth.signout': 'Sign out', 'auth.remember': 'Remember me',
     need_login: 'Sign in first to make changes',
     loading: 'Loading…', search: 'Search fields…', all: 'All',
     copy_list: 'Copy this list', csv: 'Download CSV',
@@ -184,7 +186,7 @@ export function initPrefs(onLangChange) {
 // -------------------------------------------------------------
 // 登录条
 // -------------------------------------------------------------
-const AUTH = { session: null, email: '', err: null, onChange: null }
+const AUTH = { session: null, email: '', err: null, onChange: null, remember: false }
 
 function renderAuth() {
   const el = $('auth')
@@ -198,10 +200,13 @@ function renderAuth() {
   el.innerHTML = `${AUTH.err ? `<span style="color:var(--bad)">${esc(AUTH.err)}</span>` : ''}
     <input id="em" placeholder="${t('auth.email')}" value="${esc(AUTH.email)}" autocomplete="username" />
     <input id="pw" placeholder="${t('auth.password')}" type="password" autocomplete="current-password" />
+    <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);white-space:nowrap;cursor:pointer;margin:0;font-weight:400"><input type="checkbox" id="remember" style="width:auto;margin:0;padding:0"${AUTH.remember ? ' checked' : ''} />${t('auth.remember')}</label>
     <button class="btn" id="signin">${t('auth.signin')}</button>`
   $('em').oninput = e => { AUTH.email = e.target.value }
+  $('remember').onchange = e => { AUTH.remember = e.target.checked }
   const go = async () => {
     AUTH.err = null
+    setRemember($('remember').checked) // 必须在登录之前定好：会话写入哪个 storage 取决于它
     const { error } = await sb.auth.signInWithPassword({ email: $('em').value.trim(), password: $('pw').value })
     if (error) { AUTH.err = error.message; renderAuth() }
   }

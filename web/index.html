@@ -186,6 +186,7 @@
 // One shared Supabase client (and one language / theme implementation) for
 // every page, instead of each page creating its own.
 import { sb, initPrefs, addStrings, t } from '/export-template/shared.js';
+import { setRemember } from '/export-template/auth-storage.js';
 
 addStrings({
   zh: {
@@ -322,6 +323,7 @@ function renderPop(session) {
   pop.innerHTML = `
     <input type="email" id="authEmail" placeholder="${t("auth.email")}" autocomplete="username">
     <input type="password" id="authPassword" placeholder="${t("auth.password")}" autocomplete="current-password">
+    <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);white-space:nowrap;cursor:pointer;margin:0;font-weight:400"><input type="checkbox" id="authRemember" style="width:auto;margin:0;padding:0">${t("auth.remember")}</label>
     <button type="button" id="authSubmit">${t("auth.signin")}</button>
     <div class="auth-links">
       <button type="button" class="link-btn" id="authForgot">${t("home.forgot")}</button>
@@ -331,6 +333,7 @@ function renderPop(session) {
   const go = async () => {
     const err = document.getElementById("authErr");
     err.classList.add("hidden");
+    setRemember(document.getElementById("authRemember").checked); // decides which storage the session is written to
     const { error } = await sb.auth.signInWithPassword({
       email: document.getElementById("authEmail").value.trim(),
       password: document.getElementById("authPassword").value,

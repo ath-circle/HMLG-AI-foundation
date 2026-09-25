@@ -149,10 +149,11 @@
 
 <script type="module">
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.58.0';
+import { authStorage, setRemember } from '/export-template/auth-storage.js';
 
 const SUPABASE_URL = "https://hblbiephzplhcjiyhugd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_jwoSe50x5Ad1s0KWJWbVuQ_vreiZDis"; // 2026-09-15 换成新版 publishable key
-const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { storage: authStorage } });
 
 const $ = (id) => document.getElementById(id);
 
@@ -187,12 +188,14 @@ function renderAuth(session) {
     <div class="auth-bar">
       <input id="em" type="email" placeholder="Email" autocomplete="username">
       <input id="pw" type="password" placeholder="Password" autocomplete="current-password">
+      <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);white-space:nowrap;cursor:pointer;margin:0;font-weight:400"><input type="checkbox" id="remember" style="width:auto;margin:0;padding:0">Remember me</label>
       <button id="signIn" type="button">Sign in</button>
     </div>
     <div class="hint" style="margin-top:8px">Sign in with an editor or admin account to save records — everyone else can still look around, but Save is disabled.</div>
     <div id="loginErr" class="err hidden" style="margin-top:10px"></div>`;
   const go = async () => {
     $("loginErr").classList.add("hidden");
+    setRemember($("remember").checked); // decides which storage the session is written to
     const { error } = await sb.auth.signInWithPassword({ email: $("em").value.trim(), password: $("pw").value });
     if (error) { $("loginErr").textContent = error.message; $("loginErr").classList.remove("hidden"); }
   };
