@@ -99,9 +99,24 @@ function visible(el) {
 }
 const resolveEl = s => (typeof s.target === 'function' ? s.target() : document.querySelector(s.target))
 
+// 一段导览里，section 值相同（同一个对象引用）的连续几步算一节——步数提示从整段的
+// 「Step N / 总数」换成「这节的名字 · Step n / 这节步数」，长导览分成几段看不会显得是
+// 一整串数不清的步骤。没给 section 字段的开头几步（比如整体介绍）自动按"连续同为
+// undefined"分成属于自己的一节，只是不带名字标签，照样有自己的 n / 这节步数，不会被
+// 整段总数拖累；完全不用 section 字段的页面则每一步都落在同一个"整段"里，退回原来
+// 「Step N / 总数」的样子——两种都是这同一段逻辑，不是各自特判。
+function sectionRun(list, i) {
+  const sec = list[i]?.section
+  let start = i, end = i
+  while (start > 0 && list[start - 1].section === sec) start--
+  while (end < list.length - 1 && list[end + 1].section === sec) end++
+  return { section: sec, start, end, idx: i - start + 1, total: end - start + 1 }
+}
+
 // step 可选字段：
 //   enter()  —— 定位目标之前先跑一下（切标签页、塞示例数据，让「点了按钮之后」的界面能被指出来）
 //   demo     —— true 时说明窗上会标一个「示例数据」徽章
+//   section  —— 同一节的每一步传同一个 {zh,en} 对象（引用相同），见上面 sectionRun()
 // 选项 onStart / onEnd：导览开始 / 结束时各调用一次（用来备份、还原页面状态）
 export function initTour({ id, steps, autoOffer = true, offerDelay = 900, onStart, onEnd }) {
   const style = document.createElement('style')
@@ -233,12 +248,17 @@ export function initTour({ id, steps, autoOffer = true, offerDelay = 900, onStar
     pop.hidden = !session.opened
     if (session.opened) {
       const last = session.i === total - 1
+      const sec = sectionRun(session.list, session.i)
+      const stepLabel = sec.section
+        ? `${tr(sec.section)} · ${ui('step', { n: sec.idx, total: sec.total })}`
+        : ui('step', { n: sec.idx, total: sec.total })
+      const dotsPct = (sec.idx / sec.total) * 100
       pop.innerHTML = `
         <button type="button" class="tour-x" aria-label="${ui('close')}">&times;</button>
-        <div class="tour-kick">${ui('step', { n: session.i + 1, total })}${s.demo ? `<span class="tour-demo" title="${ui('demoTitle')}">${ui('demo')}</span>` : ''}</div>
+        <div class="tour-kick">${stepLabel}${s.demo ? `<span class="tour-demo" title="${ui('demoTitle')}">${ui('demo')}</span>` : ''}</div>
         <h3>${tr(s.title)}</h3>
         <div class="tour-body">${tr(s.body)}</div>
-        <div class="tour-dots"><i style="width:${Math.round(((session.i + 1) / total) * 100)}%"></i></div>
+        <div class="tour-dots"><i style="width:${Math.round(dotsPct)}%"></i></div>
         <div class="tour-foot">
           ${last ? '' : `<button type="button" class="tour-skip">${ui('skip')}</button>`}
           <button type="button" class="tour-btn" data-a="back" ${session.i === 0 ? 'disabled' : ''}>${ui('back')}</button>

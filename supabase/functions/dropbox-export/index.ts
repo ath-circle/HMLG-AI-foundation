@@ -284,6 +284,28 @@ function httpError(status: number, message: string): Error & { status: number } 
   return err;
 }
 
+// Every role (reviewer/editor/admin) gets full access to this tool — there's
+// nothing to differentiate on — but it now requires a real signed-in
+// account instead of being reachable anonymously. Resolves the caller's own
+// Supabase Auth access token (sent by sb.functions.invoke once someone is
+// signed in, not the shared anon key) to their app_users row.
+async function requireSignedIn(req: Request): Promise<void> {
+  const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
+  const userResp = token
+    ? await fetch(`${SB_URL}/auth/v1/user`, { headers: { apikey: SB_ANON, Authorization: `Bearer ${token}` } })
+    : null;
+  const user = userResp?.ok ? await userResp.json().catch(() => null) : null;
+  if (!user?.id) throw httpError(401, "Sign in with an active account to use this.");
+
+  const roleResp = await fetch(
+    `${SB_URL}/rest/v1/app_users?user_id=eq.${user.id}&select=role,active`,
+    { headers: { apikey: SB_SERVICE_ROLE_KEY, Authorization: `Bearer ${SB_SERVICE_ROLE_KEY}` } },
+  );
+  const rows = roleResp.ok ? await roleResp.json().catch(() => []) : [];
+  const row = rows?.[0];
+  if (!row?.active) throw httpError(403, "Sign in with an active account to use this.");
+}
+
 // ---------- Supabase: batch-check which candidate strings are real model_numbers ----------
 async function checkModelNumbers(candidates: string[]): Promise<Set<string>> {
   if (!candidates.length) return new Set();
@@ -882,6 +904,7 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
 
   try {
+    await requireSignedIn(req);
 
     const body = await req.json().catch(() => ({}));
     const marketplace = String(body.marketplace ?? "").trim();

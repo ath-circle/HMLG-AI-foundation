@@ -246,6 +246,7 @@ function parseGroups(text) {
 }
 
 async function runSearch() {
+  if (!session) { promptLogin(); return }
   const marketplace = $('marketplace').value
   const searchBy = isAmazon() ? 'upc' : currentSearchBy()
   const groups = parseGroups($('values').value)

@@ -43,40 +43,48 @@ facts）由 `wf0_refresh_bundle_components()` 生成，`wf0_import_bundle()` 每
 
 ## 文件执行顺序
 
-**必须按编号顺序执行**，文件之间有外键依赖。
+**必须按编号顺序执行**，文件之间有外键依赖。`01_foundation.sql` 到 `11_seed.sql`
+是最初的地基（建表），之后每个功能都是一个新编号的文件——**现在一共 103 个
+`sql/NN_*.sql` 文件**，不是只有 01–11。这份 README 不会逐个列出后面 90 多个文件
+（文件名本身够说明意图），但重建时是从 01 一路跑到最新那个，不是跑完 11 就结束。
 
-```text
-01_foundation.sql          扩展 · 公共函数 · 用户角色表
-02_dictionary.sql          内部字典 3 张
-03_marketplace.sql         平台与分类 2 张
-04_source.sql              源与存证 2 张
-05_product.sql             产品事实 6 张
-06_template_fields.sql     模板与字段 2 张
-07_rules.sql               版本化规则 5 张 + 补上循环外键
-08_batch.sql               批次执行 4 张
-09_views_guards.sql        视图 · 不可变触发器 · 配置校验函数
-10_rls.sql                 行级安全策略
-11_seed.sql                种子数据（平台 · 转换原语说明 · 示例字典）
-```
+⚠️ **少数编号被两个互不相关的改动同时占用过**（`14`/`15`/`46`/`65`/`66`/`67`/
+`68`/`69`/`70`/`75`/`76`/`77` 各对应 2 个文件）——按编号排序时这几对谁先谁后没有
+强制约束，`scripts/regenerate_all_in_one.py` 会打印出这个列表；目前看这几对之间
+互相没有依赖，但没有专门验证过。
+
+**这个项目实际上没有用 Supabase CLI 的 migrations 机制**——`supabase/` 目录下
+只有 `config.toml` 和 `functions/`，没有 `migrations/` 文件夹。历史上这里写过"方式
+二：CLI 迁移"，但从来没有真的采用；实际部署方式是下面的方式一，或者用
+`scripts/lib_supabase.ps1` 的 `Invoke-SbSql`（走 Supabase Management API，
+`POST /v1/projects/{ref}/database/query`，不受 PostgREST 的 8 秒 `statement_timeout`
+限制，参见 sql/90 文件头）直接执行文件内容。git 里的文件和线上数据库是否一致，
+完全靠人工纪律维护，没有任何工具自动校验两者一致——**改了线上就一定要在同一次
+里把对应的 `sql/NN_*.sql` 写好并提交**，这是唯一的保险。
 
 ### 在 Supabase 里执行
 
-方式一 —— SQL Editor 逐个粘贴执行（最简单）：
+**方式一 —— SQL Editor 逐个粘贴执行（最简单，适合零散改动）：**
 
 ```text
-Dashboard → SQL Editor → New query → 粘贴 01 → Run → 依次到 11
+Dashboard → SQL Editor → New query → 粘贴一个文件 → Run → 下一个
 ```
 
-方式二 —— CLI 迁移（推荐用于版本管理）：
+**方式二 —— 一把梭（适合从空库重建）：**
 
-```bash
-supabase migration new foundation
-```
+`sql/ALL_IN_ONE.sql` 是 `scripts/regenerate_all_in_one.py` 按编号顺序拼接全部
+`sql/NN_*.sql` 生成的单文件快照，每次新增文件后都要重新跑这个脚本，否则又会
+过期（这正是它上一版本的下场——停在 2026-08-28，缺了后面几十个文件）。**这个
+文件没有针对空库跑过端到端验证**，只是把已知内容按顺序拼起来；真的要做灾难恢复
+时，优先还是一个个跑编号文件，某个报错就照着报错修，而不是无脑信任这一个文件。
 
-把每个文件内容拷进生成的迁移文件，然后：
+**方式三 —— Management API（这个项目实际使用的方式）：**
 
-```bash
-supabase db push
+```powershell
+. scripts\lib_supabase.ps1
+$envMap = Get-SbEnv
+$sql = Get-Content sql\NN_something.sql -Raw
+Invoke-SbSql -SqlText $sql -EnvMap $envMap
 ```
 
 ### 全部重来
@@ -88,6 +96,38 @@ GRANT ALL ON SCHEMA public TO postgres, anon, authenticated, service_role;
 ```
 
 ---
+
+## 灾难恢复：这个 git repo 到底能复现到什么程度
+
+**数据本身不在恢复范围内**——`product_info_master` 等表的实际业务数据丢了就丢了，
+由另一套 ERP 重新导入，不指望 git。以下说的是"结构和配置"能不能凭 git 复现。
+
+| 东西 | 在 git 里吗 | 复现方式 |
+|---|---|---|
+| Supabase 表结构 / 函数 / RLS | ✅ `sql/*.sql` | 按上面"文件执行顺序"跑 |
+| Edge Functions 代码 | ✅ `supabase/functions/` | `supabase functions deploy <name>` |
+| 网页前端 | ✅ `web/` | `wrangler pages deploy web` |
+| Supabase 项目本身的密钥/环境变量 | ❌ 不在 git（`.env` 被 gitignore，从没提交过，已核实） | 只能凭记忆/密码管理器重新配置到 Supabase 后台的 Edge Function Secrets |
+| Airtable base 结构（表/字段/类型/单选项列表） | ✅ `airtable-backup/schema.json` | 人工按 JSON 内容在新 base 里重建——**Airtable 没有"从 JSON 建 base"的一键导入**，这个文件是重建时对照的清单，不是能直接喂给 Airtable 的安装包 |
+| Prompt Manager 实际内容（每个平台的 System Prompt / User Template / Validation Rules / Scope） | ✅ `airtable-backup/prompt-manager.json` | 同上，人工把内容抄回新表 |
+| Taxonomy / Fact / Attribute Fields 三张参考表 | ✅ `airtable-backup/*-fields.json` | Taxonomy 还能靠 `scripts/setup_18_push_taxonomy.ps1` 从 Supabase 现有数据重新生成；Fact/Attribute 没有生成脚本，只能照 JSON 手动重建 |
+| Cloudflare Pages 项目本身（项目名、自定义域名绑定） | ❌ | `wrangler pages project create` 之后手动重新绑域名 |
+
+**`airtable-backup/` 不会自动保持最新**——每次改了 Prompt Manager 的内容、或者改了
+base 的表结构/字段/选项之后，重新跑一次：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\export_airtable_config.ps1
+```
+
+然后把 `airtable-backup/` 的改动提交到 git。这一步不会自动发生，跟 SQL 文件一样
+靠人工纪律。
+
+**重建 Airtable base 后最大的坑**：新建的表/字段会拿到全新的 ID，跟代码里硬编码的
+（`app22cYroH3sMU0e7`、`tblGj0WbHiRVzbIkl`、`fldR88m663I8SIvk6` 这种）完全对不上。
+`airtable-backup/schema.json` 只告诉你"原来有什么"，重建之后要在
+`supabase/functions/*/index.ts` 里全局搜一遍 `fld`/`tbl`/`app22cYroH3sMU0e7`，
+把每一个都换成新 base 里对应的新 ID，再重新部署 Edge Functions。
 
 ## 表清单（24 张业务表 + 1 张用户表）
 

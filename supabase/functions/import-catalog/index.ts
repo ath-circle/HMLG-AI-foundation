@@ -42,6 +42,28 @@ function json(body: unknown, status = 200) {
   });
 }
 
+// Listing Generator's Upload Catalog tab is editor/admin only (see
+// listing-api's requireAnyRole/EXPORT_ROLES for the same pattern — this
+// function is separate so it needs its own copy). Resolves the caller's own
+// Supabase Auth access token (sent by sb.functions.invoke once someone is
+// signed in, not the shared anon key) to their app_users role.
+const EDITOR_ROLES = ["editor", "admin"];
+async function callerRole(req: Request): Promise<{ role: string; active: boolean } | null> {
+  const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
+  if (!token) return null;
+  const userResp = await fetch(`${SB_URL}/auth/v1/user`, {
+    headers: { apikey: SB_KEY, Authorization: `Bearer ${token}` },
+  });
+  const user = userResp.ok ? await userResp.json().catch(() => null) : null;
+  if (!user?.id) return null;
+  const roleResp = await fetch(
+    `${SB_URL}/rest/v1/app_users?user_id=eq.${user.id}&select=role,active`,
+    { headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` } },
+  );
+  const rows = roleResp.ok ? await roleResp.json().catch(() => []) : [];
+  return rows?.[0] ?? null;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
 
@@ -50,6 +72,11 @@ Deno.serve(async (req) => {
 
   if (APP_PASSCODE && String(payload.passcode ?? "") !== APP_PASSCODE) {
     return json({ error: "PASSCODE_REQUIRED", message: "Wrong or missing passcode." }, 401);
+  }
+
+  const role = await callerRole(req);
+  if (!role?.active || !EDITOR_ROLES.includes(role.role)) {
+    return json({ error: "Your account doesn't have permission to import the catalog — ask an admin for editor access." }, 403);
   }
 
   const rows = payload.rows;
