@@ -1388,10 +1388,20 @@ function buildWebsiteRomanceCopy(item: WebsiteItemCtx): string {
   const highlightBullets = bullets.map(stripWeightCapacity).filter((b): b is string => b !== null);
   const parts: string[] = [`<p><strong>|| Fremont &amp; Park &ndash;  【Collection】 ||</strong></p>`];
 
-  if (item.long_description) parts.push(`<p>${escapeHtml(item.long_description)}</p>`);
+  // When Highlights follows right after, the description's own </p> is
+  // dropped and the two <br/>s run straight on from the text instead - a
+  // deliberate quirk match for this marketplace's existing template, not a
+  // typo. Only when there's no Highlights section does the description
+  // stay a normal, closed <p> (nothing to run on into).
+  const hasHighlights = highlightBullets.length > 0;
+  if (item.long_description) {
+    parts.push(hasHighlights
+      ? `<p>${escapeHtml(item.long_description)}<br/>\n<br/>`
+      : `<p>${escapeHtml(item.long_description)}</p>`);
+  }
 
-  if (highlightBullets.length > 0) {
-    parts.push(`<br/>\n<br/>`);
+  if (hasHighlights) {
+    if (!item.long_description) parts.push(`<br/>\n<br/>`);
     parts.push(`<p><strong>Highlights</strong></p>`);
     parts.push(`<ul>\n${highlightBullets.map((b) => `<li>${escapeHtml(b)}</li>`).join("\n")}\n</ul>`);
   }
