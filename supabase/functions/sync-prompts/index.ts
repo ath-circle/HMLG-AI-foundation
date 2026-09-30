@@ -299,6 +299,18 @@ Deno.serve(async (req) => {
   const onlyMarketplace = typeof payload.marketplace === "string" && payload.marketplace
     ? payload.marketplace
     : null;
+  // Who clicked Sync Prompts — resolved server-side by listing-api from
+  // their own auth token before it ever reaches here (this function runs
+  // under the service role key, with no identity of its own). Both null
+  // for a call with no caller attached (e.g. hit directly with curl), which
+  // just means this run's publishes go out with created_by NULL and no
+  // "by ..." in Live Info, same as before this existed.
+  const publishedByUserId = typeof payload.published_by_user_id === "string" && payload.published_by_user_id
+    ? payload.published_by_user_id
+    : null;
+  const publishedByName = typeof payload.published_by_name === "string" && payload.published_by_name.trim()
+    ? payload.published_by_name.trim()
+    : null;
 
   const report: Record<string, unknown>[] = [];
   const [list, factFieldNames, attributeFieldNames] = await Promise.all([
@@ -429,6 +441,7 @@ Deno.serve(async (req) => {
           p_call2_model_config: call2ModelConfig,
           p_notes: "Published from Airtable",
           p_call2_validation_config: parseJsonOr(f["Call 2 Validation Rules"], {}),
+          p_created_by: publishedByUserId,
         });
 
         const cur = await currentPair(promptCode);
@@ -443,6 +456,7 @@ Deno.serve(async (req) => {
           ...liveFieldsPair(
             cur,
             summary +
+            (publishedByName ? ` · by ${publishedByName}` : "") +
             (unused.length
               ? `\nNote: these are whitelisted on Call 1 but never used in its template — ${unused.join(", ")}`
               : ""),

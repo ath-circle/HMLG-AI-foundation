@@ -234,7 +234,7 @@ const EXPORT_ROLES = ["editor", "admin"];
 // by a signed-in page, not the shared anon key every other action here
 // accepts) to their app_users role. Null if there's no token, it doesn't
 // belong to a real user, or they have no app_users row.
-async function callerRole(req: Request): Promise<{ role: string; active: boolean } | null> {
+async function callerRole(req: Request): Promise<{ role: string; active: boolean; user_id: string; display_name: string } | null> {
   const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
   if (!token) return null;
 
@@ -245,7 +245,7 @@ async function callerRole(req: Request): Promise<{ role: string; active: boolean
   if (!user?.id) return null;
 
   const roleResp = await fetch(
-    `${SB_URL}/rest/v1/app_users?user_id=eq.${user.id}&select=role,active`,
+    `${SB_URL}/rest/v1/app_users?user_id=eq.${user.id}&select=user_id,display_name,role,active`,
     { headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` } },
   );
   const rows = roleResp.ok ? await roleResp.json().catch(() => []) : [];
@@ -285,12 +285,15 @@ async function requireExportRole(req: Request): Promise<void> {
 
 // The Collection Names tab's shared prompt editor. Everyone can generate and
 // confirm collection names; only admin can change the prompt every
-// marketplace's generation uses.
-async function requireAdminRole(req: Request): Promise<void> {
+// marketplace's generation uses. Returns the resolved row (user_id,
+// display_name included) so a caller that needs the admin's own identity —
+// sync_prompts, to attribute a publish — doesn't have to look it up again.
+async function requireAdminRole(req: Request): Promise<{ role: string; active: boolean; user_id: string; display_name: string }> {
   const row = await callerRole(req);
   if (!row?.active || row.role !== "admin") {
     throw new Error("Your account doesn't have permission to edit this — ask an admin.");
   }
+  return row;
 }
 
 // Listing Generator's baseline gate: a real signed-in account, any role
@@ -2191,11 +2194,19 @@ Deno.serve(async (req) => {
     // marketplace's rows only — the Payload Viewer tab's Sync button passes
     // whichever one is selected there.
     if (action === "sync_prompts") {
-      await requireAdminRole(req);
+      // Resolved here (from the caller's own token), never trusted from the
+      // request body — sync-prompts stamps this on every prompt_versions
+      // row it publishes this run (Supabase's own record of who published
+      // it) and writes the display name into Airtable's Live Info line.
+      const admin = await requireAdminRole(req);
       const resp = await fetch(`${SB_URL}/functions/v1/sync-prompts`, {
         method: "POST",
         headers: { Authorization: `Bearer ${SB_KEY}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ marketplace: payload.marketplace ?? null }),
+        body: JSON.stringify({
+          marketplace: payload.marketplace ?? null,
+          published_by_user_id: admin.user_id,
+          published_by_name: admin.display_name,
+        }),
       });
       const text = await resp.text();
       let data: unknown;
