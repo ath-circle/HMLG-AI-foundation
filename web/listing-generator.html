@@ -192,11 +192,10 @@
     </div>
   </div>
 
-  <div class="card hidden" id="formCard" style="margin-top:26px">
-    <label for="createdBy" data-i18n="lg.yourName">Your Name</label>
-    <input type="text" id="createdBy" autocomplete="name" style="max-width:280px">
+  <div class="card hidden" id="signedOutCard" style="margin-top:26px" data-i18n="lg.signIn.body">Sign in at the top right to use the Listing Generator — every account (reviewer, editor, or admin) can generate copy; editor and admin get extra tabs.</div>
 
-    <div class="row" style="margin-top:16px">
+  <div class="card hidden" id="formCard" style="margin-top:26px">
+    <div class="row">
       <div id="mpCol">
         <label for="mp" data-i18n="lg.marketplace">Marketplace</label>
         <select id="mp">
@@ -227,10 +226,8 @@
 
     <div style="margin-top:16px">
       <button id="go"></button>
-      <button id="syncPrompts" type="button" data-i18n="lg.syncPrompts" style="margin-left:8px;background:var(--panel);color:var(--ink);border:1px solid var(--line)">Sync Prompts</button>
       <a href="https://airtable.com/invite/l?inviteId=inv1gY1PI4qDF4ln3&inviteToken=40dfdb7e117e988612a83e96d6ba89442acdbeddcb189bb87f2ed82fba428a90&utm_medium=email&utm_source=product_team&utm_content=transactional-alerts" target="_blank" rel="noopener" class="btn-link" data-i18n="lg.viewTable" style="margin-left:8px;background:var(--panel);color:var(--ink);border:1px solid var(--line);font-size:14px;padding:10px 18px">View Table &#8599;</a>
     </div>
-    <div class="hint" id="syncPromptsLine" style="margin-top:8px"></div>
     <div id="formErr" class="err hidden" style="margin-top:14px"></div>
   </div>
 
@@ -264,6 +261,15 @@
   </div>
 
   <div class="card hidden" id="adminCard">
+    <div id="syncBox" style="margin-bottom:22px;padding-bottom:20px;border-bottom:1px solid var(--line)">
+      <label data-i18n="lg.sync.label">Sync Prompts</label>
+      <div class="hint" style="margin-bottom:10px" data-i18n="lg.sync.hint">Publishes whatever is ticked "Publish" in Airtable for the marketplaces below — nothing takes effect on its own.</div>
+      <div class="mp-list" id="syncMpList"></div>
+      <input type="text" id="syncOther" class="hidden" style="margin-top:8px;max-width:420px">
+      <div style="margin-top:12px"><button id="syncPrompts" type="button" data-i18n="lg.syncPrompts">Sync Prompts</button></div>
+      <div class="hint" id="syncPromptsLine" style="margin-top:8px"></div>
+    </div>
+
     <label for="batchPick"><span data-i18n="lg.batch">Batch</span> <span class="hint" data-i18n="lg.batchHint">— pick a recent one</span></label>
     <div class="row">
       <div style="flex:1"><select id="batchPick"></select></div>
@@ -340,6 +346,23 @@
 
     <div id="uploadResult" class="hidden" style="margin-top:16px"></div>
     <div id="uploadErr" class="err hidden" style="margin-top:14px"></div>
+
+    <div style="margin-top:30px;padding-top:20px;border-top:1px solid var(--line)">
+      <p class="kicker" data-i18n="lg.cb.title">Create a Set from the naming rule</p>
+      <div class="hint" id="cbNote" style="margin-top:6px;line-height:1.5"></div>
+      <label for="cbModels" style="margin-top:14px"><span data-i18n="lg.cb.models">Master model numbers</span> <span class="hint" data-i18n="lg.cb.modelsHint">— one per line, e.g. 9646DV*3</span></label>
+      <textarea id="cbModels" placeholder="9646DV*3" spellcheck="false" style="min-height:90px"></textarea>
+      <div style="margin-top:12px"><button id="createBundleMasters" type="button" data-i18n="lg.cb.create">Create</button></div>
+      <table id="cbResultsTable" class="hidden" style="margin-top:16px">
+        <thead><tr>
+          <th data-i18n="lg.cb.th.model">Master model</th>
+          <th data-i18n="lg.cb.th.status">Result</th>
+          <th data-i18n="lg.cb.th.detail">Detail</th>
+        </tr></thead>
+        <tbody id="cbResultsRows"></tbody>
+      </table>
+      <div id="cbErr" class="err hidden" style="margin-top:14px"></div>
+    </div>
   </div>
 
   <div class="card hidden" id="collectionsCard">
@@ -416,13 +439,12 @@ addStrings({
     'lg.kicker': '文案自动化',
     'lg.title': 'Listing 文案生成器',
     'lg.sub': '粘贴型号、选一个平台，AI 帮你写好 listing 文案，结果会写进 Airtable 等你审核。',
+    'lg.signIn.body': '右上角登录后才能使用 Listing Generator——reviewer、editor、admin 账号都能生成文案；editor 和 admin 能看到更多标签页。',
     'lg.resume': '恢复批次',
     'lg.resumePh': '例如 WF-...-bs8f',
     'lg.resumeTitle': '粘贴 Batch Code，回到这个批次的进度条和取消按钮。',
     'lg.lookup': '查找',
     'lg.lookingUp': '查找中…',
-    'lg.yourName': '你的名字',
-    'lg.yourNamePh': '例如 Xing Yuan',
     'lg.marketplace': '平台',
     'lg.other': '其他…',
     'lg.otherPh': '例如 wayfair-xingyuan',
@@ -439,6 +461,8 @@ addStrings({
     'lg.syncPrompts': '同步提示词',
     'lg.syncing': '同步中…',
     'lg.retrying': '重试中…',
+    'lg.sync.label': '同步提示词',
+    'lg.sync.hint': '把下面勾选的平台在 Airtable 里已勾「Publish」的改动发布生效——不勾这里不会自动生效。',
     'lg.viewTable': '查看表格 ↗',
     'lg.cancel': '取消',
     'lg.cancelling': '取消中…',
@@ -459,7 +483,6 @@ addStrings({
     'lg.confirmCancel': '要停止这个批次吗？已经生成的会保留，还在等待的不会再生成。',
     'lg.stopped': '已停止。已生成的内容保留在下面的表格里。',
     'lg.cancelFail': '取消失败：',
-    'lg.err.name': '请输入你的名字。',
     'lg.err.otherMp': '请输入自定义平台名称。',
     'lg.err.noModels': '请至少输入一个型号。',
     'lg.err.resumeEmpty': '请先粘贴 Batch Code。',
@@ -560,19 +583,38 @@ addStrings({
     'lg.u.sumTail': '，来自“{file}”。目前还没有写入任何内容。',
     'lg.u.writing': '正在写入 {kind}（{n} 行）…',
     'lg.u.done': '完成。',
+
+    'lg.cb.title': '按规则创建套装（Set）',
+    'lg.cb.note': '给还没有出现在目录里的 master（比如 <code>9646DV*3</code>），按固定规则找到对应的单品并创建。规则固定，不能改：<code>*2</code> = <code>-2</code> + <code>-3</code>；<code>*3</code> = <code>-1</code> + <code>-2</code> + <code>-3</code>；<code>*2PW</code> / <code>*3PW</code> 同理带 PW 后缀。单品必须已经在目录里，且类目（部门）要一致，否则不会创建。',
+    'lg.cb.models': 'Master 型号',
+    'lg.cb.modelsHint': '— 一行一个，例如 9646DV*3',
+    'lg.cb.create': '创建',
+    'lg.cb.creating': '创建中…',
+    'lg.cb.th.model': 'Master 型号',
+    'lg.cb.th.status': '结果',
+    'lg.cb.th.detail': '详情',
+    'lg.cb.status.created': '已创建',
+    'lg.cb.status.already_exists': '已存在',
+    'lg.cb.status.missing_components': '缺单品',
+    'lg.cb.status.category_mismatch': '类目不一致',
+    'lg.cb.status.unrecognized_suffix': '不认识的后缀',
+    'lg.cb.detail.created': '组件：{components}',
+    'lg.cb.detail.missing': '目录里没有：{missing}',
+    'lg.cb.detail.category_mismatch': '组件类目不一致',
+    'lg.cb.detail.unrecognized_suffix': '只认 *2 / *3 / *2PW / *3PW',
+    'lg.cb.err.noModels': '至少填一个 master 型号。',
   },
   en: {
     'lg.guide': 'Guide',
     'lg.kicker': 'Listing Automation',
     'lg.title': 'Listing Generator',
     'lg.sub': 'Paste model numbers, pick a marketplace, and the AI writes the listing copy. Results land in Airtable for review.',
+    'lg.signIn.body': 'Sign in at the top right to use the Listing Generator — every account (reviewer, editor, or admin) can generate copy; editor and admin get extra tabs.',
     'lg.resume': 'Resume a batch',
     'lg.resumePh': 'e.g. WF-...-bs8f',
     'lg.resumeTitle': 'Paste a Batch Code to get back to its progress bar and Cancel button.',
     'lg.lookup': 'Look up',
     'lg.lookingUp': 'Looking up…',
-    'lg.yourName': 'Your Name',
-    'lg.yourNamePh': 'e.g. Xing Yuan',
     'lg.marketplace': 'Marketplace',
     'lg.other': 'Other…',
     'lg.otherPh': 'e.g. wayfair-xingyuan',
@@ -588,6 +630,8 @@ addStrings({
     'lg.another': 'Generate another batch',
     'lg.syncPrompts': 'Sync Prompts',
     'lg.syncing': 'Syncing…',
+    'lg.sync.label': 'Sync Prompts',
+    'lg.sync.hint': 'Publishes whatever is ticked "Publish" in Airtable for the marketplaces below — nothing takes effect on its own.',
     'lg.retrying': 'Retrying…',
     'lg.viewTable': 'View Table ↗',
     'lg.cancel': 'Cancel',
@@ -609,7 +653,6 @@ addStrings({
     'lg.confirmCancel': 'Stop this batch? Items already generated are kept; anything still waiting will not be generated.',
     'lg.stopped': 'Stopped. Items already generated were kept — see the table below.',
     'lg.cancelFail': 'Could not cancel: ',
-    'lg.err.name': 'Enter your name.',
     'lg.err.otherMp': 'Enter the custom marketplace name.',
     'lg.err.noModels': 'Enter at least one model number.',
     'lg.err.resumeEmpty': 'Paste a Batch Code first.',
@@ -710,6 +753,26 @@ addStrings({
     'lg.u.sumTail': ', from "{file}". Nothing has been written yet.',
     'lg.u.writing': 'Writing {kind} ({n} row(s))…',
     'lg.u.done': 'Done.',
+
+    'lg.cb.title': 'Create a Set from the naming rule',
+    'lg.cb.note': 'For a master that isn\'t in the catalog at all yet (e.g. <code>9646DV*3</code>) — finds its components from a fixed rule and creates it. The rule is fixed, not editable here: <code>*2</code> = <code>-2</code> + <code>-3</code>; <code>*3</code> = <code>-1</code> + <code>-2</code> + <code>-3</code>; <code>*2PW</code> / <code>*3PW</code> the same with a PW suffix. Every component must already be in the catalog, and they must all agree on department — otherwise nothing is created.',
+    'lg.cb.models': 'Master model numbers',
+    'lg.cb.modelsHint': '— one per line, e.g. 9646DV*3',
+    'lg.cb.create': 'Create',
+    'lg.cb.creating': 'Creating…',
+    'lg.cb.th.model': 'Master model',
+    'lg.cb.th.status': 'Result',
+    'lg.cb.th.detail': 'Detail',
+    'lg.cb.status.created': 'Created',
+    'lg.cb.status.already_exists': 'Already exists',
+    'lg.cb.status.missing_components': 'Missing component(s)',
+    'lg.cb.status.category_mismatch': 'Category mismatch',
+    'lg.cb.status.unrecognized_suffix': 'Unrecognized suffix',
+    'lg.cb.detail.created': 'Components: {components}',
+    'lg.cb.detail.missing': 'Not in the catalog: {missing}',
+    'lg.cb.detail.category_mismatch': 'Components disagree on department',
+    'lg.cb.detail.unrecognized_suffix': 'Only *2 / *3 / *2PW / *3PW are recognized',
+    'lg.cb.err.noModels': 'Enter at least one master model number.',
   },
 });
 
@@ -763,9 +826,9 @@ const multi = [];
 function repaintLang() {
   $("resumeBatchCode").placeholder = t("lg.resumePh");
   $("resumeBatchCode").title = t("lg.resumeTitle");
-  $("createdBy").placeholder = t("lg.yourNamePh");
   $("mpOther").placeholder = t("lg.otherPh");
   $("multiOther").placeholder = t("lg.otherMultiPh");
+  $("syncOther").placeholder = t("lg.otherMultiPh");
   $("go").textContent = t(ui.go);
   $("cancelBatch").textContent = t(ui.cancel);
   $("progressTitle").textContent = t(ui.title);
@@ -774,6 +837,7 @@ function repaintLang() {
   if (ui.status) render(ui.status);
   renderMulti();
   if (collRows.length) renderCollRows();
+  paintCbNote();
 }
 
 function paintProgressLine() {
@@ -902,6 +966,14 @@ function tourMockProgress(final) {
     : { total: 3, generated: 1, failed: 0, pending: 2, items });
 }
 
+// Two named sections so the step counter reads "Collection Names · Step
+// n/8" / "Listing Generation · Step n/9" instead of one flat "Step n/20" —
+// see sectionRun() in tour.js. The 3 intro steps before either section get
+// their own implicit "Step n/3" from the same logic, just without a label
+// (no `section` on them).
+const TOUR_SEC_COLLECTIONS = { zh: "Collection Names", en: "Collection Names" };
+const TOUR_SEC_GENERATE = { zh: "生成 Listing", en: "Listing Generation" };
+
 var tour = initTour({
   id: "listing-generator",
   onStart: tourTakeSnap,
@@ -919,94 +991,121 @@ var tour = initTour({
       body: { zh: "<p><b>Generate</b>：生成 Listing 文案。</p><p><b>Payload Viewer</b>：查看每条实际发给 AI 的内容。</p><p><b>Upload Catalog</b>：导入产品目录。</p><p><b>Collection Names</b>：生成各平台的系列名。</p><p>先切到 Collection Names 看看。</p>", en: "<p><b>Generate</b> — write listing copy.</p><p><b>Payload Viewer</b> — see exactly what was sent to the AI per item.</p><p><b>Upload Catalog</b> — import the product catalog.</p><p><b>Collection Names</b> — generate per-marketplace collection names.</p><p>Let's open Collection Names first.</p>" } },
 
     // ---- Collection Names ----
-    { target: "#tabCollections", enter: () => tourView("collections"),
-      title: { zh: "Collection Names：为什么要它", en: "Collection Names: why" },
+    { target: "#tabCollections", enter: () => tourView("collections"), section: TOUR_SEC_COLLECTIONS,
+      title: { zh: "为什么要它", en: "Why this exists" },
       body: { zh: "同一个系列（Collection）在每个平台上要用<b>各自不同、不能重名</b>的系列名。这里让 AI 帮你起，人工确认后存下来；写 listing 时提示词就能引用这个平台专属的系列名。", en: "The same collection needs a <b>different, non-duplicate</b> name on each marketplace. Here the AI proposes names, you confirm them, and they are stored so a prompt can use that marketplace's own collection name when writing listings." } },
-    { target: "#collMarketplace", enter: () => tourView("collections"),
-      title: { zh: "Step 1：选平台", en: "Step 1: Pick the marketplace" },
+    { target: "#collMarketplace", enter: () => tourView("collections"), section: TOUR_SEC_COLLECTIONS,
+      title: { zh: "选平台", en: "Pick the marketplace" },
       body: { zh: "系列名是<b>按平台</b>存的，先选这次要为哪个平台起名。", en: "Names are stored <b>per marketplace</b> — choose which one you're naming for." } },
-    { target: "#collModels", enter: () => tourView("collections", { collModels: true }), demo: true,
-      title: { zh: "Step 2：贴型号", en: "Step 2: Paste model numbers" },
+    { target: "#collModels", enter: () => tourView("collections", { collModels: true }), demo: true, section: TOUR_SEC_COLLECTIONS,
+      title: { zh: "贴型号", en: "Paste model numbers" },
       body: { zh: "<b>一行一个</b>型号。系统会用目录里的信息，查出它们各自属于哪个 Collection（内部系列名）。", en: "<b>One per line.</b> The system uses the catalog to find which internal Collection each model belongs to." } },
-    { target: "#lookupCollections", enter: () => tourView("collections", { collModels: true }), demo: true,
-      title: { zh: "Step 3：查找 Collection", en: "Step 3: Look up collections" },
+    { target: "#lookupCollections", enter: () => tourView("collections", { collModels: true }), demo: true, section: TOUR_SEC_COLLECTIONS,
+      title: { zh: "查找 Collection", en: "Look up collections" },
       body: { zh: "点击后系统去查这些型号的 Collection。下一步看看查完是什么样。", en: "Click to look up the collections for these models. Next: what you see afterwards." } },
-    { target: "#collResolveResult", enter: () => { tourView("collections", { collModels: true }); tourMockResolved(); $("collResultsWrap").classList.add("hidden"); }, demo: true,
+    { target: "#collResolveResult", enter: () => { tourView("collections", { collModels: true }); tourMockResolved(); $("collResultsWrap").classList.add("hidden"); }, demo: true, section: TOUR_SEC_COLLECTIONS,
       title: { zh: "查找结果", en: "Lookup result" },
       body: { zh: "<p>列出找到的 Collection。<b>已经有确认名字的默认不勾选</b>（会显示「已有：…」），要重新起名就勾上它。</p><p>顶部黄色提示是<b>没查到 Collection 的型号</b>——多半是目录还没导入，或目录里这一栏没填。</p>", en: "<p>Lists the collections found. Ones that <b>already have a confirmed name are unticked</b> (shown as \"Already has: …\") — tick one to regenerate it.</p><p>The yellow note lists <b>models with no collection</b> — usually the catalog isn't imported yet or that column is blank.</p>" } },
-    { target: "#generateCollNames", enter: () => { tourView("collections", { collModels: true }); tourMockResolved(); $("collResultsWrap").classList.add("hidden"); }, demo: true,
-      title: { zh: "Step 4：生成名字", en: "Step 4: Generate names" },
+    { target: "#generateCollNames", enter: () => { tourView("collections", { collModels: true }); tourMockResolved(); $("collResultsWrap").classList.add("hidden"); }, demo: true, section: TOUR_SEC_COLLECTIONS,
+      title: { zh: "生成名字", en: "Generate names" },
       body: { zh: "对勾选的 Collection 让 AI 各起一个名字。系统会保证<b>同一平台内不重名</b>：撞名就自动让 AI 重起。", en: "Asks the AI for a name for each ticked collection. The system guarantees <b>no duplicates on the same marketplace</b> — on a clash it retries automatically." } },
-    { target: "#collResultsWrap", enter: () => { tourView("collections", { collModels: true }); tourMockCollResults(); }, demo: true,
+    { target: "#collResultsWrap", enter: () => { tourView("collections", { collModels: true }); tourMockCollResults(); }, demo: true, section: TOUR_SEC_COLLECTIONS,
       title: { zh: "生成结果，可以直接改", en: "Results — edit inline" },
       body: { zh: "<p><b>Name</b> 一栏是文本框，AI 起的名字不满意可以直接改。</p><p>右侧状态：<b>新</b> = 刚生成还没保存；<b>已确认</b> = 之前已保存；红色 = 出错或撞名，需要处理。</p>", en: "<p>The <b>Name</b> column is an input — edit any name you don't like.</p><p>Status: <b>new</b> = just generated, not saved; <b>confirmed</b> = already saved; red = error or name clash, needs attention.</p>" } },
-    { target: "#confirmCollNames", enter: () => { tourView("collections", { collModels: true }); tourMockCollResults(); }, demo: true,
-      title: { zh: "Step 5：保存并确认", en: "Step 5: Save & confirm" },
+    { target: "#confirmCollNames", enter: () => { tourView("collections", { collModels: true }); tourMockCollResults(); }, demo: true, section: TOUR_SEC_COLLECTIONS,
+      title: { zh: "保存并确认", en: "Save & confirm" },
       body: { zh: "确认后名字才算数：保存到系统，并同步到 Airtable 的「Marketplace Collection Names」表。只有<b>确认过</b>的名字才会被提示词用到。", en: "A name only counts once confirmed: it's saved to the system and pushed to the \"Marketplace Collection Names\" Airtable table. Only <b>confirmed</b> names are used by prompts." } },
 
     // ---- Listing generation ----
-    { target: "#tabGenerate", enter: () => tourView("generate"),
-      title: { zh: "回到 Generate：生成 Listing", en: "Back to Generate" },
+    { target: "#tabGenerate", enter: () => tourView("generate"), section: TOUR_SEC_GENERATE,
+      title: { zh: "回到 Generate", en: "Back to Generate" },
       body: { zh: "Collection 名字备好了，回到 <b>Generate</b> 写 listing 文案。", en: "With collection names ready, switch back to <b>Generate</b> to write the listing copy." } },
-    { target: "#createdBy", enter: () => tourView("generate", { models: true }),
-      title: { zh: "Step 1：填你的名字", en: "Step 1: Your name" },
-      body: { zh: "记在这一批（Batch）上，之后在 Airtable 里能看出是谁跑的。浏览器会记住，下次不用再填。", en: "Stamped on the batch so people can tell in Airtable who ran it. Your browser remembers it for next time." } },
-    { target: "#mpCol", enter: () => tourView("generate", { models: true }),
-      title: { zh: "Step 2：选平台", en: "Step 2: Pick a marketplace" },
+    { target: "#mpCol", enter: () => tourView("generate", { models: true }), section: TOUR_SEC_GENERATE,
+      title: { zh: "选平台", en: "Pick a marketplace" },
       body: { zh: "每个平台用<b>各自的提示词和字数规则</b>（在 Airtable 的 Prompt Manager 里维护）。选错平台，文案格式就不对。", en: "Each marketplace uses <b>its own prompt and word-count rules</b> (maintained in the Airtable Prompt Manager). Pick the wrong one and the copy comes out in the wrong format." } },
-    { target: "#models", enter: () => tourView("generate", { models: true }), demo: true,
-      title: { zh: "Step 3：贴型号", en: "Step 3: Paste model numbers" },
+    { target: "#models", enter: () => tourView("generate", { models: true }), demo: true, section: TOUR_SEC_GENERATE,
+      title: { zh: "贴型号", en: "Paste model numbers" },
       body: { zh: "<p><b>一行一个</b>，可以直接从 Excel 整列复制。右上角实时显示识别到几个。</p><p>系统会从产品库取这些型号的资料，再交给 AI 写。</p>", en: "<p><b>One per line</b> — paste a whole Excel column. The counter above shows how many were recognised.</p><p>The system pulls each model's product data from the catalog and hands it to the AI.</p>" } },
-    { target: "#syncPrompts", enter: () => tourView("generate", { models: true }),
-      title: { zh: "同步提示词（按需）", en: "Sync Prompts (when needed)" },
-      body: { zh: "刚在 Airtable 改了提示词并勾了 Publish？先点这里让改动<b>发布到系统</b>，再提交，否则用的还是旧版本。", en: "Just edited a prompt in Airtable and ticked Publish? Click here first to <b>publish the change</b>, then submit — otherwise the old version is still used." } },
-    { target: "#go", enter: () => tourView("generate", { models: true }), demo: true,
-      title: { zh: "Step 4：点「生成」", en: "Step 4: Click Generate" },
+    // Sync Prompts moved to the Payload Viewer tab (admin-only) and this
+    // tour isn't role-aware, so there's no step for it here any more — an
+    // admin sees it live in that tab; everyone else can't use it anyway.
+    { target: "#go", enter: () => tourView("generate", { models: true }), demo: true, section: TOUR_SEC_GENERATE,
+      title: { zh: "点「生成」", en: "Click Generate" },
       body: { zh: "点击后会新建一批任务，并开始逐个型号写文案。下一步看看点完后的界面。", en: "This creates a new batch and starts writing copy model by model. Next: what appears after you click." } },
-    { target: "#progressCard", enter: () => { tourView("generate", { models: true }); tourMockProgress(false); }, demo: true,
+    { target: "#progressCard", enter: () => { tourView("generate", { models: true }); tourMockProgress(false); }, demo: true, section: TOUR_SEC_GENERATE,
       title: { zh: "生成中：进度", en: "While it runs: progress" },
       body: { zh: "<p>顶部是<b>批次号</b>和进度条；下面每个型号一行，状态从「等待」变成「完成」，并显示生成的产品名。</p><p>可以放心留着页面等；中途想停，点右上的<b>取消</b>。</p>", en: "<p>The top shows the <b>batch code</b> and a progress bar; each model gets a row that goes from Waiting to Done, with the generated product name.</p><p>Feel free to leave the page open; to stop midway, hit <b>Cancel</b> at the top right.</p>" } },
-    { target: "#progressCard", enter: () => { tourView("generate", { models: true }); tourMockProgress(true); }, demo: true,
+    { target: "#progressCard", enter: () => { tourView("generate", { models: true }); tourMockProgress(true); }, demo: true, section: TOUR_SEC_GENERATE,
       title: { zh: "完成，以及失败的情况", en: "Done — and failures" },
       body: { zh: "<p>全部跑完标题会变成「完成」。失败的型号会标红并写明原因（比如产品库里没有这个型号），其余照常生成，改好后可以单独再跑。</p><p>下方是<b>打开 Airtable</b> 的按钮。</p>", en: "<p>When everything has run the title becomes Complete. A failed model is marked red with the reason (e.g. not in the catalog); the others are unaffected, and you can re-run just that one after fixing it.</p><p>The <b>Open Airtable</b> button sits at the bottom.</p>" } },
-    { target: "#doneFoot", enter: () => { tourView("generate", { models: true }); tourMockProgress(true); }, demo: true,
-      title: { zh: "Step 5：去 Airtable 审核", en: "Step 5: Review in Airtable" },
+    { target: "#doneFoot", enter: () => { tourView("generate", { models: true }); tourMockProgress(true); }, demo: true, section: TOUR_SEC_GENERATE,
+      title: { zh: "去 Airtable 审核", en: "Review in Airtable" },
       body: { zh: "生成的文案都在 Airtable 表里。逐条检查、修改，确认无误再进入后续上架流程。", en: "All generated copy lives in the Airtable table. Check and edit each listing before it moves on to publishing." } },
-    { target: 'a.btn-link[data-i18n="lg.viewTable"]', enter: () => tourView("generate", { models: true }),
+    { target: 'a.btn-link[data-i18n="lg.viewTable"]', enter: () => tourView("generate", { models: true }), section: TOUR_SEC_GENERATE,
       title: { zh: "随时查看表格", en: "Open the table any time" },
       body: { zh: "不用等生成，也可以随时点这里直接打开 Airtable 结果表。", en: "You don't have to wait for a run — open the Airtable results table any time from here." } },
-    { target: "#resumeCard", enter: () => tourView("generate", { models: true }),
+    { target: "#resumeCard", enter: () => tourView("generate", { models: true }), section: TOUR_SEC_GENERATE,
       title: { zh: "找回一批任务", en: "Resume a batch" },
       body: { zh: "页面刷新或关掉了？输入批次号（Batch Code）就能重新看到那批的进度。<br><br>导览到这里结束，右下角「导览」按钮可以随时重看。", en: "Refreshed or closed the page? Enter the Batch Code to see that batch's progress again.<br><br>That's the tour — replay it any time from the Tour button at the bottom right." } },
   ],
 });
 
-// Admin = an active app_users row with role 'admin' (RLS lets a signed-in
-// user read only their own row). This only decides whether the multi-
-// marketplace controls are shown — it is a UI gate, not a security boundary.
-let isAdmin = false;
+// Every action now needs a real signed-in account (reviewer/editor/admin —
+// see requireAnyRole() etc. server-side), so this page no longer works
+// anonymously at all. currentRole is null when signed out, inactive, or not
+// yet in app_users; otherwise one of "reviewer" | "editor" | "admin".
+// isAdmin/isEditorUp are just readability aliases over it.
+let currentRole = null;
 let currentSession = null;
-async function refreshAdmin(session) {
+let isAdmin = false;
+let isEditorUp = false;
+// "Your Name" used to be a free-text field; now the page is sign-in-only
+// anyway, so whoever is logged in is unambiguous — this is just the part of
+// their login email before "@", stamped on batches/collection names the
+// same way the old free-text field was.
+function createdByName() {
+  const email = currentSession?.user?.email || "";
+  return email.split("@")[0] || email;
+}
+// Resolves once the session (and its role, if any) has been read at least
+// once — the auto-resume-a-batch IIFE below awaits this so it doesn't race
+// initAuth() and call() with a stale/no session and wrongly conclude a
+// still-running batch doesn't exist.
+let roleReady;
+const roleReadyPromise = new Promise((resolve) => { roleReady = resolve; });
+async function refreshRole(session) {
   currentSession = session;
-  isAdmin = false;
+  currentRole = null;
   if (session) {
     try {
       const { data } = await sb.from("app_users").select("role,active").eq("user_id", session.user.id).maybeSingle();
-      isAdmin = !!data && data.active && data.role === "admin";
-    } catch { /* treat as non-admin */ }
+      currentRole = (data && data.active) ? data.role : null;
+    } catch { /* treat as signed out */ }
   }
+  isAdmin = currentRole === "admin";
+  isEditorUp = isAdmin || currentRole === "editor";
+
+  $("signedOutCard").classList.toggle("hidden", !!currentRole);
+  if (currentRole) showForm(); else hideForm();
+
   $("multiBox").classList.toggle("hidden", !isAdmin);
   if (!isAdmin && $("multiToggle").checked) { $("multiToggle").checked = false; applyMultiMode(); }
   $("collPromptAdmin").classList.toggle("hidden", !isAdmin);
+  $("tabUpload").classList.toggle("hidden", !isEditorUp);
+  $("tabAdmin").classList.toggle("hidden", !isAdmin);
+  // A tab that just got hidden (role changed, or someone signed out) can't
+  // stay the active one — fall back to Generate, which every role can see.
+  const active = Object.keys(TAB_BTNS).find((k) => TAB_BTNS[k].classList.contains("active"));
+  if (active && TAB_BTNS[active].classList.contains("hidden")) selectTab("generate");
+  roleReady?.(); roleReady = null;
 }
-initAuth(refreshAdmin);
+initAuth(refreshRole);
 
-// Like call(), but forwards the signed-in user's own access token instead of
-// the shared anon key — needed for actions requireAdminRole() gates
-// server-side (get/save_collection_prompt). Falls back to the anon key when
-// signed out, same as every other action, which then correctly gets refused
-// with "Sign in first."
-function callAuthed(payload) {
+// Forwards the signed-in user's own access token (falling back to the
+// shared anon key when signed out, which then correctly gets refused with
+// "Sign in with an active account to use this.") — every action on this page
+// needs it now that access is split by role.
+function call(payload) {
   return fetch(API, {
     method: "POST",
     headers: {
@@ -1023,19 +1122,10 @@ function callAuthed(payload) {
 repaintLang();
 setProgressLine("lg.starting");
 
-function call(payload) {
-  return fetch(API, {
-    method: "POST",
-    headers: {
-      Authorization: "Bearer " + SUPABASE_ANON_KEY,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(payload),
-  }).then(async (r) => {
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(data.error || ("HTTP " + r.status));
-    return data;
-  });
+function hideForm() {
+  $("formCard").classList.add("hidden");
+  $("resumeCard").classList.add("hidden");
+  $("tabs").classList.add("hidden");
 }
 
 function showForm() {
@@ -1061,17 +1151,9 @@ function selectedMarketplace() {
   return $("mp").value === "__other__" ? $("mpOther").value.trim() : $("mp").value;
 }
 
-// Remembered across visits so a returning user does not retype it every
-// batch — private per browser, never sent anywhere until Generate is pressed.
-try {
-  const savedName = localStorage.getItem("createdBy") || "";
-  if (savedName) $("createdBy").value = savedName;
-} catch { /* private mode */ }
-$("createdBy").addEventListener("input", () => {
-  try { localStorage.setItem("createdBy", $("createdBy").value.trim()); } catch { /* private mode */ }
-});
-
-showForm();
+// showForm()/hideForm() are driven by refreshRole() once the session (and
+// app_users role) resolves — see initAuth(refreshRole) above. Nothing to
+// call here; the page starts with #signedOutCard showing until then.
 
 // ---------------------------------------------------------------
 // Payload Viewer tab — read-only, so nothing here writes anything. It exists
@@ -1281,7 +1363,6 @@ function enterProgressMode(batchId, batchCode, airtableBatchId) {
   $("models").disabled = true;
   $("mp").disabled = true;
   $("mpOther").disabled = true;
-  $("createdBy").disabled = true;
   $("go").disabled = true;
   setGo("lg.generating");
 }
@@ -1302,7 +1383,6 @@ function pollBatch(batchId) {
         $("models").disabled = false;
         $("mp").disabled = false;
         $("mpOther").disabled = false;
-        $("createdBy").disabled = false;
         batchDone = true;
         return;
       }
@@ -1337,7 +1417,6 @@ $("cancelBatch").addEventListener("click", async () => {
     setGo("lg.another");
     $("models").disabled = false;
     $("mp").disabled = false;
-    $("createdBy").disabled = false;
     batchDone = true;
   } catch (e) {
     // Let the user try again rather than leaving the batch stuck running.
@@ -1350,17 +1429,10 @@ $("cancelBatch").addEventListener("click", async () => {
 });
 
 // Marketplaces ticked in the admin multi-select (the fixed ones plus any
-// custom names typed under "Other…"). Shared by Generate and Sync Prompts.
+// custom names typed under "Other…"). Same shape used by the Sync Prompts
+// checklist in the Payload Viewer tab — see pickedFromChecklist() below.
 function pickedMarketplaces() {
-  let picked = [...$("multiList").querySelectorAll("input:checked:not([data-all])")].map((i) => i.value);
-  if (picked.includes("__other__")) {
-    const customs = $("multiOther").value.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
-    if (!customs.length) return { error: "lg.err.otherMp", focus: "multiOther" };
-    picked = picked.filter((v) => v !== "__other__").concat(customs);
-  }
-  picked = [...new Set(picked)];
-  if (!picked.length) return { error: "lg.multi.none" };
-  return { list: picked };
+  return pickedFromChecklist($("multiList"), $("multiOther"));
 }
 
 $("go").addEventListener("click", async () => {
@@ -1370,17 +1442,10 @@ $("go").addEventListener("click", async () => {
   }
 
   const models = parseModels($("models").value);
-  const createdBy = $("createdBy").value.trim();
+  const createdBy = createdByName();
   const multiMode = isAdmin && $("multiToggle").checked;
   const marketplace = multiMode ? "-" : selectedMarketplace();
   $("formErr").classList.add("hidden");
-
-  if (!createdBy) {
-    $("formErr").textContent = t("lg.err.name");
-    $("formErr").classList.remove("hidden");
-    $("createdBy").focus();
-    return;
-  }
 
   if (multiMode) {
     const pick = pickedMarketplaces();
@@ -1436,6 +1501,40 @@ $("go").addEventListener("click", async () => {
 });
 
 // ---------------------------------------------------------------
+// Shared marketplace-checklist widget: the fixed marketplaces (from #mp's
+// own option list) plus "Select all" and a free-text "Other…" — used by both
+// the admin multi-marketplace Generate mode below and the Sync Prompts
+// checklist in the Payload Viewer tab.
+// ---------------------------------------------------------------
+function mpChecklistHtml() {
+  return '<label class="chk"><input type="checkbox" data-all="1"> <span data-i18n="lg.multi.all">Select all</span></label>' + [...$("mp").options].map((o) =>
+    `<label class="chk"><input type="checkbox" value="${esc(o.value || o.textContent)}"> <span${o.value === "__other__" ? ' data-i18n="lg.other"' : ""}>${esc(o.textContent)}</span></label>`
+  ).join("");
+}
+function wireMpChecklist(listEl, otherEl) {
+  listEl.addEventListener("change", (e) => {
+    // "Select all" covers the fixed marketplaces only; "Other…" needs a typed name, so it stays a manual choice.
+    const fixed = [...listEl.querySelectorAll('input:not([data-all]):not([value="__other__"])')];
+    if (e.target.dataset.all) fixed.forEach((i) => { i.checked = e.target.checked; });
+    else listEl.querySelector("[data-all]").checked = fixed.every((i) => i.checked);
+    const other = listEl.querySelector('input[value="__other__"]');
+    otherEl.classList.toggle("hidden", !(other && other.checked));
+    if (other && other.checked) otherEl.focus();
+  });
+}
+function pickedFromChecklist(listEl, otherEl) {
+  let picked = [...listEl.querySelectorAll("input:checked:not([data-all])")].map((i) => i.value);
+  if (picked.includes("__other__")) {
+    const customs = otherEl.value.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
+    if (!customs.length) return { error: "lg.err.otherMp", focus: otherEl.id };
+    picked = picked.filter((v) => v !== "__other__").concat(customs);
+  }
+  picked = [...new Set(picked)];
+  if (!picked.length) return { error: "lg.multi.none" };
+  return { list: picked };
+}
+
+// ---------------------------------------------------------------
 // Admin multi-marketplace mode (for testing prompts side by side). The
 // backend still has exactly one marketplace per batch, so this just calls
 // "start" once per ticked marketplace and polls each batch on its own. It
@@ -1447,22 +1546,18 @@ function applyMultiMode() {
   $("multiList").classList.toggle("hidden", !on);
   $("mpCol").classList.toggle("hidden", on);
   if (!on) $("multiOther").classList.add("hidden");
-  if (on && !$("multiList").children.length) {
-    $("multiList").innerHTML = '<label class="chk"><input type="checkbox" data-all="1"> <span data-i18n="lg.multi.all">Select all</span></label>' + [...$("mp").options].map((o) =>
-      `<label class="chk"><input type="checkbox" value="${esc(o.value || o.textContent)}"> <span${o.value === "__other__" ? ' data-i18n="lg.other"' : ""}>${esc(o.textContent)}</span></label>`
-    ).join("");
-  }
+  if (on && !$("multiList").children.length) $("multiList").innerHTML = mpChecklistHtml();
 }
-$("multiList").addEventListener("change", (e) => {
-  // "Select all" covers the fixed marketplaces only; "Other…" needs a typed name, so it stays a manual choice.
-  const fixed = [...$("multiList").querySelectorAll('input:not([data-all]):not([value="__other__"])')];
-  if (e.target.dataset.all) fixed.forEach((i) => { i.checked = e.target.checked; });
-  else $("multiList").querySelector("[data-all]").checked = fixed.every((i) => i.checked);
-  const other = $("multiList").querySelector('input[value="__other__"]');
-  $("multiOther").classList.toggle("hidden", !(other && other.checked));
-  if (other && other.checked) $("multiOther").focus();
-});
+wireMpChecklist($("multiList"), $("multiOther"));
 $("multiToggle").addEventListener("change", applyMultiMode);
+
+// Sync Prompts checklist (Payload Viewer tab, admin-only) — built once up
+// front, unlike #multiList which only gets built the first time its toggle
+// is switched on. The tab itself stays hidden to non-admins either way
+// (see refreshRole()), so this is just static marketplace-name markup, not
+// anything sensitive.
+$("syncMpList").innerHTML = mpChecklistHtml();
+wireMpChecklist($("syncMpList"), $("syncOther"));
 
 function renderMulti() {
   if (!multi.length) return;
@@ -1530,7 +1625,7 @@ function pollMulti(m) {
 
 async function runMulti(marketplaces, models, createdBy) {
   multi.length = 0;
-  $("models").disabled = true; $("createdBy").disabled = true; $("multiToggle").disabled = true;
+  $("models").disabled = true; $("multiToggle").disabled = true;
   $("multiList").querySelectorAll("input").forEach((i) => { i.disabled = true; });
   $("multiOther").disabled = true;
   $("go").disabled = true;
@@ -1603,6 +1698,11 @@ $("resumeBatch").addEventListener("click", async () => {
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(ACTIVE_BATCH_KEY) || "null"); } catch { /* private mode */ }
   if (!saved || !saved.batchId) return;
+  // Wait for the session (and its access token) to actually resolve first —
+  // call() now needs a real signed-in account, and firing this before
+  // initAuth() finishes would send the anon key, get refused, and wrongly
+  // clear a batch that is still running.
+  await roleReadyPromise;
   try {
     const st = await call({ action: "status", batch_id: saved.batchId });
     if (st.pending > 0) {
@@ -1778,9 +1878,12 @@ $("parseFile").addEventListener("click", async () => {
 // supabase/functions/import-catalog/index.ts). Returns the parsed response;
 // throws on any failure.
 async function runImportKind(kind, rows) {
+  // import-catalog is editor/admin only — forwards the signed-in user's own
+  // token the same way call() does (see requireAnyRole's comment for why the
+  // anon key alone no longer gets in).
   const resp = await fetch(IMPORT_API, {
     method: "POST",
-    headers: { Authorization: "Bearer " + SUPABASE_ANON_KEY, "Content-Type": "application/json" },
+    headers: { Authorization: "Bearer " + (currentSession?.access_token || SUPABASE_ANON_KEY), "Content-Type": "application/json" },
     body: JSON.stringify({ kind, rows, ...parsedFileMeta }),
   });
   const data = await resp.json().catch(() => ({}));
@@ -1836,6 +1939,57 @@ async function runFullImport(sample) {
 
 $("runImport").addEventListener("click", () => { if (parsedCatalogRows) runFullImport(false); });
 $("runImportSample").addEventListener("click", () => { if (parsedCatalogRows) runFullImport(true); });
+
+// ---------------------------------------------------------------
+// "Create a Set" box — a master model number that isn't in the catalog at
+// all yet (unlike the Bundle-sheet path above, which links an *existing*
+// master to its components). Fixed root*2/*3/*2PW/*3PW naming rule, no
+// file involved; posts straight to listing-api (sql/89), editor/admin only
+// same as the rest of this tab.
+function paintCbNote() { $("cbNote").innerHTML = t("lg.cb.note"); }
+paintCbNote();
+
+function cbStatusTag(status) {
+  const cls = status === "created" ? "t-ok"
+    : status === "already_exists" ? "t-wait" : "t-bad";
+  return `<span class="tag ${cls}">${t("lg.cb.status." + status)}</span>`;
+}
+function cbDetail(r) {
+  if (r.status === "created") return t("lg.cb.detail.created", { components: (r.component_model_numbers || []).join(", ") });
+  if (r.status === "missing_components") return t("lg.cb.detail.missing", { missing: (r.missing || []).join(", ") });
+  if (r.status === "category_mismatch") return t("lg.cb.detail.category_mismatch");
+  if (r.status === "unrecognized_suffix") return t("lg.cb.detail.unrecognized_suffix");
+  return "";
+}
+function renderCbResults(results) {
+  $("cbResultsRows").innerHTML = results.map((r) => `<tr>
+    <td class="mono">${esc(r.model_number)}</td>
+    <td>${cbStatusTag(r.status)}</td>
+    <td class="hint">${esc(cbDetail(r))}</td>
+  </tr>`).join("");
+  $("cbResultsTable").classList.remove("hidden");
+}
+$("createBundleMasters").addEventListener("click", async () => {
+  $("cbErr").classList.add("hidden");
+  const models = parseModels($("cbModels").value);
+  if (!models.length) {
+    $("cbErr").textContent = t("lg.cb.err.noModels");
+    $("cbErr").classList.remove("hidden");
+    return;
+  }
+  $("createBundleMasters").disabled = true;
+  $("createBundleMasters").textContent = t("lg.cb.creating");
+  try {
+    const data = await callAuthed({ action: "create_bundle_masters", model_numbers: models });
+    renderCbResults(data.results || []);
+  } catch (e) {
+    $("cbErr").textContent = e.message;
+    $("cbErr").classList.remove("hidden");
+  } finally {
+    $("createBundleMasters").disabled = false;
+    $("createBundleMasters").textContent = t("lg.cb.create");
+  }
+});
 
 // ---------------------------------------------------------------
 // Collection Names tab — paste model numbers, resolve their internal
@@ -1964,10 +2118,9 @@ $("generateCollNames").addEventListener("click", async () => {
   $("collGenProgress").classList.remove("hidden");
   $("collGenLine").textContent = t("lg.coll.generating");
   try {
-    const createdBy = $("createdBy").value.trim();
-    const data = await callAuthed({
+    const data = await call({
       action: "generate_collection_names",
-      collection_names: ticked, marketplace: collResolved.marketplace, created_by: createdBy,
+      collection_names: ticked, marketplace: collResolved.marketplace, created_by: createdByName(),
     });
     // Merge into collRows by collection_name — a ticked collection that
     // already had a row (a regenerate) replaces its old entry instead of
@@ -2015,8 +2168,7 @@ $("confirmCollNames").addEventListener("click", async () => {
   $("confirmCollNames").disabled = true;
   $("confirmCollNames").textContent = t("lg.coll.confirming");
   try {
-    const createdBy = $("createdBy").value.trim();
-    const data = await callAuthed({ action: "confirm_collection_names", items, confirmed_by: createdBy });
+    const data = await call({ action: "confirm_collection_names", items, confirmed_by: createdByName() });
     const rejectedById = new Map((data.rejected ?? []).map((r) => [r.id, r.reason]));
     collRows.forEach((r) => {
       const saved = items.find((it) => it.id === r.id);
@@ -2050,7 +2202,7 @@ let collPromptLoaded = false;
 async function refreshCollectionsAdminPanel() {
   if (!isAdmin || collPromptLoaded) return;
   try {
-    const data = await callAuthed({ action: "get_collection_prompt" });
+    const data = await call({ action: "get_collection_prompt" });
     $("collPromptSystem").value = data.system_prompt || "";
     $("collPromptUser").value = data.user_template || "";
     collPromptLoaded = true;
@@ -2063,11 +2215,11 @@ $("saveCollPrompt").addEventListener("click", async () => {
   $("collPromptLine").textContent = "";
   $("saveCollPrompt").disabled = true;
   try {
-    await callAuthed({
+    await call({
       action: "save_collection_prompt",
       system_prompt: $("collPromptSystem").value,
       user_template: $("collPromptUser").value,
-      updated_by: $("createdBy").value.trim(),
+      updated_by: createdByName(),
     });
     $("collPromptLine").textContent = t("lg.coll.promptSaved");
   } catch (e) {
@@ -2128,38 +2280,24 @@ function syncLine(data, marketplace) {
   return line + orphanLine;
 }
 
+// Admin-only (see #tabAdmin's hidden toggle in refreshRole()) — the checklist
+// always drives this, no single-vs-multi branch, since it lives on its own
+// in the Payload Viewer now instead of borrowing the Generate tab's marketplace picker.
 $("syncPrompts").addEventListener("click", async () => {
-  $("formErr").classList.add("hidden");
   $("syncPromptsLine").textContent = "";
-  const multiMode = isAdmin && $("multiToggle").checked;
-  let marketplaces;
-  if (multiMode) {
-    const pick = pickedMarketplaces();
-    if (pick.error) { $("formErr").textContent = t(pick.error); $("formErr").classList.remove("hidden"); if (pick.focus) $(pick.focus).focus(); return; }
-    marketplaces = pick.list;
-  } else {
-    marketplaces = [selectedMarketplace()];
-  }
+  const pick = pickedFromChecklist($("syncMpList"), $("syncOther"));
+  if (pick.error) { $("syncPromptsLine").textContent = t(pick.error); if (pick.focus) $(pick.focus).focus(); return; }
+  const marketplaces = pick.list;
   $("syncPrompts").disabled = true;
 
-  if (!multiMode) {
-    const { data, err } = await syncOne(marketplaces[0]);
-    if (!data) {
-      $("formErr").textContent = err.message + t("lg.retryHint");
-      $("formErr").classList.remove("hidden");
-    } else {
-      $("syncPromptsLine").textContent = syncLine(data, marketplaces[0]);
-    }
-  } else {
-    // One at a time, one result line per marketplace: a failure on one must
-    // not stop (or hide the result of) the others.
-    $("syncPromptsLine").style.whiteSpace = "pre-line";
-    const lines = [];
-    for (const mp of marketplaces) {
-      const { data, err } = await syncOne(mp);
-      lines.push(`${mp} — ` + (data ? syncLine(data, mp) : err.message));
-      $("syncPromptsLine").textContent = lines.join("\n");
-    }
+  // One at a time, one result line per marketplace: a failure on one must
+  // not stop (or hide the result of) the others.
+  $("syncPromptsLine").style.whiteSpace = "pre-line";
+  const lines = [];
+  for (const mp of marketplaces) {
+    const { data, err } = await syncOne(mp);
+    lines.push(`${mp} — ` + (data ? syncLine(data, mp) : err.message + t("lg.retryHint")));
+    $("syncPromptsLine").textContent = lines.join("\n");
   }
 
   $("syncPrompts").disabled = false;

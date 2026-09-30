@@ -91,6 +91,8 @@ const RETIRE_MARKER = "REMOVE — retire this prompt (no new version)";
 const DEFAULT_MAX_COMPLETION_TOKENS = 8000;
 const MAX_COMPLETION_TOKENS_BY_MODEL: Record<string, number> = {
   "gpt-5.4-mini": 5000,
+  "gpt-6-sol": 10000,
+  "gpt-6-luna": 10000,
 };
 
 // "Call 1 Photo" (Airtable) -> callLLMWithRetries()'s imageAttempts

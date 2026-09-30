@@ -293,6 +293,19 @@ async function requireAdminRole(req: Request): Promise<void> {
   }
 }
 
+// Listing Generator's baseline gate: a real signed-in account, any role
+// (reviewer/editor/admin) — the page used to work fully anonymously, but now
+// that access is split by role there is no such thing as "the generic
+// caller" any more. Returns the row so a stricter check (editor/admin, or
+// admin-only) can reuse it without a second round-trip to app_users.
+async function requireAnyRole(req: Request): Promise<{ role: string; active: boolean }> {
+  const row = await callerRole(req);
+  if (!row?.active) {
+    throw new Error("Sign in with an active account to use this.");
+  }
+  return row;
+}
+
 // The product photos live on a single un-accelerated origin server and run
 // 2-7 MB apiece. Handing OpenAI the bare URL means OpenAI's own fetcher has
 // to pull that multi-megabyte file from that one server, and it regularly
@@ -1696,6 +1709,22 @@ const COLLECTION_OUTPUT_SCHEMA = {
 // handleGenerateCollectionNames below.
 const MAX_NAME_ATTEMPTS = 4;
 
+// Upload Catalog tab's "Create a Set" box. Creates a bundle/master row that
+// doesn't exist in the catalog at all yet, from the fixed root*2/*3/*2PW/
+// *3PW naming rule (sql/89) - not the same gap as Upload Catalog's own
+// Bundle-sheet import, which links an *existing* master to its components;
+// this one also creates the master row itself. Same editor/admin gate as
+// the rest of Upload Catalog (see requireExportRole below) since it writes
+// new catalog rows the same way that does.
+async function handleCreateBundleMasters(payload: { model_numbers?: string[] }) {
+  const models = [...new Set(
+    (Array.isArray(payload.model_numbers) ? payload.model_numbers : [])
+      .map((m) => String(m ?? "").trim()).filter(Boolean),
+  )];
+  if (!models.length) return json({ error: "model_numbers is required" }, 400);
+  return json(await rpc("wf0_create_bundle_master", { p_master_model_numbers: models }));
+}
+
 async function handleResolveCollections(payload: { model_numbers?: string[]; marketplace?: string }) {
   const models = [...new Set(
     (Array.isArray(payload.model_numbers) ? payload.model_numbers : [])
@@ -2100,30 +2129,43 @@ Deno.serve(async (req) => {
   }
 
   try {
-    if (action === "start")   return await handleStart(payload as StartPayload);
+    // "process" is the one exception below: it's only ever called by this
+    // function on itself (see spawnRound()), passing the passcode through
+    // from its own environment, so there's no browser caller to resolve a
+    // role for. Every action a browser can reach now requires a real
+    // signed-in account, at minimum — see requireAnyRole().
+    if (action === "start")   { await requireAnyRole(req); return await handleStart(payload as StartPayload); }
     if (action === "process") {
       if (!payload.batch_id) return json({ error: "batch_id is required" }, 400);
       return await handleProcess(payload as unknown as ProcessPayload);
     }
     if (action === "status") {
       if (!payload.batch_id) return json({ error: "batch_id is required" }, 400);
+      await requireAnyRole(req);
       return json(await rpc("wf2_batch_status", { p_batch_id: payload.batch_id }));
     }
     if (action === "cancel") {
       if (!payload.batch_id) return json({ error: "batch_id is required" }, 400);
+      await requireAnyRole(req);
       return await handleCancel(payload as CancelPayload);
     }
     if (action === "diag") return await handleDiag();
-    // Admin-only, read-only lookups for the payload viewer. Same passcode
-    // gate as everything else - nothing new is exposed, just a way to see
-    // what a past call actually sent and received.
+    // list_batches is dual-purpose — the Payload Viewer's batch dropdown
+    // (admin-only) AND the plain "Resume a batch" box everyone gets on the
+    // Generate tab (paste a Batch Code, any role) — so it only needs a real
+    // account, not admin. item_detail is Payload-Viewer-only, so that one is
+    // admin-gated: it surfaces the raw system prompts and full request/
+    // response payloads sent to OpenAI, more than a reviewer or editor needs
+    // day-to-day.
     if (action === "list_batches") {
+      await requireAnyRole(req);
       return json(await rpc("wf2_list_batches", { p_limit: Number(payload.limit ?? 20) }));
     }
     if (action === "item_detail") {
       if (!payload.batch_id || !payload.model_number) {
         return json({ error: "batch_id and model_number are required" }, 400);
       }
+      await requireAdminRole(req);
       return json(await rpc("wf2_item_detail", {
         p_batch_id: payload.batch_id,
         p_model_number: payload.model_number,
@@ -2133,12 +2175,13 @@ Deno.serve(async (req) => {
     // sync-prompts has verify_jwt on and no passcode of its own — it was
     // built to be called by something server-side, not a browser — so this
     // calls it with the service role key (a valid JWT for this project) and
-    // relays the JSON straight back. Same passcode gate as every other
-    // action here; this is the only new thing it exposes. An optional
-    // `marketplace` (e.g. "Wayfair") scopes it to that marketplace's rows
-    // only — the Generate tab's Sync button passes whichever one is
-    // selected there.
+    // relays the JSON straight back. Admin-only: publishing a prompt version
+    // affects every generation on that marketplace, not just the caller's own.
+    // An optional `marketplace` (e.g. "Wayfair") scopes it to that
+    // marketplace's rows only — the Payload Viewer tab's Sync button passes
+    // whichever one is selected there.
     if (action === "sync_prompts") {
+      await requireAdminRole(req);
       const resp = await fetch(`${SB_URL}/functions/v1/sync-prompts`, {
         method: "POST",
         headers: { Authorization: `Bearer ${SB_KEY}`, "Content-Type": "application/json" },
@@ -2157,21 +2200,29 @@ Deno.serve(async (req) => {
       await requireExportRole(req);
       return await handleSaveReviewed(payload as { marketplace?: string });
     }
-    // Collection Names tab. resolve/generate/confirm are open to anyone who
-    // can already reach this endpoint (same as Generate itself); only the
-    // shared prompt editor is admin-gated, via the caller's own Supabase
-    // session token rather than the passcode every action here already
-    // shares.
+    // Upload Catalog tab's "Create a Set" box (sql/89) - same bar as the
+    // rest of Upload Catalog: creates new product_info_master/
+    // product_relations rows, not just a read.
+    if (action === "create_bundle_masters") {
+      await requireExportRole(req);
+      return await handleCreateBundleMasters(payload as { model_numbers?: string[] });
+    }
+    // Collection Names tab. resolve/generate/confirm need a real signed-in
+    // account (any role — reviewer has full access here), same bar as
+    // Generate itself; only the shared prompt editor is admin-gated.
     if (action === "resolve_collections") {
+      await requireAnyRole(req);
       return await handleResolveCollections(payload as { model_numbers?: string[]; marketplace?: string });
     }
     if (action === "generate_collection_names") {
+      await requireAnyRole(req);
       return await handleGenerateCollectionNames(
         payload as { collection_names?: string[]; marketplace?: string; created_by?: string },
         req,
       );
     }
     if (action === "confirm_collection_names") {
+      await requireAnyRole(req);
       return await handleConfirmCollectionNames(
         payload as {
           items?: Array<{ id?: string; final_name?: string; marketplace_id?: string; collection_name?: string }>;
