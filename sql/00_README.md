@@ -8,7 +8,7 @@
 | 2 | 同型号上多个平台 | ✅ 完全闭环 | 两个 batch 读同一份主档，产品事实零复制 |
 | 3 | 一个批次跨多个分类 | ✅ 已修复 | `batch_items.template_version_id` + `mapping_set_id` |
 | 4 | 变体主从（跨批次） | ✅ 已修复 | `product_marketplaces.variant_role` |
-| 5 | 套装带出组件信息 | ✅ 完全闭环 | `product_relations` + `AGGREGATE_RELATION` |
+| 5 | 套装带出组件信息 | ✅ 完全闭环 | 确定性映射字段：`product_relations` + `AGGREGATE_RELATION`。AI 文案的事实/taxonomy：`bundle_components` + `derive_product_taxonomy()`（sql/88，2026-09-30，见下） |
 | 6 | 工厂发来更新版资料 | ✅ 完全闭环 | `fact_hash` + `field_hashes` 字段级 diff |
 | 7 | 上架后改价改图 | ⚠️ **结构够用，流程未设计** | `batches.batch_type` 已占位；上次发出的值可从历史 `batch_field_values` 查到（已建索引）。真要做时只需写流程，不改结构。 |
 | 8 | 新增一个 marketplace | ✅ 全 INSERT | 见 v5 §9 |
@@ -19,6 +19,19 @@
 
 **唯一未完全闭环的是 #7**，而且是流程未设计而非结构不足——`batch_type` 占位列已加，
 历史值查询索引已建。真要做上架后维护时，加的是 RPC 和 VBA 界面，不是表。
+
+**#5 直到 2026-09-30 之前只对确定性映射字段闭环**：`AGGREGATE_RELATION` 走的是
+`mapping_rules` 那条固定字段导出管线（比如汇总重量/件数写进平台模板列），跟 Call 1/Call 2
+用的 facts/attributes 白名单是两条不同的路——后者当时对 bundle 是完全空白的，一个 master
+行（如 `8517PWT*2`）自己的 `long_description`/`features`/`fabric_type` 基本是空的，内容
+全在 component 单品身上。`sql/88_bundle_component_rollup_and_taxonomy.sql` 补上了这半
+条闭环：新增 `product_info_master.bundle_components`（jsonb，每个 component 的结构化
+facts）由 `wf0_refresh_bundle_components()` 生成，`wf0_import_bundle()` 每次导入 Bundle
+表后自动刷新；`derive_product_taxonomy()` 同时也会把确认在 bundle list 里的 master 的
+`internal_item_type` 改成对应的 "<部门> Set"（原来要么是 null，要么被误标成单件类型，比如
+2 件套沙发显示成 "Sofas"）。只覆盖已经在 `product_relations` 里定义了 component 的 master；
+还没定义 component 的那批（目前 992 个）不受影响，也没法受影响——见 `docs/SCHEMA.md`
+"What's in this product's master/bundle set?" 和 Known drift 里的完整记录。
 
 ---
 

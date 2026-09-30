@@ -56,7 +56,39 @@ Columns split by where they come from:
 - **Derived from the above**, not written directly by the importer's
   column list: `internal_category`, `internal_item_type` (split from
   `internal_category_raw` by `derive_product_taxonomy()`, called at the end
-  of every import).
+  of every import). As of `sql/88_bundle_component_rollup_and_taxonomy.sql`
+  (2026-09-30), that same function gives a confirmed bundle/master row
+  (one with `product_relations` children) an `internal_item_type` of
+  `"<Department> Set"` instead of leaving it null or inheriting a
+  single-piece type from the split — a 2pc sofa+loveseat master used to
+  read as plain `"Sofas"`, indistinguishable from an actual single sofa.
+  Pre-existing set-level labels the website already got right (`"Dining
+  Sets"`, `"Bed Frames"`) are left alone; see the full blacklist in that
+  file's `derive_product_taxonomy()` body.
+- **`bundle_components`** (jsonb, default `[]`) — as of `sql/88`, only
+  non-empty on a confirmed bundle/master row. A structured rollup of every
+  `product_relations` component's own `model_number`/`description`/
+  `long_description`/`features`/`fabric_type`/`fabric_content`/
+  `setup_size_raw`/`quantity`/`attributes`, built from `v_product_for_ai` /
+  `v_product_facts` (never the raw columns — same AI cost/supplier
+  boundary as everything else in that view). A prompt whitelists it like
+  any other fact to write copy that actually knows what's in the set.
+  Built/refreshed by `wf0_refresh_bundle_components()`, called
+  automatically at the end of `wf0_import_bundle()` for the master codes
+  that import touched. Deliberately does **not** get written to a master's
+  own `long_description` — confirmed live that a master's own
+  `long_description`, when it has one, is collection-level boilerplate
+  shared verbatim across every product in that collection (e.g. "The
+  Cinderella Collection is your little child's dream...", no per-piece
+  detail), not a description of this specific set, so the two fields serve
+  different jobs and don't need reconciling. Same function also
+  conservatively backfills the master's own `fabric_type`/`fabric_content`
+  (only when every component agrees on one non-null value) and `features`
+  (deduplicated union) when those columns are still empty on the master.
+  Only ever populated for a master that already has components defined —
+  992 master-shaped codes (as of 2026-09-30) have none yet and get neither
+  this nor the taxonomy fix above until their Bundle sheet rows are
+  imported.
 - **ERP catalog files** (`Catalog - by model.xlsx`, `Catalog - by
   master.xlsx`, the old Product Info Sheet) — only ever run at small-scale
   validation, never full production volume: `mbs_type`, `homelegance_item_no`,
@@ -173,7 +205,15 @@ see `product_assets` above for how that path works. A "Single" row whose
 model doesn't exist yet in `product_info_master` is skipped, not an error —
 some bundle components are pure sub-identifiers with no catalog row of
 their own; the RPC reports `singles_not_found`/`masters_not_found` counts
-rather than failing the batch over it.
+rather than failing the batch over it. As of `sql/88` (2026-09-30),
+`wf0_import_bundle` also calls `wf0_refresh_bundle_components()` for every
+master code it just wrote a relation for — see `bundle_components` above.
+**Neither that function nor `derive_product_taxonomy()`'s bundle-Set pass
+filters on `product_relations.active`** — both treat any row with
+`relation_type = 'COMPONENT'` as live regardless of `active`, unlike the
+cookbook query below. Harmless today (every row is `active = true`, no
+code path ever sets it false), but re-check both functions before ever
+soft-deactivating a relation instead of deleting it.
 
 ### Prompts and generation config
 
@@ -616,7 +656,11 @@ for those source types is normal, not a failed import.
 ### "What's in this product's master/bundle set?"
 
 ```sql
--- Everything under a bundle head (e.g. a 3-carton bed)
+-- Quick read: the AI-facing rollup, already joined and shaped (sql/88)
+select bundle_components from product_info_master where model_number = '1303K-1CK*';
+
+-- The actual relation graph, if you need quantity/relation_type or the
+-- rollup is empty (this master has no components defined yet)
 select child.model_number, r.relation_type, r.quantity
 from product_relations r
 join product_info_master parent on parent.id = r.parent_product_id
@@ -632,8 +676,14 @@ join product_info_master child  on child.id  = r.child_product_id
 where child.model_number = '<component model>' and r.active;
 ```
 
-See `product_relations` above for where the data comes from — the Upload
-Catalog tab's "Bundle" path is the one to re-run for a full-scale refresh;
+`bundle_components` (see Product data above) is a point-in-time snapshot —
+it only reflects a component's own facts as of the last
+`wf0_refresh_bundle_components()` run, so re-run it (or re-import the
+Bundle sheet) after editing a component's own `long_description`/
+`features`/etc. if the set's copy needs to see the change.
+
+See `product_relations` above for where the relation data comes from — the
+Upload Catalog tab's "Bundle" path is the one to re-run for a full-scale refresh;
 `import_05_catalog_master.ps1` (ERP Catalog by Master) has only been run at
 small-scale validation (31 rows' worth of products) so far. `mbs_type` on
 `product_info_master` (`M`/`B`/`S`) is the cheaper signal when you don't
@@ -842,3 +892,33 @@ match there always means "flag for a person," never an automatic verdict.
   problem) instead of borrowing another marketplace's code. Add a new
   marketplace in exactly one place (`_shared/marketplaces.ts`) going
   forward; there is no longer a second copy to forget.
+- **Fixed 2026-09-30**: `wf2_next_items()`'s `has_required_facts` /
+  `select_has_required_facts` gate (decides whether an item is skipped as
+  "Missing Info" instead of being sent to the AI) checked `fact_payload ?
+  req` — jsonb key *existence*, not content. `product_info_master.features`
+  is `text[] not null default '{}'`, and `to_jsonb('{}'::text[])` is `[]`,
+  which is neither SQL `null` nor jsonb `'null'` — so a product with a
+  completely empty `features` array still had a present `"features": []`
+  key in `fact_payload`, and `fact_payload ? 'features'` came back `true`.
+  Any prompt with `features` in `Required Any Of` (Wayfair's does) would
+  then wave through an item with genuinely nothing else filled in either —
+  confirmed live against a bundle/master row (`8517PWT*2`: `long_description`
+  null, `features` `'{}'`, `attributes` `'{}'`) that would have sailed past
+  the gate and gone to the AI almost empty-handed instead of being skipped.
+  `sql/87_required_any_of_ignores_empty_values.sql` changes both gates to
+  require the value be non-null **and** not one of `'[]'`/`'{}'`/`'""'` —
+  the empty placeholders a `NOT NULL DEFAULT` column can produce. If a
+  future column follows the same `NOT NULL DEFAULT '{}'`/`'[]'` pattern and
+  ends up in a `Fact Whitelist`, this same class of false-positive is worth
+  checking for again.
+- **`sql/88_bundle_component_rollup_and_taxonomy.sql`'s "<Department> Set"
+  `internal_item_type` labels are placeholders**, not a considered naming
+  scheme — `Bedroom Set` / `Dining Sets` (kept plural to match the
+  website's own pre-existing label, not `Dining Set`) / `Living Room Set` /
+  `Youth Bedroom Set` / `Office Set` / `Mattress Set`. Renaming one needs no
+  redeploy: `update product_info_master set internal_item_type = '<new>'
+  where internal_item_type = '<old>'` — but check `prompt_version_scopes`
+  first, since a live scope keyed on the old label would stop matching.
+  `wf0_refresh_bundle_components()`/`derive_product_taxonomy()`'s bundle
+  pass don't filter on `product_relations.active` — see the
+  `product_relations` caveat above.
