@@ -129,6 +129,34 @@ powershell -ExecutionPolicy Bypass -File scripts\export_airtable_config.ps1
 `supabase/functions/*/index.ts` 里全局搜一遍 `fld`/`tbl`/`app22cYroH3sMU0e7`，
 把每一个都换成新 base 里对应的新 ID，再重新部署 Edge Functions。
 
+### 一键式（更准确地说：一个脚本）全自动重建
+
+上面这些人工步骤（Airtable 没有一键导入、改 ID、部署）`scripts/disaster_recovery.py`
+帮你自动做了——它用 Airtable 的 Metadata API 照着 `schema.json` 把表和字段建出来
+（这是"没有一键导入"这句话的例外：Airtable 本身的网页界面确实没有，但它的 API 支持
+带完整字段定义地建表，脚本调的就是这个），把内容按 `airtable-backup/*.json` 灌回去，
+自动建一个新 Supabase 项目、跑完全部 103 个 SQL 文件、把新旧 ID 的对照关系应用到
+一份**临时拷贝**（不改动 `supabase/`/`web/` 本身，也不会提交任何东西）上，再从这份
+拷贝部署 Edge Functions 和网页，最后建一个新的 Cloudflare Pages 项目。
+
+```powershell
+copy .env.recovery.example .env.recovery
+# 编辑 .env.recovery，填好里面要求的每一项（脚本会告诉你具体还缺哪个、去哪拿）
+python scripts\disaster_recovery.py --dry-run   # 先看一遍完整计划，不会真的调用任何 API
+python scripts\disaster_recovery.py             # 真的执行，每个会花钱/建资源的步骤都会先问一遍确认
+```
+
+**这个脚本本身没有真的跑通过一次完整的端到端重建**（跑一次意味着真的建一个新
+Supabase 项目和新 Airtable base，涉及真实花费，只能由你决定什么时候值得花这个成本
+去验证）。已经验证过的：`--dry-run` 能完整走完全部 7 个阶段不报错，参数拼装和步骤
+顺序是对的；没有验证过的：Supabase/Airtable/Cloudflare 三家的建资源接口，在真的调用
+时返回的数据形状是不是跟脚本假设的完全一致。脚本对每个 API 调用都做了失败即报错
+退出，不会静默吞掉问题。
+
+**它明确覆盖不到的**（脚本运行结束会再打印一遍）：Airtable 的视图筛选条件（`schema.json`
+里只有视图的名字和类型，没有筛选公式——Airtable 的 API 本身不往外暴露这个）、
+自定义域名、Supabase Auth 的邮件模板等账号级设置、以及真实的业务数据。
+
 ## 表清单（24 张业务表 + 1 张用户表）
 
 ```text
