@@ -175,26 +175,31 @@
 </div>
 <div class="wrap">
 
-  <div style="display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap">
-    <div id="lgHead" style="flex:1;min-width:260px">
-      <p class="kicker" data-i18n="lg.kicker">Listing Automation</p>
-      <h1 data-i18n="lg.title">Listing Generator</h1>
-      <p class="sub" data-i18n="lg.sub">Paste model numbers, pick a marketplace, and the AI writes the listing copy. Results land in Airtable for review.</p>
-    </div>
-
-    <div class="card hidden" id="resumeCard" style="padding:10px 16px;flex:0 1 300px;margin-bottom:0">
-      <label for="resumeBatchCode" style="margin-bottom:5px;font-size:12px" data-i18n="lg.resume">Resume a batch</label>
-      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
-        <input type="text" id="resumeBatchCode" style="max-width:none;flex:1;padding:7px 10px;font-size:12.5px">
-        <button id="resumeBatch" type="button" data-i18n="lg.lookup" style="background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:7px 12px;font-size:12.5px">Look up</button>
-      </div>
-      <div class="err hidden" id="resumeErr" style="margin-top:6px;padding:8px 10px;font-size:12px"></div>
-    </div>
+  <div id="lgHead">
+    <p class="kicker" data-i18n="lg.kicker">Listing Automation</p>
+    <h1 data-i18n="lg.title">Listing Generator</h1>
+    <p class="sub" data-i18n="lg.sub">Paste model numbers, pick a marketplace, and the AI writes the listing copy. Results land in Airtable for review.</p>
   </div>
 
   <div class="card hidden" id="signedOutCard" style="margin-top:26px" data-i18n="lg.signIn.body">Sign in at the top right to use the Listing Generator — every account (reviewer, editor, or admin) can generate copy; editor and admin get extra tabs.</div>
 
-  <div class="card hidden" id="formCard" style="margin-top:26px">
+  <div class="tabs hidden" id="tabs">
+    <button class="tab-btn active" id="tabGenerate" type="button" data-i18n="lg.tab.generate">Generate</button>
+    <button class="tab-btn" id="tabAdmin" type="button" data-i18n="lg.tab.payload">Payload Viewer</button>
+    <button class="tab-btn" id="tabUpload" type="button" data-i18n="lg.tab.upload">Upload Catalog</button>
+    <button class="tab-btn" id="tabCollections" type="button" data-i18n="lg.tab.collections">Collection Names</button>
+  </div>
+
+  <div class="card hidden" id="resumeCard" style="padding:10px 16px;margin-bottom:14px">
+    <label for="resumeBatchCode" style="margin-bottom:5px;font-size:12px" data-i18n="lg.resume">Resume a batch</label>
+    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+      <input type="text" id="resumeBatchCode" style="max-width:280px;flex:1;padding:7px 10px;font-size:12.5px">
+      <button id="resumeBatch" type="button" data-i18n="lg.lookup" style="background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:7px 12px;font-size:12.5px">Look up</button>
+    </div>
+    <div class="err hidden" id="resumeErr" style="margin-top:6px;padding:8px 10px;font-size:12px"></div>
+  </div>
+
+  <div class="card hidden" id="formCard">
     <div class="row">
       <div id="mpCol">
         <label for="mp" data-i18n="lg.marketplace">Marketplace</label>
@@ -252,13 +257,6 @@
   </div>
 
   <div class="card hidden" id="multiCard"></div>
-
-  <div class="tabs hidden" id="tabs">
-    <button class="tab-btn active" id="tabGenerate" type="button" data-i18n="lg.tab.generate">Generate</button>
-    <button class="tab-btn" id="tabAdmin" type="button" data-i18n="lg.tab.payload">Payload Viewer</button>
-    <button class="tab-btn" id="tabUpload" type="button" data-i18n="lg.tab.upload">Upload Catalog</button>
-    <button class="tab-btn" id="tabCollections" type="button" data-i18n="lg.tab.collections">Collection Names</button>
-  </div>
 
   <div class="card hidden" id="adminCard">
     <div id="syncBox" style="margin-bottom:22px;padding-bottom:20px;border-bottom:1px solid var(--line)">
@@ -1085,13 +1083,16 @@ var tour = initTour({
 // isAdmin/isEditorUp are just readability aliases over it.
 let currentRole = null;
 let currentSession = null;
+let currentDisplayName = "";
 let isAdmin = false;
 let isEditorUp = false;
 // "Your Name" used to be a free-text field; now the page is sign-in-only
-// anyway, so whoever is logged in is unambiguous — this is just the part of
-// their login email before "@", stamped on batches/collection names the
-// same way the old free-text field was.
+// anyway, so whoever is logged in is unambiguous — this stamps their real
+// app_users.display_name on batches/collection names (falls back to the
+// part of their login email before "@" only if that row is somehow missing
+// a display name, which shouldn't happen — it's a not-null column).
 function createdByName() {
+  if (currentDisplayName) return currentDisplayName;
   const email = currentSession?.user?.email || "";
   return email.split("@")[0] || email;
 }
@@ -1104,10 +1105,12 @@ const roleReadyPromise = new Promise((resolve) => { roleReady = resolve; });
 async function refreshRole(session) {
   currentSession = session;
   currentRole = null;
+  currentDisplayName = "";
   if (session) {
     try {
-      const { data } = await sb.from("app_users").select("role,active").eq("user_id", session.user.id).maybeSingle();
+      const { data } = await sb.from("app_users").select("role,active,display_name").eq("user_id", session.user.id).maybeSingle();
       currentRole = (data && data.active) ? data.role : null;
+      currentDisplayName = (data && data.display_name) ? String(data.display_name).trim() : "";
     } catch { /* treat as signed out */ }
   }
   isAdmin = currentRole === "admin";
@@ -1150,16 +1153,34 @@ function call(payload) {
 repaintLang();
 setProgressLine("lg.starting");
 
+// Whether the tab shell (tabs + whichever card selectTab() picked) has
+// already been revealed once this sign-in. Guards showForm() below against
+// re-running on every refreshRole() call — Supabase's client refreshes the
+// access token in the background on an interval AND whenever the browser
+// tab regains focus/visibility, firing onAuthStateChange (and so
+// refreshRole()) each time even though nothing about who's signed in
+// actually changed. Without this flag, coming back from another browser tab
+// used to force the page back to "generate" and re-hide whatever tab you'd
+// actually been on — see selectTab()'s own toggling of these same elements,
+// which this must not fight with after the first reveal.
+let formRevealed = false;
 function hideForm() {
+  formRevealed = false;
   $("formCard").classList.add("hidden");
   $("resumeCard").classList.add("hidden");
+  $("progressCard").classList.add("hidden");
+  $("multiCard").classList.add("hidden");
+  $("adminCard").classList.add("hidden");
+  $("uploadCard").classList.add("hidden");
+  $("collectionsCard").classList.add("hidden");
   $("tabs").classList.add("hidden");
 }
 
 function showForm() {
-  $("formCard").classList.remove("hidden");
-  $("resumeCard").classList.remove("hidden");
   $("tabs").classList.remove("hidden");
+  if (formRevealed) return; // already on some tab — leave selectTab()'s choice alone
+  formRevealed = true;
+  selectTab("generate");
   $("models").focus();
 }
 
@@ -1195,6 +1216,12 @@ const TAB_BTNS = {
 };
 function selectTab(name) {
   Object.entries(TAB_BTNS).forEach(([k, btn]) => btn.classList.toggle("active", k === name));
+  // Resume a batch is only offered when there's nothing to resume TO yet —
+  // once a batch has actually been started/found this session, batchCode
+  // carries its code and the progress card takes over that spot instead
+  // (same batchCode check both use). enterProgressMode() also hides this
+  // immediately when a batch starts, without waiting for a tab switch.
+  $("resumeCard").classList.toggle("hidden", name !== "generate" || !!$("batchCode").textContent);
   $("formCard").classList.toggle("hidden", name !== "generate");
   $("progressCard").classList.toggle("hidden", name !== "generate" || !$("batchCode").textContent);
   $("multiCard").classList.toggle("hidden", name !== "generate" || !multi.length);
