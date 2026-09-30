@@ -2008,7 +2008,7 @@ $("createBundleMasters").addEventListener("click", async () => {
   $("createBundleMasters").disabled = true;
   $("createBundleMasters").textContent = t("lg.cb.creating");
   try {
-    const data = await callAuthed({ action: "create_bundle_masters", model_numbers: models });
+    const data = await call({ action: "create_bundle_masters", model_numbers: models });
     renderCbResults(data.results || []);
   } catch (e) {
     $("cbErr").textContent = e.message;
