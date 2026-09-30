@@ -314,7 +314,7 @@
       <a href="#retire"><span class="n">4</span><span data-zh="退休 Prompt">Retire a prompt</span></a>
       <a href="#catalog"><span class="n">5</span><span data-zh="更新目录数据">Update catalog data</span></a>
     </nav>
-    <p class="rail-foot" data-zh="内容按 2026-09-22 的实际系统状态整理（含 Collection Name 生成、单步/两步 Prompt、批次 Cancel）。如果网页版或 Airtable 界面有变动，以实际界面为准。">Reflects the system as of 2026-09-22 (includes Collection Name generation, single-call/two-stage prompts, and batch Cancel). If the live app or Airtable looks different, trust what's actually there over this page.</p>
+    <p class="rail-foot" data-zh="内容按 2026-09-30 的实际系统状态整理（含 Collection Name 生成、单步/两步 Prompt、批次 Cancel、按规则创建套装）。如果网页版或 Airtable 界面有变动，以实际界面为准。">Reflects the system as of 2026-09-30 (includes Collection Name generation, single-call/two-stage prompts, batch Cancel, and Create a Set from the naming rule). If the live app or Airtable looks different, trust what's actually there over this page.</p>
   </aside>
 
   <div class="main">
@@ -330,6 +330,14 @@
     prompts</b>: editing/adding a prompt, syncing prompts, testing a custom marketplace, retiring
     a prompt, updating catalog data.
   </p>
+
+  <div class="callout" data-zh="<b>先登录</b>（右上角）——现在整页都要账号才能用。三档权限：<b>reviewer</b> 能用 Collection Names 和 Generate 两个标签页；<b>editor</b> 多一个 Upload Catalog；<b>admin</b> 全部都有，包括 Payload Viewer（里面现在也放着 Sync Prompts）和改 Collection Names 的共用 Prompt。没账号找 admin 去 <a href=&quot;/admin&quot;>Accounts 页面</a>建一个。">
+    <b>Sign in first</b> (top right) — the whole page now needs an account. Three tiers: <b>reviewer</b>
+    gets the Collection Names and Generate tabs; <b>editor</b> adds Upload Catalog; <b>admin</b> gets
+    everything, including Payload Viewer (which now also holds Sync Prompts) and editing Collection
+    Names' shared prompt. No account yet — ask an admin to make one on the
+    <a href="/admin">Accounts page</a>.
+  </div>
 
   <section class="chapter" id="collection-names">
     <div class="chapter-head"><span class="chapter-num">1</span><h2 data-zh="生成 Marketplace Collection 名称">Generate marketplace collection name</h2></div>
@@ -451,9 +459,7 @@
         <h3>Listing Generator</h3>
         <p class="a-sub">Paste model numbers, pick a marketplace, and the AI writes the listing copy. Results land in Airtable for review.</p>
         <div class="a-card">
-          <label>Your Name</label>
-          <input class="a-input" type="text" value="Jane Smith" style="max-width:200px">
-          <div class="a-row" style="margin-top:16px">
+          <div class="a-row" style="margin-bottom:0">
             <div>
               <label>Marketplace</label>
               <select class="a-select"><option>Wayfair</option></select>
@@ -465,23 +471,26 @@
 1287GY-1</div>
           <div class="a-row" style="margin-top:16px;margin-bottom:0">
             <span class="a-btn">Generate</span>
-            <span class="a-btn a-ghost">Sync Prompts</span>
           </div>
         </div>
         <div class="a-tabs">
           <span class="a-tab active">Generate</span>
           <span class="a-tab">Payload Viewer</span>
           <span class="a-tab">Upload Catalog</span>
+          <span class="a-tab">Collection Names</span>
         </div>
       </div>
     </div>
 
+    <div class="callout" data-zh="不用再填名字了——右上角<b>登录邮箱 <code>@</code> 前面的那一段</b>会自动当成 <code>Created By</code>/<code>Confirmed By</code>，写进 Airtable 和 Collection Names 的记录里。比如用 <code>jane@homelegance.com</code> 登录，存的就是 <code>jane</code>。">
+      No name field to fill in any more — the part of your <b>login email before the <code>@</code></b> is used automatically as <code>Created By</code>/<code>Confirmed By</code>, both in Airtable and in Collection Names records. Signed in as <code>jane@homelegance.com</code>? It records <code>jane</code>.
+    </div>
+
     <ol class="steps">
-      <li><span class="n">1</span><span class="t" data-zh="填 <b>Your Name</b>——这个名字会存进 Airtable Generation Items 表每一行的 <code>Created By</code> 字段，方便回头知道这批文案是谁跑的。浏览器会记住上次填的名字，下次自动带出来。">Type <b>Your Name</b> — it's saved into the <code>Created By</code> column on every Generation Items row this batch produces, so it's clear later who ran it. Your browser remembers it for next time.</span></li>
-      <li><span class="n">2</span><span class="t" data-zh="选对应的 <b>Marketplace</b>——如果是新加的市场，第一次生成前先去<a href=&quot;#prompt&quot;>第 3 节</a>确认已经发布过 prompt。想测新 prompt 又不想动到真正的市场，用 <code>Other&hellip;</code>，见<a href=&quot;#other-marketplace&quot;>第 5 节</a>。">Pick the right <b>Marketplace</b> — if it's a newly added one, check <a href="#prompt">Section 3</a> first to confirm a prompt has actually been published for it. To test a new prompt without touching a real marketplace, use <code>Other&hellip;</code> — see <a href="#other-marketplace">Section 5</a>.</span></li>
-      <li><span class="n">3</span><span class="t" data-zh="<b>Model Numbers</b> 一行一个型号，直接粘贴，不用逗号分隔。"><b>Model Numbers</b> — one per line, paste directly, no commas needed.</span></li>
-      <li><span class="n">4</span><span class="t" data-zh="点 <code>Generate</code>。页面会自动轮询进度，不用守着，一般几分钟就跑完。">Click <code>Generate</code>. The page polls progress on its own; no need to watch it, it usually finishes in a few minutes.</span></li>
-      <li><span class="n">5</span><span class="t" data-zh="跑完之后结果自动进 <b>Airtable 的 Generation Items 表</b>，人在那边审、改、覆盖。">Results land automatically in <b>Airtable's Generation Items table</b> — that's where people review, edit, and override.</span></li>
+      <li><span class="n">1</span><span class="t" data-zh="选对应的 <b>Marketplace</b>——如果是新加的市场，第一次生成前先去<a href=&quot;#prompt&quot;>第 3 节</a>确认已经发布过 prompt。想测新 prompt 又不想动到真正的市场，用 <code>Other&hellip;</code>，见<a href=&quot;#other-marketplace&quot;>第 5 节</a>。">Pick the right <b>Marketplace</b> — if it's a newly added one, check <a href="#prompt">Section 3</a> first to confirm a prompt has actually been published for it. To test a new prompt without touching a real marketplace, use <code>Other&hellip;</code> — see <a href="#other-marketplace">Section 5</a>.</span></li>
+      <li><span class="n">2</span><span class="t" data-zh="<b>Model Numbers</b> 一行一个型号，直接粘贴，不用逗号分隔。"><b>Model Numbers</b> — one per line, paste directly, no commas needed.</span></li>
+      <li><span class="n">3</span><span class="t" data-zh="点 <code>Generate</code>。页面会自动轮询进度，不用守着，一般几分钟就跑完。">Click <code>Generate</code>. The page polls progress on its own; no need to watch it, it usually finishes in a few minutes.</span></li>
+      <li><span class="n">4</span><span class="t" data-zh="跑完之后结果自动进 <b>Airtable 的 Generation Items 表</b>，人在那边审、改、覆盖。">Results land automatically in <b>Airtable's Generation Items table</b> — that's where people review, edit, and override.</span></li>
     </ol>
     <div class="callout" data-zh="<b>常见失败</b>：某个型号显示 <code>Category Not Set Up</code>，意思是这个品类目前没有配 prompt——去 Airtable Prompt Manager 补一个（见<a href=&quot;#prompt&quot;>第 3 节</a>），不是型号本身的问题。">
       <b>Common failure</b>: a model shows <code>Category Not Set Up</code> — that means no prompt is configured for this category yet. Go add one in Airtable Prompt Manager (<a href="#prompt">Section 3</a>); it's not a problem with the model number itself.
@@ -868,34 +877,33 @@
 
   <section class="chapter" id="sync">
     <div class="chapter-head"><span class="chapter-num">2</span><h2 data-zh="同步 Prompt">Sync prompts</h2></div>
-    <p class="chapter-sub" data-zh="在 Airtable 改完 prompt，必须手动点一下才会真的生效。">Editing a prompt in Airtable doesn't take effect until someone syncs it.</p>
+    <p class="chapter-sub" data-zh="在 Airtable 改完 prompt，必须手动点一下才会真的生效。现在这个按钮在 <b>Payload Viewer</b> 标签页里，只有 <code>admin</code> 账号能看到这个标签页。">Editing a prompt in Airtable doesn't take effect until someone syncs it. This button now lives in the <b>Payload Viewer</b> tab, which only an <code>admin</code> account can see.</p>
 
     <div class="screen-frame">
       <div class="screen-chrome"><i></i><i></i><i></i><span>hmlg-ai-listing.pages.dev</span></div>
       <div class="screen-body app">
-        <h3>Listing Generator</h3>
-        <p class="a-sub">Paste model numbers, pick a marketplace, and the AI writes the listing copy. Results land in Airtable for review.</p>
+        <h3>Listing Generator — Payload Viewer</h3>
         <div class="a-card">
-          <div class="a-row" style="margin-bottom:0">
-            <div>
-              <label>Marketplace</label>
-              <select class="a-select"><option>Wayfair</option></select>
-            </div>
+          <label>Sync Prompts</label>
+          <div class="a-row" style="margin-top:6px;margin-bottom:0;flex-wrap:wrap;gap:8px">
+            <span class="a-btn a-ghost">☑ Wayfair</span>
+            <span class="a-btn a-ghost">☐ Amazon</span>
+            <span class="a-btn a-ghost">☐ Home Depot</span>
           </div>
-          <div class="a-row" style="margin-top:16px;margin-bottom:0">
-            <span class="a-btn">Generate</span>
-            <span class="a-btn a-ghost">Sync Prompts</span>
+          <div class="a-row" style="margin-top:12px;margin-bottom:0">
+            <span class="a-btn">Sync Prompts</span>
           </div>
-          <div class="a-result">10: publish Call 1 v13 / Call 2 v13</div>
+          <div class="a-result">Wayfair — publish Call 1 v13 / Call 2 v13</div>
         </div>
       </div>
     </div>
 
     <ol class="steps">
-      <li><span class="n">1</span><span class="t" data-zh="在 Airtable 改完内容（不管有没有勾 Publish），先把这里的 <b>Marketplace</b> 下拉框切到对应的市场。">After editing something in Airtable (whether or not <code>Publish</code> is ticked), first set the <b>Marketplace</b> dropdown here to match.</span></li>
-      <li><span class="n">2</span><span class="t" data-zh="点 <code>Sync Prompts</code>。这一步<b>只处理选中市场</b>的 prompt，不会动别的市场。">Click <code>Sync Prompts</code>. It only touches prompts for <b>the selected marketplace</b> — nothing else moves.</span></li>
-      <li><span class="n">3</span><span class="t" data-zh="按钮下方那行文字就是结果：<code>publish Call 1 vX / Call 2 vY</code> 表示两步都真的发布成功了（一起生效，见上面的说明）；<code>refresh</code> 表示这行没勾 Publish，只是刷新了显示状态。">The line under the button is the result: <code>publish Call 1 vX / Call 2 vY</code> means both calls actually published (together, see above); <code>refresh</code> means that row wasn't ticked for Publish and only its display got refreshed.</span></li>
-      <li><span class="n">4</span><span class="t" data-zh="失败会自动重试一次；两次都失败才会报错——如果还是不行，再点一次 <code>Sync Prompts</code>，错误文字里通常直接写了哪个字段有问题。">A failure retries once automatically; if it still fails, click <code>Sync Prompts</code> again — the error text usually names the field that's wrong.</span></li>
+      <li><span class="n">1</span><span class="t" data-zh="用 <code>admin</code> 账号登录，切到 <b>Payload Viewer</b> 标签页。">Sign in with an <code>admin</code> account and switch to the <b>Payload Viewer</b> tab.</span></li>
+      <li><span class="n">2</span><span class="t" data-zh="在 Airtable 改完内容后（不管有没有勾 Publish），在这里的<b>勾选列表</b>里勾上对应的市场——可以一次勾多个。">After editing something in Airtable (whether or not <code>Publish</code> is ticked), tick the matching marketplace(s) in the <b>checklist</b> here — you can tick several at once.</span></li>
+      <li><span class="n">3</span><span class="t" data-zh="点 <code>Sync Prompts</code>。每个勾选的市场各处理一次，互不影响——某个市场失败不会挡住其他市场。">Click <code>Sync Prompts</code>. Each ticked marketplace is processed on its own — a failure on one doesn't block the others.</span></li>
+      <li><span class="n">4</span><span class="t" data-zh="按钮下方每行对应一个市场的结果：<code>publish Call 1 vX / Call 2 vY</code> 表示两步都真的发布成功了（一起生效，见上面的说明）；<code>refresh</code> 表示这行没勾 Publish，只是刷新了显示状态。">Each line below the button is one marketplace's result: <code>publish Call 1 vX / Call 2 vY</code> means both calls actually published (together, see above); <code>refresh</code> means that row wasn't ticked for Publish and only its display got refreshed.</span></li>
+      <li><span class="n">5</span><span class="t" data-zh="失败会自动重试一次；两次都失败才会报错——如果还是不行，再点一次 <code>Sync Prompts</code>，错误文字里通常直接写了哪个字段有问题。">A failure retries once automatically; if it still fails, click <code>Sync Prompts</code> again — the error text usually names the field that's wrong.</span></li>
     </ol>
     <div class="callout" data-zh="<b>没有任何东西会自动跑这一步。</b>勾了 Airtable 的 <code>Publish</code> 之后，如果没人来点 Sync Prompts，它会一直停在“待发布”——这是现在唯一的触发方式。">
       <b>Nothing runs this on its own.</b> Ticking <code>Publish</code> in Airtable does nothing by itself — until someone clicks Sync Prompts, it just sits there waiting. This button is currently the only trigger.
@@ -911,7 +919,7 @@
     <ol class="steps">
       <li><span class="n">1</span><span class="t" data-zh="<b>Prompt Manager</b>：新建/复制一行，<b>Marketplace 字段本身</b>改成新名字（第一次输入 Airtable 会提示 &quot;Create ...&quot;，或者点字段表头 &rsaquo; Edit field &rsaquo; Add option 手动加）。<b>Prompt Name</b> 那一栏只是纯文本标签，随便填、不用新建选项；但光改它不够，Marketplace 字段没改，系统还是会把这一行当成真正的 Wayfair。"><b>Prompt Manager</b>: create or duplicate a row, then set that row's <b>Marketplace field itself</b> to the new name (typing it in offers "Create ..." the first time, or use the field header &rsaquo; Edit field &rsaquo; Add option). <b>Prompt Name</b> is just a plain-text label, type anything, no option to create needed; but that's not the field that matters here — if Marketplace still says Wayfair, the system treats this row as the real Wayfair.</span></li>
       <li><span class="n">2</span><span class="t" data-zh="<b>Generation Items</b>：这张表自己有一份独立的 Marketplace 选项列表，同样要把这个新名字加进去（点字段表头 &rsaquo; Edit field &rsaquo; Add option）——生成结果要写进这张表，找不到选项会报错。"><b>Generation Items</b>: this table keeps its own separate list of Marketplace options — add the same new name there too (field header &rsaquo; Edit field &rsaquo; Add option). Generated results get written into this table, and a missing option fails that write.</span></li>
-      <li><span class="n">3</span><span class="t" data-zh="网页表单：Generate 和 Sync Prompts 都选 <code>Other&hellip;</code>，填一模一样的名字。">The web form: pick <code>Other&hellip;</code> for both Generate and Sync Prompts, and type the exact same name.</span></li>
+      <li><span class="n">3</span><span class="t" data-zh="网页表单：<b>Generate</b> 标签页的 Marketplace 下拉，和 <b>Payload Viewer</b> 标签页的 Sync Prompts 勾选列表，两边都选 <code>Other&hellip;</code>，填一模一样的名字。">The web form: pick <code>Other&hellip;</code> on the <b>Generate</b> tab's Marketplace dropdown, and again in the <b>Payload Viewer</b> tab's Sync Prompts checklist — type the exact same name in both.</span></li>
     </ol>
 
     <div class="callout" data-zh="三处名字对上之后，Sync Prompts 会显示类似 <code>24: publish Call 1 v1 / Call 2 v1</code>，就说明这个独立 scope 发布成功了，跟正式 Wayfair 完全不相关。">
@@ -927,7 +935,7 @@
       <li><span class="n">1</span><span class="t" data-zh="在 Prompt Manager 里找到要退休的那一行。">Find the row you want to retire in Prompt Manager.</span></li>
       <li><span class="n">2</span><span class="t" data-zh="把它的 <b>Scope</b> 换成 <code>REMOVE — retire this prompt (no new version)</code> 这一行。">Switch its <b>Scope</b> to the <code>REMOVE — retire this prompt (no new version)</code> row.</span></li>
       <li><span class="n">3</span><span class="t" data-zh="勾选 <b>Publish</b>。">Tick <b>Publish</b>.</span></li>
-      <li><span class="n">4</span><span class="t" data-zh="回<a href=&quot;#sync&quot;>第 4 节</a>，选对 Marketplace，点 <code>Sync Prompts</code> ——退休才真正生效。">Go to <a href="#sync">Section 4</a>, pick the right Marketplace, and click <code>Sync Prompts</code> — the retire doesn't take effect until this runs.</span></li>
+      <li><span class="n">4</span><span class="t" data-zh="回<a href=&quot;#sync&quot;>第 4 节</a>，在 Payload Viewer 的勾选列表里勾对 Marketplace，点 <code>Sync Prompts</code> ——退休才真正生效。">Go to <a href="#sync">Section 4</a>, tick the right Marketplace in the Payload Viewer checklist, and click <code>Sync Prompts</code> — the retire doesn't take effect until this runs.</span></li>
     </ol>
 
     <div class="callout" data-zh="退休后这个 prompt 不再命中任何 scope，也不会发布新版本。想撤销想法（改主意了）？去掉 <code>REMOVE</code> 这一行、填回真正的 Scope，再发布 + 同步一次就行。">
@@ -937,7 +945,7 @@
 
   <section class="chapter" id="catalog">
     <div class="chapter-head"><span class="chapter-num">5</span><h2 data-zh="更新目录数据">Update catalog data</h2></div>
-    <p class="chapter-sub" data-zh="只有商品信息缺失或过期时才需要——下载最新导出文件，再上传。">Only needed when product facts are missing or stale — grab the latest export, then upload it.</p>
+    <p class="chapter-sub" data-zh="只有商品信息缺失或过期时才需要——下载最新导出文件，再上传。<code>Upload Catalog</code> 标签页要 <code>editor</code> 或 <code>admin</code> 账号才看得到；<code>reviewer</code> 账号没有这个标签页。">Only needed when product facts are missing or stale — grab the latest export, then upload it. The <code>Upload Catalog</code> tab only shows up for an <code>editor</code> or <code>admin</code> account; <code>reviewer</code> doesn't get this tab.</p>
 
     <p style="font-weight:600;font-size:14.5px;margin-bottom:10px" data-zh="第一步，从 Homelegance 后台下载最新文件——">First, get the latest file from the Homelegance dashboard —</p>
     <div class="dash-frame">
@@ -983,10 +991,32 @@
     <div class="callout" data-zh="文件里某一格是空的，<b>不会</b>把 Supabase 里已有的值清空——只有真的填了新值才会覆盖。可以放心重复上传同一份文件。">
       A blank cell in the file <b>never</b> clears an existing value in Supabase — only a cell that actually has something in it overwrites. Safe to re-upload the same file as often as you like.
     </div>
+
+    <p style="font-weight:600;font-size:14.5px;margin:30px 0 10px" data-zh="套装（Set）型号还没进过目录？——Upload Catalog 页最下面「按规则创建套装（Set）」">A Set model number that's never been in the catalog at all? — "Create a Set from the naming rule", at the bottom of Upload Catalog</p>
+    <p class="chapter-sub" data-zh="跟上面那套上传流程是两回事：上面处理的是<b>目录里已经有这个 master、只是还没连上它的单品</b>；这个工具处理的是<b>目录里压根没有这个 master</b>——按固定命名规则去找单品、验证之后直接新建。<code>editor</code>/<code>admin</code> 才看得到，跟 Upload Catalog 本身权限一样。">A different case from the upload flow above: that one is for <b>a master that's already in the catalog but not yet linked to its components</b>; this tool is for <b>a master that has no row in the catalog at all</b> — it finds the components by a fixed naming rule, validates them, and creates the row directly. Same <code>editor</code>/<code>admin</code>-only visibility as the rest of Upload Catalog.</p>
+
+    <div class="screen-frame">
+      <div class="screen-chrome"><i></i><i></i><i></i><span>hmlg-ai-listing.pages.dev</span></div>
+      <div class="screen-body app">
+        <label style="margin-top:0">Master model numbers</label>
+        <p class="a-sub" style="margin-bottom:8px">one per line, e.g. 9646DV*3</p>
+        <div class="a-input" style="height:60px;white-space:pre-line;color:var(--a-ink)">9646DV*3</div>
+        <div style="margin-top:14px"><span class="a-btn">Create</span></div>
+      </div>
+    </div>
+
+    <ol class="steps">
+      <li><span class="n">1</span><span class="t" data-zh="固定规则，改不了：<code>*2</code> = <code>-2</code> + <code>-3</code>（2 件套：双人位 + 沙发）；<code>*3</code> = <code>-1</code> + <code>-2</code> + <code>-3</code>（3 件套：椅子 + 双人位 + 沙发）；<code>*2PW</code>/<code>*3PW</code> 同理，各自单品型号也带 <code>PW</code> 后缀。"><b>Fixed rule, not editable here:</b> <code>*2</code> = <code>-2</code> + <code>-3</code> (2pc: Love Seat + Sofa); <code>*3</code> = <code>-1</code> + <code>-2</code> + <code>-3</code> (3pc: Chair + Love Seat + Sofa); <code>*2PW</code>/<code>*3PW</code> the same, with each component model also carrying a <code>PW</code> suffix.</span></li>
+      <li><span class="n">2</span><span class="t" data-zh="贴要创建的 master 型号，一行一个，点 <code>Create</code>。">Paste the master model number(s) to create, one per line, and click <code>Create</code>.</span></li>
+      <li><span class="n">3</span><span class="t" data-zh="每一行会列出结果：<b>已创建</b>——单品都找到了、类目也一致，master 行和组件关系已经建好，内容合并（<code>bundle_components</code>）和 Set 分类也自动跑完了，不用再手动做什么。">Each input gets its own result row: <b>Created</b> — every component was found and they agree on department; the master row and its component links are built, and content rollup (<code>bundle_components</code>) plus Set classification already ran automatically — nothing else to do by hand.</span></li>
+    </ol>
+    <div class="callout" data-zh="其余几种结果都是<b>没有创建</b>，需要处理源头数据后再试一次：<b>已存在</b>——这个 master 型号已经在目录里了（可能只是缺组件关系，去用上面的 Bundle 表上传补）；<b>缺单品</b>——规则要求的某个单品型号目录里还没有，会列出具体缺哪个；<b>类目不一致</b>——找到的几个单品分属不同部门，系统拒绝瞎猜哪个对；<b>不认识的后缀</b>——只认 <code>*2</code>/<code>*3</code>/<code>*2PW</code>/<code>*3PW</code>，其它写法（比如 <code>*4</code>、<code>*9</code> 这种卧室/餐厅套装的规则）这个工具管不了。">
+      Every other result means <b>nothing was created</b>, and needs the source data fixed before trying again: <b>Already exists</b> — this master model number is already in the catalog (maybe it just needs its component links, added via the Bundle-sheet upload above); <b>Missing component(s)</b> — a required single model number isn't in the catalog yet, and which one is listed; <b>Category mismatch</b> — the components found belong to different departments, and the system refuses to guess which one is right; <b>Unrecognized suffix</b> — only <code>*2</code>/<code>*3</code>/<code>*2PW</code>/<code>*3PW</code> are recognized; other patterns (like the <code>*4</code>/<code>*9</code>-style bedroom/dining Set codes) aren't handled by this tool.
+    </div>
   </section>
 
   <hr class="div">
-  <footer data-zh="内容按 2026-09-09 的实际系统状态整理；网页版链接与字段名如有变动，以 Airtable / hmlg-ai-listing.pages.dev 上的实际界面为准。">Reflects the system's actual state as of 2026-09-09; if the web form's URL or field names have changed since, trust what's actually in Airtable / hmlg-ai-listing.pages.dev over this page.</footer>
+  <footer data-zh="内容按 2026-09-30 的实际系统状态整理；网页版链接与字段名如有变动，以 Airtable / hmlg-ai-listing.pages.dev 上的实际界面为准。">Reflects the system's actual state as of 2026-09-30; if the web form's URL or field names have changed since, trust what's actually in Airtable / hmlg-ai-listing.pages.dev over this page.</footer>
 
   </div>
   </div>

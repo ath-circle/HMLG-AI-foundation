@@ -863,9 +863,10 @@ initPrefs(() => { repaintLang(); tour?.refresh(); });
 // snapshotted when the tour starts and put back when it ends, and none of
 // it ever calls the API.
 const TOUR_DEMO_MODELS = "1003DGY-1\n1003GRN-1\n1003DTL-1";
-const TOUR_INPUTS = ["models", "collModels"];
-const TOUR_CLASS_IDS = ["progressCard", "cancelBatch", "collResolveResult", "collResultsWrap", "collUnresolved", "collGenProgress", "collConfirmResult"];
-const TOUR_HTML_IDS = ["rows", "doneFoot", "collResolveSummary", "collUnresolved", "collCollectionList", "collResultsRows", "progressLine", "progressTitle", "batchCode", "cancelBatch"];
+const TOUR_DEMO_MASTER = "9646DV*3";
+const TOUR_INPUTS = ["models", "collModels", "cbModels"];
+const TOUR_CLASS_IDS = ["progressCard", "cancelBatch", "collResolveResult", "collResultsWrap", "collUnresolved", "collGenProgress", "collConfirmResult", "cbResultsTable"];
+const TOUR_HTML_IDS = ["rows", "doneFoot", "collResolveSummary", "collUnresolved", "collCollectionList", "collResultsRows", "progressLine", "progressTitle", "batchCode", "cancelBatch", "cbResultsRows"];
 let tourSnap = null;
 
 function tourCurrentTab() {
@@ -911,6 +912,7 @@ function tourView(name, opts = {}) {
   selectTab(name);
   if (opts.models) tourFill("models", TOUR_DEMO_MODELS);
   if (opts.collModels) tourFill("collModels", TOUR_DEMO_MODELS);
+  if (opts.cbModels) tourFill("cbModels", TOUR_DEMO_MASTER);
 }
 const tourL = (zh, en) => (lang() === "zh" ? zh : en);
 
@@ -965,6 +967,16 @@ function tourMockProgress(final) {
     ? { total: 3, generated: 2, failed: 1, pending: 0, items }
     : { total: 3, generated: 1, failed: 0, pending: 2, items });
 }
+// Reuses the real renderCbResults() (defined further down, alongside the
+// real "Create a Set" handler) — same rendering code the real feature uses,
+// just fed made-up rows instead of a server response.
+function tourMockCreateResults() {
+  renderCbResults([
+    { model_number: "9646DV*3", status: "created", component_model_numbers: ["9646DV-3", "9646DV-2", "9646DV-1"] },
+    { model_number: "8517PWT*3", status: "missing_components", missing: ["8517PWT-1"] },
+    { model_number: "1305-1*2", status: "already_exists" },
+  ]);
+}
 
 // Two named sections so the step counter reads "Collection Names · Step
 // n/8" / "Listing Generation · Step n/9" instead of one flat "Step n/20" —
@@ -973,6 +985,7 @@ function tourMockProgress(final) {
 // (no `section` on them).
 const TOUR_SEC_COLLECTIONS = { zh: "Collection Names", en: "Collection Names" };
 const TOUR_SEC_GENERATE = { zh: "生成 Listing", en: "Listing Generation" };
+const TOUR_SEC_UPLOAD = { zh: "Upload Catalog", en: "Upload Catalog" };
 
 var tour = initTour({
   id: "listing-generator",
@@ -1046,7 +1059,22 @@ var tour = initTour({
       body: { zh: "不用等生成，也可以随时点这里直接打开 Airtable 结果表。", en: "You don't have to wait for a run — open the Airtable results table any time from here." } },
     { target: "#resumeCard", enter: () => tourView("generate", { models: true }), section: TOUR_SEC_GENERATE,
       title: { zh: "找回一批任务", en: "Resume a batch" },
-      body: { zh: "页面刷新或关掉了？输入批次号（Batch Code）就能重新看到那批的进度。<br><br>导览到这里结束，右下角「导览」按钮可以随时重看。", en: "Refreshed or closed the page? Enter the Batch Code to see that batch's progress again.<br><br>That's the tour — replay it any time from the Tour button at the bottom right." } },
+      body: { zh: "页面刷新或关掉了？输入批次号（Batch Code）就能重新看到那批的进度。", en: "Refreshed or closed the page? Enter the Batch Code to see that batch's progress again." } },
+
+    // ---- Upload Catalog (editor/admin only — this whole tab is hidden
+    // for a reviewer account, so these steps are auto-skipped for one) ----
+    { target: "#tabUpload", enter: () => { if (isEditorUp) tourView("upload"); }, section: TOUR_SEC_UPLOAD,
+      title: { zh: "导入产品目录", en: "Importing the product catalog" },
+      body: { zh: "<code>editor</code>/<code>admin</code> 才有这个标签。上传网站导出的 .xlsx，写入产品资料、组件关系（Bundle）、图片——生成文案要用到的原始事实都从这里来。只有 <code>editor</code>/<code>admin</code> 能看到这个标签。", en: "Only <code>editor</code>/<code>admin</code> accounts get this tab. Upload the website's exported .xlsx to write product facts, component relations (Bundle), and images — this is where the raw facts generation relies on come from." } },
+    { target: "#cbModels", enter: () => { if (isEditorUp) tourView("upload", { cbModels: true }); }, demo: true, section: TOUR_SEC_UPLOAD,
+      title: { zh: "按规则创建套装（Set）", en: "Create a Set from the naming rule" },
+      body: { zh: "<p>给一个<b>目录里压根还没有</b>的 master 型号（比如这里的 <code>9646DV*3</code>），不用等 Bundle 表重新导出——按固定规则去找它的单品并创建。</p><p>规则写死：<code>*2</code>=<code>-2</code>+<code>-3</code>，<code>*3</code>=<code>-1</code>+<code>-2</code>+<code>-3</code>，<code>*2PW</code>/<code>*3PW</code> 同理带 PW 后缀。</p>", en: "<p>For a master model number that <b>isn't in the catalog at all</b> yet (e.g. <code>9646DV*3</code> here) — no need to wait for a re-exported Bundle sheet, this finds its components from a fixed rule and creates it.</p><p>The rule is fixed: <code>*2</code>=<code>-2</code>+<code>-3</code>, <code>*3</code>=<code>-1</code>+<code>-2</code>+<code>-3</code>, <code>*2PW</code>/<code>*3PW</code> the same with a PW suffix.</p>" } },
+    { target: "#createBundleMasters", enter: () => { if (isEditorUp) tourView("upload", { cbModels: true }); }, demo: true, section: TOUR_SEC_UPLOAD,
+      title: { zh: "点「创建」", en: "Click Create" },
+      body: { zh: "系统会先确认每个需要的单品都已经在目录里、且类目一致，才会真正建这个 master——任何一条不满足都不会创建。下一步看看结果长什么样。", en: "The system first checks every required component is already in the catalog and that they agree on department — only then does it actually create the master; if either check fails, nothing is created. Next: what the results look like." } },
+    { target: "#cbResultsTable", enter: () => { if (isEditorUp) { tourView("upload", { cbModels: true }); tourMockCreateResults(); } }, demo: true, section: TOUR_SEC_UPLOAD,
+      title: { zh: "每一行的结果", en: "A result per row" },
+      body: { zh: "<p><b>已创建</b>：组件都齐、类目一致，master 行、组件关系、内容合并（<code>bundle_components</code>）、Set 分类全部自动做完，不用再手动补。</p><p><b>缺单品</b>会列出具体缺哪个；<b>已存在</b>说明这个 master 型号已经在目录里了——去用上面的 Bundle 表上传，补组件关系就行，不用这个工具。</p><br>导览到这里结束，右下角「导览」按钮可以随时重看。", en: "<p><b>Created</b>: every component was found and they agree on department — the master row, its component links, content rollup (<code>bundle_components</code>), and Set classification all happened automatically, nothing left to do by hand.</p><p><b>Missing component(s)</b> lists exactly which one; <b>Already exists</b> means this master model number is already in the catalog — use the Bundle-sheet upload above to add its component links instead of this tool.</p><br>That's the tour — replay it any time from the Tour button at the bottom right." } },
   ],
 });
 

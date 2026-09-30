@@ -215,6 +215,29 @@ cookbook query below. Harmless today (every row is `active = true`, no
 code path ever sets it false), but re-check both functions before ever
 soft-deactivating a relation instead of deleting it.
 
+**`wf0_create_bundle_master(text[])`** (`sql/89`, 2026-09-30) — a different
+gap from the two above: a master model number with **no
+`product_info_master` row at all** (not "master exists but has no
+components" — that's `sql/88`'s case). Given a fixed, hardcoded naming
+rule — `root*2` = `root-2`/`root-3`, `root*3` = `root-1`/`root-2`/`root-3`,
+`root*2PW`/`root*3PW` the same with a `PW` suffix on every component too —
+it looks up the required components, refuses if any is missing or they
+don't agree on department (the split-first half of
+`internal_category_raw`), otherwise creates the master row (`description`
+is the components' own descriptions joined with `, `, `internal_category_raw`
+is the shared bare department name so `derive_product_taxonomy()`
+classifies it the same way any naturally-imported bare-department bundle
+would), the `product_relations` links, and calls
+`wf0_refresh_bundle_components()` immediately — a created master comes back
+fully populated, not needing a separate Bundle-sheet upload afterward. Only
+these four exact suffixes are recognized; the bedroom/dining `*4`/`*5`/
+`*6`/`*7`/`*9`-style codes (see `bundle_components`'s "992 master-shaped
+codes" note above) are a different, non-fixed composition per code and
+aren't handled by this rule. Exposed as `listing-api`'s
+`create_bundle_masters` action (same `editor`/`admin` gate as the rest of
+Upload Catalog) and the "Create a Set from the naming rule" box at the
+bottom of the Upload Catalog tab.
+
 ### Prompts and generation config
 
 **`prompt_versions`** — one row per published version of a prompt.
@@ -694,6 +717,20 @@ relation graph, via `product_info_master.master_upc` (see below) — that's
 populated for every multi-carton row Website Export has ever listed, at
 full catalog scale, independent of whether Catalog by Master has been run.
 
+### "The master isn't in the catalog at all — can I create it?"
+
+```sql
+-- Only for the four root*2/*3/*2PW/*3PW patterns (see wf0_create_bundle_master
+-- above); refuses and reports why if a component is missing or they
+-- disagree on department, rather than creating a partial/wrong set.
+select wf0_create_bundle_master(array['9646DV*3']);
+```
+
+Same call the Upload Catalog tab's "Create a Set from the naming rule" box
+makes. Everything else — a master that already exists but is missing its
+`product_relations`, or a bedroom/dining-style composition code this rule
+doesn't cover — needs an actual Bundle-sheet row instead (see above).
+
 ### "What are this product's attributes / specs?"
 
 ```sql
@@ -922,3 +959,12 @@ match there always means "flag for a person," never an automatic verdict.
   `wf0_refresh_bundle_components()`/`derive_product_taxonomy()`'s bundle
   pass don't filter on `product_relations.active` — see the
   `product_relations` caveat above.
+- `wf0_create_bundle_master()`'s synthesized `description` (`sql/89`,
+  2026-09-30) is the components' own full descriptions joined with `, `
+  (e.g. "3pc Set: Double Reclining Sofa, Double Reclining Love Seat with
+  Center Console, Reclining Chair") — deliberately not abbreviated down to
+  the terser "Sofa, Love" style a naturally-imported `*2`/`*3` master
+  usually has, since guessing a short generic word per component seemed
+  more likely to be wrong than verbose. A cosmetic field only (not read by
+  generation), safe to hand-edit afterward if the wording matters for a
+  given case.

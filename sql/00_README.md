@@ -33,6 +33,12 @@ facts）由 `wf0_refresh_bundle_components()` 生成，`wf0_import_bundle()` 每
 还没定义 component 的那批（目前 992 个）不受影响，也没法受影响——见 `docs/SCHEMA.md`
 "What's in this product's master/bundle set?" 和 Known drift 里的完整记录。
 
+那 992 个里，如果是 `root*2`/`root*3`/`root*2PW`/`root*3PW` 这四种固定命名、且对应单品
+（`-1`/`-2`/`-3`，PW 同理）已经在目录里，`sql/89_create_bundle_master_from_rule.sql` 的
+`wf0_create_bundle_master()` 可以直接按规则创建 master 行本身（不是补组件关系，是行都
+没有）——建完自动跑上面那两个函数，一步到位。网页版在 Upload Catalog 页最下面。这条规则
+不覆盖卧室/餐厅那种 `*4`/`*9` 式的组合码（那些是查表不是公式，见 `docs/SCHEMA.md`）。
+
 ---
 
 ## 文件执行顺序
