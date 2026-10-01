@@ -2030,6 +2030,88 @@ async function handleGenerateCollectionNames(
   return json({ results });
 }
 
+// Excel upload path for Collection Names: the browser has already parsed the
+// sheet and picked out (internal collection name, this marketplace's name)
+// pairs; this stages them as PENDING rows - the same shape generate returns,
+// so the same editable table and confirm flow handle both - without calling
+// the AI. Nothing becomes "taken" until confirm (sql/83), so nothing here
+// writes a final_name. An uploaded name that collides is still staged (with
+// rejectedReason) so the person can edit it in the table instead of losing
+// the row.
+async function handleStageCollectionUpload(
+  payload: { items?: Array<{ collection_name?: string; name?: string }>; marketplace?: string; created_by?: string },
+  req: Request,
+) {
+  const marketplace = String(payload.marketplace ?? "").trim();
+  if (!marketplace) return json({ error: "marketplace is required" }, 400);
+  const seen = new Set<string>();
+  const items: { collection_name: string; name: string }[] = [];
+  for (const it of Array.isArray(payload.items) ? payload.items : []) {
+    const collection_name = String(it.collection_name ?? "").trim();
+    const name = String(it.name ?? "").replace(/ /g, " ").trim();
+    if (!collection_name || !name || seen.has(collection_name)) continue;
+    seen.add(collection_name);
+    items.push({ collection_name, name });
+  }
+  if (!items.length) return json({ error: "items (collection_name + name) is required" }, 400);
+  const createdBy = String(payload.created_by ?? "").trim();
+  const createdByEmail = await callerEmail(req);
+
+  const mpCode = resolveMarketplaceCode(marketplace);
+  const marketplaceId = await rpc("wf0_ensure_marketplace", { p_marketplace_code: mpCode, p_marketplace_name: marketplace }) as string;
+
+  const [internalNames, marketplaceNames] = await Promise.all([
+    allInternalCollectionNames(),
+    allMarketplaceNames(),
+  ]);
+
+  // Chunked: 800+ names in one `in.(...)` URL would blow past URL limits.
+  const existingByCollection = new Map<string, CollectionNameRow>();
+  for (let i = 0; i < items.length; i += 100) {
+    const inList = `(${items.slice(i, i + 100).map((x) => `"${x.collection_name.replace(/"/g, '\\"')}"`).join(",")})`;
+    const rows = await sbTable(
+      `collection_marketplace_names?marketplace_id=eq.${marketplaceId}&collection_name=in.${encodeURIComponent(inList)}&select=*`,
+    ) as CollectionNameRow[];
+    for (const r of rows) existingByCollection.set(r.collection_name, r);
+  }
+
+  const toInsert = items.filter((x) => !existingByCollection.has(x.collection_name));
+  const inserted = new Map<string, CollectionNameRow>();
+  for (let i = 0; i < toInsert.length; i += 200) {
+    const created = await sbTable("collection_marketplace_names", {
+      method: "POST", prefer: "return=representation",
+      body: JSON.stringify(toInsert.slice(i, i + 200).map((x) => ({
+        collection_name: x.collection_name, marketplace_id: marketplaceId,
+        final_name: null, status: "PENDING",
+        model_config: { source: "excel_upload" }, created_by: createdBy || null, created_by_email: createdByEmail,
+      }))),
+    }) as CollectionNameRow[];
+    for (const r of created) inserted.set(r.collection_name, r);
+  }
+
+  const results = items.map((x) => {
+    const row = existingByCollection.get(x.collection_name) ?? inserted.get(x.collection_name);
+    const banned = bannedWordReason(x.name);
+    const collision = collisionReason(x.name, x.collection_name, internalNames, marketplaceNames);
+    const rejectedReason = banned ? `"${x.name}" ${banned}.` : collision ? `"${x.name}" is ${collision}.` : null;
+    const unchanged = row?.status === "CONFIRMED" && (row.final_name ?? "").trim().toLowerCase() === x.name.toLowerCase();
+    return {
+      collection_name: x.collection_name, marketplace, marketplace_id: marketplaceId,
+      id: row?.id ?? "", generated_name: x.name,
+      // An already-confirmed, unchanged name just shows as confirmed; a
+      // different uploaded name is shown as the proposed (editable) value
+      // while the confirmed one stays in place until the person saves.
+      final_name: unchanged ? row!.final_name : x.name,
+      status: unchanged ? "CONFIRMED" : "PENDING",
+      reused: existingByCollection.get(x.collection_name)?.status === "CONFIRMED",
+      previous_name: row?.status === "CONFIRMED" && !unchanged ? row.final_name : null,
+      not_in_catalog: !internalNames.has(x.collection_name.toLowerCase()),
+      ...(!unchanged && rejectedReason ? { rejectedReason } : {}),
+    };
+  });
+  return json({ results });
+}
+
 async function handleConfirmCollectionNames(
   payload: {
     items?: Array<{ id?: string; final_name?: string; marketplace_id?: string; collection_name?: string }>;
@@ -2273,6 +2355,13 @@ Deno.serve(async (req) => {
       await requireAnyRole(req);
       return await handleGenerateCollectionNames(
         payload as { collection_names?: string[]; marketplace?: string; created_by?: string },
+        req,
+      );
+    }
+    if (action === "stage_collection_upload") {
+      await requireAnyRole(req);
+      return await handleStageCollectionUpload(
+        payload as { items?: Array<{ collection_name?: string; name?: string }>; marketplace?: string; created_by?: string },
         req,
       );
     }

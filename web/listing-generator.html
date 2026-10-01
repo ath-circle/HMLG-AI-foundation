@@ -121,6 +121,8 @@
     font-size:13.5px; margin-top:14px;
   }
   .hidden{display:none}
+  .coll-modal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px}
+  .coll-modal.hidden{display:none}
   a{color:var(--accent-text)}
   .foot{color:var(--muted);font-size:12.5px;margin-top:22px}
   /* Same shape as the Generate button so the finished state has an obvious
@@ -377,7 +379,14 @@
       </div>
     </div>
 
-    <label for="collModels"><span data-i18n="lg.coll.models">Model Numbers</span> <span class="hint" data-i18n="lg.coll.modelsHint">— one per line, to find their internal Collection Name</span></label>
+    <div id="collUploadBox" style="margin-top:14px;padding:14px;border:1px dashed var(--line);border-radius:10px">
+      <label for="collFile"><span data-i18n="lg.coll.upload">Upload an Excel instead</span> <span class="hint" data-i18n="lg.coll.uploadHint">— uses the Marketplace chosen above; finds the HMLG and marketplace columns by header</span></label>
+      <input type="file" id="collFile" accept=".xlsx">
+      <div style="margin-top:10px"><button id="parseCollFile" type="button" data-i18n="lg.coll.parseFile">Read Excel</button></div>
+      <div id="collUploadSummary" class="hint hidden" style="margin-top:10px"></div>
+    </div>
+
+    <label for="collModels" style="margin-top:14px"><span data-i18n="lg.coll.models">Model Numbers</span> <span class="hint" data-i18n="lg.coll.modelsHint">— one per line, to find their internal Collection Name</span></label>
     <textarea id="collModels" placeholder="1003DGY-1&#10;1003GRN-1" spellcheck="false" style="min-height:110px"></textarea>
     <div style="margin-top:12px"><button id="lookupCollections" type="button" data-i18n="lg.coll.lookup">Look up collections</button></div>
 
@@ -411,6 +420,20 @@
 
     <div id="collConfirmResult" class="hidden" style="margin-top:16px"></div>
     <div id="collErr" class="err hidden" style="margin-top:14px"></div>
+
+    <div id="collConfirmModal" class="coll-modal hidden">
+      <div style="background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:22px;max-width:440px;width:100%">
+        <p class="kicker" data-i18n="lg.coll.modalTitle">Confirm marketplace</p>
+        <div id="collModalSummary" style="margin-bottom:12px"></div>
+        <label for="collModalMarketplace" data-i18n="lg.coll.modalPick">Select the marketplace these names are for</label>
+        <select id="collModalMarketplace"></select>
+        <div id="collModalWarn" class="err hidden" style="margin-top:12px"></div>
+        <div style="margin-top:16px;display:flex;gap:10px;justify-content:flex-end">
+          <button id="collModalCancel" type="button" data-i18n="lg.coll.modalCancel">Cancel</button>
+          <button id="collModalSave" type="button" data-i18n="lg.coll.modalSave">Save</button>
+        </div>
+      </div>
+    </div>
 
     <div id="collPromptAdmin" class="hidden" style="margin-top:30px;padding-top:20px;border-top:1px solid var(--line)">
       <p class="kicker" data-i18n="lg.coll.promptKicker">Admin</p>
@@ -523,6 +546,28 @@ addStrings({
     'lg.coll.tag.error': '失败',
     'lg.coll.confirm': '保存并确认',
     'lg.coll.confirming': '保存中…',
+    'lg.coll.upload': '或者上传 Excel',
+    'lg.coll.uploadHint': '— 使用上面选的平台；按表头自动识别 HMLG 列和该平台的列',
+    'lg.coll.parseFile': '读取 Excel',
+    'lg.coll.reading': '读取中…',
+    'lg.coll.noFile': '请先选择一个 .xlsx 文件。',
+    'lg.coll.noUploadForMp': '“{mp}”暂不支持 Excel 上传（目前仅支持：{list}）。',
+    'lg.coll.noHmlgCol': '找不到 HMLG 列（表头需包含 “HMLG”）。读到的表头：{list}',
+    'lg.coll.noMpCol': '找不到 {mp} 的列（表头需包含 “{key}”）。读到的表头：{list}',
+    'lg.coll.uploadNone': '这个文件里没有可导入的行（该平台的名称列全是空的）。',
+    'lg.coll.uploadSummary': '读到 {n} 行；跳过 {blank} 行（该平台的名称为空）。下面可以逐个修改，确认无误再点保存。',
+    'lg.coll.staging': '处理中……',
+    'lg.coll.tag.notInCatalog': '目录里没有',
+    'lg.coll.tag.changed': '将改名',
+    'lg.coll.prevName': '原为：“{name}”',
+    'lg.coll.modalTitle': '确认平台',
+    'lg.coll.modalSummary': '即将保存 {n} 个名称，当前数据对应的平台是：{mp}',
+    'lg.coll.modalPick': '请再选一次这些名称属于哪个平台',
+    'lg.coll.modalChoose': '— 请选择 —',
+    'lg.coll.modalMismatch': '你选的是“{picked}”，但这批数据是“{expected}”——不一致，不能保存。请重新选择，或取消。',
+    'lg.coll.modalMixed': '这批数据同时包含多个平台（{list}），不能一起保存。请取消，分开处理。',
+    'lg.coll.modalCancel': '取消',
+    'lg.coll.modalSave': '保存',
     'lg.coll.confirmedN': '已确认并保存 {n} 条，同步到 Airtable。',
     'lg.coll.promptKicker': '管理员',
     'lg.coll.promptSystem': '共用 System Prompt',
@@ -693,6 +738,28 @@ addStrings({
     'lg.coll.tag.error': 'Failed',
     'lg.coll.confirm': 'Save & confirm',
     'lg.coll.confirming': 'Saving…',
+    'lg.coll.upload': 'Upload an Excel instead',
+    'lg.coll.uploadHint': '— uses the Marketplace chosen above; finds the HMLG column and that marketplace\'s column by header',
+    'lg.coll.parseFile': 'Read Excel',
+    'lg.coll.reading': 'Reading…',
+    'lg.coll.noFile': 'Choose an .xlsx file first.',
+    'lg.coll.noUploadForMp': 'Excel upload isn\'t set up for "{mp}" yet (supported: {list}).',
+    'lg.coll.noHmlgCol': 'No HMLG column found (a header must contain "HMLG"). Headers read: {list}',
+    'lg.coll.noMpCol': 'No column found for {mp} (a header must contain "{key}"). Headers read: {list}',
+    'lg.coll.uploadNone': 'No importable rows in this file (that marketplace\'s name column is blank throughout).',
+    'lg.coll.uploadSummary': 'Read {n} row(s); skipped {blank} with a blank name for this marketplace. Edit anything below, then Save.',
+    'lg.coll.staging': 'Processing…',
+    'lg.coll.tag.notInCatalog': 'Not in catalog',
+    'lg.coll.tag.changed': 'Will rename',
+    'lg.coll.prevName': 'Was: "{name}"',
+    'lg.coll.modalTitle': 'Confirm marketplace',
+    'lg.coll.modalSummary': 'About to save {n} name(s). This data is for: {mp}',
+    'lg.coll.modalPick': 'Select the marketplace these names are for, again',
+    'lg.coll.modalChoose': '— choose —',
+    'lg.coll.modalMismatch': 'You picked "{picked}" but this data is for "{expected}" — they don\'t match, so it can\'t be saved. Pick again, or cancel.',
+    'lg.coll.modalMixed': 'This data mixes several marketplaces ({list}) and can\'t be saved together. Cancel and handle them separately.',
+    'lg.coll.modalCancel': 'Cancel',
+    'lg.coll.modalSave': 'Save',
     'lg.coll.confirmedN': 'Confirmed and saved {n} — synced to Airtable.',
     'lg.coll.promptKicker': 'Admin',
     'lg.coll.promptSystem': 'Shared System Prompt',
@@ -2141,8 +2208,13 @@ function collRowTag(r) {
     : r.duplicate ? t("lg.coll.tag.duplicate")
     : r.status === "CONFIRMED" ? t("lg.coll.tag.confirmed")
     : r.reused ? t("lg.coll.tag.reused") : t("lg.coll.tag.new");
-  const hintText = r.rejectedReason || r.error;
-  return { hardError, tagClass, tagText, hintText };
+  const renaming = r.previous_name && r.status !== "CONFIRMED" && !r.rejectedReason && !hardError;
+  const extra = [
+    renaming ? t("lg.coll.prevName", { name: r.previous_name }) : "",
+    r.not_in_catalog ? t("lg.coll.tag.notInCatalog") : "",
+  ].filter(Boolean).join(" · ");
+  const hintText = [r.rejectedReason || r.error, extra].filter(Boolean).join(" · ");
+  return { hardError, tagClass: renaming ? "t-wait" : tagClass, tagText: renaming ? t("lg.coll.tag.changed") : tagText, hintText };
 }
 function collRowStatusHtml(r) {
   const { tagClass, tagText, hintText } = collRowTag(r);
@@ -2210,7 +2282,15 @@ $("collResultsRows").addEventListener("input", (e) => {
   }
 });
 
-$("confirmCollNames").addEventListener("click", async () => {
+// Saving (AI-generated or uploaded) always goes through a "pick the
+// marketplace again" dialog first: these names are about to become the
+// confirmed ones for that marketplace, and picking the wrong one in the
+// dropdown up top is an easy, silent mistake. Save stays disabled until the
+// re-picked marketplace matches what the rows actually are.
+let collPendingItems = null;
+let collPendingMps = [];
+
+$("confirmCollNames").addEventListener("click", () => {
   $("collErr").classList.add("hidden");
   $("collConfirmResult").classList.add("hidden");
   const items = collRows
@@ -2220,6 +2300,42 @@ $("confirmCollNames").addEventListener("click", async () => {
       marketplace_id: r.marketplace_id, collection_name: r.collection_name,
     }));
   if (!items.length) return;
+  const ids = new Set(items.map((it) => it.id));
+  collPendingItems = items;
+  collPendingMps = [...new Set(collRows.filter((r) => ids.has(r.id)).map((r) => r.marketplace))];
+  $("collModalSummary").textContent = t("lg.coll.modalSummary", { n: items.length, mp: collPendingMps.join(", ") });
+  const sel = $("collModalMarketplace");
+  sel.innerHTML = `<option value="">${esc(t("lg.coll.modalChoose"))}</option>` + $("collMarketplace").innerHTML;
+  sel.value = "";
+  $("collModalWarn").classList.add("hidden");
+  $("collModalSave").disabled = true;
+  $("collConfirmModal").classList.remove("hidden");
+});
+
+$("collModalMarketplace").addEventListener("change", () => {
+  const picked = $("collModalMarketplace").value;
+  const warn = $("collModalWarn");
+  let msg = "";
+  if (picked && collPendingMps.length > 1) msg = t("lg.coll.modalMixed", { list: collPendingMps.join(", ") });
+  else if (picked && picked !== collPendingMps[0]) msg = t("lg.coll.modalMismatch", { picked, expected: collPendingMps[0] });
+  warn.textContent = msg;
+  warn.classList.toggle("hidden", !msg);
+  $("collModalSave").disabled = !picked || !!msg;
+});
+
+$("collModalCancel").addEventListener("click", () => {
+  collPendingItems = null;
+  $("collConfirmModal").classList.add("hidden");
+});
+
+$("collModalSave").addEventListener("click", async () => {
+  const items = collPendingItems;
+  collPendingItems = null;
+  $("collConfirmModal").classList.add("hidden");
+  if (items) await saveCollItems(items);
+});
+
+async function saveCollItems(items) {
   $("confirmCollNames").disabled = true;
   $("confirmCollNames").textContent = t("lg.coll.confirming");
   try {
@@ -2247,6 +2363,63 @@ $("confirmCollNames").addEventListener("click", async () => {
   } finally {
     $("confirmCollNames").disabled = false;
     $("confirmCollNames").textContent = t("lg.coll.confirm");
+  }
+}
+
+// Excel upload: which header keyword finds each marketplace's name column.
+// Only marketplaces listed here can use the upload box; add a line to
+// support another one. The internal-name column is always the one whose
+// header contains "HMLG".
+const COLL_UPLOAD_HEADER_KEYS = { "Home Depot": ["homedepot"] };
+const normHeader = (h) => String(h ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+const cleanCell = (v) => String(v ?? "").replace(/ /g, " ").trim();
+
+$("parseCollFile").addEventListener("click", async () => {
+  $("collErr").classList.add("hidden");
+  $("collConfirmResult").classList.add("hidden");
+  $("collUploadSummary").classList.add("hidden");
+  const marketplace = $("collMarketplace").value;
+  const keys = COLL_UPLOAD_HEADER_KEYS[marketplace];
+  const fail = (msg) => { $("collErr").textContent = msg; $("collErr").classList.remove("hidden"); };
+  if (!keys) return fail(t("lg.coll.noUploadForMp", { mp: marketplace, list: Object.keys(COLL_UPLOAD_HEADER_KEYS).join(", ") }));
+  const file = $("collFile").files[0];
+  if (!file) return fail(t("lg.coll.noFile"));
+  $("parseCollFile").disabled = true;
+  $("parseCollFile").textContent = t("lg.coll.reading");
+  try {
+    const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
+    const raw = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: null, blankrows: false });
+    const header = (raw[0] ?? []).map((h) => String(h ?? "").replace(/\s+/g, " ").trim());
+    const shown = header.filter(Boolean).join(" | ");
+    const hmlgIdx = header.findIndex((h) => normHeader(h).includes("hmlg"));
+    const mpIdx = header.findIndex((h) => keys.some((k) => normHeader(h).includes(k)));
+    if (hmlgIdx < 0) throw new Error(t("lg.coll.noHmlgCol", { list: shown }));
+    if (mpIdx < 0) throw new Error(t("lg.coll.noMpCol", { mp: marketplace, key: keys[0], list: shown }));
+
+    let blank = 0;
+    const items = [];
+    for (const row of raw.slice(1)) {
+      const collection_name = cleanCell(row[hmlgIdx]);
+      const name = cleanCell(row[mpIdx]);
+      if (!collection_name) continue;
+      if (!name) { blank++; continue; }
+      items.push({ collection_name, name });
+    }
+    if (!items.length) throw new Error(t("lg.coll.uploadNone"));
+
+    $("parseCollFile").textContent = t("lg.coll.staging");
+    const data = await call({ action: "stage_collection_upload", marketplace, items, created_by: createdByName() });
+    collResolved = { marketplace, marketplace_id: data.results[0]?.marketplace_id ?? null, collections: [], unresolved: [] };
+    collRows = data.results;
+    renderCollRows();
+    $("collResultsWrap").classList.remove("hidden");
+    $("collUploadSummary").textContent = t("lg.coll.uploadSummary", { n: data.results.length, blank });
+    $("collUploadSummary").classList.remove("hidden");
+  } catch (e) {
+    fail(e.message);
+  } finally {
+    $("parseCollFile").disabled = false;
+    $("parseCollFile").textContent = t("lg.coll.parseFile");
   }
 });
 
