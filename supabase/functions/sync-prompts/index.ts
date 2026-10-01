@@ -92,6 +92,7 @@ const DEFAULT_MAX_COMPLETION_TOKENS = 8000;
 const MAX_COMPLETION_TOKENS_BY_MODEL: Record<string, number> = {
   "gpt-5.4-mini": 5000,
   "gpt-6-sol": 10000,
+  "gpt-6.1-sol": 10000,
   "gpt-6-luna": 10000,
 };
 

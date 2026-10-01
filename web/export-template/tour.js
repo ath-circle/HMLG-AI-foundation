@@ -186,13 +186,14 @@ export function initTour({ id, steps, autoOffer = true, offerDelay = 900, onStar
     pop.hidden = true
     document.body.append(block, spot, hint, pop)
 
-    session = { i: 0, opened: false, list, nodes: [block, spot, hint, pop] }
+    session = { i: 0, opened: true, list, nodes: [block, spot, hint, pop] }
     spot.onclick = () => { if (!session.opened) { session.opened = true; render() } }
 
     const onKey = e => {
       if (e.key === 'Escape') end()
       else if (e.key === 'ArrowRight' && session.opened) go(1)
       else if (e.key === 'ArrowLeft' && session.opened) go(-1)
+      else if (e.key === 'Enter' && session.opened) { e.preventDefault(); go(1) }
       else if ((e.key === 'Enter' || e.key === ' ') && !session.opened && document.activeElement === spot) { e.preventDefault(); spot.click() }
     }
     const onMove = () => place()

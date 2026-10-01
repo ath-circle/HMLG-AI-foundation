@@ -15,14 +15,14 @@
   }
   @media (prefers-color-scheme: dark){
     :root:not([data-theme="light"]){
-      --bg:#1c1510; --panel:#261d16; --ink:#f0e6da; --muted:#b3a08e;
+      --bg:#120b06; --panel:#1c130c; --ink:#f0e6da; --muted:#b3a08e;
       --line:#3b2e23; --accent:#e08f50; --accent-text:#e08f50; --accent-ink:#1f1108; --accent-soft:#3a2616;
       --ok:#7fa683; --bad:#d98080;
       color-scheme: dark;
     }
   }
   :root[data-theme="dark"]{
-    --bg:#1c1510; --panel:#261d16; --ink:#f0e6da; --muted:#b3a08e;
+    --bg:#120b06; --panel:#1c130c; --ink:#f0e6da; --muted:#b3a08e;
     --line:#3b2e23; --accent:#e08f50; --accent-text:#e08f50; --accent-ink:#1f1108; --accent-soft:#3a2616;
     --ok:#7fa683; --bad:#d98080;
     color-scheme: dark;
@@ -101,6 +101,7 @@
 </style>
 </head>
 <body>
+<style>body:not(.authed) .wrap{display:none}</style>
 <div class="theme-toggle" id="themeToggle">
   <button type="button" id="themeLight">Light</button>
   <button type="button" id="themeDark">Dark</button>
@@ -215,13 +216,22 @@ function updateSaveGate() {
     ? ""
     : "Sign in above first — Save only works for an editor or admin account.";
 }
+// Signed-out visitors never see the page: send them to the sign-in page on
+// the home screen and bring them back here afterwards. (UI gate only — the
+// save endpoint checks the role server-side.)
+function gate(session) {
+  if (!session) { location.replace("/?next=" + encodeURIComponent(location.pathname + location.search)); return; }
+  document.body.classList.add("authed");
+}
 sb.auth.onAuthStateChange((_event, session) => {
   currentSession = session;
+  gate(session);
   renderAuth(session);
   updateSaveGate();
 });
 sb.auth.getSession().then(({ data }) => {
   currentSession = data.session;
+  gate(data.session);
   renderAuth(data.session);
   updateSaveGate();
 });

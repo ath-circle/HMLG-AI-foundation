@@ -8,14 +8,14 @@
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
-    --bg:#1c1510; --panel:#261d16; --ink:#f0e6da; --muted:#b3a08e;
+    --bg:#120b06; --panel:#1c130c; --ink:#f0e6da; --muted:#b3a08e;
     --line:#3b2e23; --accent:#e08f50; --accent-text:#e08f50; --accent-ink:#1f1108;
     --ok:#7fa683; --bad:#d98080; --warn:#d3b268;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"]{
-  --bg:#1c1510; --panel:#261d16; --ink:#f0e6da; --muted:#b3a08e;
+  --bg:#120b06; --panel:#1c130c; --ink:#f0e6da; --muted:#b3a08e;
   --line:#3b2e23; --accent:#e08f50; --accent-text:#e08f50; --accent-ink:#1f1108;
   --ok:#7fa683; --bad:#d98080; --warn:#d3b268;
   color-scheme: dark;

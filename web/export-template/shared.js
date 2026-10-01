@@ -24,6 +24,7 @@ const DICT = {
     'theme.light': '浅色', 'theme.dark': '深色',
     'auth.email': '邮箱', 'auth.password': '密码', 'auth.signin': '登录', 'auth.signout': '退出', 'auth.remember': '记住我',
     need_login: '要先登录才能修改',
+    lock_msg: '请先登录（右上角）才能使用这个页面。',
     loading: '读取中…', search: '搜字段名…', all: '全部',
     copy_list: '复制这份清单', csv: '下载 CSV',
     copied: '已复制 {n} 行，可直接贴进 Excel',
@@ -70,6 +71,7 @@ const DICT = {
     'theme.light': 'Light', 'theme.dark': 'Dark',
     'auth.email': 'Email', 'auth.password': 'Password', 'auth.signin': 'Sign in', 'auth.signout': 'Sign out', 'auth.remember': 'Remember me',
     need_login: 'Sign in first to make changes',
+    lock_msg: 'Sign in (top right) to use this page.',
     loading: 'Loading…', search: 'Search fields…', all: 'All',
     copy_list: 'Copy this list', csv: 'Download CSV',
     copied: 'Copied {n} rows — paste straight into Excel',
@@ -214,10 +216,37 @@ function renderAuth() {
   $('pw').onkeydown = e => { if (e.key === 'Enter') go() }
 }
 
+// 没登录就看不到页面内容（只剩顶栏和登录框）。只是界面上的门——数据本身
+// 仍由各个 Edge Function 在服务器端校验。说明页不调用 initAuth，保持公开。
+// 要等 getSession() 回来才锁，已登录的人刷新时不会闪一下锁屏。
+function applyLock(session) {
+  const page = document.querySelector('.page')
+  if (!page) return
+  if (!document.getElementById('lockStyle')) {
+    const st = document.createElement('style'); st.id = 'lockStyle'
+    st.textContent = '.page.locked > :not(.topbar):not(.lock-msg){display:none!important}'
+    document.head.appendChild(st)
+  }
+  // 没登录：跳到首页的登录页，登录后回到这一页
+  if (!session && location.pathname !== '/') {
+    location.replace('/?next=' + encodeURIComponent(location.pathname + location.search))
+  }
+  page.classList.toggle('locked', !session)
+  let msg = page.querySelector('.lock-msg')
+  if (!session) {
+    if (!msg) {
+      msg = document.createElement('div'); msg.className = 'lock-msg'
+      msg.style.cssText = 'margin:48px 0;text-align:center;color:var(--muted)'
+      page.querySelector('.topbar').after(msg)
+    }
+    msg.textContent = t('lock_msg')
+  } else msg?.remove()
+}
+
 export function initAuth(onChange) {
   AUTH.onChange = onChange
-  sb.auth.getSession().then(({ data }) => { AUTH.session = data.session; renderAuth(); onChange?.(AUTH.session) })
-  sb.auth.onAuthStateChange((_e, s) => { AUTH.session = s; renderAuth(); onChange?.(s) })
+  sb.auth.getSession().then(({ data }) => { AUTH.session = data.session; renderAuth(); applyLock(AUTH.session); onChange?.(AUTH.session) })
+  sb.auth.onAuthStateChange((_e, s) => { AUTH.session = s; renderAuth(); applyLock(s); onChange?.(s) })
   renderAuth()
 }
 

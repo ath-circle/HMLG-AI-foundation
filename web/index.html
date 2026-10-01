@@ -15,14 +15,14 @@
   }
   @media (prefers-color-scheme: dark){
     :root:not([data-theme="light"]){
-      --bg:#1c1510; --panel:#261d16; --ink:#f0e6da; --muted:#b3a08e;
+      --bg:#120b06; --panel:#1c130c; --ink:#f0e6da; --muted:#b3a08e;
       --line:#3b2e23; --accent:#e08f50; --accent-text:#e08f50; --accent-ink:#1f1108; --accent-soft:#3a2616;
       --bad:#d98080;
       color-scheme: dark;
     }
   }
   :root[data-theme="dark"]{
-    --bg:#1c1510; --panel:#261d16; --ink:#f0e6da; --muted:#b3a08e;
+    --bg:#120b06; --panel:#1c130c; --ink:#f0e6da; --muted:#b3a08e;
     --line:#3b2e23; --accent:#e08f50; --accent-text:#e08f50; --accent-ink:#1f1108; --accent-soft:#3a2616;
     --bad:#d98080;
     color-scheme: dark;
@@ -79,6 +79,7 @@
   }
   .auth-pop .link-btn:hover{color:var(--accent-text)}
   .auth-pop a.link-btn{display:inline-block; font-weight:400}
+  .auth-pop.sign-card{position:static; width:100%; max-width:340px; box-shadow:none; padding:18px; gap:10px}
   .auth-pop .auth-links{display:flex; justify-content:space-between; align-items:center; gap:8px}
   *{box-sizing:border-box}
   body{
@@ -141,9 +142,11 @@
 <div class="wrap">
   <p class="kicker" data-i18n="home.kicker">HMLG Internal</p>
   <h1 data-i18n="home.title">AI Tools</h1>
-  <p class="sub" data-i18n="home.sub">Pick a tool.</p>
+  <p class="sub" data-i18n="home.sub" id="homeSub">Pick a tool.</p>
 
-  <div class="apps">
+  <div class="auth-pop sign-card hidden" id="signCard"></div>
+
+  <div class="apps hidden" id="apps">
     <a class="app-card" href="/listing-generator">
       <span class="num">01</span>
       <span class="body">
@@ -167,22 +170,10 @@
         <p data-i18n="home.et.desc">Save reviewed Airtable records into Supabase for reuse in a marketplace's official export template.</p>
       </span>
     </div>
-    <div class="app-card disabled hidden" aria-disabled="true" id="adminCard">
-      <span class="num">04</span>
-      <span class="body">
-        <h2><span data-i18n="home.ac.title">Accounts</span><span class="badge" data-i18n="home.soon">Coming soon</span></h2>
-        <p data-i18n="home.ac.desc">Create and manage who can sign in to the tools, and what role they have.</p>
-      </span>
-    </div>
   </div>
 </div>
 
 <script type="module">
-// The Accounts card starts hidden (see .hidden in the stylesheet above) so a
-// signed-out visitor never sees it flash before this resolves. It only
-// checks for *any* signed-in session, not specifically an admin one — the
-// real admin-only check already happens server-side in the admin-users
-// Edge Function; this is just about not advertising the page to everyone.
 // One shared Supabase client (and one language / theme implementation) for
 // every page, instead of each page creating its own.
 import { sb, initPrefs, addStrings, t } from '/export-template/shared.js';
@@ -199,6 +190,7 @@ addStrings({
     'home.et.desc': '把审核过的 Airtable 记录存进 Supabase，用来套平台的官方导出模板。',
     'home.ac.title': '账号管理', 'home.ac.desc': '创建和管理谁能登录这些工具，以及他们的角色。',
     'home.soon': '即将上线',
+    'home.signInFirst': '请先登录。',
     'home.forgot': '忘记密码？', 'home.forgotHint': '输入邮箱，我们会给你发一封重置链接。',
     'home.sendReset': '发送重置链接', 'home.sending': '发送中…', 'home.backToSignin': '← 返回登录',
     'home.enterEmail': '请先输入邮箱。', 'home.checkEmail': '请查收邮件里的重置链接。',
@@ -207,7 +199,7 @@ addStrings({
     'home.pwShort': '至少 8 个字符。', 'home.pwMismatch': '两次输入的密码不一致。',
     'home.createAccount': '创建账号',
     'home.mailSubject': '申请 HMLG AI Tools 账号',
-    'home.mailBody': '你好，\n\n我想申请一个 HMLG AI Tools 的账号，信息如下：\n\n姓名：\n登录邮箱：\n部门 / 职位：\n需要使用的工具：Listing Generator\n申请原因：\n\n谢谢！',
+    'home.mailBody': 'Xing Yuan 你好，\n\n我想申请一个 HMLG AI Tools 的账号，信息如下：\n\n姓名：\n登录邮箱：\n部门 / 职位：\n\n谢谢！',
   },
   en: {
     'home.kicker': 'HMLG Internal', 'home.title': 'AI Tools', 'home.sub': 'Pick a tool.',
@@ -219,6 +211,7 @@ addStrings({
     'home.et.desc': "Save reviewed Airtable records into Supabase for reuse in a marketplace's official export template.",
     'home.ac.title': 'Accounts', 'home.ac.desc': 'Create and manage who can sign in to the tools, and what role they have.',
     'home.soon': 'Coming soon',
+    'home.signInFirst': 'Sign in to continue.',
     'home.forgot': 'Forgot password?', 'home.forgotHint': "Enter your email, then we'll send a reset link.",
     'home.sendReset': 'Send reset link', 'home.sending': 'Sending…', 'home.backToSignin': '← Back to sign in',
     'home.enterEmail': 'Enter your email first.', 'home.checkEmail': 'Check your email for a reset link.',
@@ -227,12 +220,38 @@ addStrings({
     'home.pwShort': 'At least 8 characters.', 'home.pwMismatch': "Passwords don't match.",
     'home.createAccount': 'Create account',
     'home.mailSubject': 'Account request for HMLG AI Tools',
-    'home.mailBody': 'Hi,\n\nI\'d like an account for HMLG AI Tools. My details:\n\nName:\nLogin email:\nDepartment / role:\nTools I need: Listing Generator\nReason for request:\n\nThanks!',
+    'home.mailBody': 'Hi Xing Yuan,\n\nI\'d like an account for HMLG AI Tools. My details:\n\nName:\nLogin email:\nDepartment / role:\n\nThanks!',
   },
 });
 
 const pill = document.getElementById("authPill");
 const pop = document.getElementById("authPop");
+const signCard = document.getElementById("signCard");
+// Where the sign-in / forgot / reset forms get drawn: the page-level card while
+// signed out (or mid password reset), the top-right popover once signed in.
+let panel = pop;
+
+// Tools stay hidden until there's a session; nothing is shown to a signed-out
+// visitor but the sign-in prompt. (UI only — each tool's API checks the
+// session server-side.)
+let sessionKnown = false;
+function applyGate(session) {
+  sessionKnown = true;
+  const card = recoveryMode || !session;
+  panel = card ? signCard : pop;
+  signCard.classList.toggle("hidden", !card);
+  document.getElementById("authWidget").classList.toggle("hidden", card);
+  document.getElementById("apps").classList.toggle("hidden", card);
+  if (card) pop.classList.add("hidden");
+  document.getElementById("homeSub").textContent = t(card ? "home.signInFirst" : "home.sub");
+}
+
+// A tool page sends signed-out visitors here as /?next=/that/page; once signed
+// in, go back. Same-origin paths only.
+function goNext() {
+  const next = new URLSearchParams(location.search).get("next");
+  if (next && /^\/(?![\/\\])/.test(next)) location.replace(next);
+}
 
 function esc(s) {
   return String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;" }[c]));
@@ -257,7 +276,7 @@ function createAccountMailto() {
 let recoveryMode = false;
 
 function renderForgotForm(email, message) {
-  pop.innerHTML = `
+  panel.innerHTML = `
     <div class="hint" style="font-size:12px">${t("home.forgotHint")}</div>
     <input type="email" id="authForgotEmail" placeholder="${t("auth.email")}" autocomplete="username" value="${esc(email ?? "")}">
     <button type="button" id="authForgotSend">${t("home.sendReset")}</button>
@@ -285,7 +304,7 @@ function renderForgotForm(email, message) {
 }
 
 function renderRecoveryForm() {
-  pop.innerHTML = `
+  panel.innerHTML = `
     <div class="hint" style="font-size:12px">${t("home.newPwHint")}</div>
     <input type="password" id="recoveryPw1" placeholder="${t("home.newPw")}" autocomplete="new-password">
     <input type="password" id="recoveryPw2" placeholder="${t("home.confirmPw")}" autocomplete="new-password">
@@ -305,6 +324,7 @@ function renderRecoveryForm() {
     if (error) { err.textContent = error.message; err.classList.remove("hidden"); return; }
     recoveryMode = false;
     const { data } = await sb.auth.getSession();
+    applyGate(data.session);
     renderPop(data.session);
   };
   document.getElementById("recoverySubmit").onclick = go;
@@ -314,13 +334,13 @@ function renderRecoveryForm() {
 function renderPop(session) {
   if (recoveryMode) { renderRecoveryForm(); return; }
   if (session) {
-    pop.innerHTML = `
+    panel.innerHTML = `
       <div class="signed-in-email">${esc(session.user.email)}</div>
       <button type="button" id="authSignOut">${t("auth.signout")}</button>`;
     document.getElementById("authSignOut").onclick = () => sb.auth.signOut();
     return;
   }
-  pop.innerHTML = `
+  panel.innerHTML = `
     <input type="email" id="authEmail" placeholder="${t("auth.email")}" autocomplete="username">
     <input type="password" id="authPassword" placeholder="${t("auth.password")}" autocomplete="current-password">
     <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);white-space:nowrap;cursor:pointer;margin:0;font-weight:400"><input type="checkbox" id="authRemember" style="width:auto;margin:0;padding:0">${t("auth.remember")}</label>
@@ -360,19 +380,20 @@ document.addEventListener("click", (e) => {
 sb.auth.onAuthStateChange((event, session) => {
   if (event === "PASSWORD_RECOVERY") {
     recoveryMode = true;
-    pop.classList.remove("hidden");
+    applyGate(session);
     renderRecoveryForm();
     return;
   }
   pill.textContent = session ? session.user.email : t("auth.signin");
-  document.getElementById("adminCard").classList.toggle("hidden", !session);
+  applyGate(session);
   renderPop(session);
-  if (session && !recoveryMode) pop.classList.add("hidden");
+  if (session && !recoveryMode) { pop.classList.add("hidden"); goNext(); }
 });
 sb.auth.getSession().then(({ data }) => {
   pill.textContent = data.session ? data.session.user.email : t("auth.signin");
-  document.getElementById("adminCard").classList.toggle("hidden", !data.session);
+  applyGate(data.session);
   renderPop(data.session);
+  if (data.session && !recoveryMode) goNext();
 });
 
 // Language / theme switches in the top bar. Switching language re-draws the
@@ -380,10 +401,14 @@ sb.auth.getSession().then(({ data }) => {
 async function repaintAuth() {
   const { data } = await sb.auth.getSession();
   pill.textContent = data.session ? data.session.user.email : t("auth.signin");
+  applyGate(data.session);
   if (recoveryMode) renderRecoveryForm(); else renderPop(data.session);
 }
 initPrefs(repaintAuth);
 pill.textContent = t("auth.signin");
+// getSession() can stall behind another tab's auth lock; if it hasn't answered
+// shortly, show the sign-in card anyway and let the real session replace it.
+setTimeout(() => { if (!sessionKnown) { applyGate(null); renderPop(null); } }, 1500);
 </script>
 </body>
 </html>

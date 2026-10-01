@@ -16,14 +16,14 @@
   }
   @media (prefers-color-scheme: dark){
     :root:not([data-theme="light"]){
-      --bg:#1c1510; --panel:#261d16; --ink:#f0e6da; --muted:#b3a08e;
+      --bg:#120b06; --panel:#1c130c; --ink:#f0e6da; --muted:#b3a08e;
       --line:#3b2e23; --accent:#e08f50; --accent-text:#e08f50; --accent-ink:#1f1108; --accent-soft:#3a2616;
       --ok:#7fa683; --warn:#d4b25c; --warn-soft:#332c17; --bad:#d98080;
       color-scheme: dark;
     }
   }
   :root[data-theme="dark"]{
-    --bg:#1c1510; --panel:#261d16; --ink:#f0e6da; --muted:#b3a08e;
+    --bg:#120b06; --panel:#1c130c; --ink:#f0e6da; --muted:#b3a08e;
     --line:#3b2e23; --accent:#e08f50; --accent-text:#e08f50; --accent-ink:#1f1108; --accent-soft:#3a2616;
     --ok:#7fa683; --warn:#d4b25c; --warn-soft:#332c17; --bad:#d98080;
     color-scheme: dark;
@@ -860,7 +860,7 @@ initPrefs(() => { repaintLang(); tour?.refresh(); });
 // table, confirm...) show made-up demo data; everything the demo touches is
 // snapshotted when the tour starts and put back when it ends, and none of
 // it ever calls the API.
-const TOUR_DEMO_MODELS = "1003DGY-1\n1003GRN-1\n1003DTL-1";
+const TOUR_DEMO_MODELS = "1234DGY-1\n1234GRN-1\n1234DTL-1";
 const TOUR_DEMO_MASTER = "9646DV*3";
 const TOUR_INPUTS = ["models", "collModels", "cbModels"];
 const TOUR_CLASS_IDS = ["progressCard", "cancelBatch", "collResolveResult", "collResultsWrap", "collUnresolved", "collGenProgress", "collConfirmResult", "cbResultsTable"];
@@ -919,7 +919,7 @@ function tourMockResolved() {
     marketplace: $("collMarketplace").value, marketplace_id: "demo",
     collections: [
       { collection_name: "LAUREL", existing: null },
-      { collection_name: "HARPER", existing: { id: "demo", final_name: "Harper Lane", status: "CONFIRMED" } },
+      { collection_name: "HARPER", existing: { id: "demo", final_name: "Willow", status: "CONFIRMED" } },
     ],
     unresolved: ["9999XXX-1"],
   };
@@ -929,7 +929,7 @@ function tourMockResolved() {
   renderCollCollectionList();
   collRows = [{
     collection_name: "HARPER", marketplace: collResolved.marketplace, marketplace_id: "demo", id: "demo",
-    generated_name: null, final_name: "Harper Lane", status: "CONFIRMED", reused: true,
+    generated_name: null, final_name: "Willow", status: "CONFIRMED", reused: true,
   }];
   renderCollRows();
   $("collResultsWrap").classList.remove("hidden");
@@ -939,7 +939,7 @@ function tourMockCollResults() {
   tourMockResolved();
   collRows = [
     { collection_name: "LAUREL", marketplace: collResolved.marketplace, marketplace_id: "demo", id: null,
-      generated_name: "Laurel Ridge", final_name: null, status: "SUGGESTED" },
+      generated_name: "Aspen", final_name: null, status: "SUGGESTED" },
     ...collRows,
   ];
   renderCollRows();
@@ -948,14 +948,14 @@ function tourMockProgress(final) {
   const note = tourL("产品库里没有这个型号", "Model not found in the catalog");
   const items = final
     ? [
-        { model_number: "1003DGY-1", status: "GENERATED", product_name: "Dalton Gray Velvet Accent Chair" },
-        { model_number: "1003GRN-1", status: "GENERATED", product_name: "Dalton Green Velvet Accent Chair" },
-        { model_number: "1003XXX-1", status: "FAILED", note, product_name: "" },
+        { model_number: "1234DGY-1", status: "GENERATED", product_name: "Dalton Gray Velvet Accent Chair" },
+        { model_number: "1234GRN-1", status: "GENERATED", product_name: "Dalton Green Velvet Accent Chair" },
+        { model_number: "1234XXX-1", status: "FAILED", note, product_name: "" },
       ]
     : [
-        { model_number: "1003DGY-1", status: "GENERATED", product_name: "Dalton Gray Velvet Accent Chair" },
-        { model_number: "1003GRN-1", status: "PENDING", product_name: "" },
-        { model_number: "1003DTL-1", status: "PENDING", product_name: "" },
+        { model_number: "1234DGY-1", status: "GENERATED", product_name: "Dalton Gray Velvet Accent Chair" },
+        { model_number: "1234GRN-1", status: "PENDING", product_name: "" },
+        { model_number: "1234DTL-1", status: "PENDING", product_name: "" },
       ];
   $("batchCode").textContent = "WF-DEMO-0001";
   $("progressCard").classList.remove("hidden");
