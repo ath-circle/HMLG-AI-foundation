@@ -59,6 +59,14 @@ const T_BATCHES = "Batches";
 const T_ITEMS = "Generation Items";
 const T_COLLECTIONS = "Marketplace Collection Names";
 
+// Turned off 2026-10-01: the Airtable "Marketplace Collection Names" table
+// was wiped on purpose (not needed as a review surface right now) and
+// confirmed collection names live in Supabase only until this is flipped
+// back on. Flip back to true to resume pushing confirms there - the push
+// code itself (handleConfirmCollectionNames below) is untouched, just
+// gated on this flag, so nothing else needs to change to re-enable it.
+const PUSH_COLLECTION_NAMES_TO_AIRTABLE = false;
+
 // Generation Items' "Notes" field is reserved for the human reviewer — a
 // normal successful generation (Status: Needs Review) leaves it empty
 // rather than auto-filling it with a trace summary that crowded out the
@@ -2079,32 +2087,34 @@ async function handleConfirmCollectionNames(
     // file: a failed Airtable write does not lose the Supabase confirm,
     // the row's Airtable Record ID just stays unset until a later confirm
     // (of the same row, e.g. after an edit) tries again.
-    const [{ marketplace_name }] = await sbTable(
-      `marketplaces?id=eq.${row.marketplace_id}&select=marketplace_name`,
-    ) as { marketplace_name: string }[];
-    const airtableRecordId = row.airtable_record_id;
-    const fields = {
-      "Collection Name": row.collection_name,
-      "Marketplace": marketplace_name,
-      "Final Name": row.final_name ?? "",
-      "Status": "Confirmed",
-      "Confirmed By": confirmedBy ?? "",
-      "Supabase Row ID": row.id,
-    };
-    await tryAirtable("writing a confirmed collection name", async () => {
-      if (airtableRecordId) {
-        await atPatch(T_COLLECTIONS, airtableRecordId, fields);
-      } else {
-        const created = await atCreate(T_COLLECTIONS, [fields]);
-        const newId = created.records?.[0]?.id;
-        if (newId) {
-          await sbTable(`collection_marketplace_names?id=eq.${row.id}`, {
-            method: "PATCH",
-            body: JSON.stringify({ airtable_record_id: newId }),
-          });
+    if (PUSH_COLLECTION_NAMES_TO_AIRTABLE) {
+      const [{ marketplace_name }] = await sbTable(
+        `marketplaces?id=eq.${row.marketplace_id}&select=marketplace_name`,
+      ) as { marketplace_name: string }[];
+      const airtableRecordId = row.airtable_record_id;
+      const fields = {
+        "Collection Name": row.collection_name,
+        "Marketplace": marketplace_name,
+        "Final Name": row.final_name ?? "",
+        "Status": "Confirmed",
+        "Confirmed By": confirmedBy ?? "",
+        "Supabase Row ID": row.id,
+      };
+      await tryAirtable("writing a confirmed collection name", async () => {
+        if (airtableRecordId) {
+          await atPatch(T_COLLECTIONS, airtableRecordId, fields);
+        } else {
+          const created = await atCreate(T_COLLECTIONS, [fields]);
+          const newId = created.records?.[0]?.id;
+          if (newId) {
+            await sbTable(`collection_marketplace_names?id=eq.${row.id}`, {
+              method: "PATCH",
+              body: JSON.stringify({ airtable_record_id: newId }),
+            });
+          }
         }
-      }
-    });
+      });
+    }
   }
 
   return json({ confirmed, rejected, airtable_warning: airtableWarning });
