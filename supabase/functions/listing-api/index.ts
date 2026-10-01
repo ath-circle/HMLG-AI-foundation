@@ -62,11 +62,15 @@ const T_COLLECTIONS = "Marketplace Collection Names";
 // Generation Items' "Notes" field is reserved for the human reviewer — a
 // normal successful generation (Status: Needs Review) leaves it empty
 // rather than auto-filling it with a trace summary that crowded out the
-// column's actual purpose (that trace is always available in Supabase,
+// column's actual purpose (the full trace is always available in Supabase,
 // ai_responses, via the Payload Viewer). A row that couldn't be generated
 // at all (Missing Info / Error / Product Not Found / Category Not Set Up)
 // still gets a Notes explaining why - "there's a problem" is exactly the
-// case a reviewer needs the reason without leaving Airtable.
+// case a reviewer needs the reason without leaving Airtable. One exception
+// stays Status: Needs Review but still gets a Notes: a word/character-count
+// validation that's still failing after targetedRetry()'s one attempt (see
+// validationNote()) - the listing is usable, but the reviewer should know
+// a length rule wasn't met before approving it as-is.
 
 // These must match options that already exist on Airtable's Status field.
 // The Airtable token has schema.bases:read but not write, so it cannot create
@@ -766,10 +770,26 @@ async function targetedRetry(
 
 // Trace shape saved to ai_responses.last_validation — retries makes "did
 // this actually get a second attempt" answerable without re-deriving it
-// from anything else. Not mirrored into Airtable's Notes (see T_ITEMS
-// above) — read it from Supabase (the Payload Viewer) instead.
+// from anything else. Also summarized into Airtable's Notes (via
+// validationNote() below) whenever it's still invalid after retrying, so a
+// reviewer sees "why" without needing to open the Payload Viewer.
 interface ValidationTrace {
   valid: boolean; errors: ValidationError[]; retries: number;
+}
+
+// A still-failing validation is not a parse error — parsed is non-null and
+// Status still goes to "Needs Review" — but the reviewer should know the
+// word/character count is off and by how much, since targetedRetry() already
+// used up its one attempt to fix it. Returns null when there's nothing to
+// report (no config, or it passed, possibly after retrying).
+function validationNote(trace: ValidationTrace | null): string | undefined {
+  if (!trace || trace.valid) return undefined;
+  const lines = trace.errors.map((e) => {
+    const where = e.index !== undefined ? `${e.field}[${e.index + 1}]` : e.field;
+    return `${where}: ${e.rule} — expected ${e.expected}, got ${e.actual}`;
+  });
+  const attempts = trace.retries > 0 ? `after ${trace.retries} retry attempt(s)` : "and was not retried";
+  return `Still outside the configured word/character limits ${attempts}:\n${lines.join("\n")}`;
 }
 
 // The one loop that can call targetedRetry more than once. Bounded by the
@@ -1108,7 +1128,9 @@ async function handleProcess(payload: ProcessPayload) {
               ...(item.selection_result ? { "Selection Result": SELECTION_LABEL[item.selection_result] ?? item.selection_result } : {}),
               // Empty on a normal success (Needs Review) — Notes is for the
               // human reviewer. Only a real problem gets a reason written here.
-              ...(parsed ? {} : { Notes: "The writing (WRITE) stage response could not be read as JSON, even after a retry." }),
+              ...(parsed
+                ? (validationNote(validation) ? { Notes: validationNote(validation)! } : {})
+                : { Notes: "The writing (WRITE) stage response could not be read as JSON, even after a retry." }),
             }]));
         }
         parsed ? generated++ : failed++;
@@ -1227,7 +1249,9 @@ async function handleProcess(payload: ProcessPayload) {
             ...(item.selection_result ? { "Selection Result": SELECTION_LABEL[item.selection_result] ?? item.selection_result } : {}),
             // Empty on a normal success (Needs Review) — Notes is for the
             // human reviewer. Only a real problem gets a reason written here.
-            ...(parsed ? {} : { Notes: "The AI response could not be read as JSON, even after a retry." }),
+            ...(parsed
+              ? (validationNote(legacyValidation) ? { Notes: validationNote(legacyValidation)! } : {})
+              : { Notes: "The AI response could not be read as JSON, even after a retry." }),
           }]));
       }
       parsed ? generated++ : failed++;
