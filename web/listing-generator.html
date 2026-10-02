@@ -2447,8 +2447,8 @@ async function saveCollItems(items) {
 }
 
 // Excel upload is two steps: read the file and let the person confirm which
-// column is the internal (HMLG) name and which is this marketplace's name,
-// then stage the rows. The header keywords below only pre-select a guess -
+// column is the internal collection name (first column by default) and which is this marketplace's name,
+// then stage the rows. The header keywords below only pre-select a guess for the marketplace column -
 // the person always sees and can change the choice, so any marketplace works.
 const COLL_UPLOAD_HEADER_HINTS = { "Home Depot": ["homedepot"] };
 const normHeader = (h) => String(h ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -2505,13 +2505,13 @@ $("parseCollFile").addEventListener("click", async () => {
     collParsed = { header, rows: raw.slice(1) };
 
     const keys = COLL_UPLOAD_HEADER_HINTS[$("collMarketplace").value] ?? [];
-    const hmlgIdx = header.findIndex((h) => normHeader(h).includes("hmlg"));
+    const firstIdx = header.findIndex(Boolean);
     const mpIdx = keys.length ? header.findIndex((h) => keys.some((k) => normHeader(h).includes(k))) : -1;
     const opts = `<option value="">${esc(t("lg.coll.modalChoose"))}</option>` +
       header.map((h, i) => (h ? `<option value="${i}">${esc(h)}</option>` : "")).join("");
     $("collMapInternal").innerHTML = opts;
     $("collMapMp").innerHTML = opts;
-    $("collMapInternal").value = hmlgIdx >= 0 ? String(hmlgIdx) : "";
+    $("collMapInternal").value = String(firstIdx);
     $("collMapMp").value = mpIdx >= 0 ? String(mpIdx) : "";
     $("collMapBox").classList.remove("hidden");
     paintCollMapPreview();
