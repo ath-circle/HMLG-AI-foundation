@@ -121,6 +121,11 @@
     font-size:13.5px; margin-top:14px;
   }
   .hidden{display:none}
+  .seg{position:relative;display:inline-flex;background:var(--accent-soft);border:1px solid var(--line);border-radius:999px;padding:3px}
+  .seg button{position:relative;z-index:1;background:none;border:0;border-radius:999px;padding:7px 20px;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;min-width:92px}
+  .seg button.on{color:var(--accent-ink)}
+  .seg-pill{position:absolute;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);background:var(--accent);border-radius:999px;transition:transform .22s ease}
+  .seg[data-mode="upload"] .seg-pill{transform:translateX(100%)}
   .coll-modal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px}
   .coll-modal.hidden{display:none}
   a{color:var(--accent-text)}
@@ -377,15 +382,24 @@
           <option>Walmart</option>
         </select>
       </div>
+      <div>
+        <label data-i18n="lg.coll.mode">Mode</label>
+        <div class="seg" id="collModeSeg" data-mode="generate" role="tablist">
+          <i class="seg-pill"></i>
+          <button type="button" id="collModeGenerate" class="on" data-mode="generate" data-i18n="lg.coll.modeGenerate">Generate</button>
+          <button type="button" id="collModeUpload" data-mode="upload" data-i18n="lg.coll.modeUpload">Upload</button>
+        </div>
+      </div>
     </div>
 
-    <div id="collUploadBox" style="margin-top:14px;padding:14px;border:1px dashed var(--line);border-radius:10px">
-      <label for="collFile"><span data-i18n="lg.coll.upload">Upload an Excel instead</span> <span class="hint" data-i18n="lg.coll.uploadHint">— uses the Marketplace chosen above; finds the HMLG and marketplace columns by header</span></label>
+    <div id="collUploadBox" class="hidden" style="margin-top:14px;padding:14px;border:1px dashed var(--line);border-radius:10px">
+      <label for="collFile"><span data-i18n="lg.coll.upload">Upload an Excel</span> <span class="hint" data-i18n="lg.coll.uploadHint">— uses the Marketplace chosen above; finds the HMLG and marketplace columns by header</span></label>
       <input type="file" id="collFile" accept=".xlsx">
       <div style="margin-top:10px"><button id="parseCollFile" type="button" data-i18n="lg.coll.parseFile">Read Excel</button></div>
       <div id="collUploadSummary" class="hint hidden" style="margin-top:10px"></div>
     </div>
 
+    <div id="collGenSection">
     <label for="collModels" style="margin-top:14px"><span data-i18n="lg.coll.models">Model Numbers</span> <span class="hint" data-i18n="lg.coll.modelsHint">— one per line, to find their internal Collection Name</span></label>
     <textarea id="collModels" placeholder="1003DGY-1&#10;1003GRN-1" spellcheck="false" style="min-height:110px"></textarea>
     <div style="margin-top:12px"><button id="lookupCollections" type="button" data-i18n="lg.coll.lookup">Look up collections</button></div>
@@ -403,6 +417,7 @@
     <div id="collGenProgress" class="hidden" style="margin-top:16px">
       <div class="bar"><i id="collGenBarFill" style="width:100%"></i></div>
       <div class="hint" id="collGenLine"></div>
+    </div>
     </div>
 
     <div id="collResultsWrap" class="hidden" style="margin-top:18px">
@@ -546,7 +561,10 @@ addStrings({
     'lg.coll.tag.error': '失败',
     'lg.coll.confirm': '保存并确认',
     'lg.coll.confirming': '保存中…',
-    'lg.coll.upload': '或者上传 Excel',
+    'lg.coll.mode': '方式',
+    'lg.coll.modeGenerate': 'AI 生成',
+    'lg.coll.modeUpload': '上传 Excel',
+    'lg.coll.upload': '上传 Excel',
     'lg.coll.uploadHint': '— 使用上面选的平台；按表头自动识别 HMLG 列和该平台的列',
     'lg.coll.parseFile': '读取 Excel',
     'lg.coll.reading': '读取中…',
@@ -738,7 +756,10 @@ addStrings({
     'lg.coll.tag.error': 'Failed',
     'lg.coll.confirm': 'Save & confirm',
     'lg.coll.confirming': 'Saving…',
-    'lg.coll.upload': 'Upload an Excel instead',
+    'lg.coll.mode': 'Mode',
+    'lg.coll.modeGenerate': 'Generate',
+    'lg.coll.modeUpload': 'Upload',
+    'lg.coll.upload': 'Upload an Excel',
     'lg.coll.uploadHint': '— uses the Marketplace chosen above; finds the HMLG column and that marketplace\'s column by header',
     'lg.coll.parseFile': 'Read Excel',
     'lg.coll.reading': 'Reading…',
@@ -975,6 +996,7 @@ function tourFill(id, text) {
 function tourView(name, opts = {}) {
   tourReset();
   selectTab(name);
+  if (name === "collections") setCollMode("generate");
   if (opts.models) tourFill("models", TOUR_DEMO_MODELS);
   if (opts.collModels) tourFill("collModels", TOUR_DEMO_MODELS);
   if (opts.cbModels) tourFill("cbModels", TOUR_DEMO_MASTER);
@@ -2287,6 +2309,42 @@ $("collResultsRows").addEventListener("input", (e) => {
 // confirmed ones for that marketplace, and picking the wrong one in the
 // dropdown up top is an easy, silent mistake. Save stays disabled until the
 // re-picked marketplace matches what the rows actually are.
+// Generate / Upload switch. Both modes share the marketplace picker, the
+// editable results table and the confirm dialog; switching clears whatever
+// the other mode left in the table so the two never mix in one save.
+function setCollMode(mode) {
+  const seg = $("collModeSeg");
+  if (seg.dataset.mode === mode) return;
+  seg.dataset.mode = mode;
+  $("collModeGenerate").classList.toggle("on", mode === "generate");
+  $("collModeUpload").classList.toggle("on", mode === "upload");
+  $("collGenSection").classList.toggle("hidden", mode !== "generate");
+  $("collUploadBox").classList.toggle("hidden", mode !== "upload");
+  collRows = [];
+  renderCollRows();
+  for (const id of ["collResultsWrap", "collConfirmResult", "collErr", "collUploadSummary", "collResolveResult"]) {
+    $(id).classList.add("hidden");
+  }
+}
+
+// Click or drag the pill: whichever half the pointer is released over wins.
+// Pointer capture keeps pointerup coming even if the drag leaves the control.
+{
+  const seg = $("collModeSeg");
+  const pick = (e) => {
+    const r = seg.getBoundingClientRect();
+    setCollMode(e.clientX < r.left + r.width / 2 ? "generate" : "upload");
+  };
+  seg.addEventListener("pointerdown", (e) => { seg.setPointerCapture(e.pointerId); });
+  seg.addEventListener("pointerup", pick);
+  // Keyboard (Enter/Space on a focused option) fires click with no pointer.
+  for (const b of seg.querySelectorAll("button")) {
+    b.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setCollMode(b.dataset.mode); }
+    });
+  }
+}
+
 let collPendingItems = null;
 let collPendingMps = [];
 
