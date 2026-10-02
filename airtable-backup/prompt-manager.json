@@ -48,43 +48,6 @@
                    }
     },
     {
-        "id":  "recSnM4YqapUfNe8S",
-        "createdTime":  "2026-09-22T00:05:00.000Z",
-        "fields":  {
-                       "Call 1 Required Any Of":  [
-                                                      "recz7aAc90Y2O6yAp"
-                                                  ],
-                       "Call 1 Photo":  "Never attach",
-                       "Live Status":  "Not Published",
-                       "Call 2 Validation Rules":  "{\n  \"product_name\": {\n    \"min_chars\": 80,\n    \"max_chars\": 150\n  },\n  \"romance_copy\": {\n    \"min_chars\": 830,\n    \"max_chars\": 1130,\n    \"target_min_chars\": 930,\n    \"target_max_chars\": 1000\n  },\n  \"feature_bullets\": {\n    \"exact_items\": 5,\n    \"item_min_chars\": 50,\n    \"item_max_chars\": 90,\n    \"total_min_chars\": 240,\n    \"total_max_chars\": 450,\n    \"target_item_min_chars\": 60,\n    \"target_item_max_chars\": 80\n  }\n}",
-                       "Prompt Code":  33,
-                       "Call 1 Model":  "gpt-6-luna",
-                       "Live Info":  "No live version of 33 in Supabase yet. Fill in the fields above, then tick Publish.",
-                       "Call 1 Fact for AI":  [
-                                                  "recz7aAc90Y2O6yAp",
-                                                  "recWoEFdZmKImXlEm",
-                                                  "recCykUnf3GA96SyO",
-                                                  "recWrr2NwEqfGLGbN",
-                                                  "recG5OAtdUzBcvXgI",
-                                                  "rec3FyCXrPPgPpR4h"
-                                              ],
-                       "Marketplace":  "Wayfair-xingyuanb",
-                       "Call 2 Model":  "gpt-6-luna",
-                       "Scope":  [
-                                     "recgrJZatQs9brAlL"
-                                 ],
-                       "Call 1 User Template":  "Existing Features:\n{existing_features}\n\nExisting Long Description:\n{existing_long_description}\n\nAdditional Verified Facts:\n{additional_verified_facts}\n\nAdditional Verified Attributes:\n{attributes}\n\nProduct Photo:\nUse the attached Product Photo according to the System Prompt.\n\nTASK\n\nCreate the complete Wayfair Content Plan.\n\nSelect and organize the strongest verified product information for:\n\n- Product Name\n- Romance Copy\n- exactly 5 Feature Bullets\n\nPreserve factual scope.\n\nUse only directly supported shopper benefits.\n\nDo not write final consumer-facing copy.",
-                       "Call 1 Output Schema":  "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"product_name\": {\n      \"type\": \"string\"\n    },\n    \"romance_copy\": {\n      \"type\": \"string\"\n    },\n    \"feature_bullets\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      },\n      \"minItems\": 5,\n      \"maxItems\": 5\n    }\n  },\n  \"required\": [\n    \"product_name\",\n    \"romance_copy\",\n    \"feature_bullets\"\n  ],\n  \"additionalProperties\": false\n}",
-                       "Synced At":  "2026-09-30T05:51:24.344Z",
-                       "Call 1 System Prompt":  "For this chat, follow the format below to generate. I will be providing the required info and images for you to generate. Please help to leave blank for those missing information. \n\nwrite an optimized ecommerce Wayfair listing that provides a compelling selling headline that is tailored to Wayfair\u0027s headline conventions, one paragraph selling body copy along with the 5 key selling benefits and features in bullet point format that maximizes organic search traffic from sources like Google, Reddit and ChatGPT to our listing on Wayfair. Also consider Wayfair\u0027s ranking rules and write listing to improve ranking on Wayfair site. Consider the attached product photo and the following key features and use the ones that drive the most traffic to the Wayfair Listing:  \n\nRemarks for the selling body copy, do not include product name in it. \n\nPlease Selling headlines \n\n[Product name](provided together with the info) + [Product Style] + [Width size] + [\\\"] + [Fabric type] + [Product Type] with [Key features 1], [Key features 2] + [\u0026] + [Key features 3] \n",
-                       "Call 1 Attributes for AI":  [
-                                                        "recyDR0uiN9UKtxg3",
-                                                        "recVZuGHofi9MGBmq"
-                                                    ],
-                       "Prompt Name":  "Wayfair-xingyuanb"
-                   }
-    },
-    {
         "id":  "recTO3c8JKAxyZodG",
         "createdTime":  "2026-09-03T08:42:30.000Z",
         "fields":  {

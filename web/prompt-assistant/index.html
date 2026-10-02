@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prompt Assistant · HMLG AI Tools</title>
+<!-- Prompt Assistant: build a Prompt Manager row out of cells, shared blocks and variables, check it, push it to Airtable.
+     Plain scripts, no build step: boot.js signs the person in, then loads js/*.js in order. See js/00-util.js for the map. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;600;700&family=Noto+Sans+SC:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/" title="回到首页">HMLG AI Tools</a>
+  <span class="ptitle">Prompt Assistant</span>
+  <span class="sp"></span>
+  <button class="btn ghost sm" id="tourbtn" data-act="tour" hidden title="按步骤带你认识这个页面">导览</button>
+  <a class="btn ghost sm" id="guidelink" href="/prompt-assistant/guide" title="完整的使用说明">使用说明</a>
+  <span class="seg themeseg" role="group" aria-label="主题"><button data-act="theme" data-t="light">浅色</button><button data-act="theme" data-t="dark">深色</button></span>
+  <span class="auth-pill" id="who"></span>
+  <button class="btn ghost sm" id="signout" hidden>退出</button>
+</header>
+<div class="app">
+  <aside class="rail" id="rail" aria-label="模板列表"></aside>
+  <main class="main" id="main"><div class="empty">正在启动…</div></main>
+  <aside class="side" id="side" aria-label="预览、检查和对比"></aside>
+</div>
+<div id="scrim" data-act="scrim"></div>
+<div id="modal-root"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<noscript>这个页面需要 JavaScript。</noscript>
+<script type="module" src="boot.js"></script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+// Runs every Prompt Assistant test. Needs Node 24+ (it runs the Edge Function's TypeScript directly) and nothing else:
+//
+//   node scripts/test_prompt_assistant.mjs
+//
+// Nothing here touches Airtable, Supabase or the network: the real request handler of the Edge Function runs
+// against a fake of both (scripts/prompt-assistant/fakes.mjs, seeded from airtable-backup/).
+//   test_api.mjs            the Edge Function handler: auth, load, save/conflicts, push, publish, retire, delete
+//   test_client.mjs         the page's own scripts + that handler together: start up, autosave, push, drift, delete, two browsers
+//   test_limits.mjs ...     the page's model: limits and variables, refactoring a field, checks, shared blocks, field sync
+//   test_tour.mjs           admin only (the page, boot.js, the home tile), the guided tour, the guide page
+import { spawnSync } from "node:child_process";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), "prompt-assistant");
+const files = ["test_api.mjs", "test_client.mjs", "test_limits.mjs", "test_refactor.mjs", "test_checks.mjs", "test_blocks_fields.mjs", "test_tour.mjs"];
+let failed = 0;
+for (const f of files) {
+  const r = spawnSync(process.execPath, ["--disable-warning=ExperimentalWarning", path.join(dir, f)], { encoding: "utf8" });
+  const lines = (r.stdout + r.stderr).trim().split("\n");
+  const fails = lines.filter((l) => /^\s*FAIL:/.test(l));
+  const last = lines[lines.length - 1];
+  console.log((r.status === 0 ? "PASS " : "FAIL ") + f.padEnd(24) + " " + last);
+  if (r.status !== 0) { failed++; console.log(fails.slice(0, 8).join("\n") || lines.slice(-12).join("\n")); }
+}
+console.log(failed ? `\n${failed} test file(s) failed` : "\nall Prompt Assistant tests passed");
+process.exitCode = failed ? 1 : 0;

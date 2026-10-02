@@ -25,6 +25,8 @@ not from the design docs, which have drifted from reality before (see
 No JS framework, no ORM, no test framework, no CI/CD pipeline anywhere in
 this stack. That's intentional for a project this size, not an oversight —
 don't introduce one without a real justification against a real pain point.
+(The one automated test suite, `node scripts/test_prompt_assistant.mjs`, is plain
+Node with no dependencies — see the Prompt Assistant entries below.)
 
 ---
 
@@ -105,6 +107,16 @@ supabase/
                                   directly against Dropbox rather than a
                                   database crosswalk — see the file's own
                                   header comment and sql/65-67.
+    prompt-assistant/            web/prompt-assistant → here → Airtable's Prompt
+                                  Manager (the Airtable token stays here) and
+                                  prompt_assistant_docs (sql/92: the tool's own
+                                  SOURCE — cells, ⟦variables⟧, shared blocks —
+                                  Airtable only ever holds the expanded text).
+                                  Admin only; verify_jwt=false because the
+                                  handler looks the caller up in app_users
+                                  itself (config.toml). handler.ts has all the
+                                  logic and runs under plain Node (the tests);
+                                  index.ts is just Deno.serve around it.
     _shared/marketplaces.ts      The one marketplace name → code map, shared
                                   by listing-api and sync-prompts (both
                                   `import` it — see §7). Add a new
@@ -151,6 +163,27 @@ web/
                                 Reuses export-template's shared.js/tool.css
                                 for auth, i18n, and the
                                 theme toggle.
+  prompt-assistant/            Prompt Assistant (admin only): split a Prompt
+                                Manager row into cells, shared blocks and
+                                variables (lengths, field lists, Call 1 → Call 2
+                                names), check it, push the expanded text to
+                                Airtable, publish / retire / delete. Plain
+                                scripts, no build: boot.js signs in (same
+                                Supabase session as the other tools) then loads
+                                js/*.js in order — js/00-util.js has the map.
+                                Only js/70-flows.js and boot.js touch the
+                                network. Nothing is embedded in the page: all
+                                data comes from the prompt-assistant function.
+                                Admin only on three levels: the home page lists
+                                the tile only for an active admin (it reads its
+                                own app_users row), boot.js shows anyone else a
+                                notice instead of the app, and the function
+                                answers 403 NOT_ADMIN — the function is the real
+                                lock (static files are public; nothing in them
+                                is data). js/80-tour.js points the shared tour
+                                (export-template/tour.js) at the page;
+                                guide.html is the Chinese guide, content shown
+                                only after an admin is confirmed.
   guide.html                   Static prose walkthrough of the whole pipeline,
                                 meant for a human reading it in a browser.
 
@@ -165,6 +198,15 @@ scripts/                     PowerShell. Three families:
                                 re-implements listing-api's renderTemplate()
                                 logic in PowerShell so you can dry-run a
                                 generation without deploying anything.
+
+scripts/prompt-assistant/      Node, no dependencies (Node 24+). fakes.mjs is a
+  scripts/test_prompt_assistant.mjs   fake Airtable + Supabase seeded from
+                                airtable-backup/; the tests run the REAL
+                                prompt-assistant handler and the page's real
+                                scripts against it; dev_server.mjs serves the
+                                page at http://localhost:8533/prompt-assistant/?dev=1
+                                so the whole thing can be tried without
+                                touching Airtable or Supabase.
 
 docs/
   SCHEMA.md                     Database reference: tables, functions, the
@@ -191,6 +233,7 @@ Partial Raferance/            Source ERP workbooks (~29MB), gitignored,
 |---|---|---|---|
 | `listing-api` | POST from `web/listing-generator.html` or `web/export-template.html`, or an admin PowerShell/curl call | `false` | Everything the web form does: start a batch, self-chain (`action=process`) until done, `action=cancel` to stop a running batch early (`wf2_cancel_batch()`, `docs/SCHEMA.md`; the web form's Cancel button next to the progress bar), payload-viewer lookups, proxies a `sync_prompts` action to `sync-prompts` on the service-role key so the browser never needs it, and `action=save_reviewed` (Export Template's one button) — pulls Airtable "Generation Items" rows at `Status = Reviewed` for one marketplace into `reviewed_listings` (`wf3_save_reviewed_listings()`, sql/60) and flips them to `Exported`. |
 | `sync-prompts` | **Nothing polls this automatically.** Called by `listing-api`'s `sync_prompts` action (the Generate tab's "Sync Prompts" button), or directly. | `true` | Reads every Airtable `Prompt Manager` row; a `Publish`-ticked row calls `prompt_publish()`/`prompt_retire()`, everything else gets a read-only mirror refresh (`Live Status`/`Live Info`). |
+| `prompt-assistant` | POST from `web/prompt-assistant/` (signed-in admins only) | `false` (set in `config.toml`; the handler checks the caller) | Everything the Prompt Assistant page needs: `load` (documents + Airtable rows and reference tables), `save` / `delete_doc` (the tool's source in `prompt_assistant_docs`, optimistic `rev` — a stale save comes back as a conflict, never overwrites), `push` (writes one Prompt Manager row: linked fields mapped name → record id, never via typecast; a new Marketplace option only if `AIRTABLE_SCHEMA_TOKEN` is set), `publish` / `retire` (ticks Publish, calls sync-prompts for that marketplace; refuses if another row of it is ticked), `delete_check` / `delete_prompt` (a row can only be deleted when `prompt_active_scopes()` shows nothing live for it — retire first, sql/47). |
 | `import-catalog` | POST from `web/index.html`'s Upload Catalog tab | `false` | Takes the client-parsed Website Export sheets and calls `wf0_import_website_export`/`_bundle`/`_images` in ≤500-row chunks (the `authenticator` role's 8s `statement_timeout` forces the chunking). |
 | `dropbox-export` | POST from `web/dropbox-export/index.html` (signed-in users only) | `true` | For a batch of Supplier SKUs, model numbers, or (Amazon only) UPCs — grouped into "families" by blank lines, only Overstock uses the grouping — finds each one's media under the matching Dropbox root and writes the links into the "Dropbox Image URL" Airtable base's matching table (upsert by Supplier SKU) AND into Postgres' `dropbox_media_links` (sql/75, upsert by marketplace_code+Supplier SKU, media as JSONB). Overstock/Walmart model-number search guesses the Supplier SKU by trying that marketplace's known prefixes directly against Dropbox — see the file's header comment for why this isn't a database crosswalk, and for Overstock's Product/Variation Image business rule. Amazon is UPC-only: no crosswalk, the UPC is both the Supplier SKU and the exact Dropbox filename match (`InstallationManual_<UPC>.pdf`); `wf_lookup_model_numbers_by_upc` (sql/77) is a best-effort reverse lookup just for the Internal Model Number column. |
 
@@ -255,6 +298,19 @@ Invoke-WebRequest -Uri "https://hblbiephzplhcjiyhugd.supabase.co/functions/v1/sy
 ```
 Check the result: a failed publish shows up in that row's `Live Info`, not
 as an error anywhere else you'd naturally look.
+
+**A Prompt Assistant change** (`web/prompt-assistant/`, `supabase/functions/prompt-assistant/`,
+`sql/92`): run `node scripts/test_prompt_assistant.mjs` first (about 10 seconds, touches nothing),
+and try the page locally with `node scripts/prompt-assistant/dev_server.mjs`. The function deploys with
+`supabase functions deploy prompt-assistant --no-verify-jwt --project-ref hblbiephzplhcjiyhugd` (it uses
+the same `AIRTABLE_API_KEY` / `AIRTABLE_BASE_ID` secrets as sync-prompts; optionally
+`AIRTABLE_SCHEMA_TOKEN`, a token with `schema.bases:write`, so a new Marketplace option can be created
+instead of added by hand in Airtable); the page is part of `web/` like the others. The tour
+(`js/80-tour.js`) finds its targets by selector and the tests check that every one of them is on the
+rendered page, so a markup change that moves one fails `test_tour.mjs` — fix the selector there. The
+script list in `boot.js` (`FILES`) and the test harness (`CLIENT_FILES`) must stay the same (also tested).
+Airtable can refuse API writes to individual fields (see the comment above `atPatch` in sync-prompts): the page
+names the field when that happens.
 
 **After any of the above**, verify with a real generation rather than
 trusting that the deploy succeeded — `scripts/test_wf2_generate.ps1` runs

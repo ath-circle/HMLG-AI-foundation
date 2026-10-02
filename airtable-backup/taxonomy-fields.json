@@ -597,10 +597,7 @@
         "id":  "recgrJZatQs9brAlL",
         "createdTime":  "2026-09-02T01:30:36.000Z",
         "fields":  {
-                       "Scope":  "REMOVE — retire this prompt (no new version)",
-                       "Prompt Manager":  [
-                                              "recSnM4YqapUfNe8S"
-                                          ]
+                       "Scope":  "REMOVE — retire this prompt (no new version)"
                    }
     },
     {

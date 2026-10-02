@@ -1,0 +1,565 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Prompt 助手 · 使用说明</title>
+<!-- Admin-only guide for /prompt-assistant/. Same look as the other tools' guides. Chinese only, like the tool itself.
+     The content stays hidden until the page has confirmed a signed-in, active admin (UI only: it is a static page,
+     so this keeps the page tidy for everyone else; the tool's data and actions are what the server really protects). -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;600;700&family=Noto+Sans+SC:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+  :root{
+    --bg:#f5eee6; --surface:#fffbf6; --sidebar:#2e2016; --ink:#2b1d12; --muted:#7a6553;
+    --line:#e3d3c2; --line-strong:#d3bea8;
+    --accent:#c57535; --accent-text:#9a531d; --accent-ink:#ffffff; --accent-soft:#f6e1cf;
+    --warn:#8a6d1f; --warn-soft:#f5efdd; --ok:#2f6b2a; --bad:#9b3232;
+    --var:#5b3f9a; --var-bg:#ece4f7; --blk:#a3336b; --blk-bg:#f8e2ee;
+    --code-bg:#f1e6d9;
+    --side-ink:#f1eee3; --side-muted:#a89e88; --side-line:#4a3626;
+    --radius:14px;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#120b06; --surface:#1c130c; --sidebar:#0c0704; --ink:#f0e6da; --muted:#b3a08e;
+      --line:#3b2e23; --line-strong:#54402f;
+      --accent:#e08f50; --accent-text:#e08f50; --accent-ink:#1f1108; --accent-soft:#3a2616;
+      --warn:#d4b25c; --warn-soft:#332c17; --ok:#8fd18a; --bad:#e69a9a;
+      --var:#c4b0f0; --var-bg:#2c2340; --blk:#f0a6cc; --blk-bg:#3b1f2e;
+      --code-bg:#2f2318;
+      --side-ink:#eee8db; --side-muted:#a08c78; --side-line:#33261c;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#120b06; --surface:#1c130c; --sidebar:#0c0704; --ink:#f0e6da; --muted:#b3a08e;
+    --line:#3b2e23; --line-strong:#54402f;
+    --accent:#e08f50; --accent-text:#e08f50; --accent-ink:#1f1108; --accent-soft:#3a2616;
+    --warn:#d4b25c; --warn-soft:#332c17; --ok:#8fd18a; --bad:#e69a9a;
+    --var:#c4b0f0; --var-bg:#2c2340; --blk:#f0a6cc; --blk-bg:#3b1f2e;
+    --code-bg:#2f2318;
+    --side-ink:#eee8db; --side-muted:#a08c78; --side-line:#33261c;
+    color-scheme: dark;
+  }
+
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Noto Sans SC","Source Sans 3",-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+    font-size:16px; line-height:1.7;
+  }
+
+  .gate{max-width:480px; margin:22vh auto 0; padding:0 20px; text-align:center; color:var(--muted)}
+  .gate b{display:block; color:var(--ink); font-size:18px; margin-bottom:6px}
+  .gate a{color:var(--accent-text)}
+
+  .layout{display:flex; min-height:100vh; align-items:flex-start}
+
+  .rail{
+    flex:none; width:230px; background:var(--sidebar); color:var(--side-ink);
+    position:sticky; top:0; height:100vh; overflow-y:auto;
+    padding:28px 20px; display:flex; flex-direction:column; gap:18px;
+  }
+  .kicker{
+    font-family:"JetBrains Mono",ui-monospace,monospace; font-size:12px;
+    text-transform:uppercase; letter-spacing:.11em; color:var(--accent-text);
+    font-weight:500; margin:0 0 14px;
+  }
+  .rail-brand .kicker{color:#8fb894; margin-bottom:6px}
+  .rail-brand strong{font-weight:700; font-size:19px; display:block; line-height:1.25}
+  .lang-toggle{
+    display:inline-flex; border:1px solid var(--side-line); border-radius:20px; align-self:flex-start;
+    overflow:hidden; font-family:"JetBrains Mono",monospace; font-size:11px; font-weight:500;
+  }
+  .lang-toggle button{border:0; background:transparent; color:var(--side-muted); padding:5px 11px; cursor:pointer; font:inherit}
+  .lang-toggle button.on{background:rgba(224,143,80,.24); color:var(--side-ink)}
+  .rail-back{
+    display:inline-flex; align-items:center; gap:6px; font-size:12.5px; font-weight:600;
+    color:var(--side-muted); text-decoration:none;
+  }
+  .rail-back:hover{color:var(--side-ink)}
+  .rail nav{display:flex; flex-direction:column; gap:2px}
+  .rail nav a{
+    display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:8px;
+    color:var(--side-muted); text-decoration:none; font-size:14px; font-weight:600;
+    border-left:2px solid transparent;
+  }
+  .rail nav a .n{font-family:"JetBrains Mono",monospace; font-size:11px; font-weight:500; color:var(--side-muted); width:18px}
+  .rail nav a.active{color:var(--side-ink); background:rgba(224,143,80,.16); border-left-color:#e08f50}
+  .rail nav a.active .n{color:#8fb894}
+  .rail nav a:hover:not(.active){color:var(--side-ink)}
+  .rail-foot{margin-top:auto; font-size:11.5px; color:var(--side-muted); line-height:1.55; border-top:1px solid var(--side-line); padding-top:16px}
+
+  .main{flex:1; min-width:0; padding:56px 40px 90px}
+  .page{max-width:760px; margin:0 auto}
+
+  h1{
+    font-weight:700; font-size:clamp(28px,4vw,36px); line-height:1.2; letter-spacing:-.01em;
+    margin:0 0 16px; text-wrap:balance;
+  }
+  .lede{color:var(--muted); font-size:17px; max-width:60ch; margin:0 0 48px}
+  .lede b{color:var(--ink); font-weight:600}
+
+  section.chapter{margin-bottom:68px; scroll-margin-top:24px}
+  .chapter-head{display:flex; align-items:baseline; gap:14px; margin-bottom:6px}
+  .chapter-num{font-family:"Fraunces",serif; font-weight:600; font-size:15px; color:var(--accent-text); flex:none}
+  h2{font-weight:700; font-size:25px; margin:0; letter-spacing:-.005em; text-wrap:balance}
+  h3{font-size:17px; margin:34px 0 8px; font-weight:700}
+  .chapter-sub{color:var(--muted); font-size:15px; margin:10px 0 26px; max-width:62ch}
+  p{margin:0 0 14px}
+
+  ol.steps{list-style:none; margin:0 0 26px; padding:0}
+  ol.steps > li{display:flex; align-items:flex-start; gap:14px; padding:12px 0; border-top:1px solid var(--line); font-size:15px}
+  ol.steps > li:first-child{border-top:none}
+  ol.steps > li > .n{
+    flex:none; width:26px; height:26px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center; margin-top:1px;
+    font-family:"JetBrains Mono",monospace; font-size:13px; font-weight:500;
+    color:var(--accent-text); background:var(--accent-soft);
+  }
+  ol.steps > li > .t{flex:1; min-width:0}
+  ul.dots{margin:0 0 20px; padding-left:20px; font-size:15px}
+  ul.dots li{margin:4px 0}
+  code{font-family:"JetBrains Mono",monospace; font-size:.86em; background:var(--code-bg); padding:.1em .42em; border-radius:5px; word-break:break-word}
+  code.v{background:var(--var-bg); color:var(--var)}
+  code.b{background:var(--blk-bg); color:var(--blk)}
+  /* a button or label as it is written on the page */
+  .ui{font-weight:600; color:var(--accent-text); background:var(--accent-soft); border-radius:6px; padding:.02em .45em; white-space:nowrap}
+
+  .callout{
+    background:var(--warn-soft); border:1px solid color-mix(in srgb, var(--warn) 40%, transparent);
+    border-radius:10px; padding:14px 16px; font-size:14.5px; color:var(--ink); margin:0 0 26px;
+  }
+  .callout b{color:var(--warn)}
+  .callout.ok{background:color-mix(in srgb, var(--ok) 10%, transparent); border-color:color-mix(in srgb, var(--ok) 40%, transparent)}
+  .callout.ok b{color:var(--ok)}
+
+  table.t{width:100%; border-collapse:collapse; font-size:14px; margin:0 0 28px; line-height:1.55}
+  table.t th{font-size:12px; letter-spacing:.04em; color:var(--muted); font-weight:600; text-align:left; padding:6px 10px; border-bottom:1px solid var(--line-strong)}
+  table.t td{padding:9px 10px; border-top:1px solid var(--line); vertical-align:top}
+  table.t tr:first-child td{border-top:0}
+  .tablewrap{overflow-x:auto}
+
+  .screen-frame{border-radius:var(--radius); overflow:hidden; border:1px solid var(--line); box-shadow:0 1px 2px rgba(0,0,0,.04); margin:0 0 28px}
+  .screen-chrome{display:flex; align-items:center; gap:6px; padding:9px 12px; background:var(--surface); border-bottom:1px solid var(--line)}
+  .screen-chrome i{width:9px;height:9px;border-radius:50%;background:var(--line-strong)}
+  .screen-chrome span{margin-left:8px; font-family:"JetBrains Mono",monospace; font-size:11px; color:var(--muted)}
+  .screen-body{padding:18px}
+  .mock{
+    --a-bg:#f5eee6; --a-panel:#fffbf6; --a-ink:#2b1d12; --a-muted:#7a6553; --a-line:#e3d3c2; --a-accent:#c57535; --a-accent-ink:#fff;
+    background:var(--a-bg); color:var(--a-ink); font:14px/1.5 "Noto Sans SC","Source Sans 3",sans-serif;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]) .mock{--a-bg:#120b06; --a-panel:#1c130c; --a-ink:#f0e6da; --a-muted:#b3a08e; --a-line:#3b2e23; --a-accent:#e08f50; --a-accent-ink:#1f1108}
+  }
+  :root[data-theme="dark"] .mock{--a-bg:#120b06; --a-panel:#1c130c; --a-ink:#f0e6da; --a-muted:#b3a08e; --a-line:#3b2e23; --a-accent:#e08f50; --a-accent-ink:#1f1108}
+  .mock .muted{color:var(--a-muted)}
+  .pane3{display:grid; grid-template-columns:1fr 1.7fr 1.2fr; gap:10px}
+  .pane3 > div{background:var(--a-panel); border:1px solid var(--a-line); border-radius:10px; padding:12px 14px; font-size:13px}
+  .pane3 b{display:block; font-size:13.5px; margin-bottom:4px}
+  .pane3 ul{margin:4px 0 0; padding-left:16px}
+  .cellmock{background:var(--a-panel); border:1px solid var(--a-line); border-radius:10px; overflow:hidden}
+  .cellmock .h{display:flex; align-items:center; gap:8px; padding:8px 12px; font-size:13px; flex-wrap:wrap}
+  .cellmock .h .ttl{font-family:"JetBrains Mono",monospace; font-weight:600}
+  .cellmock .h .sp{flex:1}
+  .cellmock .body{border-top:1px solid var(--a-line); padding:10px 12px; font-family:"JetBrains Mono",monospace; font-size:12.5px; white-space:pre-wrap; color:var(--a-muted)}
+  .cellmock .foot{border-top:1px solid var(--a-line); padding:8px 12px; display:flex; gap:6px; flex-wrap:wrap; font-size:12px}
+  .pill{display:inline-block; border:1px solid var(--a-line); border-radius:99px; padding:0 9px; font-size:12px}
+  .pill.blk{background:var(--blk-bg); color:var(--blk); border-color:transparent}
+  .pill.acc{background:var(--a-accent); color:var(--a-accent-ink); border-color:transparent}
+  .tg{display:inline-block; width:30px; height:17px; border-radius:99px; background:var(--a-accent); position:relative; vertical-align:-3px}
+  .tg::after{content:""; position:absolute; right:2px; top:2px; width:13px; height:13px; border-radius:50%; background:#fff}
+  .flow{display:grid; grid-template-columns:1fr auto 1fr auto 1fr; gap:8px; align-items:stretch}
+  .flow .fb{background:var(--a-panel); border:1px solid var(--a-line); border-radius:10px; padding:10px 12px; font-size:13px; display:flex; flex-direction:column; gap:3px}
+  .flow .fb em{font-style:normal; color:var(--a-accent); font-weight:600; margin-top:auto}
+  .flow .fa{align-self:center; color:var(--a-muted); font-size:18px}
+
+  hr.div{border:none; border-top:1px solid var(--line); margin:0 0 52px}
+  footer{color:var(--muted); font-size:13px; margin-top:8px}
+
+  @media (max-width:820px){
+    .layout{flex-direction:column}
+    .rail{position:relative; width:100%; height:auto; flex-direction:row; flex-wrap:wrap; align-items:center}
+    .rail-brand{margin-right:auto}
+    .rail nav{flex-direction:row; flex-wrap:wrap}
+    .rail-foot{display:none}
+    .main{padding:36px 20px 70px}
+    .pane3{grid-template-columns:1fr}
+    .flow{grid-template-columns:1fr}
+    .flow .fa{transform:rotate(90deg); justify-self:center}
+  }
+</style>
+</head>
+<body>
+
+<div class="gate" id="gate">正在确认你的账号…</div>
+
+<div class="layout" id="doc" hidden>
+
+  <aside class="rail">
+    <div class="rail-brand">
+      <p class="kicker">操作手册 · 仅 admin</p>
+      <strong>Prompt 助手</strong>
+    </div>
+    <div class="lang-toggle" id="themeToggle">
+      <button type="button" id="themeLight">浅色</button>
+      <button type="button" id="themeDark">深色</button>
+    </div>
+    <a class="rail-back" id="backLink" href="/prompt-assistant/"><span>&larr;</span><span>返回 Prompt 助手</span></a>
+    <nav>
+      <a href="#what" class="active"><span class="n">01</span><span>这是什么</span></a>
+      <a href="#start"><span class="n">02</span><span>第一次打开</span></a>
+      <a href="#cells"><span class="n">03</span><span>编辑：格子</span></a>
+      <a href="#vars"><span class="n">04</span><span>变量</span></a>
+      <a href="#link"><span class="n">05</span><span>字段与长度联动</span></a>
+      <a href="#shared"><span class="n">06</span><span>共享库</span></a>
+      <a href="#look"><span class="n">07</span><span>预览、检查、对比</span></a>
+      <a href="#save"><span class="n">08</span><span>保存与冲突</span></a>
+      <a href="#push"><span class="n">09</span><span>推送与 Publish</span></a>
+      <a href="#test"><span class="n">10</span><span>测试与合回生产</span></a>
+      <a href="#delete"><span class="n">11</span><span>新建、停用、删除</span></a>
+      <a href="#trouble"><span class="n">12</span><span>出问题时</span></a>
+    </nav>
+    <p class="rail-foot">内容按 2026-10-02 的实际界面整理。如果页面有变动，以实际界面为准。</p>
+  </aside>
+
+  <div class="main">
+  <div class="page">
+
+  <p class="kicker">上架自动化 · 仅 admin</p>
+  <h1>Prompt 助手：把 prompt 拆成格子来改</h1>
+  <p class="lede">Airtable 的 Prompt Manager 里，一个 prompt 是十几个很长的字段。这个工具把它们拆成一格一格，字段和长度要求自动联动，检查没问题后一键推回 Airtable。<b>只有 admin 账号看得到、用得了。</b></p>
+
+  <!-- 01 -->
+  <section class="chapter" id="what">
+    <div class="chapter-head"><span class="chapter-num">01</span><h2>这是什么</h2></div>
+    <p class="chapter-sub">先认一遍三块屏幕，再看数据放在哪里。</p>
+
+    <div class="screen-frame">
+      <div class="screen-chrome"><i></i><i></i><i></i><span>hmlg-ai-listing.pages.dev/prompt-assistant/</span></div>
+      <div class="screen-body mock">
+        <div class="pane3">
+          <div><b>左：模板列表</b>Prompt Manager 里的每一行
+            <ul><li>按 Marketplace 分组</li><li>搜索、筛选、新建</li><li>共享库、刷新 Airtable</li></ul></div>
+          <div><b>中：编辑</b>一个 prompt 的全部内容
+            <ul><li>顶部：名字、分类、状态、<span class="ui">推到 Airtable</span></li><li>Call 1 / Call 2 两页</li><li>System Prompt、User Template 等，每个位置由若干<b style="display:inline">格子</b>组成</li></ul></div>
+          <div><b>右：预览 / 检查 / 对比</b>改的时候随时看
+            <ul><li>预览：模型实际收到什么</li><li>检查：哪里可能出错</li><li>对比：和 Airtable 差在哪</li></ul></div>
+        </div>
+      </div>
+    </div>
+
+    <h3>数据放在哪里</h3>
+    <div class="screen-frame">
+      <div class="screen-body mock">
+        <div class="flow">
+          <div class="fb"><b>① 草稿 · Supabase</b><span class="muted">带 <code class="v">⟦变量⟧</code> 的「源」：格子、共享块、分组、长度值</span><em>改完约 1 秒自动保存</em></div>
+          <div class="fa">→</div>
+          <div class="fb"><b>② Airtable · Prompt Manager</b><span class="muted">展开后的普通文字，没有 ⟦ ⟧</span><em>点「推到 Airtable」才写</em></div>
+          <div class="fa">→</div>
+          <div class="fb"><b>③ 线上 · prompt_versions</b><span class="muted">sync-prompts 读 Airtable 来发布</span><em>勾了 Publish 才生效</em></div>
+        </div>
+      </div>
+    </div>
+    <p>运行时（sync-prompts、生成流程）从来不读第 ① 层的草稿，它只认 Airtable 里的普通文字。所以在这个工具里怎么拆格子、用不用变量，都不影响线上，直到你推送并 Publish。</p>
+
+    <div class="callout"><b>谁能用</b>：只有 admin。首页上，非 admin 的账号看不到这个入口；直接输入网址，页面只会告诉你「只有 admin 账号能用」；就算绕过页面直接调用，后台函数也会拒绝非 admin（包括被停用的 admin）。</div>
+  </section>
+
+  <!-- 02 -->
+  <section class="chapter" id="start">
+    <div class="chapter-head"><span class="chapter-num">02</span><h2>第一次打开</h2></div>
+    <p class="chapter-sub">页面会自己把 Airtable 里现有的 prompt 导进来，你不用建任何东西。</p>
+    <ol class="steps">
+      <li><span class="n">1</span><span class="t">在首页点 <span class="ui">04 Prompt 助手</span>（用 admin 账号登录后才会出现）。第一次打开会弹出导览，也可以随时点顶部的 <span class="ui">导览</span> 重看。</span></li>
+      <li><span class="n">2</span><span class="t">页面把 Prompt Manager 里所有 prompt 读进来，逐行导入成模板，顶部提示「已从 Airtable 导入 N 个 prompt」，同时把「源」存进 Supabase。<b>导入只读 Airtable，不会改它。</b></span></li>
+      <li><span class="n">3</span><span class="t">导入是逐字的：不能按「# 标题」拆成格子的字段，会整段放进一格（头部有提示条说明），推送出去的内容和 Airtable 里的一字不差。</span></li>
+      <li><span class="n">4</span><span class="t">左边列表按 Marketplace 分组，生产在前，测试模板缩进在它派生自的生产模板下面。每一项的圆点是状态：<br>已和 Airtable 同步 · 有未推送的改动 · Airtable 里被别人改过 · 未推送（新建）· Airtable 里已没有这一行。</span></li>
+      <li><span class="n">5</span><span class="t">别人在 Airtable 里改了或新加了行？点左下角 <span class="ui">刷新 Airtable</span> 重新读一遍。页面还会每 45 秒、以及你切回这个标签页时，自动检查别人在 Supabase 里保存的新版本（只查 Supabase，不会读 Airtable）。</span></li>
+    </ol>
+    <div class="callout ok"><b>安全网</b>：有没保存的改动时关闭或刷新页面，浏览器会先提醒你。</div>
+  </section>
+
+  <!-- 03 -->
+  <section class="chapter" id="cells">
+    <div class="chapter-head"><span class="chapter-num">03</span><h2>编辑：格子</h2></div>
+    <p class="chapter-sub">一个很长的字段 = 若干格。每格单独改，推送时按顺序拼回去。</p>
+
+    <div class="screen-frame">
+      <div class="screen-body mock">
+        <div class="cellmock">
+          <div class="h"><span class="muted">⋮⋮</span><span>⌄</span><span class="ttl"># ROLE</span><span class="pill blk">🔗 共享 · 3 个 prompt</span><span class="sp"></span><span class="muted">288 字符</span><span class="tg"></span><span class="muted">↑ ↓ ⧉ ×</span></div>
+          <div class="body">You are a Wayfair ecommerce merchandising content planner.
+
+Your job is to determine WHAT product information should be communicated…</div>
+          <div class="foot"><span class="pill">插入变量…</span><span class="pill">对应字段 自动：无</span><span class="pill">＋ 新字段…</span><span class="pill blk">设为共享块…</span><span class="pill">从其它模板替换…</span></div>
+        </div>
+      </div>
+    </div>
+
+    <ol class="steps">
+      <li><span class="n">1</span><span class="t">点格子的标题栏展开它。标题就是字段里「# 标题」那一行，下面是它的正文。</span></li>
+      <li><span class="n">2</span><span class="t">标题栏右边的开关决定这一格进不进推送内容：停用的格子不会推到 Airtable。<span class="ui">↑</span> <span class="ui">↓</span>（或拖动最左边的点点）调顺序，也可以复制、删除（删除要点两次确认）。</span></li>
+      <li><span class="n">3</span><span class="t">每个位置的底部有 <span class="ui">添加一格</span> 和 <span class="ui">从其它模板复制一格…</span>。后者可以多选，也可以按模板整批勾；格子里的变量会按来源模板展开成当前的值，所以复制过来的是完整的文字。每格底部的 <span class="ui">从其它模板替换…</span> 是整格替换。</span></li>
+      <li><span class="n">4</span><span class="t">没动过的格子推送出去一字不差：每格都记着自己前后的空白，拼回去和原来的字段一模一样。</span></li>
+      <li><span class="n">5</span><span class="t">头部的 <span class="ui">Scope</span> 选这个 prompt 适用于哪些类目：<code>All categories</code> 是兜底，具体的 Category / Item Type 优先于它。<span class="ui">1 call</span> / <span class="ui">2 calls</span> 可以随时切换。</span></li>
+    </ol>
+
+    <h3>一个 prompt 有哪些位置</h3>
+    <div class="tablewrap"><table class="t">
+      <tr><th>位置</th><th>Call 1</th><th>Call 2</th></tr>
+      <tr><td>System Prompt</td><td>✓</td><td>✓</td></tr>
+      <tr><td>Optimization preferences（接在 System Prompt 后面）</td><td>✓</td><td>—</td></tr>
+      <tr><td>User Template</td><td>✓</td><td>✓</td></tr>
+      <tr><td>Facts 与 Attributes 白名单</td><td>✓</td><td>—</td></tr>
+      <tr><td>字段与长度</td><td>✓</td><td>✓</td></tr>
+      <tr><td>Output Schema</td><td>✓</td><td>✓</td></tr>
+      <tr><td>Validation Rules</td><td>—</td><td>✓</td></tr>
+      <tr><td>模型（Call 1 还有 Photo）</td><td>✓</td><td>✓</td></tr>
+    </table></div>
+    <p>1 call 的 prompt 只有一页，所有位置（包括 Validation Rules）都在这一页上；Call 2 的内容留着，切回 2 calls 就找回来。</p>
+  </section>
+
+  <!-- 04 -->
+  <section class="chapter" id="vars">
+    <div class="chapter-head"><span class="chapter-num">04</span><h2>变量 <code class="v">⟦ ⟧</code></h2></div>
+    <p class="chapter-sub">⟦ ⟧ 是这个工具自己的变量。页面里还有别的花括号，别混。</p>
+
+    <div class="tablewrap"><table class="t">
+      <tr><th>写法</th><th>谁来填</th><th>出现在哪</th></tr>
+      <tr><td><code class="v">⟦…⟧</code></td><td>这个工具。推送时展开成最终文字，Airtable 里看不到它</td><td>System Prompt、Optimization、Output Schema、Validation Rules</td></tr>
+      <tr><td><code>{slot}</code>，如 <code>{attributes}</code></td><td>Listing Generator，生成时按产品填</td><td>User Template</td></tr>
+      <tr><td><code>{{…}}</code></td><td>没有任何程序会填它，原样发给模型。页面标警告，可以替换成一段文字或停用那一格</td><td>任何地方（多是历史遗留）</td></tr>
+      <tr><td><code>{x}</code></td><td>System Prompt 不替换花括号，原样发给模型。页面标「{ } 原样」</td><td>System Prompt</td></tr>
+    </table></div>
+
+    <h3>变量有哪几种</h3>
+    <div class="tablewrap"><table class="t">
+      <tr><th>例子</th><th>是什么</th></tr>
+      <tr><td><code class="v">⟦limit:romance_copy.chars.max⟧</code></td><td>长度 / 条数（范围、最小值、最大值）。同一个值在文字、Schema、校验里共用</td></tr>
+      <tr><td><code class="v">⟦fields:title⟧</code></td><td>某个对象字段的子字段清单，一行一个。清单跟着 Schema 走</td></tr>
+      <tr><td><code class="v">⟦enum:…⟧</code></td><td>某个字段的可选值清单，一行一个</td></tr>
+      <tr><td><code class="v">⟦field:…⟧</code></td><td>字段名。字段改名时跟着变</td></tr>
+      <tr><td><code class="v">⟦in:description.primary_angle⟧</code></td><td>Call 1 输出的字段名，只在 Call 2 里用（第 05 章）</td></tr>
+      <tr><td><code class="b">⟦@call1·<wbr>system_prompt·<wbr>role·<wbr>wayfair⟧</code></td><td>共享块（第 06 章）</td></tr>
+    </table></div>
+
+    <ol class="steps">
+      <li><span class="n">1</span><span class="t">在格子底部 <span class="ui">插入变量…</span> 里选一个，插在光标处。预览里变量显示成它现在的值，例如 <code>830–1300</code>。</span></li>
+      <li><span class="n">2</span><span class="t">变量没定义时（比如对应的字段被删了），这一格会标「变量未定义」，检查里也会报，推送出去会是字面的 ⟦…⟧，所以要修好再推。</span></li>
+      <li><span class="n">3</span><span class="t">想把变量变回普通文字：「字段与长度」里的 <span class="ui">全部展开成文字</span>。推送出去的永远是展开后的文字，所以这一步不会改变 Airtable 里的内容，只是以后改一个数不再带动另外两处。</span></li>
+    </ol>
+  </section>
+
+  <!-- 05 -->
+  <section class="chapter" id="link">
+    <div class="chapter-head"><span class="chapter-num">05</span><h2>字段与长度联动</h2></div>
+    <p class="chapter-sub">一个字段的要求同时写在三个地方：System Prompt 的文字、Output Schema、Validation Rules。「字段与长度」这一节把它们连起来：改一处，另外两处跟着变。</p>
+
+    <h3>新字段：在 System Prompt 里诞生</h3>
+    <ul class="dots">
+      <li>在 System Prompt 某一格的字段清单里新写一个名字，离开这一格时它会自动补进 Output Schema（提示条里可以撤销；「自动补全」勾选框可以关）。</li>
+      <li>或者点格子底部的 <span class="ui">新字段…</span>：填字段名、类型（文本 / 文本列表 / 对象）、字符数或条数、是否必填。确认后一次加完：Output Schema、Validation Rules（只写校验代码读得到的键）、这一格里的说明（长度用变量）；两段式还可以顺便让 Call 2 引用它。</li>
+      <li>Output Schema 里有、System Prompt 里没人讲的字段，会标「没有对应的格子」，点 <span class="ui">新建格子</span> 生成一格。</li>
+    </ul>
+
+    <h3>字段表</h3>
+    <ul class="dots">
+      <li>每个顶层字段 ↔ 讲它的那一格 ↔ Validation Rules 里有没有它的键。「必填」勾选框对应 Schema 的 <code>required</code>。</li>
+      <li>改名（铅笔）和删除（垃圾桶）会让 Schema、校验、文字里的变量、格子的对应关系一起改；文字里直接写的字段名会列出来，由你勾选要不要一起改。</li>
+    </ul>
+
+    <h3>长度 / 条数</h3>
+    <ul class="dots">
+      <li>页面从文字、Schema、校验里认出「830–1300 字符」「5 条」这样的要求，列成一张表：每项在哪几处出现、值是多少。写得不一致的标 <span class="ui">对不上</span>。</li>
+      <li>点 <span class="ui">联动</span>（或 <span class="ui">联动全部可联动项</span>）：写死的数字换成 <code class="v">⟦limit:…⟧</code>，几处共用同一个值。之后在表里改这个数，几处一起变。联动前会让你看清楚会改哪里；几处写的值不一样时，要你选采用哪一个。</li>
+      <li>校验代码只读特定的键（<code>min/max_chars</code>、<code>min/max_words</code>、<code>exact_items</code> 等）；写了别的键不会生效，表里会标「不生效」。</li>
+    </ul>
+
+    <h3>Call 1 的输出 → Call 2</h3>
+    <ul class="dots">
+      <li>只在两段式里有。Call 2 看不到原始产品数据，只靠 Call 1 的输出。Call 2 页的「字段与长度」里有一张表：Call 1 的每个字段，Call 2 的 System Prompt 用到了吗（已联动 / 提到 / 没用到）。</li>
+      <li><span class="ui">让 Call 2 引用…</span> 选字段和要加进哪一格，会在那一格末尾加一句 <code>Use the approved ⟦in:字段⟧ from the content plan.</code></li>
+      <li>用引用 <code class="v">⟦in:…⟧</code> 而不是直接写字段名：Call 1 里改名或删除，Call 2 的文字跟着变，不会悬空。Call 2 提到了 Call 1 没有的字段，会提示 <span class="ui">在 Call 1 里新增</span>。</li>
+    </ul>
+  </section>
+
+  <!-- 06 -->
+  <section class="chapter" id="shared">
+    <div class="chapter-head"><span class="chapter-num">06</span><h2>共享库</h2></div>
+    <p class="chapter-sub">一处改，处处变：多个 prompt 共用同一段文字。</p>
+    <ol class="steps">
+      <li><span class="n">1</span><span class="t"><b>共享块</b> = 只存一份的文字，被很多 prompt 的格子引用，在格子里写作 <code class="b">⟦@call1·<wbr>system_prompt·<wbr>role·<wbr>wayfair⟧</code>（命名：调用·位置·格子·范围）。</span></li>
+      <li><span class="n">2</span><span class="t">范围有两种，对任何格子都可用：<br>整个 Marketplace：这个 marketplace 下的生产、测试、各 Scope 的行都能用，常用于 System Prompt 里讲这个 marketplace 自己规则的格子；<br>分组：你自己挑的一组 prompt，可以跨 Marketplace，常用于所有 marketplace 都一样的内容，比如 Optimization preferences。</span></li>
+      <li><span class="n">3</span><span class="t">创建：在格子底部点 <span class="ui">设为共享块…</span>，选范围、看名字、勾选哪些 prompt 里的同名格子一起换成引用。也可以去左下 <span class="ui">共享库</span> 的「建议」页，工具会在那里列出「一字不差、却各存一份」的格子。</span></li>
+      <li><span class="n">4</span><span class="t">引用共享块的格子，上面有一条提示：范围、被 N 个 prompt 使用（附名单）。<b>在这一格里改，名单上所有 prompt 一起变。</b><span class="ui">断开成本地副本</span> 让这一格变回普通文字，不再影响别的 prompt。</span></li>
+      <li><span class="n">5</span><span class="t">共享块改了，用到它的 prompt 都会变成「有未推送的改动」。共享库里有 <span class="ui">把受影响的 N 个一起推到 Airtable</span>（点两次确认）：只推，不 Publish；有错误、被别人在 Airtable 里改过、有冲突、缺 Marketplace 选项的会跳过，并列出原因。</span></li>
+    </ol>
+    <div class="callout"><b>影响面大</b>：改共享块之前，先看一眼那张名单。只想在一个 prompt 里试，就先 <span class="ui">断开成本地副本</span>，或者用测试模板（Fork 默认会把共享块变成各自的本地文字，见第 10 章）。Airtable 里存的始终是展开后的普通文字，所以改共享块不会碰 Airtable，直到你推送。</div>
+  </section>
+
+  <!-- 07 -->
+  <section class="chapter" id="look">
+    <div class="chapter-head"><span class="chapter-num">07</span><h2>预览、检查、对比</h2></div>
+    <p class="chapter-sub">右边三个页签，改的时候随时看。</p>
+    <h3>预览</h3>
+    <p>模型实际收到的内容：System、User 和 Response format（OpenAI json_schema），附字符数和大约的 token 数。变量已经换成现在的值；点任意一段，跳到对应的格子；两段式可以切 Call 1 / Call 2；「显示格子边界」把每格的范围标出来。</p>
+    <h3>检查</h3>
+    <p>列出所有可能出错的地方，按严重程度分三级，每条带「定位」，能自动修的带修复按钮：</p>
+    <table class="t">
+      <tr><td><b>错误</b>（拦住推送）</td><td>System Prompt 是空的 · User Template 用了不在 Fact 白名单里的 <code>{slot}</code> · Call 2 的 User Template 里没有 <code>{content_plan}</code> · Schema 或 Validation 不是合法 JSON · 共享块找不到 · 长度变量没定义 · Scope 和同 marketplace 里别的行重叠</td></tr>
+      <tr><td><b>警告</b></td><td><code>{{ }}</code> 没人填 · 白名单里有、模板没用 · 长度三处写得不一样 · 字段在 System Prompt 里没有对应的格子 · Validation 里代码不认的键 · Call 2 提到了 Call 1 没有的字段 · 其它变量没定义</td></tr>
+      <tr><td><b>提示</b></td><td>System Prompt 里有 <code>{x}</code> 原样发出 · 还有写死的数字可以联动 · Airtable 里还没有这个 Marketplace 选项</td></tr>
+    </table>
+    <h3>对比</h3>
+    <p>我的版本和 Airtable 现状逐行对比；测试模板还能切换成和它派生自的生产模板对比。别人在 Airtable 里直接改过的内容会在这里提醒你，可以 <span class="ui">拉回 Airtable 的版本</span>（放弃我没推送的改动），或 <span class="ui">保留我的，下次推送覆盖</span>。</p>
+  </section>
+
+  <!-- 08 -->
+  <section class="chapter" id="save">
+    <div class="chapter-head"><span class="chapter-num">08</span><h2>保存与冲突</h2></div>
+    <p class="chapter-sub">草稿存在 Supabase，两个人同时改不会悄悄互相覆盖。</p>
+    <ol class="steps">
+      <li><span class="n">1</span><span class="t">头部的小条（<span class="ui">源已存 Supabase</span> · rev N）显示草稿的保存状态：已保存 / 未保存（自动保存中）/ Supabase 有新版本 / 源有冲突。点它打开「数据存在哪里」。</span></li>
+      <li><span class="n">2</span><span class="t">改完停下来约 1 秒自动保存。可以在弹窗里关掉自动保存，改成手动。保存失败会提示原因，并可重试。</span></li>
+      <li><span class="n">3</span><span class="t">每份文档（prompt、共享块、分组）同时有三份：Supabase 现在的、这个页面上次载入或保存的、屏幕上的。只有我改了 → 「还没保存」；只有别人改了 → 「新版本」，点 <span class="ui">拉取</span>；<b>两边都改了 → 冲突</b>，不会覆盖，要你选 <span class="ui">拉取（放弃我的）</span> 还是 <span class="ui">以我的为准</span>。</span></li>
+      <li><span class="n">4</span><span class="t">别人新建的 prompt、共享块、分组，下次检查时会自动出现在你的列表里。</span></li>
+    </ol>
+    <p>存什么：每个 prompt 的源（格子、变量、长度值、Schema 原文、上次同步 Airtable 时的文字快照）、共享块、分组。不存：拼装结果、检查、预览、对比（都是页面里现算的）；Airtable 里的展开文字（它属于 Airtable）；已发布的版本历史（仍然只由 sync-prompts 写）。</p>
+  </section>
+
+  <!-- 09 -->
+  <section class="chapter" id="push">
+    <div class="chapter-head"><span class="chapter-num">09</span><h2>推送与 Publish</h2></div>
+    <p class="chapter-sub">推送 = 把展开后的文字写进 Airtable。Publish 是另一件事，默认不做。</p>
+    <ol class="steps">
+      <li><span class="n">1</span><span class="t">点头部右上的 <span class="ui">推到 Airtable</span>。页面先重新读一遍 Airtable 上这一行（看有没有被别人改过），再给你一张确认页。</span></li>
+      <li><span class="n">2</span><span class="t">确认页告诉你：<br>· 写入什么：新建一行（Prompt Code 由 Airtable 分配），或更新 #N 行，并列出有改动的字段。变量先展开成最终文字。只写 Prompt Manager 的输入字段，<code>Live Status</code> / <code>Live Info</code> 这些由 sync-prompts 写的字段不会碰。<br>· Marketplace 选项（Prompt Manager / Generation Items / Batches 三张表）有没有；<br>· 检查：有错误不能推，警告不拦；<br>· 源：推送前会先把没保存的存进 Supabase；有别人的新版本会先拦住；<br>· Airtable 上被人改过：要勾「我知道会覆盖」，或先 <span class="ui">拉回 Airtable 的改动</span>。</span></li>
+      <li><span class="n">3</span><span class="t"><b>Publish</b> = 勾上这一行的 Publish，运行 sync-prompts，再读回 Live Info 核对。<b>生产 marketplace 默认只写 Airtable</b>，勾 Publish 还要输入 marketplace 名字再确认一次；测试 marketplace 默认一步到位。sync-prompts 会发布这个 marketplace 里所有勾着 Publish 的行。如果别的行也勾着，会先拦住并列出名单，让对应的人处理。</span></li>
+      <li><span class="n">4</span><span class="t">新的 Marketplace 选项：Prompt Manager 里的选项会在写这一行时自动创建，前提是后台配置了 <code>AIRTABLE_SCHEMA_TOKEN</code>。没配的话，要先在 Airtable 里手动加一次（任意一格输入新值，选 Create），缺选项时不能推送。Generation Items / Batches 里的选项靠「临时写一条记录再删掉」来建，要在确认页勾选。</span></li>
+    </ol>
+  </section>
+
+  <!-- 10 -->
+  <section class="chapter" id="test">
+    <div class="chapter-head"><span class="chapter-num">10</span><h2>测试与合回生产</h2></div>
+    <p class="chapter-sub">不动生产，先在测试 marketplace 里试。</p>
+    <ol class="steps">
+      <li><span class="n">1</span><span class="t">在生产 prompt 上点 <span class="ui">Fork 成测试</span>，起个后缀（如 <code>test0930</code> 或你的名字）。测试的 Marketplace 是「原名-后缀」。它复制所有格子和设置；<b>共享块默认变成各自的本地文字</b>，改测试不会影响生产（勾「测试副本继续共享这些块」才继续共享，那样在测试里改共享块会连生产一起改）。</span></li>
+      <li><span class="n">2</span><span class="t">Fork 本身不碰 Airtable。第一次推送这个测试 prompt 时，才会在 Prompt Manager 新建一行（有权限的话顺带创建 Marketplace 选项）。</span></li>
+      <li><span class="n">3</span><span class="t">试：在 Listing Generator 里 Marketplace 选「Other…」，输入这个测试名，就会用测试 prompt 生成。</span></li>
+      <li><span class="n">4</span><span class="t">做好了，在测试 prompt 上点 <span class="ui">合回生产</span>：列出它和生产模板的差异，勾选要搬回去的改动，<span class="ui">应用到生产模板</span>。<b>这只改工具里的生产模板</b>；Airtable 里的生产那一行还没动。要让它生效，到生产模板里「推到 Airtable」，需要的话再 Publish。</span></li>
+    </ol>
+  </section>
+
+  <!-- 11 -->
+  <section class="chapter" id="delete">
+    <div class="chapter-head"><span class="chapter-num">11</span><h2>新建、停用、删除</h2></div>
+    <h3>新建</h3>
+    <p>左上 <span class="ui">新建</span>：① 从哪里开始：任何一个现有模板，或空白；② 分类：Marketplace（或新 Marketplace）、环境（生产 / 测试，测试要填后缀）、1 / 2 calls、Scope、Prompt Name。从另一个 marketplace 的模板复制时，可以勾选把文字里的 marketplace 名一起换掉。</p>
+    <p>新建的 prompt 在第一次推送之前只存在 Supabase 里（草稿）；第一次推送才会在 Airtable 新建一行。新 Marketplace 先作为自定义名使用（和 Listing Generator 的「Other…」一样）；要成为正式 marketplace，还需要开发者把它加进 <code>supabase/functions/_shared/marketplaces.ts</code>。</p>
+
+    <h3>删除：先停用，再确认两次</h3>
+    <ol class="steps">
+      <li><span class="n">1</span><span class="t"><b>先停用（retire）</b>：如果这个 prompt 在 Supabase 里有线上版本，Scope 改成 <code>REMOVE — retire this prompt (no new version)</code>，只写 Airtable 的 Scope 和 Publish 两个字段，sync-prompts 认出后把线上版本变成 RETIRED（历史保留）。生产 marketplace 要输入 marketplace 名字确认。没有线上版本就不需要这一步。</span></li>
+      <li><span class="n">2</span><span class="t">第一次确认：看清单、勾选。会删：Airtable 里这一行、Supabase 里这个 prompt 的源。不会删：已发布过的历史版本（RETIRED，留作记录）；它用到的共享块；派生出的测试副本（只是失去「派生自」）。会提示删完后哪些 Scope 没有 prompt 了。<code>All categories</code> 是兜底，没了它，没有更具体 prompt 命中的产品会生成失败。</span></li>
+      <li><span class="n">3</span><span class="t">第二次确认：输入这个 prompt 的名字，点 <span class="ui">永久删除</span>。</span></li>
+    </ol>
+    <div class="callout"><b>为什么必须先停用</b>：直接删掉 Airtable 的行，会留下一个没人管、还占着 Scope 的线上版本，sync-prompts 会把它报成 orphan，还可能让别的 prompt 发布失败。是否有线上版本，以 Supabase 里真正生效的版本为准，不看 Airtable 里的文字。</div>
+    <p>如果 Airtable 里的行被别人删了，列表里会标「Airtable 里已没有这一行」：再推送会新建一行（Prompt Code 换成新的），或点 <span class="ui">不要了，删掉这个 prompt…</span>。</p>
+  </section>
+
+  <!-- 12 -->
+  <section class="chapter" id="trouble">
+    <div class="chapter-head"><span class="chapter-num">12</span><h2>出问题时</h2></div>
+    <div class="tablewrap"><table class="t">
+      <tr><th>现象</th><th>原因和做法</th></tr>
+      <tr><td>打开页面只看到「只有 admin 账号能用」</td><td>你的账号不是 admin，或已被停用。找 admin 在账号管理里改角色。</td></tr>
+      <tr><td>提示「登录已经过期」</td><td>刷新页面，重新登录。</td></tr>
+      <tr><td>推送报「这个字段在 Airtable 里设了编辑权限」</td><td>后台用的 token 写不了那个字段（报错里会点名）。到 Airtable 里放开该字段的编辑权限，或让开发者换一个有权限的 token。</td></tr>
+      <tr><td>推送被拦：Marketplace 选项缺失</td><td>Airtable 的接口不能给下拉字段加选项，而后台没配「创建选项」的 token。到 Airtable 的 Prompt Manager 给 Marketplace 手动加这个选项（任意一格输入新值，选 Create），或让开发者配 <code>AIRTABLE_SCHEMA_TOKEN</code>。</td></tr>
+      <tr><td>Publish 被拦：同一个 marketplace 里还有别的行勾着 Publish</td><td>sync-prompts 会一起发布它们。让对应的人处理，或在 Airtable 里取消勾选，再试。</td></tr>
+      <tr><td>状态是「Airtable 里被改过」</td><td>有人在 Airtable 里直接改了这一行。看右边「对比」，再选拉回，或保留我的、下次推送覆盖。</td></tr>
+      <tr><td>状态是「源有冲突」</td><td>你和别人改了同一份草稿。点头部小条，每份选「拉取」或「以我的为准」。</td></tr>
+      <tr><td>推送按钮提示有错误</td><td>右边「检查」里点「定位」或修复按钮，改到没有错误再推。</td></tr>
+      <tr><td>Airtable 里的 prompt 看起来是乱的</td><td>推送出去的是展开后的普通文字。如果里面出现了字面的 <code>⟦…⟧</code>，说明有变量没定义，检查页会报，修好再推。</td></tr>
+      <tr><td>想再看一遍页面导览</td><td>点页面顶部的 <span class="ui">导览</span>。</td></tr>
+    </table></div>
+  </section>
+
+  <hr class="div">
+  <footer>内容按 2026-10-02 的实际界面整理；页面或 Airtable 字段有变动时，以实际界面为准。</footer>
+
+  </div>
+  </div>
+</div>
+
+<script type="module">
+  // The guide is for admins, like the tool. Show it only after a signed-in, active admin is confirmed.
+  // ?dev=1 on localhost skips the check (scripts/prompt-assistant/dev_server.mjs has no sign-in).
+  const params = new URLSearchParams(location.search);
+  const DEV = params.has('dev') && /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  const gate = document.getElementById('gate');
+  const doc = document.getElementById('doc');
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  function show() {
+    gate.hidden = true;
+    doc.hidden = false;
+    if (DEV) document.getElementById('backLink').href += '?dev=1';
+    window.dispatchEvent(new Event('guide-shown'));
+  }
+
+  (async () => {
+    if (DEV) { show(); return; }
+    try {
+      const { sb } = await import('/export-template/shared.js');
+      const { data } = await sb.auth.getSession();
+      if (!data.session) { location.replace('/?next=' + encodeURIComponent(location.pathname)); return; }
+      const r = await sb.from('app_users').select('role,active').eq('user_id', data.session.user.id).maybeSingle();
+      if (r.error) throw r.error;
+      if (r.data && r.data.active && r.data.role === 'admin') { show(); return; }
+      gate.innerHTML = '<b>这份说明只给 admin 看</b>你现在登录的账号不是 admin。<br><a href="/">回到首页</a>';
+    } catch (e) {
+      gate.innerHTML = '<b>没能确认你的账号</b>' + esc(e && e.message || e) + '<br>刷新页面再试，或 <a href="/">回到首页</a>。';
+    }
+  })();
+</script>
+
+<script>
+  function setTheme(dark) {
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    document.getElementById('themeLight').classList.toggle('on', !dark);
+    document.getElementById('themeDark').classList.toggle('on', dark);
+    try { localStorage.setItem('guide_theme', dark ? 'dark' : 'light'); } catch { /* private mode */ }
+  }
+  document.getElementById('themeLight').addEventListener('click', () => setTheme(false));
+  document.getElementById('themeDark').addEventListener('click', () => setTheme(true));
+  // same order of preference as the tool page: this guide's own choice, then the tool's, then the system's
+  let savedTheme = '';
+  try { savedTheme = localStorage.getItem('guide_theme') || localStorage.getItem('theme') || ''; } catch { /* private mode */ }
+  const systemPrefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  setTheme(savedTheme ? savedTheme === 'dark' : systemPrefersDark);
+
+  // Highlight the rail entry for the section currently in view (starts once the guide is shown).
+  window.addEventListener('guide-shown', function () {
+    const links = Array.from(document.querySelectorAll('.rail nav a'));
+    const secs = links.map((a) => document.querySelector(a.getAttribute('href'))).filter(Boolean);
+    function mark(id) { links.forEach((a) => a.classList.toggle('active', a.getAttribute('href') === '#' + id)); }
+    function onScroll() {
+      let cur = secs[0].id;
+      secs.forEach((sec) => { if (sec.getBoundingClientRect().top <= 120) cur = sec.id; });
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) cur = secs[secs.length - 1].id;
+      mark(cur);
+    }
+    window.addEventListener('scroll', onScroll, { passive: true });
+    links.forEach((a) => a.addEventListener('click', () => mark(a.getAttribute('href').slice(1))));
+    onScroll();
+    if (location.hash) { const t = document.querySelector(location.hash); if (t) t.scrollIntoView(); }
+  });
+</script>
+</body>
+</html>

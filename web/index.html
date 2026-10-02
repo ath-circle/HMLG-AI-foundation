@@ -170,6 +170,14 @@
         <p data-i18n="home.et.desc">Save reviewed Airtable records into Supabase for reuse in a marketplace's official export template.</p>
       </span>
     </div>
+    <a class="app-card hidden" id="paCard" href="/prompt-assistant/">
+      <span class="num">04</span>
+      <span class="body">
+        <h2><span data-i18n="home.pa.title">Prompt Assistant</span><span class="badge" data-i18n="home.pa.badge">admin</span></h2>
+        <p data-i18n="home.pa.desc">Build a prompt out of cells, shared blocks and variables, check it, and push it to Airtable's Prompt Manager.</p>
+      </span>
+      <span class="arrow">&rarr;</span>
+    </a>
   </div>
 </div>
 
@@ -188,6 +196,8 @@ addStrings({
     'home.dx.desc': '输入型号，按顺序拿到它的 Dropbox 照片链接，直接复制进平台对应的 Airtable 图片字段。',
     'home.et.title': '导出模板',
     'home.et.desc': '把审核过的 Airtable 记录存进 Supabase，用来套平台的官方导出模板。',
+    'home.pa.title': 'Prompt 助手', 'home.pa.badge': '仅 admin',
+    'home.pa.desc': '把 prompt 拆成格子、共享块和变量来编辑，检查没问题后推到 Airtable 的 Prompt Manager。',
     'home.ac.title': '账号管理', 'home.ac.desc': '创建和管理谁能登录这些工具，以及他们的角色。',
     'home.soon': '即将上线',
     'home.signInFirst': '请先登录。',
@@ -209,6 +219,8 @@ addStrings({
     'home.dx.desc': "Look up a model number, get its Dropbox photo links in order, copy them straight into the marketplace's Airtable image fields.",
     'home.et.title': 'Export Template',
     'home.et.desc': "Save reviewed Airtable records into Supabase for reuse in a marketplace's official export template.",
+    'home.pa.title': 'Prompt Assistant', 'home.pa.badge': 'admin only',
+    'home.pa.desc': "Build a prompt out of cells, shared blocks and variables, check it, and push it to Airtable's Prompt Manager.",
     'home.ac.title': 'Accounts', 'home.ac.desc': 'Create and manage who can sign in to the tools, and what role they have.',
     'home.soon': 'Coming soon',
     'home.signInFirst': 'Sign in to continue.',
@@ -244,6 +256,32 @@ function applyGate(session) {
   document.getElementById("apps").classList.toggle("hidden", card);
   if (card) pop.classList.add("hidden");
   document.getElementById("homeSub").textContent = t(card ? "home.signInFirst" : "home.sub");
+  // supabase-js holds its auth lock while it runs an onAuthStateChange listener, so a query made from inside
+  // one can wait on itself; start it after the listener has returned.
+  const who = card ? null : session;
+  setTimeout(() => refreshAdminTools(who), 0);
+}
+
+// Admin-only tools (Prompt Assistant) are only listed for a signed-in, active admin. UI only: the tool's page
+// and its Edge Function check the role again, so typing the address as anyone else gets nothing. A signed-in
+// user may read their own app_users row (policy app_users_self_read), which is all this needs.
+const adminCards = [document.getElementById("paCard")];
+let roleSeq = 0;
+let adminFor = null; // id of the user the cards were last shown for
+async function refreshAdminTools(session) {
+  const seq = ++roleSeq;
+  const uid = session ? session.user.id : null;
+  if (uid !== adminFor) adminCards.forEach((c) => c.classList.add("hidden")); // signed out, or someone else: hidden until known
+  let admin = false;
+  if (session) {
+    try {
+      const { data } = await sb.from("app_users").select("role,active").eq("user_id", uid).maybeSingle();
+      admin = !!(data && data.active && data.role === "admin");
+    } catch { /* can't tell: leave the tools hidden */ }
+  }
+  if (seq !== roleSeq) return; // a newer sign-in / sign-out answered first
+  adminFor = admin ? uid : null;
+  adminCards.forEach((c) => c.classList.toggle("hidden", !admin));
 }
 
 // A tool page sends signed-out visitors here as /?next=/that/page; once signed

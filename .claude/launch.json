@@ -4,14 +4,37 @@
     {
       "name": "webapp",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "5173", "--directory", "webapp"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "5173",
+        "--directory",
+        "webapp"
+      ],
       "port": 5173
     },
     {
       "name": "web-static",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "8532", "--directory", "web"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8532",
+        "--directory",
+        "web"
+      ],
       "port": 8532
+    },
+    {
+      "name": "prompt-assistant-dev",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "--disable-warning=ExperimentalWarning",
+        "scripts/prompt-assistant/dev_server.mjs",
+        "8533"
+      ],
+      "port": 8533,
+      "url": "http://localhost:8533"
     }
   ]
 }

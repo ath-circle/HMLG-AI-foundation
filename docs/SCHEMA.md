@@ -582,6 +582,24 @@ than 5 products in the whole catalog have both `packing_standard` and
 `weight_capacity` populated, so there usually isn't data to evaluate the
 condition against even if the logic existed.
 
+**`prompt_assistant_docs`** (sql/92, 2026-10-02) — the Prompt Assistant
+tool's own SOURCE (`web/prompt-assistant/`): one row per document, `kind` =
+`prompt` / `block` / `group`, `body` jsonb. A `prompt` document holds the
+cells with their `⟦variables⟧`, the limit values and a snapshot of what
+Airtable held when the tool last read or wrote that row
+(`body->>'airtableId'` pairs it with the Prompt Manager row, unique per row).
+`block` is a shared piece of text used by many prompts, `group` a user-defined
+set of prompts a block can be scoped to. **Nothing at generation time reads
+this table** — `prompt_versions` still comes only from `sync-prompts`
+reading Airtable's expanded text. `rev` is optimistic concurrency:
+`assistant_save_docs(docs jsonb, user uuid)` saves each document only if the
+caller quotes its current `rev` (otherwise it is returned as a conflict with
+the current copy; reasons `rev` / `deleted` / `exists` / `duplicate`);
+`assistant_delete_doc(kind, key, base_rev)` likewise. RLS on, no policies,
+anon/authenticated revoked: only the `prompt-assistant` Edge Function
+(service role) touches it. jsonb does not keep key order — compare
+documents canonically (sorted keys), as the page does.
+
 ### Batches (the generation pipeline's own state)
 
 **`batches`** → **`batch_items`** → **`batch_field_values`**, plus
