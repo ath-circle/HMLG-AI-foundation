@@ -973,8 +973,8 @@ initPrefs(() => { repaintLang(); tour?.refresh(); });
 const TOUR_DEMO_MODELS = "1234DGY-1\n1234GRN-1\n1234DTL-1";
 const TOUR_DEMO_MASTER = "9646DV*3";
 const TOUR_INPUTS = ["models", "collModels", "cbModels"];
-const TOUR_CLASS_IDS = ["progressCard", "cancelBatch", "collResolveResult", "collResultsWrap", "collUnresolved", "collGenProgress", "collConfirmResult", "cbResultsTable"];
-const TOUR_HTML_IDS = ["rows", "doneFoot", "collResolveSummary", "collUnresolved", "collCollectionList", "collResultsRows", "progressLine", "progressTitle", "batchCode", "cancelBatch", "cbResultsRows"];
+const TOUR_CLASS_IDS = ["progressCard", "cancelBatch", "collResolveResult", "collResultsWrap", "collUnresolved", "collGenProgress", "collConfirmResult", "cbResultsTable", "collGenSection", "collUploadBox", "collMapBox"];
+const TOUR_HTML_IDS = ["rows", "doneFoot", "collResolveSummary", "collUnresolved", "collCollectionList", "collResultsRows", "progressLine", "progressTitle", "batchCode", "cancelBatch", "cbResultsRows", "collMapInternal", "collMapMp", "collMapPreview"];
 let tourSnap = null;
 
 function tourCurrentTab() {
@@ -987,7 +987,7 @@ function tourTakeSnap() {
     html: TOUR_HTML_IDS.map((id) => [id, $(id).innerHTML]),
     barWidth: $("barFill").style.width,
     status: ui.status, resolved: collResolved, rows: collRows,
-    tab: tourCurrentTab(),
+    tab: tourCurrentTab(), collMode: $("collModeSeg").dataset.mode,
   };
 }
 function tourRestoreSnap() {
@@ -998,6 +998,9 @@ function tourRestoreSnap() {
   s.html.forEach(([id, h]) => { $(id).innerHTML = h; });
   $("barFill").style.width = s.barWidth;
   ui.status = s.status; collResolved = s.resolved; collRows = s.rows;
+  $("collModeSeg").dataset.mode = s.collMode;
+  $("collModeGenerate").classList.toggle("on", s.collMode === "generate");
+  $("collModeUpload").classList.toggle("on", s.collMode === "upload");
   ui.countN = parseModels($("models").value).length; paintCount();
   selectTab(s.tab);
 }
@@ -1054,6 +1057,25 @@ function tourMockCollResults() {
     ...collRows,
   ];
   renderCollRows();
+}
+function tourMockMap() {
+  setCollMode("upload");
+  const hdr = ["Collection#", tourL("内部 Collection 名称", "Internal collection name"), "Collection name (WAYFAIR)", "Collection name (HOMEDEPOT)"];
+  const opts = `<option value="">${esc(t("lg.coll.modalChoose"))}</option>` + hdr.map((x, i) => `<option value="${i}">${esc(x)}</option>`).join("");
+  $("collMapInternal").innerHTML = opts; $("collMapMp").innerHTML = opts;
+  $("collMapInternal").value = "1"; $("collMapMp").value = "3";
+  $("collMapPreview").textContent = t("lg.coll.mapPreview", { n: 2, blank: 0, sample: "LAUREL -> Aspen ; HARPER -> Hazel" });
+  $("collMapBox").classList.remove("hidden");
+}
+function tourMockUploadResults() {
+  setCollMode("upload");
+  const mp = $("collMarketplace").value;
+  collRows = [
+    { collection_name: "LAUREL", marketplace: mp, marketplace_id: "demo", id: null, generated_name: "Aspen", final_name: "Aspen", status: "PENDING" },
+    { collection_name: "HARPER", marketplace: mp, marketplace_id: "demo", id: null, generated_name: "Hazel", final_name: "Hazel", status: "PENDING", previous_name: "Willow" },
+  ];
+  renderCollRows();
+  $("collResultsWrap").classList.remove("hidden");
 }
 function tourMockProgress(final) {
   const note = tourL("产品库里没有这个型号", "Model not found in the catalog");
@@ -1119,6 +1141,9 @@ var tour = initTour({
     { target: "#collMarketplace", enter: () => tourView("collections"), section: TOUR_SEC_COLLECTIONS,
       title: { zh: "选平台", en: "Pick the marketplace" },
       body: { zh: "系列名是<b>按平台</b>存的，先选这次要为哪个平台起名。", en: "Names are stored <b>per marketplace</b> — choose which one you're naming for." } },
+    { target: "#collModeSeg", enter: () => tourView("collections"), section: TOUR_SEC_COLLECTIONS,
+      title: { zh: "两种方式", en: "Two ways in" },
+      body: { zh: "<p><b>Generate</b>：贴型号，让 AI 起名。<b>Upload</b>：已经有现成名字的 Excel，直接上传（下面单独讲）。</p><p>点一下或<b>拖动滑块</b>都能切换；切换会清空下面的表格，免得两种来源混在一次保存里。</p>", en: "<p><b>Generate</b>: paste models and let the AI name them. <b>Upload</b>: you already have the names in an Excel — upload it (covered below).</p><p>Click or <b>drag the slider</b> to switch; switching clears the table so the two sources never mix in one save.</p>" } },
     { target: "#collModels", enter: () => tourView("collections", { collModels: true }), demo: true, section: TOUR_SEC_COLLECTIONS,
       title: { zh: "贴型号", en: "Paste model numbers" },
       body: { zh: "<b>一行一个</b>型号。系统会用目录里的信息，查出它们各自属于哪个 Collection（内部系列名）。", en: "<b>One per line.</b> The system uses the catalog to find which internal Collection each model belongs to." } },
@@ -1136,7 +1161,16 @@ var tour = initTour({
       body: { zh: "<p><b>Name</b> 一栏是文本框，AI 起的名字不满意可以直接改。</p><p>右侧状态：<b>新</b> = 刚生成还没保存；<b>已确认</b> = 之前已保存；红色 = 出错或撞名，需要处理。</p>", en: "<p>The <b>Name</b> column is an input — edit any name you don't like.</p><p>Status: <b>new</b> = just generated, not saved; <b>confirmed</b> = already saved; red = error or name clash, needs attention.</p>" } },
     { target: "#confirmCollNames", enter: () => { tourView("collections", { collModels: true }); tourMockCollResults(); }, demo: true, section: TOUR_SEC_COLLECTIONS,
       title: { zh: "保存并确认", en: "Save & confirm" },
-      body: { zh: "确认后名字才算数：保存到系统，并同步到 Airtable 的「Marketplace Collection Names」表。只有<b>确认过</b>的名字才会被提示词用到。", en: "A name only counts once confirmed: it's saved to the system and pushed to the \"Marketplace Collection Names\" Airtable table. Only <b>confirmed</b> names are used by prompts." } },
+      body: { zh: "<p>确认后名字才算数，保存到系统。只有<b>确认过</b>的名字才会被提示词用到。</p><p>点之后会先弹一个对话框，要你<b>再选一次平台</b>：和表里的平台不一致就不能保存，只能重选或取消——防止选错平台就存了。AI 生成和上传都一样。</p>", en: "<p>A name only counts once confirmed, and it's saved to the system. Only <b>confirmed</b> names are used by prompts.</p><p>A dialog then asks you to <b>pick the marketplace again</b>: if it doesn't match the marketplace in the table, it can't be saved — re-pick or cancel. That stops a save under the wrong marketplace. Same for AI-generated and uploaded names.</p>" } },
+    { target: "#collUploadBox", enter: () => { tourView("collections"); setCollMode("upload"); }, section: TOUR_SEC_COLLECTIONS,
+      title: { zh: "上传 Excel", en: "Upload an Excel" },
+      body: { zh: "把开关拨到 <b>Upload</b>，选一个 .xlsx（用上面选的平台），点 <b>Read Excel</b>。只读第一个工作表，第一行当表头。不调用 AI。", en: "Flip the switch to <b>Upload</b>, choose an .xlsx (it uses the marketplace picked above) and click <b>Read Excel</b>. Only the first sheet is read, row 1 as the header. No AI involved." } },
+    { target: "#collMapBox", enter: () => { tourView("collections"); tourMockMap(); }, demo: true, section: TOUR_SEC_COLLECTIONS,
+      title: { zh: "确认列", en: "Match the columns" },
+      body: { zh: "<p>两个下拉：<b>内部 Collection 名称所在列</b>（默认第一列）和<b>这个平台的名称所在列</b>。Home Depot 会自动选表头含 homedepot 的那列，其他平台自己选。</p><p>下面显示会读多少行、前三行示例；该平台名称为空的行会跳过。确认没错再点 <b>Load names</b>。</p>", en: "<p>Two dropdowns: the <b>internal collection name column</b> (first column by default) and <b>this marketplace's name column</b>. Home Depot auto-picks the header containing homedepot; for other marketplaces pick it yourself.</p><p>Below: how many rows will be read and a three-row sample; rows with a blank name for this marketplace are skipped. Click <b>Load names</b> once it looks right.</p>" } },
+    { target: "#collResultsWrap", enter: () => { tourView("collections"); tourMockUploadResults(); }, demo: true, section: TOUR_SEC_COLLECTIONS,
+      title: { zh: "上传后的结果", en: "After loading" },
+      body: { zh: "<p>名字进到同一张可编辑的表里，此时只是<b>暂存，还没确认</b>。</p><p>注意状态：<b>将改名</b> = 这个系列已有确认过的名字，旁边显示「原为：…」，保存前不会变；<b>目录里没有</b> = 内部名在目录里找不到（只提示）；红色 = 撞名，改掉才能存。改好再点 Save &amp; confirm。</p>", en: "<p>Names land in the same editable table — only <b>staged, not confirmed</b>.</p><p>Watch the status: <b>Will rename</b> = this collection already has a confirmed name, shown as \"Was: …\" and untouched until you save; <b>Not in catalog</b> = the internal name isn't in the catalog (hint only); red = a name clash, fix it before saving. Then Save &amp; confirm.</p>" } },
 
     // ---- Listing generation ----
     { target: "#tabGenerate", enter: () => tourView("generate"), section: TOUR_SEC_GENERATE,

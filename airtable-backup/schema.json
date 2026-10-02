@@ -193,6 +193,11 @@
                                                            {
                                                                "id":  "selfEbQmndixZGXqL",
                                                                "name":  "gpt-6-sol",
+                                                               "color":  "grayLight2"
+                                                           },
+                                                           {
+                                                               "id":  "sel01MlQ6nP2o8gzs",
+                                                               "name":  "gpt-6.1-sol",
                                                                "color":  "orangeLight2"
                                                            }
                                                        ]
@@ -973,11 +978,6 @@
                        },
                        {
                            "type":  "singleLineText",
-                           "id":  "fldhMIaETLqoM3kvd",
-                           "name":  "Generated Name"
-                       },
-                       {
-                           "type":  "singleLineText",
                            "id":  "fldQXUDnYikMXskSG",
                            "name":  "Final Name"
                        },
@@ -994,16 +994,6 @@
                                        },
                            "id":  "flddRPvpDoCnj0cMl",
                            "name":  "Status"
-                       },
-                       {
-                           "type":  "singleLineText",
-                           "id":  "fldrOWOWke3eM1xMH",
-                           "name":  "Confirmed By"
-                       },
-                       {
-                           "type":  "singleLineText",
-                           "id":  "fldqyuEmpvzj0Y8MA",
-                           "name":  "Supabase Row ID"
                        },
                        {
                            "type":  "createdTime",
@@ -1025,12 +1015,52 @@
                                        },
                            "id":  "fldtdSRD67PJynVhE",
                            "name":  "Created Date"
+                       },
+                       {
+                           "type":  "singleLineText",
+                           "id":  "fldhMIaETLqoM3kvd",
+                           "name":  "Generated Name"
+                       },
+                       {
+                           "type":  "singleLineText",
+                           "id":  "fldrOWOWke3eM1xMH",
+                           "name":  "Confirmed By"
+                       },
+                       {
+                           "type":  "singleLineText",
+                           "id":  "fldqyuEmpvzj0Y8MA",
+                           "name":  "Supabase Row ID"
                        }
                    ],
         "views":  [
                       {
                           "id":  "viwn9axfFW3t6jCju",
-                          "name":  "Grid view",
+                          "name":  "ALL",
+                          "type":  "grid"
+                      },
+                      {
+                          "id":  "viw5k6pr83wHwUJah",
+                          "name":  "Wayfair",
+                          "type":  "grid"
+                      },
+                      {
+                          "id":  "viwbQvYlvBYHtF1tr",
+                          "name":  "THD",
+                          "type":  "grid"
+                      },
+                      {
+                          "id":  "viwnxX0Gz5idnvjRN",
+                          "name":  "Amazon",
+                          "type":  "grid"
+                      },
+                      {
+                          "id":  "viwQbvnRVqzKdWAOs",
+                          "name":  "Overstock",
+                          "type":  "grid"
+                      },
+                      {
+                          "id":  "viwIQfadlRxd2pECD",
+                          "name":  "Walmart",
                           "type":  "grid"
                       }
                   ]

@@ -314,7 +314,7 @@
       <a href="#retire"><span class="n">4</span><span data-zh="退休 Prompt">Retire a prompt</span></a>
       <a href="#catalog"><span class="n">5</span><span data-zh="更新目录数据">Update catalog data</span></a>
     </nav>
-    <p class="rail-foot" data-zh="内容按 2026-09-30 的实际系统状态整理（含 Collection Name 生成、单步/两步 Prompt、批次 Cancel、按规则创建套装）。如果网页版或 Airtable 界面有变动，以实际界面为准。">Reflects the system as of 2026-09-30 (includes Collection Name generation, single-call/two-stage prompts, batch Cancel, and Create a Set from the naming rule). If the live app or Airtable looks different, trust what's actually there over this page.</p>
+    <p class="rail-foot" data-zh="内容按 2026-10-02 的实际系统状态整理（含 Collection Name 生成与 Excel 上传、单步/两步 Prompt、批次 Cancel、按规则创建套装）。如果网页版或 Airtable 界面有变动，以实际界面为准。">Reflects the system as of 2026-10-02 (includes Collection Name generation and Excel upload, single-call/two-stage prompts, batch Cancel, and Create a Set from the naming rule). If the live app or Airtable looks different, trust what's actually there over this page.</p>
   </aside>
 
   <div class="main">
@@ -343,7 +343,7 @@
     <div class="chapter-head"><span class="chapter-num">1</span><h2 data-zh="生成 Marketplace Collection 名称">Generate marketplace collection name</h2></div>
     <p class="chapter-sub" data-zh="网页版 <b>Collection Names</b> 标签页——同一个内部 collection，在不同平台上要用不同的名字，这里帮你生成、审、存。">The web form's <b>Collection Names</b> tab — the same internal collection needs a different name per marketplace; this generates, reviews, and saves it.</p>
 
-    <div class="callout" data-zh="内部 collection name 是目录里的原始名字（导入自 <a href=&quot;#catalog&quot;>第 5 节</a>说的那份导出文件），不是给顾客看的。这一页做的事：挑几个型号 &rarr; 找到它们的内部 collection &rarr; 为选中的平台生成一个<b>确实不一样</b>的名字 &rarr; 人工审/改 &rarr; 确认后存进 Supabase 并同步到 Airtable 的 <span class=&quot;pill&quot; style=&quot;font-size:11px;padding:2px 8px&quot;>Marketplace Collection Names</span> 表。">The internal collection name is the raw name from the catalog (imported via the export file described in <a href="#catalog">Section 5</a> of Manage prompts) — not something a customer ever sees. What this page does: pick a few model numbers &rarr; resolve their internal collection &rarr; generate a <b>genuinely different</b> name for the marketplace you pick &rarr; a person reviews/edits it &rarr; confirming saves it to Supabase and syncs it to Airtable's <span class="pill" style="font-size:11px;padding:2px 8px">Marketplace Collection Names</span> table.</div>
+    <div class="callout" data-zh="内部 collection name 是目录里的原始名字（导入自 <a href=&quot;#catalog&quot;>第 5 节</a>说的那份导出文件），不是给顾客看的。这一页做的事：挑几个型号 &rarr; 找到它们的内部 collection &rarr; 为选中的平台生成一个<b>确实不一样</b>的名字 &rarr; 人工审/改 &rarr; 确认后存进 Supabase（Airtable 的 Marketplace Collection Names 表目前已停用，不再同步）。">The internal collection name is the raw name from the catalog (imported via the export file described in <a href="#catalog">Section 5</a> of Manage prompts) — not something a customer ever sees. What this page does: pick a few model numbers &rarr; resolve their internal collection &rarr; generate a <b>genuinely different</b> name for the marketplace you pick &rarr; a person reviews/edits it &rarr; confirming saves it to Supabase (Airtable's Marketplace Collection Names table is switched off for now and no longer synced).</div>
 
     <div class="screen-frame">
       <div class="screen-chrome"><i></i><i></i><i></i><span>hmlg-ai-listing.pages.dev</span></div>
@@ -408,7 +408,15 @@
 
     <ol class="steps">
       <li><span class="n">6</span><span class="t" data-zh="生成结果直接摆进一张可编辑的表，<code>Name</code> 那一格是输入框——AI 给的建议不满意，直接改。之前已确认的 collection（比如这里的 Bristol）也会一起列出来，方便一次性看全。">Results land directly in an editable table — the <code>Name</code> cell is a text box, so an AI suggestion you don't like can just be typed over. Already-confirmed collections (Bristol here) are listed too, so everything's visible in one place.</span></li>
-      <li><span class="n">7</span><span class="t" data-zh="点 <code>Save &amp; confirm</code>：编辑过的（或者 AI 给的）名字存进 Supabase，状态变成 <b>Confirmed</b>，同时同步一条到 Airtable 的 <span class=&quot;pill&quot; style=&quot;font-size:11px;padding:2px 8px&quot;>Marketplace Collection Names</span> 表。<b>在这之前，AI 的建议只在这个浏览器标签页里，不会存进 Supabase</b>——刷新页面或者重新查找就没了，没有真的发生过。">Click <code>Save &amp; confirm</code>: the edited (or AI-given) name is saved to Supabase, status becomes <b>Confirmed</b>, and a row syncs to Airtable's <span class="pill" style="font-size:11px;padding:2px 8px">Marketplace Collection Names</span> table. <b>Before that, an AI suggestion only lives in this browser tab — it's never saved to Supabase</b>; refresh or look up again and it's gone, as if it never happened.</span></li>
+      <li><span class="n">7</span><span class="t" data-zh="点 <code>Save &amp; confirm</code>：编辑过的（或者 AI 给的）名字存进 Supabase，状态变成 <b>Confirmed</b>。点之前会先弹一个对话框，让你<b>再选一次</b>这些名字属于哪个平台——选的和表里的平台不一致就不能保存（只能重选或取消）；AI 生成和 Excel 上传都一样。<b>在这之前，AI 的建议只在这个浏览器标签页里，不会存进 Supabase</b>——刷新页面或者重新查找就没了，没有真的发生过。">Click <code>Save &amp; confirm</code>: the edited (or AI-given) name is saved to Supabase, status becomes <b>Confirmed</b>. A dialog opens first and asks you to <b>pick the marketplace again</b> — if your pick doesn't match the marketplace in the table, it can't be saved (re-pick or cancel); this applies to AI-generated and Excel-uploaded names alike. <b>Before that, an AI suggestion only lives in this browser tab — it's never saved to Supabase</b>; refresh or look up again and it's gone, as if it never happened.</span></li>
+    </ol>
+
+    <p style="margin:26px 0 14px;font-weight:600;font-size:14.5px" data-zh="另一种方式：上传 Excel（不调用 AI）">Another way: upload an Excel (no AI)</p>
+    <p class="chapter-sub" style="margin-bottom:14px" data-zh="已经有现成的名字（比如一张 collection 对照表）就不用让 AI 生成了。页面顶部有个 <b>Generate / Upload</b> 滑动开关，点或拖动都行；切换会清空下面的表格，避免两种来源混在一次保存里。">Already have the names (say, a collection mapping sheet)? No need to ask the AI. There's a <b>Generate / Upload</b> slider at the top — click or drag it; switching clears the table below so the two sources never mix in one save.</p>
+    <ol class="steps">
+      <li><span class="n">8</span><span class="t" data-zh="先在上面选好 <b>Marketplace</b>，开关拨到 <code>Upload</code>，选一个 <code>.xlsx</code> 文件，点 <code>Read Excel</code>。只读第一个工作表，第一行当表头。">Pick the <b>Marketplace</b> above, flip the switch to <code>Upload</code>, choose an <code>.xlsx</code> file and click <code>Read Excel</code>. Only the first sheet is read, with row 1 as the header.</span></li>
+      <li><span class="n">9</span><span class="t" data-zh="出现「确认列」两个下拉：<b>内部 Collection 名称所在列</b>（默认选第一列）和<b>这个平台的名称所在列</b>（Home Depot 会自动选表头含 &quot;homedepot&quot; 的那列，其他平台要自己选）。下方会显示将读取多少行、前三行示例；该平台名称为空的行会自动跳过。两个下拉选了同一列会提示并禁止继续。">Two dropdowns appear under "Match the columns": the <b>internal collection name column</b> (defaults to the first column) and <b>this marketplace's name column</b> (Home Depot pre-selects the header containing "homedepot"; for other marketplaces pick it yourself). Below them you see how many rows will be read and a three-row sample; rows with a blank name for this marketplace are skipped. Picking the same column twice is flagged and blocked.</span></li>
+      <li><span class="n">10</span><span class="t" data-zh="点 <code>Load names</code>，这些名字会进到同一张可编辑的表里——此时只是暂存，<b>还没确认，也不占用名字</b>。逐个检查、修改，再点 <code>Save &amp; confirm</code>（同样会先弹确认平台的对话框）。判重规则和 AI 生成的一样（见下面的折叠说明），只是没有「不许含 Collection 这个词」那一条。">Click <code>Load names</code> and they land in the same editable table — only staged for now, <b>not confirmed and not occupying the name</b>. Check and edit them, then <code>Save &amp; confirm</code> (the same confirm-marketplace dialog appears first). The duplicate rules are the same as for AI names (see the expandable note below), except the "no word Collection" rule, which only ever applied to AI output.</span></li>
     </ol>
 
     <p style="margin:26px 0 14px;font-weight:600;font-size:14.5px" data-zh="表格里可能出现的状态——">The statuses that can show up in that table —</p>
@@ -423,6 +431,14 @@
     <div class="field-card">
       <div class="fname"><span class="a-tag wait" style="margin:0">Needs a manual name</span></div>
       <div><p class="fdesc" data-zh="AI 试了几次（默认 4 次）都想不出一个没问题的名字，输入框留空、可以编辑——自己打一个进去，正常走 Save &amp; confirm。">The AI tried several times (4 by default) and couldn't land on a name that passed every check — the box is left blank and stays editable; type one in yourself and confirm as usual.</p></div>
+    </div>
+    <div class="field-card">
+      <div class="fname"><span class="a-tag wait" style="margin:0">Will rename</span></div>
+      <div><p class="fdesc" data-zh="（仅上传）上传的名字和这个 collection 已经确认的名字不一样，旁边会显示「原为：…」。点 Save &amp; confirm 之前原来的名字不变。">(Upload only) The uploaded name differs from the name this collection already has confirmed; "Was: …" is shown beside it. The existing name stays as it is until you Save &amp; confirm.</p></div>
+    </div>
+    <div class="field-card">
+      <div class="fname"><span class="a-tag wait" style="margin:0">Not in catalog</span></div>
+      <div><p class="fdesc" data-zh="（仅上传）表格里的内部 Collection 名称在目录里找不到。只是提示，不会拦着你保存——但以后用型号查 Collection 时对不上它，多半是名字写错或还没导入目录。">(Upload only) The internal collection name in the sheet isn't found in the catalog. A hint only — it doesn't block saving — but a model-number lookup will never match it later, so it's usually a typo or a catalog that hasn't been imported yet.</p></div>
     </div>
     <div class="field-card">
       <div class="fname"><span class="a-tag bad" style="margin:0">Already used</span></div>
@@ -482,8 +498,8 @@
       </div>
     </div>
 
-    <div class="callout" data-zh="不用再填名字了——右上角<b>登录邮箱 <code>@</code> 前面的那一段</b>会自动当成 <code>Created By</code>/<code>Confirmed By</code>，写进 Airtable 和 Collection Names 的记录里。比如用 <code>jane@homelegance.com</code> 登录，存的就是 <code>jane</code>。">
-      No name field to fill in any more — the part of your <b>login email before the <code>@</code></b> is used automatically as <code>Created By</code>/<code>Confirmed By</code>, both in Airtable and in Collection Names records. Signed in as <code>jane@homelegance.com</code>? It records <code>jane</code>.
+    <div class="callout" data-zh="不用再填名字了——右上角登录账号的<b>显示名（Accounts 页里设置的 display name）</b>会自动当成 <code>Created By</code>/<code>Confirmed By</code>，写进 Generate 的 Airtable 记录和 Collection Names（Supabase）的记录里。比如账号的显示名是 <code>Jane</code>，存的就是 <code>Jane</code>。">
+      No name field to fill in any more — your account's <b>display name (set on the Accounts page)</b> is used automatically as <code>Created By</code>/<code>Confirmed By</code>, in Generate's Airtable rows and in Collection Names (Supabase) records. Display name <code>Jane</code>? It records <code>Jane</code>.
     </div>
 
     <ol class="steps">
@@ -1016,7 +1032,7 @@
   </section>
 
   <hr class="div">
-  <footer data-zh="内容按 2026-09-30 的实际系统状态整理；网页版链接与字段名如有变动，以 Airtable / hmlg-ai-listing.pages.dev 上的实际界面为准。">Reflects the system's actual state as of 2026-09-30; if the web form's URL or field names have changed since, trust what's actually in Airtable / hmlg-ai-listing.pages.dev over this page.</footer>
+  <footer data-zh="内容按 2026-10-02 的实际系统状态整理；网页版链接与字段名如有变动，以 Airtable / hmlg-ai-listing.pages.dev 上的实际界面为准。">Reflects the system's actual state as of 2026-10-02; if the web form's URL or field names have changed since, trust what's actually in Airtable / hmlg-ai-listing.pages.dev over this page.</footer>
 
   </div>
   </div>

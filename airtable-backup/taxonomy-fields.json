@@ -29,7 +29,10 @@
                        "Level":  "Item Type",
                        "Scope":  "Youth | Youth Bedroom Set",
                        "Category":  "Youth",
-                       "Products":  153
+                       "Products":  153,
+                       "Prompt Manager":  [
+                                              "reckRuVYJuxZuMGtB"
+                                          ]
                    }
     },
     {
@@ -270,7 +273,10 @@
                        "Level":  "Item Type",
                        "Scope":  "Office | Office Set",
                        "Category":  "Office",
-                       "Products":  6
+                       "Products":  6,
+                       "Prompt Manager":  [
+                                              "reckRuVYJuxZuMGtB"
+                                          ]
                    }
     },
     {
@@ -567,7 +573,10 @@
                        "Level":  "Item Type",
                        "Scope":  "Occasional | Occasional Sets",
                        "Category":  "Occasional",
-                       "Products":  10
+                       "Products":  10,
+                       "Prompt Manager":  [
+                                              "reckRuVYJuxZuMGtB"
+                                          ]
                    }
     },
     {
@@ -578,7 +587,10 @@
                        "Level":  "Item Type",
                        "Scope":  "Dining | Dining Sets",
                        "Category":  "Dining",
-                       "Products":  411
+                       "Products":  411,
+                       "Prompt Manager":  [
+                                              "reckRuVYJuxZuMGtB"
+                                          ]
                    }
     },
     {
@@ -599,7 +611,10 @@
                        "Level":  "Item Type",
                        "Scope":  "Bedroom | Bedroom Set",
                        "Category":  "Bedroom",
-                       "Products":  351
+                       "Products":  351,
+                       "Prompt Manager":  [
+                                              "reckRuVYJuxZuMGtB"
+                                          ]
                    }
     },
     {
@@ -610,7 +625,10 @@
                        "Level":  "Item Type",
                        "Scope":  "Office | Office Sets",
                        "Category":  "Office",
-                       "Products":  1
+                       "Products":  1,
+                       "Prompt Manager":  [
+                                              "reckRuVYJuxZuMGtB"
+                                          ]
                    }
     },
     {
@@ -676,7 +694,10 @@
                        "Level":  "Item Type",
                        "Scope":  "Seating | Living Room Set",
                        "Category":  "Seating",
-                       "Products":  720
+                       "Products":  720,
+                       "Prompt Manager":  [
+                                              "reckRuVYJuxZuMGtB"
+                                          ]
                    }
     },
     {
@@ -850,7 +871,10 @@
                        "Level":  "Item Type",
                        "Scope":  "Mattress | Mattress Set",
                        "Category":  "Mattress",
-                       "Products":  2
+                       "Products":  2,
+                       "Prompt Manager":  [
+                                              "reckRuVYJuxZuMGtB"
+                                          ]
                    }
     },
     {
