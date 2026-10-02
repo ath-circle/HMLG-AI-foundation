@@ -393,9 +393,25 @@
     </div>
 
     <div id="collUploadBox" class="hidden" style="margin-top:14px;padding:14px;border:1px dashed var(--line);border-radius:10px">
-      <label for="collFile"><span data-i18n="lg.coll.upload">Upload an Excel</span> <span class="hint" data-i18n="lg.coll.uploadHint">— uses the Marketplace chosen above; finds the HMLG and marketplace columns by header</span></label>
+      <label for="collFile"><span data-i18n="lg.coll.upload">Upload an Excel</span> <span class="hint" data-i18n="lg.coll.uploadHint">— uses the Marketplace chosen above; you'll confirm which columns to read next</span></label>
       <input type="file" id="collFile" accept=".xlsx">
       <div style="margin-top:10px"><button id="parseCollFile" type="button" data-i18n="lg.coll.parseFile">Read Excel</button></div>
+      <div id="collMapBox" class="hidden" style="margin-top:14px;padding-top:14px;border-top:1px solid var(--line)">
+        <p class="kicker" data-i18n="lg.coll.mapTitle">Match the columns</p>
+        <div class="row">
+          <div>
+            <label for="collMapInternal" data-i18n="lg.coll.mapInternal">Internal collection name column</label>
+            <select id="collMapInternal"></select>
+          </div>
+          <div>
+            <label for="collMapMp" data-i18n="lg.coll.mapMp">This marketplace's name column</label>
+            <select id="collMapMp"></select>
+          </div>
+        </div>
+        <div id="collMapWarn" class="err hidden" style="margin-top:10px"></div>
+        <div id="collMapPreview" class="hint" style="margin-top:10px"></div>
+        <div style="margin-top:10px"><button id="collMapGo" type="button" data-i18n="lg.coll.mapGo">Load names</button></div>
+      </div>
       <div id="collUploadSummary" class="hint hidden" style="margin-top:10px"></div>
     </div>
 
@@ -565,13 +581,16 @@ addStrings({
     'lg.coll.modeGenerate': 'AI 生成',
     'lg.coll.modeUpload': '上传 Excel',
     'lg.coll.upload': '上传 Excel',
-    'lg.coll.uploadHint': '— 使用上面选的平台；按表头自动识别 HMLG 列和该平台的列',
+    'lg.coll.uploadHint': '— 使用上面选的平台；读取后你再确认要用哪两列',
+    'lg.coll.mapTitle': '确认列',
+    'lg.coll.mapInternal': '内部 Collection 名称所在列',
+    'lg.coll.mapMp': '这个平台的名称所在列',
+    'lg.coll.mapGo': '载入名称',
+    'lg.coll.mapSame': '两个下拉选了同一列，请重新选。',
+    'lg.coll.mapPreview': '将读取 {n} 行（跳过 {blank} 行该平台名称为空）。示例：{sample}',
     'lg.coll.parseFile': '读取 Excel',
     'lg.coll.reading': '读取中…',
     'lg.coll.noFile': '请先选择一个 .xlsx 文件。',
-    'lg.coll.noUploadForMp': '“{mp}”暂不支持 Excel 上传（目前仅支持：{list}）。',
-    'lg.coll.noHmlgCol': '找不到 HMLG 列（表头需包含 “HMLG”）。读到的表头：{list}',
-    'lg.coll.noMpCol': '找不到 {mp} 的列（表头需包含 “{key}”）。读到的表头：{list}',
     'lg.coll.uploadNone': '这个文件里没有可导入的行（该平台的名称列全是空的）。',
     'lg.coll.uploadSummary': '读到 {n} 行；跳过 {blank} 行（该平台的名称为空）。下面可以逐个修改，确认无误再点保存。',
     'lg.coll.staging': '处理中……',
@@ -760,13 +779,16 @@ addStrings({
     'lg.coll.modeGenerate': 'Generate',
     'lg.coll.modeUpload': 'Upload',
     'lg.coll.upload': 'Upload an Excel',
-    'lg.coll.uploadHint': '— uses the Marketplace chosen above; finds the HMLG column and that marketplace\'s column by header',
+    'lg.coll.uploadHint': '— uses the Marketplace chosen above; you\'ll confirm which columns to read next',
+    'lg.coll.mapTitle': 'Match the columns',
+    'lg.coll.mapInternal': 'Internal collection name column',
+    'lg.coll.mapMp': 'This marketplace\'s name column',
+    'lg.coll.mapGo': 'Load names',
+    'lg.coll.mapSame': 'Both dropdowns point at the same column - pick again.',
+    'lg.coll.mapPreview': 'Will read {n} row(s) (skipping {blank} with a blank name for this marketplace). Sample: {sample}',
     'lg.coll.parseFile': 'Read Excel',
     'lg.coll.reading': 'Reading…',
     'lg.coll.noFile': 'Choose an .xlsx file first.',
-    'lg.coll.noUploadForMp': 'Excel upload isn\'t set up for "{mp}" yet (supported: {list}).',
-    'lg.coll.noHmlgCol': 'No HMLG column found (a header must contain "HMLG"). Headers read: {list}',
-    'lg.coll.noMpCol': 'No column found for {mp} (a header must contain "{key}"). Headers read: {list}',
     'lg.coll.uploadNone': 'No importable rows in this file (that marketplace\'s name column is blank throughout).',
     'lg.coll.uploadSummary': 'Read {n} row(s); skipped {blank} with a blank name for this marketplace. Edit anything below, then Save.',
     'lg.coll.staging': 'Processing…',
@@ -2322,7 +2344,7 @@ function setCollMode(mode) {
   $("collUploadBox").classList.toggle("hidden", mode !== "upload");
   collRows = [];
   renderCollRows();
-  for (const id of ["collResultsWrap", "collConfirmResult", "collErr", "collUploadSummary", "collResolveResult"]) {
+  for (const id of ["collResultsWrap", "collConfirmResult", "collErr", "collUploadSummary", "collResolveResult", "collMapBox"]) {
     $(id).classList.add("hidden");
   }
 }
@@ -2424,60 +2446,103 @@ async function saveCollItems(items) {
   }
 }
 
-// Excel upload: which header keyword finds each marketplace's name column.
-// Only marketplaces listed here can use the upload box; add a line to
-// support another one. The internal-name column is always the one whose
-// header contains "HMLG".
-const COLL_UPLOAD_HEADER_KEYS = { "Home Depot": ["homedepot"] };
+// Excel upload is two steps: read the file and let the person confirm which
+// column is the internal (HMLG) name and which is this marketplace's name,
+// then stage the rows. The header keywords below only pre-select a guess -
+// the person always sees and can change the choice, so any marketplace works.
+const COLL_UPLOAD_HEADER_HINTS = { "Home Depot": ["homedepot"] };
 const normHeader = (h) => String(h ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
-const cleanCell = (v) => String(v ?? "").replace(/ /g, " ").trim();
+const cleanCell = (v) => String(v ?? "").replace(/\u00a0/g, " ").trim();
+let collParsed = null; // { header: string[], rows: any[][] } from the last Read Excel
+
+const collFail = (msg) => { $("collErr").textContent = msg; $("collErr").classList.remove("hidden"); };
+
+function collMapItems() {
+  const hi = $("collMapInternal").value, mi = $("collMapMp").value;
+  if (hi === "" || mi === "") return null;
+  let blank = 0;
+  const items = [];
+  for (const row of collParsed.rows) {
+    const collection_name = cleanCell(row[Number(hi)]);
+    const name = cleanCell(row[Number(mi)]);
+    if (!collection_name) continue;
+    if (!name) { blank++; continue; }
+    items.push({ collection_name, name });
+  }
+  return { items, blank };
+}
+
+function paintCollMapPreview() {
+  const hi = $("collMapInternal").value, mi = $("collMapMp").value;
+  const warn = $("collMapWarn");
+  const msg = hi !== "" && hi === mi ? t("lg.coll.mapSame") : "";
+  warn.textContent = msg;
+  warn.classList.toggle("hidden", !msg);
+  const m = hi !== "" && mi !== "" && !msg ? collMapItems() : null;
+  $("collMapPreview").textContent = m
+    ? t("lg.coll.mapPreview", { n: m.items.length, blank: m.blank, sample: m.items.slice(0, 3).map((x) => `${x.collection_name} -> ${x.name}`).join(" ; ") })
+    : "";
+  $("collMapGo").disabled = !m || !m.items.length;
+}
+
+$("collMapInternal").addEventListener("change", paintCollMapPreview);
+$("collMapMp").addEventListener("change", paintCollMapPreview);
 
 $("parseCollFile").addEventListener("click", async () => {
   $("collErr").classList.add("hidden");
   $("collConfirmResult").classList.add("hidden");
   $("collUploadSummary").classList.add("hidden");
-  const marketplace = $("collMarketplace").value;
-  const keys = COLL_UPLOAD_HEADER_KEYS[marketplace];
-  const fail = (msg) => { $("collErr").textContent = msg; $("collErr").classList.remove("hidden"); };
-  if (!keys) return fail(t("lg.coll.noUploadForMp", { mp: marketplace, list: Object.keys(COLL_UPLOAD_HEADER_KEYS).join(", ") }));
+  $("collMapBox").classList.add("hidden");
   const file = $("collFile").files[0];
-  if (!file) return fail(t("lg.coll.noFile"));
+  if (!file) return collFail(t("lg.coll.noFile"));
   $("parseCollFile").disabled = true;
   $("parseCollFile").textContent = t("lg.coll.reading");
   try {
     const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
     const raw = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: null, blankrows: false });
     const header = (raw[0] ?? []).map((h) => String(h ?? "").replace(/\s+/g, " ").trim());
-    const shown = header.filter(Boolean).join(" | ");
+    if (!header.some(Boolean) || raw.length < 2) throw new Error(t("lg.coll.uploadNone"));
+    collParsed = { header, rows: raw.slice(1) };
+
+    const keys = COLL_UPLOAD_HEADER_HINTS[$("collMarketplace").value] ?? [];
     const hmlgIdx = header.findIndex((h) => normHeader(h).includes("hmlg"));
-    const mpIdx = header.findIndex((h) => keys.some((k) => normHeader(h).includes(k)));
-    if (hmlgIdx < 0) throw new Error(t("lg.coll.noHmlgCol", { list: shown }));
-    if (mpIdx < 0) throw new Error(t("lg.coll.noMpCol", { mp: marketplace, key: keys[0], list: shown }));
+    const mpIdx = keys.length ? header.findIndex((h) => keys.some((k) => normHeader(h).includes(k))) : -1;
+    const opts = `<option value="">${esc(t("lg.coll.modalChoose"))}</option>` +
+      header.map((h, i) => (h ? `<option value="${i}">${esc(h)}</option>` : "")).join("");
+    $("collMapInternal").innerHTML = opts;
+    $("collMapMp").innerHTML = opts;
+    $("collMapInternal").value = hmlgIdx >= 0 ? String(hmlgIdx) : "";
+    $("collMapMp").value = mpIdx >= 0 ? String(mpIdx) : "";
+    $("collMapBox").classList.remove("hidden");
+    paintCollMapPreview();
+  } catch (e) {
+    collFail(e.message);
+  } finally {
+    $("parseCollFile").disabled = false;
+    $("parseCollFile").textContent = t("lg.coll.parseFile");
+  }
+});
 
-    let blank = 0;
-    const items = [];
-    for (const row of raw.slice(1)) {
-      const collection_name = cleanCell(row[hmlgIdx]);
-      const name = cleanCell(row[mpIdx]);
-      if (!collection_name) continue;
-      if (!name) { blank++; continue; }
-      items.push({ collection_name, name });
-    }
-    if (!items.length) throw new Error(t("lg.coll.uploadNone"));
-
-    $("parseCollFile").textContent = t("lg.coll.staging");
-    const data = await call({ action: "stage_collection_upload", marketplace, items, created_by: createdByName() });
+$("collMapGo").addEventListener("click", async () => {
+  $("collErr").classList.add("hidden");
+  const m = collMapItems();
+  if (!m || !m.items.length) return collFail(t("lg.coll.uploadNone"));
+  const marketplace = $("collMarketplace").value;
+  $("collMapGo").disabled = true;
+  $("collMapGo").textContent = t("lg.coll.staging");
+  try {
+    const data = await call({ action: "stage_collection_upload", marketplace, items: m.items, created_by: createdByName() });
     collResolved = { marketplace, marketplace_id: data.results[0]?.marketplace_id ?? null, collections: [], unresolved: [] };
     collRows = data.results;
     renderCollRows();
     $("collResultsWrap").classList.remove("hidden");
-    $("collUploadSummary").textContent = t("lg.coll.uploadSummary", { n: data.results.length, blank });
+    $("collUploadSummary").textContent = t("lg.coll.uploadSummary", { n: data.results.length, blank: m.blank });
     $("collUploadSummary").classList.remove("hidden");
   } catch (e) {
-    fail(e.message);
+    collFail(e.message);
   } finally {
-    $("parseCollFile").disabled = false;
-    $("parseCollFile").textContent = t("lg.coll.parseFile");
+    $("collMapGo").textContent = t("lg.coll.mapGo");
+    paintCollMapPreview();
   }
 });
 
