@@ -341,6 +341,10 @@ function pageDoc(X) {
   T.ok(/role === 'admin'/.test(html) && /\.active/.test(html) && /location\.replace\('\/\?next='/.test(html), "it shows the content only for an active admin, and sends a signed-out visitor to sign in");
   T.ok(/DEV = params\.has\('dev'\) && \/\^\(localhost\|127\\\.0\\\.0\\\.1\)\$\/\.test\(location\.hostname\)/.test(html), "the dev bypass is for localhost only");
   T.ok(!/data-zh/.test(html), "Chinese only, like the tool");
+  const imgs = [...html.matchAll(/<img src="([^"]+)"/g)].map((m) => m[1]);
+  T.ok(imgs.length >= 10, imgs.length + " screenshots in the guide");
+  T.eq(imgs.filter((f) => !fs.existsSync(path.join(ROOT, "web/prompt-assistant", f))), [], "every screenshot file exists (scripts/prompt-assistant/guide_shots.mjs makes them)");
+  T.ok(imgs.every((f) => /alt="[^"]+"/.test(html.slice(html.indexOf(f), html.indexOf(f) + 200))), "...and has alt text");
   T.ok(!/(sk-|eyJ|Bearer |AIRTABLE_PAT|SERVICE_ROLE)/.test(html.replace(/AIRTABLE_SCHEMA_TOKEN/g, "")), "no secrets in the page");
   // what the guide says about the tool should match the tool: the button names it points at exist on the page
   const pageText = CLIENT_FILES.map((f) => read("web/prompt-assistant/js/" + f + ".js")).join("\n") + read("web/prompt-assistant/index.html");

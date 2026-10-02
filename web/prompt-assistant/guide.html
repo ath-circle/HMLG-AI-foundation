@@ -177,6 +177,10 @@
   .flow .fb em{font-style:normal; color:var(--a-accent); font-weight:600; margin-top:auto}
   .flow .fa{align-self:center; color:var(--a-muted); font-size:18px}
 
+  figure.shot{margin:0 0 28px}
+  figure.shot img{display:block; max-width:100%; height:auto; border:1px solid var(--line); border-radius:12px; box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  figure.shot.narrow img{max-width:min(100%,420px)}
+  figure.shot figcaption{font-size:13px; color:var(--muted); margin-top:8px; line-height:1.55}
   hr.div{border:none; border-top:1px solid var(--line); margin:0 0 52px}
   footer{color:var(--muted); font-size:13px; margin-top:8px}
 
@@ -238,6 +242,8 @@
     <div class="chapter-head"><span class="chapter-num">01</span><h2>这是什么</h2></div>
     <p class="chapter-sub">先认一遍三块屏幕，再看数据放在哪里。</p>
 
+    <figure class="shot"><a href="img/overview.png" target="_blank" rel="noopener"><img src="img/overview.png" alt="整个页面：左边模板列表，中间编辑区，右边预览 / 检查 / 对比" loading="lazy"></a><figcaption>整个页面。左边是模板列表，中间是编辑区，右边是预览 / 检查 / 对比。截图里 prompt 的正文做了模糊处理，只留界面。</figcaption></figure>
+
     <div class="screen-frame">
       <div class="screen-chrome"><i></i><i></i><i></i><span>hmlg-ai-listing.pages.dev/prompt-assistant/</span></div>
       <div class="screen-body mock">
@@ -280,6 +286,9 @@
       <li><span class="n">4</span><span class="t">左边列表按 Marketplace 分组，生产在前，测试模板缩进在它派生自的生产模板下面。每一项的圆点是状态：<br>已和 Airtable 同步 · 有未推送的改动 · Airtable 里被别人改过 · 未推送（新建）· Airtable 里已没有这一行。</span></li>
       <li><span class="n">5</span><span class="t">别人在 Airtable 里改了或新加了行？点左下角 <span class="ui">刷新 Airtable</span> 重新读一遍。页面还会每 45 秒、以及你切回这个标签页时，自动检查别人在 Supabase 里保存的新版本（只查 Supabase，不会读 Airtable）。</span></li>
     </ol>
+    <figure class="shot"><a href="img/head.png" target="_blank" rel="noopener"><img src="img/head.png" alt="头部：名字、状态、分类、操作按钮" loading="lazy"></a><figcaption>头部。第一行是名字、Prompt Code 和同步状态；下面一行是 Supabase 保存状态；再下面是分类（Marketplace、环境、Scope、1 / 2 calls）和 <span class="ui">Fork 成测试</span>、<span class="ui">推到 Airtable</span>、<span class="ui">删除…</span> 三个按钮；最后是 Call 1 / Call 2 两页。</figcaption></figure>
+    <figure class="shot"><a href="img/tour.png" target="_blank" rel="noopener"><img src="img/tour.png" alt="导览的一步" loading="lazy"></a><figcaption>导览。聚光灯框住当前讲的区域，旁边的说明窗有上一步 / 下一步。按 Esc 随时退出，页面会恢复成开始前的样子。</figcaption></figure>
+
     <div class="callout ok"><b>安全网</b>：有没保存的改动时关闭或刷新页面，浏览器会先提醒你。</div>
   </section>
 
@@ -288,17 +297,7 @@
     <div class="chapter-head"><span class="chapter-num">03</span><h2>编辑：格子</h2></div>
     <p class="chapter-sub">一个很长的字段 = 若干格。每格单独改，推送时按顺序拼回去。</p>
 
-    <div class="screen-frame">
-      <div class="screen-body mock">
-        <div class="cellmock">
-          <div class="h"><span class="muted">⋮⋮</span><span>⌄</span><span class="ttl"># ROLE</span><span class="pill blk">🔗 共享 · 3 个 prompt</span><span class="sp"></span><span class="muted">288 字符</span><span class="tg"></span><span class="muted">↑ ↓ ⧉ ×</span></div>
-          <div class="body">You are a Wayfair ecommerce merchandising content planner.
-
-Your job is to determine WHAT product information should be communicated…</div>
-          <div class="foot"><span class="pill">插入变量…</span><span class="pill">对应字段 自动：无</span><span class="pill">＋ 新字段…</span><span class="pill blk">设为共享块…</span><span class="pill">从其它模板替换…</span></div>
-        </div>
-      </div>
-    </div>
+    <figure class="shot"><a href="img/cell.png" target="_blank" rel="noopener"><img src="img/cell.png" alt="一个展开的格子" loading="lazy"></a><figcaption>一个展开的格子。标题栏有开关、上移 / 下移、复制、删除；底部是插入变量、新字段、设为共享块、从其它模板替换。</figcaption></figure>
 
     <ol class="steps">
       <li><span class="n">1</span><span class="t">点格子的标题栏展开它。标题就是字段里「# 标题」那一行，下面是它的正文。</span></li>
@@ -367,12 +366,16 @@ Your job is to determine WHAT product information should be communicated…</div
     </ul>
 
     <h3>字段表</h3>
+    <figure class="shot"><a href="img/fields.png" target="_blank" rel="noopener"><img src="img/fields.png" alt="字段表" loading="lazy"></a><figcaption>字段表。每个字段对应哪一格、Call 2 有没有用到；右边是改名和删除。</figcaption></figure>
+
     <ul class="dots">
       <li>每个顶层字段 ↔ 讲它的那一格 ↔ Validation Rules 里有没有它的键。「必填」勾选框对应 Schema 的 <code>required</code>。</li>
       <li>改名（铅笔）和删除（垃圾桶）会让 Schema、校验、文字里的变量、格子的对应关系一起改；文字里直接写的字段名会列出来，由你勾选要不要一起改。</li>
     </ul>
 
     <h3>长度 / 条数</h3>
+    <figure class="shot"><a href="img/limits.png" target="_blank" rel="noopener"><img src="img/limits.png" alt="长度 / 条数表" loading="lazy"></a><figcaption>长度 / 条数表。每一项在文字、Schema、校验里各写了什么，点 <span class="ui">联动</span> 把它们变成同一个变量。</figcaption></figure>
+
     <ul class="dots">
       <li>页面从文字、Schema、校验里认出「830–1300 字符」「5 条」这样的要求，列成一张表：每项在哪几处出现、值是多少。写得不一致的标 <span class="ui">对不上</span>。</li>
       <li>点 <span class="ui">联动</span>（或 <span class="ui">联动全部可联动项</span>）：写死的数字换成 <code class="v">⟦limit:…⟧</code>，几处共用同一个值。之后在表里改这个数，几处一起变。联动前会让你看清楚会改哪里；几处写的值不一样时，要你选采用哪一个。</li>
@@ -380,6 +383,8 @@ Your job is to determine WHAT product information should be communicated…</div
     </ul>
 
     <h3>Call 1 的输出 → Call 2</h3>
+    <figure class="shot"><a href="img/cross.png" target="_blank" rel="noopener"><img src="img/cross.png" alt="Call 1 的输出与 Call 2 的对应" loading="lazy"></a><figcaption>Call 2 页里的这张表：Call 1 的每个字段，Call 2 用到了吗。</figcaption></figure>
+
     <ul class="dots">
       <li>只在两段式里有。Call 2 看不到原始产品数据，只靠 Call 1 的输出。Call 2 页的「字段与长度」里有一张表：Call 1 的每个字段，Call 2 的 System Prompt 用到了吗（已联动 / 提到 / 没用到）。</li>
       <li><span class="ui">让 Call 2 引用…</span> 选字段和要加进哪一格，会在那一格末尾加一句 <code>Use the approved ⟦in:字段⟧ from the content plan.</code></li>
@@ -398,6 +403,10 @@ Your job is to determine WHAT product information should be communicated…</div
       <li><span class="n">4</span><span class="t">引用共享块的格子，上面有一条提示：范围、被 N 个 prompt 使用（附名单）。<b>在这一格里改，名单上所有 prompt 一起变。</b><span class="ui">断开成本地副本</span> 让这一格变回普通文字，不再影响别的 prompt。</span></li>
       <li><span class="n">5</span><span class="t">共享块改了，用到它的 prompt 都会变成「有未推送的改动」。共享库里有 <span class="ui">把受影响的 N 个一起推到 Airtable</span>（点两次确认）：只推，不 Publish；有错误、被别人在 Airtable 里改过、有冲突、缺 Marketplace 选项的会跳过，并列出原因。</span></li>
     </ol>
+    <figure class="shot"><a href="img/share.png" target="_blank" rel="noopener"><img src="img/share.png" alt="设为共享块" loading="lazy"></a><figcaption><span class="ui">设为共享块…</span>：选范围、看名字、勾选哪些 prompt 一起用。</figcaption></figure>
+    <figure class="shot"><a href="img/library.png" target="_blank" rel="noopener"><img src="img/library.png" alt="共享库" loading="lazy"></a><figcaption>共享库。左边是共享块，右边是它的文字、被哪些 prompt 用到、展开后的样子。</figcaption></figure>
+    <figure class="shot"><a href="img/library-suggest.png" target="_blank" rel="noopener"><img src="img/library-suggest.png" alt="共享库的建议页" loading="lazy"></a><figcaption>「建议」页：工具找出「一字不差、却各存一份」的格子。</figcaption></figure>
+
     <div class="callout"><b>影响面大</b>：改共享块之前，先看一眼那张名单。只想在一个 prompt 里试，就先 <span class="ui">断开成本地副本</span>，或者用测试模板（Fork 默认会把共享块变成各自的本地文字，见第 10 章）。Airtable 里存的始终是展开后的普通文字，所以改共享块不会碰 Airtable，直到你推送。</div>
   </section>
 
@@ -406,8 +415,12 @@ Your job is to determine WHAT product information should be communicated…</div
     <div class="chapter-head"><span class="chapter-num">07</span><h2>预览、检查、对比</h2></div>
     <p class="chapter-sub">右边三个页签，改的时候随时看。</p>
     <h3>预览</h3>
+    <figure class="shot narrow"><a href="img/side-preview.png" target="_blank" rel="noopener"><img src="img/side-preview.png" alt="预览" loading="lazy"></a><figcaption>预览（正文已模糊）。</figcaption></figure>
+
     <p>模型实际收到的内容：System、User 和 Response format（OpenAI json_schema），附字符数和大约的 token 数。变量已经换成现在的值；点任意一段，跳到对应的格子；两段式可以切 Call 1 / Call 2；「显示格子边界」把每格的范围标出来。</p>
     <h3>检查</h3>
+    <figure class="shot narrow"><a href="img/side-checks.png" target="_blank" rel="noopener"><img src="img/side-checks.png" alt="检查" loading="lazy"></a><figcaption>检查。每条带「定位」，能自动修的带修复按钮。</figcaption></figure>
+
     <p>列出所有可能出错的地方，按严重程度分三级，每条带「定位」，能自动修的带修复按钮：</p>
     <table class="t">
       <tr><td><b>错误</b>（拦住推送）</td><td>System Prompt 是空的 · User Template 用了不在 Fact 白名单里的 <code>{slot}</code> · Call 2 的 User Template 里没有 <code>{content_plan}</code> · Schema 或 Validation 不是合法 JSON · 共享块找不到 · 长度变量没定义 · Scope 和同 marketplace 里别的行重叠</td></tr>
@@ -415,6 +428,8 @@ Your job is to determine WHAT product information should be communicated…</div
       <tr><td><b>提示</b></td><td>System Prompt 里有 <code>{x}</code> 原样发出 · 还有写死的数字可以联动 · Airtable 里还没有这个 Marketplace 选项</td></tr>
     </table>
     <h3>对比</h3>
+    <figure class="shot narrow"><a href="img/side-diff.png" target="_blank" rel="noopener"><img src="img/side-diff.png" alt="对比" loading="lazy"></a><figcaption>对比：我的版本和 Airtable 现状逐行对比。</figcaption></figure>
+
     <p>我的版本和 Airtable 现状逐行对比；测试模板还能切换成和它派生自的生产模板对比。别人在 Airtable 里直接改过的内容会在这里提醒你，可以 <span class="ui">拉回 Airtable 的版本</span>（放弃我没推送的改动），或 <span class="ui">保留我的，下次推送覆盖</span>。</p>
   </section>
 
@@ -428,6 +443,8 @@ Your job is to determine WHAT product information should be communicated…</div
       <li><span class="n">3</span><span class="t">每份文档（prompt、共享块、分组）同时有三份：Supabase 现在的、这个页面上次载入或保存的、屏幕上的。只有我改了 → 「还没保存」；只有别人改了 → 「新版本」，点 <span class="ui">拉取</span>；<b>两边都改了 → 冲突</b>，不会覆盖，要你选 <span class="ui">拉取（放弃我的）</span> 还是 <span class="ui">以我的为准</span>。</span></li>
       <li><span class="n">4</span><span class="t">别人新建的 prompt、共享块、分组，下次检查时会自动出现在你的列表里。</span></li>
     </ol>
+    <figure class="shot"><a href="img/store.png" target="_blank" rel="noopener"><img src="img/store.png" alt="数据存在哪里" loading="lazy"></a><figcaption>头部的小条点开后：每份文档的保存状态、自动保存开关、拉取别人的新版本。</figcaption></figure>
+
     <p>存什么：每个 prompt 的源（格子、变量、长度值、Schema 原文、上次同步 Airtable 时的文字快照）、共享块、分组。不存：拼装结果、检查、预览、对比（都是页面里现算的）；Airtable 里的展开文字（它属于 Airtable）；已发布的版本历史（仍然只由 sync-prompts 写）。</p>
   </section>
 
@@ -441,7 +458,9 @@ Your job is to determine WHAT product information should be communicated…</div
       <li><span class="n">3</span><span class="t"><b>Publish</b> = 勾上这一行的 Publish，运行 sync-prompts，再读回 Live Info 核对。<b>生产 marketplace 默认只写 Airtable</b>，勾 Publish 还要输入 marketplace 名字再确认一次；测试 marketplace 默认一步到位。sync-prompts 会发布这个 marketplace 里所有勾着 Publish 的行。如果别的行也勾着，会先拦住并列出名单，让对应的人处理。</span></li>
       <li><span class="n">4</span><span class="t">新的 Marketplace 选项：Prompt Manager 里的选项会在写这一行时自动创建，前提是后台配置了 <code>AIRTABLE_SCHEMA_TOKEN</code>。没配的话，要先在 Airtable 里手动加一次（任意一格输入新值，选 Create），缺选项时不能推送。Generation Items / Batches 里的选项靠「临时写一条记录再删掉」来建，要在确认页勾选。</span></li>
     </ol>
-  </section>
+<figure class="shot"><a href="img/push.png" target="_blank" rel="noopener"><img src="img/push.png" alt="推到 Airtable 的确认页" loading="lazy"></a><figcaption>推送确认页：写入什么、Marketplace 选项、检查、Supabase 里的源、Publish。</figcaption></figure>
+
+      </section>
 
   <!-- 10 -->
   <section class="chapter" id="test">
@@ -453,16 +472,22 @@ Your job is to determine WHAT product information should be communicated…</div
       <li><span class="n">3</span><span class="t">试：在 Listing Generator 里 Marketplace 选「Other…」，输入这个测试名，就会用测试 prompt 生成。</span></li>
       <li><span class="n">4</span><span class="t">做好了，在测试 prompt 上点 <span class="ui">合回生产</span>：列出它和生产模板的差异，勾选要搬回去的改动，<span class="ui">应用到生产模板</span>。<b>这只改工具里的生产模板</b>；Airtable 里的生产那一行还没动。要让它生效，到生产模板里「推到 Airtable」，需要的话再 Publish。</span></li>
     </ol>
-  </section>
+<figure class="shot"><a href="img/fork.png" target="_blank" rel="noopener"><img src="img/fork.png" alt="Fork 成测试" loading="lazy"></a><figcaption>Fork 成测试：起个后缀，看清会做什么。</figcaption></figure>
+
+      </section>
 
   <!-- 11 -->
   <section class="chapter" id="delete">
     <div class="chapter-head"><span class="chapter-num">11</span><h2>新建、停用、删除</h2></div>
     <h3>新建</h3>
+    <figure class="shot"><a href="img/new.png" target="_blank" rel="noopener"><img src="img/new.png" alt="新建模板" loading="lazy"></a><figcaption>新建模板：先选从哪里开始，再选分类。</figcaption></figure>
+
     <p>左上 <span class="ui">新建</span>：① 从哪里开始：任何一个现有模板，或空白；② 分类：Marketplace（或新 Marketplace）、环境（生产 / 测试，测试要填后缀）、1 / 2 calls、Scope、Prompt Name。从另一个 marketplace 的模板复制时，可以勾选把文字里的 marketplace 名一起换掉。</p>
     <p>新建的 prompt 在第一次推送之前只存在 Supabase 里（草稿）；第一次推送才会在 Airtable 新建一行。新 Marketplace 先作为自定义名使用（和 Listing Generator 的「Other…」一样）；要成为正式 marketplace，还需要开发者把它加进 <code>supabase/functions/_shared/marketplaces.ts</code>。</p>
 
     <h3>删除：先停用，再确认两次</h3>
+    <figure class="shot"><a href="img/delete.png" target="_blank" rel="noopener"><img src="img/delete.png" alt="删除" loading="lazy"></a><figcaption>删除：第 1 步先停用，第 2 步勾选清单，再输入名字确认。</figcaption></figure>
+
     <ol class="steps">
       <li><span class="n">1</span><span class="t"><b>先停用（retire）</b>：如果这个 prompt 在 Supabase 里有线上版本，Scope 改成 <code>REMOVE — retire this prompt (no new version)</code>，只写 Airtable 的 Scope 和 Publish 两个字段，sync-prompts 认出后把线上版本变成 RETIRED（历史保留）。生产 marketplace 要输入 marketplace 名字确认。没有线上版本就不需要这一步。</span></li>
       <li><span class="n">2</span><span class="t">第一次确认：看清单、勾选。会删：Airtable 里这一行、Supabase 里这个 prompt 的源。不会删：已发布过的历史版本（RETIRED，留作记录）；它用到的共享块；派生出的测试副本（只是失去「派生自」）。会提示删完后哪些 Scope 没有 prompt 了。<code>All categories</code> 是兜底，没了它，没有更具体 prompt 命中的产品会生成失败。</span></li>
