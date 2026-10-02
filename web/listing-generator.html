@@ -121,11 +121,11 @@
     font-size:13.5px; margin-top:14px;
   }
   .hidden{display:none}
-  .seg{position:relative;display:inline-flex;background:var(--accent-soft);border:1px solid var(--line);border-radius:999px;padding:3px}
-  .seg button{position:relative;z-index:1;background:none;border:0;border-radius:999px;padding:7px 20px;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;min-width:92px}
-  .seg button.on{color:var(--accent-ink)}
-  .seg-pill{position:absolute;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);background:var(--accent);border-radius:999px;transition:transform .22s ease}
-  .seg[data-mode="upload"] .seg-pill{transform:translateX(100%)}
+  .coll-seg{position:relative;display:inline-flex;background:var(--accent-soft);border:1px solid var(--line);border-radius:999px;padding:3px}
+  .coll-seg button{position:relative;z-index:1;background:none;border:0;border-radius:999px;padding:7px 20px;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;min-width:92px}
+  .coll-seg button.on{color:var(--accent-ink)}
+  .coll-seg-pill{position:absolute;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);background:var(--accent);border-radius:999px;transition:transform .22s ease}
+  .coll-seg[data-mode="upload"] .coll-seg-pill{transform:translateX(100%)}
   .coll-modal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px}
   .coll-modal.hidden{display:none}
   a{color:var(--accent-text)}
@@ -384,8 +384,8 @@
       </div>
       <div>
         <label data-i18n="lg.coll.mode">Mode</label>
-        <div class="seg" id="collModeSeg" data-mode="generate" role="tablist">
-          <i class="seg-pill"></i>
+        <div class="coll-seg" id="collModeSeg" data-mode="generate" role="tablist">
+          <i class="coll-seg-pill"></i>
           <button type="button" id="collModeGenerate" class="on" data-mode="generate" data-i18n="lg.coll.modeGenerate">Generate</button>
           <button type="button" id="collModeUpload" data-mode="upload" data-i18n="lg.coll.modeUpload">Upload</button>
         </div>
