@@ -422,10 +422,14 @@ async function dbxAccessToken(): Promise<string> {
   return cachedAccessToken.token;
 }
 
-// Dropbox answers 429 too_many_requests (with retry_after seconds) when a
-// batch fires a lot of link requests at once. Wait it out and retry instead
-// of failing the row; give up after a few tries so one bad stretch can't
-// hang the whole request.
+// Dropbox answers 429 too_many_requests (with retry_after seconds) when the
+// app sends too many calls (this includes other people running the tool at
+// the same time: the limit is shared). A short wait is worth retrying. A long
+// one is not: sleeping 30s a few times pushes the request past Supabase's
+// ~150s gateway limit and the whole batch dies with an unreadable error. So
+// above RATE_LIMIT_MAX_WAIT_S we fail fast with a message the page recognizes
+// ("rate-limited") and the page re-sends those rows after waiting.
+const RATE_LIMIT_MAX_WAIT_S = 20;
 async function dbxPost(accessToken: string, api: string, body: unknown): Promise<any> {
   for (let attempt = 0; ; attempt++) {
     const r = await fetch(`https://api.dropboxapi.com/2/${api}`, {
@@ -434,10 +438,12 @@ async function dbxPost(accessToken: string, api: string, body: unknown): Promise
       body: JSON.stringify(body),
     });
     const text = await r.text();
-    if (r.status === 429 && attempt < 4) {
+    if (r.status === 429) {
       let wait = Number(r.headers.get("retry-after"));
       if (!wait) { try { wait = JSON.parse(text)?.error?.retry_after; } catch { /* not JSON */ } }
-      await new Promise((res) => setTimeout(res, (Math.min(Number(wait) || 5, 30) + 1) * 1000));
+      wait = Number(wait) || 5;
+      if (wait > RATE_LIMIT_MAX_WAIT_S || attempt >= 2) throw new Error(`Dropbox is rate-limited, retry in ${wait}s`);
+      await new Promise((res) => setTimeout(res, (wait + 1) * 1000));
       continue;
     }
     if (!r.ok) throw new Error(`Dropbox ${api} ${r.status}: ${text.slice(0, 400)}`);
@@ -746,6 +752,7 @@ type Result = {
 async function processOverstockFamily(accessToken: string, groupItems: Item[], prefixes: string[], run: Run): Promise<Result[]> {
   const members: { input: string; supplierSku: string; modelNumber: string | null; roles: Partial<Record<OverstockRole, DbxFile[]>> }[] = [];
   const unresolved: Item[] = [];
+  const lookupErrors = new Map<string, string>();
   for (const item of groupItems) {
     try {
       let supplierSku = item.supplierSku;
@@ -770,8 +777,11 @@ async function processOverstockFamily(accessToken: string, groupItems: Item[], p
         continue;
       }
       members.push({ input: item.input, supplierSku, modelNumber: item.modelNumber, roles: groupOverstockImagesByRole(files, supplierSku) });
-    } catch {
-      unresolved.push(item); // Dropbox/DB error for this one member — the rest of the family still gets written
+    } catch (e) {
+      // Dropbox/DB error for this one member — the rest of the family still gets written.
+      // Keep the reason: "could not find" would be wrong for e.g. a rate limit.
+      lookupErrors.set(item.input, (e as Error).message ?? String(e));
+      unresolved.push(item);
     }
   }
 
@@ -782,7 +792,7 @@ async function processOverstockFamily(accessToken: string, groupItems: Item[], p
     imageCount: 0,
     airtableRecordId: null,
     airtableAction: null,
-    error: "Could not find a Supplier SKU for this item.",
+    error: lookupErrors.get(item.input) ?? "Could not find a Supplier SKU for this item.",
   }));
   if (!members.length) return results;
 

@@ -72,7 +72,7 @@ addStrings({
     'pg.search': '查找并写入 Airtable',
     'pg.searching': '处理中…',
     'pg.progress': '处理中… 已完成 {done} / {total}',
-    'pg.notRun': '前面有一批出错，这一行没有运行，请重新粘贴',
+    'pg.waitRetry': 'Dropbox 限流中，{s} 秒后自动重试 {n} 组…',
     'pg.done': '完成 {n} 条',
     'pg.th.input': '输入', 'pg.th.sku': 'Supplier SKU', 'pg.th.model': '内部型号',
     'pg.th.images': '图片数', 'pg.th.action': 'Airtable', 'pg.th.err': '错误',
@@ -96,7 +96,7 @@ addStrings({
     'pg.search': 'Search & write to Airtable',
     'pg.searching': 'Working…',
     'pg.progress': 'Working… {done} / {total} done',
-    'pg.notRun': 'An earlier batch failed, so this row did not run. Paste it again.',
+    'pg.waitRetry': 'Dropbox is rate-limiting. Retrying {n} group(s) in {s}s…',
     'pg.done': 'Done — {n} items',
     'pg.th.input': 'Input', 'pg.th.sku': 'Supplier SKU', 'pg.th.model': 'Model #',
     'pg.th.images': 'Images', 'pg.th.action': 'Airtable', 'pg.th.err': 'Error',
@@ -249,32 +249,39 @@ function parseGroups(text) {
     .filter(group => group.length)
 }
 
-// One request that runs past ~150s is cut off by Supabase's gateway and the
-// page only sees "Edge Function returned a non-2xx status code". Each SKU
-// takes a few seconds, so a long paste goes out in chunks of roughly
-// CHUNK_VALUES values and the results are stitched back together. A group
-// (one Overstock family) is never split across chunks.
-const CHUNK_VALUES = 8
+// One request that runs past ~150s is cut off by Supabase's gateway, so a
+// long paste goes out in chunks of roughly CHUNK_VALUES values. A group (one
+// Overstock family) is never split across chunks. Dropbox also rate-limits
+// the whole app (other people running the tool count too): rows that hit that
+// are re-sent automatically after a pause.
+const CHUNK_VALUES = 6
+const MAX_RETRY_ROUNDS = 3
+const sleep = (ms) => new Promise(r => setTimeout(r, ms))
+const isRateLimited = (r) => /rate-limited|too_many_requests/i.test(r.error ?? '')
 
-function chunkGroups(groups) {
+function chunkIdx(groups, idxs) {
   const chunks = []
   let cur = [], n = 0
-  for (const g of groups) {
-    if (n && n + g.length > CHUNK_VALUES) { chunks.push(cur); cur = []; n = 0 }
-    cur.push(g); n += g.length
+  for (const i of idxs) {
+    const len = groups[i].length
+    if (n && n + len > CHUNK_VALUES) { chunks.push(cur); cur = []; n = 0 }
+    cur.push(i); n += len
   }
   if (cur.length) chunks.push(cur)
   return chunks
 }
 
-// supabase-js hides the real reason behind a generic message; the response
-// body (our function's { error }) is on error.context.
-async function errorText(error) {
+// The real reason is hidden behind supabase-js's generic message: our own
+// errors are { error }, Supabase gateway errors are { message } or plain text.
+async function describeError(error) {
+  const status = error.context?.status
+  let msg = ''
   try {
-    const j = await error.context.json()
-    if (j?.error) return j.error
-  } catch { /* not a JSON body: timeout / gateway page */ }
-  return error.message ?? String(error)
+    const raw = await error.context.text()
+    try { const j = JSON.parse(raw); msg = j.error ?? j.message ?? raw } catch { msg = raw }
+  } catch { /* no body */ }
+  msg = String(msg || error.message || '').slice(0, 200)
+  return status ? `HTTP ${status}: ${msg}` : msg
 }
 
 async function runSearch() {
@@ -283,38 +290,52 @@ async function runSearch() {
   const searchBy = isAmazon() ? 'upc' : currentSearchBy()
   const groups = parseGroups($('values').value)
   if (!groups.length) return
-  const chunks = chunkGroups(groups)
   const total = groups.reduce((n, g) => n + g.length, 0)
+  const starts = []
+  groups.reduce((n, g, i) => (starts[i] = n, n + g.length), 0)
   const runAt = new Date().toISOString()
-  const results = []
+  const byGroup = new Array(groups.length).fill(null)
+  const failRows = (g, msg) => g.map(v => ({ input: v, supplierSku: null, modelNumber: null, imageCount: 0, airtableAction: null, error: msg }))
+  const doneCount = () => byGroup.reduce((n, r, i) => n + (r && !r.some(x => x.error) ? groups[i].length : 0), 0)
   $('search').disabled = true
   $('results').innerHTML = ''
   try {
-    for (let i = 0; i < chunks.length; i++) {
-      setStatus(chunks.length > 1 ? t('pg.progress', { done: results.length, total }) : t('pg.searching'))
-      const { data, error } = await sb.functions.invoke('dropbox-export', {
-        body: { marketplace, searchBy, groups: chunks[i], runAt, orderOffset: results.length },
-      })
-      if (error) {
-        // Keep what already succeeded; mark this chunk's rows as failed so
-        // they can be re-pasted.
-        const msg = await errorText(error)
-        for (const g of chunks[i]) for (const v of g) results.push({ input: v, supplierSku: null, modelNumber: null, imageCount: 0, airtableAction: null, error: msg })
-        if (!(error.context?.status === 429 || error.context?.status >= 500)) {
-          for (const c of chunks.slice(i + 1)) for (const g of c) for (const v of g) results.push({ input: v, supplierSku: null, modelNumber: null, imageCount: 0, airtableAction: null, error: t('pg.notRun') })
-          break
-        }
-        continue
+    let todo = groups.map((_, i) => i)
+    for (let round = 0; round <= MAX_RETRY_ROUNDS && todo.length; round++) {
+      if (round > 0) {
+        for (let s = 30; s > 0; s--) { setStatus(t('pg.waitRetry', { s, n: todo.length })); await sleep(1000) }
       }
-      results.push(...data.results)
+      for (const chunk of chunkIdx(groups, todo)) {
+        setStatus(t('pg.progress', { done: doneCount(), total }))
+        // A group at a time keeps Batch Order right when only some groups are re-sent
+        for (const gi of chunk) byGroup[gi] = null
+        let data, error
+        for (let attempt = 0; attempt < 3; attempt++) {
+          ;({ data, error } = await sb.functions.invoke('dropbox-export', {
+            body: { marketplace, searchBy, groups: chunk.map(i => groups[i]), runAt, orderOffset: starts[chunk[0]] },
+          }))
+          const st = error?.context?.status
+          if (!error || (st && st < 500 && st !== 429)) break // success, or a real 4xx we can't fix by retrying
+          await sleep(5000 * (attempt + 1))
+        }
+        if (error) {
+          const msg = await describeError(error)
+          for (const gi of chunk) byGroup[gi] = failRows(groups[gi], msg)
+          continue
+        }
+        // Results come back in group order; split them back per group.
+        let k = 0
+        for (const gi of chunk) { byGroup[gi] = data.results.slice(k, k + groups[gi].length); k += groups[gi].length }
+      }
+      todo = groups.map((_, i) => i).filter(i => byGroup[i]?.some(isRateLimited) || byGroup[i]?.some(x => /^HTTP (5\d\d|429)/.test(x.error ?? '')))
     }
+    const results = byGroup.flat()
     setStatus('')
     renderResults({ results })
     toast(t('pg.done', { n: results.length }))
   } catch (e) {
     setStatus('')
-    renderResults({ results })
-    $('results').insertAdjacentHTML('afterbegin', `<p class="err">${esc(e.message ?? String(e))}</p>`)
+    $('results').innerHTML = `<p class="err">${esc(e.message ?? String(e))}</p>`
   } finally {
     $('search').disabled = false
   }
