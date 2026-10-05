@@ -59,7 +59,7 @@ function wlListHTML(m) {
 }
 
 /* ---------- copy cells from other templates ---------- */
-const POS_LABEL = { system: 'System Prompt', optim: 'Optimization', user: 'User Template' };
+const POS_LABEL = { system: 'System Prompt', optim: 'Optimization', user: 'User Template', schema: 'Output Schema' };
 const whereLabel = (st, pos) => (st === 'c1' ? 'Call 1' : 'Call 2') + ' · ' + POS_LABEL[pos];
 
 function copyGroups(m) {
@@ -384,9 +384,19 @@ function libAuxHTML(m) {
       <td><span class="stchip ${st.k}"><i class="dot ${st.k}"></i>${st.label}</span></td><td class="nw"><button class="btn xs" data-act="lib-goto" data-tid="${u.T.id}" data-cell="${u.cell.id}">打开这一格</button></td></tr>`;
   }).join('');
   const nDirty = tpls.filter(t => status(t).k === 'dirty').length;
+  const cands = applyCandidates(b);
+  const pickOf = c => ((m.applyPick || {})[b.id + ':' + c.U.id] !== undefined ? m.applyPick[b.id + ':' + c.U.id] : c.state === 'same' || c.state === 'none');
+  const nPick = cands.filter(c => c.state !== 'other' && pickOf(c)).length;
+  const STATE = { same: '<span class="okt">✓ 文字一致，直接换成引用</span>', diff: '<span class="badge warn">文字不一样 · 会被共享块覆盖</span>', none: '<span class="mut">没有这一格 · 会新加一格</span>', other: '<span class="badge blk">这一格已经是别的共享块</span>' };
+  const applyHTML = cands.length ? `<div class="pb-h">${ic('plus')}范围内还没用上它的 prompt（${cands.length}）</div>
+    <div class="mut sm">${esc(scopeLabel(b))}。选一些，一键把这个共享块放进去（可以用 Ctrl+Z 撤销）。</div>
+    <div class="membs">${cands.map(c => `<div class="memb-w"><label class="memb${pickOf(c) ? ' on' : ''}"><input type="checkbox" data-ch="lib-apick" data-tid="${c.U.id}" ${pickOf(c) && c.state !== 'other' ? 'checked' : ''} ${c.state === 'other' ? 'disabled' : ''}>
+        <b>${esc(c.U.name)}</b><span class="badge ${isProd(c.U.marketplace) ? 'prod' : 'test'}">${isProd(c.U.marketplace) ? '生产' : '测试'}</span>${STATE[c.state]}</label>${c.state === 'diff' ? `<details class="memb-d"><summary>看差异</summary><div class="diff">${diffRender(diffLines(b.pos === 'schema' ? schemaText(c.U, b.stage) : resolveVars(c.cell.text, c.U, b.stage), b.pos === 'schema' ? resolveLimitTokens(resolveBlock(b.name, c.U, b.stage), c.U, b.stage) : resolveBlock(b.name, c.U, b.stage)))}</div></details>` : ''}</div>`).join('')}</div>
+    <div class="lib-acts"><button class="btn primary" data-act="lib-apply" ${nPick ? '' : 'disabled'}>${ic('link')}应用到所选（${nPick}）</button></div>` : '';
   return `${probs.length ? `<div class="bprob">${probs.map(p => `<div class="errline ${p.sev === 'error' ? '' : 'warn'}">${ic(p.sev === 'error' ? 'err' : 'warn')}${esc(p.text)}</div>`).join('')}</div>` : ''}
     <div class="pb-h">${ic('list')}用到它的 prompt（${tpls.length}）</div>
     <div class="tablewrap"><table class="lt"><thead><tr><th>Prompt</th><th>在哪一格</th><th>和 Airtable</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="4" class="mut">还没有任何 prompt 在用它。</td></tr>'}</tbody></table></div>
+    ${applyHTML}
     ${pvT ? `<div class="pb-h">${ic('eye')}在「<select class="sel xs" data-ch="lib-pv">${tpls.map(t => `<option value="${t.id}"${t === pvT ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select>」里，它展开后是：</div>
       <pre class="pv-pre plain">${esc(resolveBlock(b.name, pvT, pvU.stage) == null ? '（这个 prompt 不在它的范围里）' : resolveBlock(b.name, pvT, pvU.stage))}</pre>` : ''}
     <div class="lib-acts"><button class="btn ${m.armPush ? 'primary' : ''}" data-act="lib-push-all" ${nDirty && !m.pushing ? '' : 'disabled'}>${m.pushing ? ic('loader', 'spin') + '正在推送…' : ic('upload') + (m.armPush ? '再点一次：确认推送 ' + nDirty + ' 个' : '把受影响的 ' + nDirty + ' 个一起推到 Airtable')}</button>
@@ -401,7 +411,7 @@ function libDetailHTML(m) {
   return `<div class="lib-dh"><label class="fld"><span>名字（改名会同步到所有用到它的格子）</span><input class="inp mono" data-ch="lib-name" value="${esc(b.name)}" spellcheck="false"></label>
       <div class="mut sm">${esc(scopeLabel(b))} · ${esc(blockWhere(b))} · 对应格子「# ${esc(b.title || '无标题')}」</div></div>
     <div class="pb-h">${ic('pencil')}共享内容 <small class="mut">在这里改，所有用到它的 prompt 一起变</small></div>
-    <div class="ed blk"><pre class="bd" aria-hidden="true">${hl(b.text, b.pos)}</pre><textarea data-in="lib-text" spellcheck="false" rows="6">\n${esc(b.text)}</textarea></div>
+    <div class="ed blk"><pre class="bd" aria-hidden="true">${hlBlock(b.text, b.pos)}</pre><textarea data-in="lib-text" spellcheck="false" rows="6">\n${esc(b.text)}</textarea></div>
     <div class="mut sm">里面可以写 ⟦limit:…⟧ / ⟦fields:…⟧ 变量：每个 prompt 会用自己的 Schema 和长度展开它。</div>
     <div id="lib-aux">${libAuxHTML(m)}</div>`;
 }
@@ -413,6 +423,7 @@ function libGroupsHTML(m) {
     return `<div class="grp"><div class="grp-h"><b>${esc(g.name)}</b><code>${esc(g.slug)}</code><span class="mut sm">${members.length} 个 prompt · ${blocks.length} 个共享块</span></div>
       <div class="chiprow">${members.map(t => `<span class="wl"><i class="dot ok"></i>${esc(t.name)}<button class="x" data-act="grp-rm" data-gid="${g.id}" data-tid="${t.id}" aria-label="移出 ${esc(t.name)}">${ic('x')}</button></span>`).join('') || '<span class="mut">还没有成员</span>'}</div>
       <div class="grp-a"><select class="sel xs" data-ch="grp-add" data-gid="${g.id}"><option value="">加一个 prompt 进来…</option>${addables.map(t => `<option value="${t.id}">${esc(t.name)}${isProd(t.marketplace) ? '' : '（测试）'}</option>`).join('')}</select>
+        <button class="btn xs" data-act="grp-apply" data-gid="${g.id}" ${blocks.length && members.length ? '' : 'disabled'} title="把这个分组的每个共享块放进每个成员里（只动「文字一致」和「没有这一格」的，不覆盖你写过的不同文字）">${ic('link')}把共享块应用到全部成员</button>
         <button class="btn xs danger" data-act="grp-del" data-gid="${g.id}" ${blocks.length ? 'disabled title="分组里还有共享块，先删掉它们"' : ''}>${ic('trash')}删除分组</button></div></div>`;
   }).join('');
   return `<div class="mnote">分组 = 你自己挑的一组 prompt（不一定同一个 marketplace）。<b>分组共享块</b>在这组 prompt 里共用。比如 Optimization preferences 里的「ATTRIBUTE → BENEFIT REFERENCE」，所有生产 prompt 用同一份。</div>
@@ -661,7 +672,7 @@ const MODALS = {
   flatten(m) {
     const T = byId(m.tid);
     const nl = Object.keys(T.L[m.stage] || {}).length;
-    const nt = stageCellsAll(T, m.stage).reduce((n, c) => n + tokensIn(c.text).length, 0) + tokensIn(T[m.stage].schema).length + (m.stage === ownerStage(T) ? tokensIn(T.validation).length : 0);
+    const nt = stageCellsAll(T, m.stage).reduce((n, c) => n + tokensIn(c.text).length, 0) + tokensIn(schemaRaw(T, m.stage)).length + (m.stage === ownerStage(T) ? tokensIn(T.validation).length : 0);
     return {
       title: '把变量展开成文字', plain: '展开变量',
       body: `<div class="mnote">所有变量（${nt} 处，${nl} 个长度值）会替换成它们现在的值：数字变回普通数字，字段清单变回普通的 <code>- name</code> 列表。推送出去的内容不变，但以后改一处不会再带动另外两处。</div>`,

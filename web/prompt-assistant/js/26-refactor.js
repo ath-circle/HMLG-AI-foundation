@@ -86,7 +86,7 @@ function renamePreview(T, stage, path, newName) {
   else if (!validName(newName)) problem = '名字只能用字母、数字和下划线，且不能以数字开头';
   else if (sibling) problem = '同一层已经有「' + newName + '」了';
   const L = T.L[stage] || {};
-  const texts = stageCellsAll(T, stage).map(c => c.text).concat([T[stage].schema], stage === ownerStage(T) ? [T.validation] : []);
+  const texts = stageCellsAll(T, stage).map(c => c.text).concat([schemaRaw(T, stage)], stage === ownerStage(T) ? [T.validation] : []);
   let tokenCount = 0;
   for (const t of texts) for (const tk of tokensIn(t)) { const m = /^(limit|field|fields|enum):(.+)$/.exec(tk.name); if (m && underPath(m[2], path)) tokenCount++; }
   return {
@@ -121,11 +121,11 @@ function renameNode(T, stage, path, newName, mentionIds) {
   }
   for (const [cell, edits] of byCell) cell.text = replaceSpans(cell.text, edits);
 
-  T[stage].schema = editJSONRaw(T[stage].schema, root => {
+  setSchemaRaw(T, stage, editJSONRaw(schemaRaw(T, stage), root => {
     const h = holderAt(root, node.parent);
     renameKeyInPlace(h.properties, oldName, newName);
     if (Array.isArray(h.required)) h.required = h.required.map(r => (r === oldName ? newName : r));
-  }).text;
+  }).text);
   if (!node.parent && stage === ownerStage(T) && validationHasKey(T, oldName)) {
     T.validation = editJSONRaw(T.validation, root => renameKeyInPlace(root, oldName, newName)).text;
   }
@@ -141,7 +141,7 @@ function renameNode(T, stage, path, newName, mentionIds) {
     c.text = rw(c.text);
     if (c.field && underPath(c.field, path)) c.field = newPath + c.field.slice(path.length);
   });
-  T[stage].schema = rw(T[stage].schema);
+  setSchemaRaw(T, stage, rw(schemaRaw(T, stage)));
   if (stage === ownerStage(T)) T.validation = rw(T.validation);
   if (stage === 'c1') [].concat(T.c2.system, T.c2.user).forEach(c => { c.text = rewriteTokenPaths(c.text, path, newPath, 'in'); });
   return { newPath, mentions: (mentionIds || []).length };
@@ -169,7 +169,7 @@ function addField(T, stage, spec) {
   let siblingNames = null;
   if (parent) { const pn = nodeAt(T, stage, parent); siblingNames = pn && childProps(pn) ? Object.keys(childProps(pn)) : null; }
 
-  T[stage].schema = editJSONRaw(T[stage].schema, root => {
+  setSchemaRaw(T, stage, editJSONRaw(schemaRaw(T, stage), root => {
     const h = holderAt(root, parent);
     if (!h) throw new Error('找不到父字段 ' + parent);
     if (!h.properties || typeof h.properties !== 'object') h.properties = {};
@@ -187,7 +187,7 @@ function addField(T, stage, spec) {
     }
     h.properties[name] = def;
     if (spec.required) h.required = (Array.isArray(h.required) ? h.required : []).concat(name);
-  }).text;
+  }).text);
 
   let validationAdded = false;
   if (spec.validation && !parent && stage === ownerStage(T) && !validationInfo(T, stage).schemaLike) {
@@ -285,7 +285,7 @@ function removeNode(T, stage, path, opts) {
     return v == null ? m : v;
   });
   stageCellsAll(T, stage).forEach(c => { c.text = rep(c.text); });
-  T[stage].schema = rep(T[stage].schema);
+  setSchemaRaw(T, stage, rep(schemaRaw(T, stage)));
   if (stage === ownerStage(T)) T.validation = rep(T.validation);
   if (stage === 'c1') {
     [].concat(T.c2.system, T.c2.user).forEach(c => {
@@ -293,11 +293,11 @@ function removeNode(T, stage, path, opts) {
     });
   }
 
-  T[stage].schema = editJSONRaw(T[stage].schema, root => {
+  setSchemaRaw(T, stage, editJSONRaw(schemaRaw(T, stage), root => {
     const h = holderAt(root, node.parent);
     delete h.properties[node.name];
     if (Array.isArray(h.required)) h.required = h.required.filter(r => r !== node.name);
-  }).text;
+  }).text);
   if (!node.parent && stage === ownerStage(T) && validationHasKey(T, node.name)) {
     T.validation = editJSONRaw(T.validation, root => { delete root[node.name]; }).text;
   }
@@ -313,10 +313,10 @@ function removeNode(T, stage, path, opts) {
 function setRequired(T, stage, path, on) {
   const node = nodeAt(T, stage, path);
   if (!node) return;
-  T[stage].schema = editJSONRaw(T[stage].schema, root => {
+  setSchemaRaw(T, stage, editJSONRaw(schemaRaw(T, stage), root => {
     const h = holderAt(root, node.parent);
     const req = Array.isArray(h.required) ? h.required.filter(r => r !== node.name) : [];
     if (on) req.push(node.name);
     h.required = req;
-  }).text;
+  }).text);
 }

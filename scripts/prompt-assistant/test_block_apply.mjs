@@ -1,0 +1,104 @@
+// Applying a shared block to everyone in its scope (a group, or a marketplace) in one go.
+//   node scripts/prompt-assistant/test_block_apply.mjs
+import { bootClient } from "./harness.mjs";
+import { makeKit } from "./testkit.mjs";
+
+const T = makeKit("Prompt Assistant: apply a shared block");
+const el = (dataset, extra = {}) => ({ dataset, style: {}, ...extra });
+
+async function setup() {
+  const X = await bootClient();
+  const S = X.S;
+  const by = (code) => S.tpls.find((t) => t.code === code);
+  X.histClear();
+  return { X, S, by };
+}
+const roleCell = (t) => t.c1.system.find((c) => c.title.trim().toUpperCase() === "ROLE");
+
+{
+  T.section("a group block and its members");
+  const { X, S, by } = await setup();
+  const W = by(10), THD = by(11), AMZ = by(12), OVS = by(13);
+  const text = roleCell(W).text;
+  // set the scene: THD says the same thing, Amazon says something else, Overstock has no ROLE cell
+  roleCell(THD).text = text;
+  roleCell(AMZ).text = "A different role.";
+  OVS.c1.system = OVS.c1.system.filter((c) => c.title.trim().toUpperCase() !== "ROLE");
+  const m = X.shareState(W, "c1", "system", roleCell(W), { kind: "group", groupName: "Prod", groupSlug: "prod" });
+  m.pick = {};
+  X.applyShareFromModal(m);
+  const g = S.groups[0], b = S.blocks[0];
+  T.eq(g.members, [W.id], "the group starts with the one prompt");
+  [THD, AMZ, OVS].forEach((t) => g.members.push(t.id));
+  const by_ = Object.fromEntries(X.applyCandidates(b).map((c) => [c.U.name, c.state]));
+  T.eq([by_[THD.name], by_[AMZ.name], by_[OVS.name]], ["same", "diff", "none"], "same text, different text, no such cell");
+  T.ok(!(W.name in by_), "the prompt that already uses it is not a candidate");
+  T.ok(!(by(24) && by(24).name in by_), "prompts outside the group are not either");
+
+  const beforeTHD = X.toAirtable(THD)["Call 1 System Prompt"];
+  const list = X.applyCandidates(b).filter((c) => c.state === "same" || c.state === "none");
+  T.eq(X.applyBlockTo(b, list), 2, "apply to the 'same' and 'none' ones");
+  T.eq(roleCell(THD).text, "⟦" + b.name + "⟧", "the matching cell became the reference");
+  T.eq(X.toAirtable(THD)["Call 1 System Prompt"], beforeTHD, "...and what would be pushed did not change");
+  const added = roleCell(OVS);
+  T.ok(added && added.text === "⟦" + b.name + "⟧" && OVS.c1.system[OVS.c1.system.length - 1] === added, "the prompt without the cell got one at the end");
+  T.ok(X.asm(OVS, OVS.c1.system, "c1").includes(text.slice(0, 40)), "...which expands to the block's text");
+  T.eq(roleCell(AMZ).text, "A different role.", "the one that says something else was left alone");
+
+  T.section("the library button");
+  const m2 = X.libState({ sel: b.id });
+  S.modal = m2;
+  T.ok(X.libAuxHTML(m2).includes("应用到所选"), "the library offers it");
+  X.CH["lib-apick"](el({ tid: AMZ.id }, { checked: true }));
+  X.histRun(() => X.ACT["lib-apply"]());
+  T.eq(roleCell(AMZ).text, "⟦" + b.name + "⟧", "ticking the different one replaces it");
+  T.eq(X.applyCandidates(b).length, 0, "nobody is left");
+  S.modal = null;
+  X.histUndo(false);
+  T.eq(roleCell(AMZ).text, "A different role.", "Ctrl+Z puts that back");
+}
+
+{
+  T.section("apply to every member of a group");
+  const { X, S, by } = await setup();
+  const W = by(10), THD = by(11), AMZ = by(12);
+  const text = roleCell(W).text;
+  roleCell(THD).text = text;
+  roleCell(AMZ).text = "Different.";
+  const m = X.shareState(W, "c1", "system", roleCell(W), { kind: "group", groupName: "Prod", groupSlug: "prod" });
+  m.pick = {};
+  X.applyShareFromModal(m);
+  const g = S.groups[0], b = S.blocks[0];
+  g.members.push(THD.id, AMZ.id);
+  const r = X.applyGroupBlocks(g);
+  T.eq(r, { applied: 1, skipped: 1 }, "one applied, the different one skipped and counted");
+  T.eq(roleCell(AMZ).text, "Different.", "what a person wrote is not overwritten");
+  T.eq(X.applyGroupBlocks(g), { applied: 0, skipped: 1 }, "doing it again changes nothing");
+  roleCell(THD).text = text;
+  X.histRun(() => X.ACT["grp-apply"](el({ gid: g.id })));
+  T.eq(roleCell(THD).text, "⟦" + b.name + "⟧", "the group button does the same from the Groups tab");
+}
+
+{
+  T.section("a marketplace block and a schema block");
+  const { X, S, by } = await setup();
+  const W = by(10), F = S.tpls.find((t) => t.name === "Wayfair-0924");
+  const m = X.shareState(W, "c1", "schema", X.schemaCell(W, "c1"));
+  m.pick = {};                                           // only the first prompt for now
+  const { b } = { b: X.applyShareFromModal(m).b };
+  const c = X.applyCandidates(b);
+  T.eq(c.map((x) => [x.U.name, x.state]), [[F.name, "same"]], "the test copy with the same schema is a candidate");
+  const before = X.toAirtable(F);
+  X.applyBlockTo(b, c);
+  T.eq(F.c1.schema, "⟦" + b.name + "⟧", "it takes the reference");
+  T.eq(X.changedKeys(X.toAirtable(F), before), [], "...without changing what it pushes");
+  F.c1.schema = '{"type":"object","properties":{"x":{"type":"string"}}}';
+  const c2 = X.applyCandidates(b);
+  T.eq(c2.map((x) => x.state), ["diff"], "a different schema would be replaced, and is flagged");
+  F.c1.schema = "";
+  T.eq(X.applyCandidates(b).map((x) => x.state), ["none"], "an empty schema just takes it");
+  X.applyBlockTo(b, X.applyCandidates(b));
+  T.eq(F.c1.schema, "⟦" + b.name + "⟧", "...and then holds the reference");
+}
+
+process.exitCode = T.done() ? 1 : 0;

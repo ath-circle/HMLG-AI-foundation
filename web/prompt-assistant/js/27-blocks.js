@@ -16,7 +16,7 @@
    ============================================================ */
 
 const BL_STAGE = { c1: 'call1', c2: 'call2' };
-const BL_POS = { system: 'system_prompt', optim: 'optimization_preferences', user: 'user_template' };
+const BL_POS = { system: 'system_prompt', optim: 'optimization_preferences', user: 'user_template', schema: 'output_schema' };
 const slugOf = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
 const BLOCK_TOKEN_RE = /⟦(@[^⟧\n]+)⟧/g;
 
@@ -51,10 +51,36 @@ const hasBlockTokens = text => /⟦@[^⟧\n]+⟧/.test(text);
 function expandBlocksRaw(text) {
   return String(text).replace(BLOCK_TOKEN_RE, (m, n) => { const b = blockByName(n); return b ? b.text : m; });
 }
+// The Output Schema is one text per stage, not a list of cells. For sharing it is handled as a cell (position
+// 'schema'): reading and writing .text reads and writes the stage's raw schema text, so blocks, detaching,
+// renaming and the library treat it like any other cell.
+function schemaCell(T, stage) {
+  return {
+    id: 'schema:' + stage, title: 'Output Schema', enabled: true,
+    get text() { return T[stage].schema; },
+    set text(v) { T[stage].schema = v; },
+    get orig() { return T[stage].schema; },
+    set orig(v) { /* a schema has no "as imported" copy */ },
+  };
+}
 function eachCell(T, fn) {
   for (const stage of ['c1', 'c2']) for (const pos of ['system', 'optim', 'user']) for (const cell of (T[stage] && T[stage][pos]) || []) fn(cell, stage, pos);
+  for (const stage of ['c1', 'c2']) if (T[stage] && typeof T[stage].schema === 'string') fn(schemaCell(T, stage), stage, 'schema');
 }
-function cellIn(T, stage, pos, id) { return ((T[stage] || {})[pos] || []).find(c => c.id === id) || null; }
+function cellIn(T, stage, pos, id) {
+  if (pos === 'schema') return id === 'schema:' + stage && T[stage] ? schemaCell(T, stage) : null;
+  return ((T[stage] || {})[pos] || []).find(c => c.id === id) || null;
+}
+
+// The Output Schema text of a stage as the code works on it: when the whole schema is a reference to a shared
+// block, that block's text (so every reader and writer of the schema edits the shared text); else the prompt's own.
+function schemaBlock(T, stage) {
+  const n = soleBlockName({ text: T[stage].schema });
+  const b = n ? blockByName(n) : null;
+  return b && b.pos === 'schema' && b.stage === stage && blockApplies(b, T) ? b : null;
+}
+function schemaRaw(T, stage) { const b = schemaBlock(T, stage); return b ? b.text : T[stage].schema; }
+function setSchemaRaw(T, stage, text) { const b = schemaBlock(T, stage); if (b) b.text = text; else T[stage].schema = text; }
 
 // every cell that uses a block, anywhere
 function blockUsers(b) {
@@ -84,7 +110,7 @@ const validBlockName = n => /^@[a-z0-9_]+(·[a-z0-9_]+){3}$/.test(n);
 
 /* ---------- creating a shared block from a cell ---------- */
 function blockNameFor(stage, pos, title, scopeSlug) {
-  const base = '@' + BL_STAGE[stage] + '·' + BL_POS[pos] + '·' + (slugOf(title) || 'cell') + '·' + (scopeSlug || 'scope');
+  const base = '@' + BL_STAGE[stage] + '·' + BL_POS[pos] + '·' + (pos === 'schema' ? 'schema' : slugOf(title) || 'cell') + '·' + (scopeSlug || 'scope');
   let n = base, i = 2;
   while (blockByName(n)) n = base + '_' + i++;
   return n;
@@ -96,16 +122,19 @@ function shareCandidates(m) {
   const T = byId(m.tid);
   const src = cellIn(T, m.stage, m.pos, m.cellId);
   if (!src) return [];
-  const mine = resolveVars(src.text, T, m.stage);
+  const mine = m.pos === 'schema' ? schemaText(T, m.stage) : resolveVars(src.text, T, m.stage);
   const want = src.title.trim().toLowerCase();
   const out = [];
   for (const U of S.tpls) {
     if (U === T) continue;
     if (m.kind === 'mp' && U.base !== T.base) continue;
-    const c = ((U[m.stage] || {})[m.pos] || []).find(x => x.title.trim().toLowerCase() === want);
+    if (m.pos === 'schema' && m.stage === 'c2' && U.calls !== 2) continue;
+    const c = m.pos === 'schema'
+      ? (String(U[m.stage].schema || '').trim() ? schemaCell(U, m.stage) : null)
+      : ((U[m.stage] || {})[m.pos] || []).find(x => x.title.trim().toLowerCase() === want);
     if (!c) continue;
     const already = soleBlock(c);
-    out.push({ U, cell: c, already, same: !already && resolveVars(c.text, U, m.stage) === mine });
+    out.push({ U, cell: c, already, same: !already && (m.pos === 'schema' ? schemaText(U, m.stage) : resolveVars(c.text, U, m.stage)) === mine });
   }
   return out;
 }
@@ -157,6 +186,59 @@ function blockProblems(b) {
   return out;
 }
 
+/* ---------- apply a block to everyone in its scope ---------- */
+// The prompts in a block's scope (its marketplace, or its group) that do not use it yet, and what applying it would
+// do to each: 'same' (their cell already reads exactly like the block), 'diff' (it reads differently: the block
+// would replace it), 'none' (they have no such cell: one is added), 'other' (that cell is another shared block: left alone).
+function applyCandidates(b) {
+  const out = [];
+  for (const U of S.tpls) {
+    if (U.retired || !blockApplies(b, U)) continue;
+    if (b.stage === 'c2' && U.calls !== 2) continue;
+    let used = false;
+    eachCell(U, c => { if (c.text.includes('⟦' + b.name + '⟧')) used = true; });
+    if (used) continue;
+    const mine = resolveBlock(b.name, U, b.stage);
+    let cell, state;
+    if (b.pos === 'schema') {
+      cell = schemaCell(U, b.stage);
+      state = !String(cell.text).trim() ? 'none' : soleBlock(cell) ? 'other' : schemaText(U, b.stage) === resolveLimitTokens(mine, U, b.stage) ? 'same' : 'diff';
+    } else {
+      const want = (b.title || '').trim().toLowerCase();
+      cell = ((U[b.stage] || {})[b.pos] || []).find(x => x.title.trim().toLowerCase() === want) || null;
+      state = !cell ? 'none' : soleBlock(cell) ? 'other' : resolveVars(cell.text, U, b.stage) === mine ? 'same' : 'diff';
+    }
+    out.push({ U, cell, state });
+  }
+  return out;
+}
+// put the reference into the given prompts (a list from applyCandidates); returns how many were changed
+function applyBlockTo(b, list) {
+  const tok = '⟦' + b.name + '⟧';
+  let n = 0;
+  for (const { U, cell, state } of list) {
+    if (state === 'other') continue;
+    if (cell) { cell.text = tok; cell.orig = tok; }
+    else {
+      const c = mkCell(b.title ? { title: b.title, text: tok } : { title: '', headSep: '', gap: '', text: tok });
+      c.orig = tok;
+      U[b.stage][b.pos].push(c);
+    }
+    n++;
+  }
+  return n;
+}
+// every block of a group into every member where that changes nothing a person wrote ('same' or 'none')
+function applyGroupBlocks(g) {
+  let applied = 0, skipped = 0;
+  for (const b of S.blocks.filter(x => x.kind === 'group' && x.key === g.id)) {
+    const all = applyCandidates(b);
+    applied += applyBlockTo(b, all.filter(c => c.state === 'same' || c.state === 'none'));
+    skipped += all.filter(c => c.state === 'diff' || c.state === 'other').length;
+  }
+  return { applied, skipped };
+}
+
 // blocks that apply to a prompt (for the "insert a shared block" menu), by stage + position
 function blocksFor(T, stage, pos) {
   return S.blocks.filter(b => b.stage === stage && b.pos === pos && blockApplies(b, T));
@@ -169,8 +251,9 @@ function shareSuggestions() {
     if (T.retired) continue;
     eachCell(T, (cell, stage, pos) => {
       if (!cell.title || !cell.text.trim() || hasBlockTokens(cell.text)) return;
-      const key = [stage, pos, cell.title.trim().toLowerCase(), resolveVars(cell.text, T, stage)].join('\u0001');
-      if (!map.has(key)) map.set(key, { stage, pos, title: cell.title, text: resolveVars(cell.text, T, stage), users: [] });
+      const shown = pos === 'schema' ? schemaText(T, stage) : resolveVars(cell.text, T, stage);
+      const key = [stage, pos, cell.title.trim().toLowerCase(), shown].join('\u0001');
+      if (!map.has(key)) map.set(key, { stage, pos, title: cell.title, text: shown, users: [] });
       map.get(key).users.push({ T, cell });
     });
   }

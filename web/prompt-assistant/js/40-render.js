@@ -5,6 +5,8 @@
 
 /* ---------- token styling ---------- */
 // backdrop under the textarea: same glyph widths, only background colours differ
+// a shared block's text in its editor: JSON for a schema, prose otherwise
+const hlBlock = (text, pos) => (pos === 'schema' ? hlJson(text) : hl(text, pos));
 function hl(text, pos) {
   const t = String(text);
   const re = /(⟦[^⟧\n]*⟧)|(\{\{[^}\n]*\}\})|(\{\w+\})/g;
@@ -294,7 +296,7 @@ function cellHTML(T, stage, pos, c) {
   if (open) {
     if (sb) {
       h += blockBannerHTML(T, c, sb)
-        + `<div class="ed blk"><pre class="bd" aria-hidden="true">${hl(sb.text, pos)}</pre><textarea data-in="block-text" data-ch="cell-commit" data-bid="${sb.id}" data-id="${c.id}" data-pos="${pos}" spellcheck="false" rows="3">\n${esc(sb.text)}</textarea></div>${cellFooterHTML(T, stage, pos, c)}`;
+        + `<div class="ed blk"><pre class="bd" aria-hidden="true">${hlBlock(sb.text, pos)}</pre><textarea data-in="block-text" data-ch="cell-commit" data-bid="${sb.id}" data-id="${c.id}" data-pos="${pos}" spellcheck="false" rows="3">\n${esc(sb.text)}</textarea></div>${cellFooterHTML(T, stage, pos, c)}`;
     } else {
       h += `<div class="ed"><pre class="bd" aria-hidden="true">${hl(c.text, pos)}</pre><textarea data-in="cell-text" data-ch="cell-commit" data-id="${c.id}" data-pos="${pos}" spellcheck="false" rows="3">\n${esc(c.text)}</textarea></div>${cellFooterHTML(T, stage, pos, c)}`;
     }
@@ -391,7 +393,7 @@ function schemaViewHTML(T, stage) {
 function schemaMetaHTML(T, stage) {
   if (schemaProblem(T, stage)) return '<span class="badt">JSON 有误</span>';
   const n = nodesOf(T, stage).length;
-  const nv = tokensIn(T[stage].schema).length;
+  const nv = tokensIn(schemaRaw(T, stage)).length;
   return n + ' 个字段' + (nv ? ' · ' + nv + ' 处变量' : '');
 }
 
@@ -407,12 +409,18 @@ function jsonVarSelect(T, stage, target) {
 function schemaSection(T, stage) {
   const key = stage + '.schema';
   const open = S.jsonOpen.has(key);
+  const sb = schemaBlock(T, stage);
+  const cell = schemaCell(T, stage);
+  const blocks = blocksFor(T, stage, 'schema');
+  const shareBar = sb ? '' : `<button class="btn xs blk" data-act="cell-share" data-sp="${key}" data-id="${cell.id}" title="把整份 Output Schema 放进共享库：别的 prompt 可以用同一份，改一处全部更新">${ic('link')}设为共享块…</button>
+      ${blocks.length ? `<select class="sel xs blk" data-ch="schema-use-block" data-stage="${stage}" title="整份 Output Schema 换成一个共享块的引用（可以用 Ctrl+Z 撤销）"><option value="">改用共享块…</option>${blocks.map(b => `<option value="${esc(b.name)}">${esc(b.name)}</option>`).join('')}</select>` : ''}`;
   const stageLabel = T.calls === 1 ? '' : stage === 'c1' ? '（Call 1 的输出 = Call 2 的输入）' : '（最终文案）';
-  const body = `<div data-sv="${stage}">${schemaViewHTML(T, stage)}</div>
+  const body = `${sb ? blockBannerHTML(T, cell, sb) + '<div class="mut sm">改字段名、增删字段，改的是共享的这一份：用到它的 prompt 一起变，但它们各自的 System Prompt、Validation Rules 里的字段名要自己跟上（检查会提示）。「联动」不会改共享的 Schema 里的数字，要改请直接在这里写 ⟦limit:…⟧。</div>' : ''}
+    <div data-sv="${stage}">${schemaViewHTML(T, stage)}</div>
     <div class="jtools"><button class="btn xs" data-act="json-toggle" data-key="${key}">${open ? '收起 JSON' : '编辑 JSON'}</button>
-      ${open ? jsonVarSelect(T, stage, 'schema:' + stage) : ''}<span class="mut sm">数字可以换成变量，和 System Prompt、Validation 用同一个值</span></div>
-    ${open ? jsonEd(`data-in="schema-text" data-stage="${stage}"`, T[stage].schema) : ''}`;
-  return secWrap(key, 'Output Schema ' + `<small class="mut">${stageLabel}</small>`, schemaMetaHTML(T, stage), body, '');
+      ${open ? jsonVarSelect(T, stage, 'schema:' + stage) : ''}${shareBar}<span class="mut sm">数字可以换成变量，和 System Prompt、Validation 用同一个值</span></div>
+    ${open ? jsonEd(`data-in="schema-text" data-stage="${stage}"`, schemaRaw(T, stage)) : ''}`;
+  return secWrap(key, 'Output Schema ' + `<small class="mut">${stageLabel}</small>`, schemaMetaHTML(T, stage) + (sb ? ' · <span class="badge blk">🔗 共享</span>' : ''), body, '');
 }
 
 function validationProblems(T) {

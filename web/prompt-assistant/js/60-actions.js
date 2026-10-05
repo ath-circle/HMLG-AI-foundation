@@ -125,6 +125,7 @@ document.addEventListener('keydown', e => {
 function findCell(id) {
   const T = cur();
   if (!T) return null;
+  if (String(id).startsWith('schema:')) { const st = id.slice(7); return T[st] ? { T, st, pos: 'schema', list: null, i: -1, cell: schemaCell(T, st) } : null; }
   for (const st of ['c1', 'c2']) {
     for (const pos of ['system', 'optim', 'user']) {
       const list = T[st][pos] || [];
@@ -733,7 +734,7 @@ IN['cell-text'] = el => {
 };
 IN['schema-text'] = el => {
   const T = cur();
-  T[el.dataset.stage].schema = el.value;
+  setSchemaRaw(T, el.dataset.stage, el.value);
   const bd = el.previousElementSibling;
   if (bd) bd.innerHTML = hlJson(el.value);
   autosize(el);
@@ -945,11 +946,29 @@ function gotoCell(tid, cid) {
   S.modal = null; S.sel = tid; S.stage = T.calls === 2 ? st : 'c1'; S.pvStage = null;
   S.open.add(cid); S.closed.delete(st + '.' + pos);
   renderAll();
-  flashEl($('[data-cell="' + cid + '"]'));
+  flashEl($('[data-cell="' + cid + '"]') || $('[data-sec="' + st + '.' + pos + '"]'));
 }
 ACT['lib-open'] = el => openModal(libState(el.dataset.bid ? { sel: el.dataset.bid } : {}));
 ACT['lib-tab'] = el => { S.modal.tab = el.dataset.t; renderModal(); };
-ACT['lib-sel'] = el => { const m = S.modal; m.sel = el.dataset.bid; m.pvTid = null; m.armDel = false; m.armPush = false; renderModal(); };
+ACT['lib-sel'] = el => { const m = S.modal; m.sel = el.dataset.bid; m.pvTid = null; m.armDel = false; m.armPush = false; m.applyPick = {}; renderModal(); };
+CH['lib-apick'] = el => { const m = S.modal; (m.applyPick = m.applyPick || {})[m.sel + ':' + el.dataset.tid] = el.checked; $('#lib-aux').innerHTML = libAuxHTML(m); };
+ACT['lib-apply'] = () => {
+  const m = S.modal, b = blockById(m.sel);
+  if (!b) return;
+  const pick = m.applyPick || {};
+  const list = applyCandidates(b).filter(c => c.state !== 'other' && (pick[b.id + ':' + c.U.id] !== undefined ? pick[b.id + ':' + c.U.id] : c.state === 'same' || c.state === 'none'));
+  const n = applyBlockTo(b, list);
+  m.applyPick = {};
+  renderAll();
+  toast('已把 ' + b.name + ' 应用到 ' + n + ' 个 prompt（它们现在有「未推送的改动」才会出现在待推送里）', true);
+};
+ACT['grp-apply'] = el => {
+  const g = groupById(el.dataset.gid);
+  if (!g) return;
+  const r = applyGroupBlocks(g);
+  renderAll();
+  toast(r.applied ? '已把共享块应用到成员：改了 ' + r.applied + ' 处' + (r.skipped ? '；有 ' + r.skipped + ' 处文字不一样或已是别的共享块，没有动（在共享库里选中共享块再决定）' : '') : r.skipped ? '没有动：成员里有 ' + r.skipped + ' 处文字不一样或已是别的共享块，在共享库里选中共享块再决定' : '成员都已经用上了', r.applied > 0);
+};
 ACT['lib-goto'] = el => gotoCell(el.dataset.tid, el.dataset.cell);
 CH['lib-pv'] = el => { S.modal.pvTid = el.value; $('#lib-aux').innerHTML = libAuxHTML(S.modal); };
 IN['lib-text'] = el => {
@@ -957,7 +976,7 @@ IN['lib-text'] = el => {
   if (!b) return;
   b.text = el.value;
   const bd = el.previousElementSibling;
-  if (bd) bd.innerHTML = hl(el.value, b.pos);
+  if (bd) bd.innerHTML = hlBlock(el.value, b.pos);
   autosize(el);
   $('#lib-aux').innerHTML = libAuxHTML(S.modal);
   $('#lib-list').innerHTML = libListHTML(S.modal);
@@ -1002,6 +1021,8 @@ CH['grp-add'] = el => {
   if (!g || !el.value) return;
   g.members.push(el.value);
   renderAll();
+  const nb = S.blocks.filter(b => b.kind === 'group' && b.key === g.id).length;
+  if (nb) toast('已加入分组。分组有 ' + nb + ' 个共享块，点「把共享块应用到全部成员」就会放进去');
 };
 ACT['grp-rm'] = el => {
   const g = groupById(el.dataset.gid), t = byId(el.dataset.tid);
@@ -1063,6 +1084,13 @@ ACT['cell-detach'] = el => {
   detachCell(f.cell);
   renderAll();
   toast('已断开：这一格现在是本地文字，改它不再影响别的 prompt');
+};
+CH['schema-use-block'] = el => {
+  const T = cur(), st = el.dataset.stage, b = blockByName(el.value);
+  if (!T || !b || b.pos !== 'schema' || b.stage !== st || !blockApplies(b, T)) return;
+  T[st].schema = '⟦' + b.name + '⟧';
+  renderAll();
+  toast('这份 Output Schema 现在用共享块 ' + b.name + '（原来的内容没有了，可以 Ctrl+Z 撤销）');
 };
 ACT['cell-expand'] = el => {
   const f = findCell(el.dataset.id), b = blockByName(el.dataset.name);

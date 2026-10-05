@@ -189,7 +189,7 @@ function analyzeStage(T, stage) {
       if (lm) occs.push({ where: 'p', kind: 'tok', path: lm.path, metric: lm.metric, part: lm.part, a: t.a, b: t.b, cell });
     }
   }
-  const sc = scanJSON(T[stage].schema);
+  const sc = scanJSON(schemaRaw(T, stage));
   if (sc.ok) {
     for (const it of sc.items) {
       if (it.kind === 'num') {
@@ -387,7 +387,7 @@ function applyPlan(T, stage, plan) {
     }
   }
   for (const [cell, edits] of proseEdits) cell.text = replaceSpans(cell.text, edits);
-  if (sEdits.length) T[stage].schema = replaceSpans(T[stage].schema, sEdits);
+  if (sEdits.length && !schemaBlock(T, stage)) T[stage].schema = replaceSpans(T[stage].schema, sEdits);   // a shared schema is changed in the block, not from here
   if (vEdits.length) T.validation = replaceSpans(T.validation, vEdits);
   return { numbers: nOcc, lists: plan.lists.filter(x => x.on).length };
 }
@@ -403,15 +403,15 @@ function unlinkKeys(T, stage, keys) {
     return v == null ? m : v;
   });
   stageCellsAll(T, stage).forEach(c => { c.text = rep(c.text); });
-  T[stage].schema = rep(T[stage].schema);
+  if (!schemaBlock(T, stage)) T[stage].schema = rep(T[stage].schema);   // (a shared schema keeps its variables, like a shared cell)
   if (stage === ownerStage(T)) T.validation = rep(T.validation);
   for (const k of Object.keys(L)) if (!set || set.has(k)) delete L[k];
 }
 // everything back to plain text: numbers, field lists, enum lists, field names
 function flattenStage(T, stage) {
   stageCellsAll(T, stage).forEach(c => { c.text = resolveVars(c.text, T, stage); });
-  const schema = T[stage].schema, val = T.validation;
-  T[stage].schema = resolveLimitTokens(schema, T, stage);
+  const schema = schemaRaw(T, stage), val = T.validation;
+  T[stage].schema = resolveLimitTokens(schema, T, stage);   // (this also makes a shared schema local to this prompt)
   if (stage === ownerStage(T)) T.validation = resolveLimitTokens(val, T, stage);
   T.L[stage] = {};
 }

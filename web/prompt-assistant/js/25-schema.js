@@ -133,7 +133,7 @@ const _nc = new WeakMap();
 
 // parsed Output Schema with number variables resolved (null when it is not valid JSON)
 function schemaObj(T, stage) {
-  const raw = T[stage].schema;
+  const raw = schemaRaw(T, stage);
   const key = T.id + '|' + stage + '|' + raw + '|' + JSON.stringify((T.L && T.L[stage]) || {});
   if (_sc.has(key)) return _sc.get(key);
   const r = tryJSON(resolveLimitTokens(raw, T, stage));

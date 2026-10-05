@@ -63,7 +63,7 @@ function defAt(root, path) {
 
 // put new names under an object field (or add values to an enum) in the Output Schema
 function addToSchemaNode(T, stage, cand, names) {
-  T[stage].schema = editJSONRaw(T[stage].schema, root => {
+  setSchemaRaw(T, stage, editJSONRaw(schemaRaw(T, stage), root => {
     if (cand.type === 'fields') {
       const h = holderAt(root, cand.path);
       if (!h || !h.properties) return;
@@ -78,7 +78,7 @@ function addToSchemaNode(T, stage, cand, names) {
       const arr = def && (Array.isArray(def.enum) ? def.enum : def.items && Array.isArray(def.items.enum) ? def.items.enum : null);
       if (arr) for (const nm of names) if (!arr.includes(nm)) arr.push(nm);
     }
-  }).text;
+  }).text);
 }
 
 // plan: { adds: [...], fills: [...] } as returned by fieldSync (any subset)

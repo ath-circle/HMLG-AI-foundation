@@ -403,6 +403,9 @@
       <li><span class="n">3</span><span class="t">创建：在格子底部点 <span class="ui">设为共享块…</span>，选范围、看名字、勾选哪些 prompt 里的同名格子一起换成引用。也可以去左下 <span class="ui">共享库</span> 的「建议」页，工具会在那里列出「一字不差、却各存一份」的格子。</span></li>
       <li><span class="n">4</span><span class="t">引用共享块的格子，上面有一条提示：范围、被 N 个 prompt 使用（附名单）。<b>在这一格里改，名单上所有 prompt 一起变。</b><span class="ui">断开成本地副本</span> 让这一格变回普通文字，不再影响别的 prompt。</span></li>
       <li><span class="n">5</span><span class="t">共享块改了，用到它的 prompt 都会变成「有未推送的改动」。共享库里有 <span class="ui">把受影响的 N 个一起推到 Airtable</span>（点两次确认）：只推，不 Publish；有错误、被别人在 Airtable 里改过、有冲突、缺 Marketplace 选项的会跳过，并列出原因。</span></li>
+      <li><span class="n">6</span><span class="t"><b>一键应用</b>：选中一个共享块，下面会列出范围内（这个 marketplace，或这个分组）还没用上它的 prompt，每个标着：文字一致（直接换成引用）、文字不一样（会被共享块覆盖，可以先看差异）、没有这一格（新加一格）、已是别的共享块（不动）。勾选后点 <span class="ui">应用到所选</span>。默认只勾「文字一致」和「没有这一格」的，不会覆盖你写过的不同文字。</span></li>
+      <li><span class="n">7</span><span class="t">分组页里每个分组有 <span class="ui">把共享块应用到全部成员</span>：这个分组的每个共享块，一次放进每个成员，同样只动「文字一致」和「没有这一格」的，其余的数一下告诉你。给分组加了新成员之后用它最方便。</span></li>
+      <li><span class="n">8</span><span class="t"><b>Output Schema 也能共享</b>：Output Schema 区的 <span class="ui">设为共享块…</span> 把整份 Schema 放进共享库，别的 prompt 用 <span class="ui">改用共享块…</span> 换上同一份。之后在任何一个 prompt 里改字段（加、改名、删、必填）或直接改 JSON，改的都是共享的这一份，用到它的 prompt 一起变；但它们各自的 System Prompt、Validation Rules 里的字段名要自己跟上，检查会提示。「联动」不会改共享 Schema 里的数字，要在共享的 JSON 里直接写 <code class="v">⟦limit:…⟧</code>。<span class="ui">断开成本地副本</span> 让这个 prompt 用回自己的一份。</span></li>
     </ol>
     <figure class="shot"><a href="img/share.png" target="_blank" rel="noopener"><img src="img/share.png" alt="设为共享块" loading="lazy"></a><figcaption><span class="ui">设为共享块…</span>：选范围、看名字、勾选哪些 prompt 一起用。</figcaption></figure>
     <figure class="shot"><a href="img/library.png" target="_blank" rel="noopener"><img src="img/library.png" alt="共享库" loading="lazy"></a><figcaption>共享库。左边是共享块，右边是它的文字、被哪些 prompt 用到、展开后的样子。</figcaption></figure>

@@ -181,7 +181,7 @@ function snapshotOf(row) {
 /* ---------- export (template -> Airtable fields) ---------- */
 // stage whose Output Schema is the final output, i.e. the one Validation Rules apply to
 function ownerStage(T) { return T.calls === 2 ? 'c2' : 'c1'; }
-const schemaText = (T, stage) => resolveLimitTokens(T[stage].schema, T, stage);
+const schemaText = (T, stage) => resolveLimitTokens(schemaRaw(T, stage), T, stage);
 const validationText = T => resolveLimitTokens(T.validation, T, ownerStage(T));
 
 function toAirtable(T) {
