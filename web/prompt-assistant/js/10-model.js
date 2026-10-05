@@ -55,7 +55,6 @@ const S = {
   blocks: [],          // shared blocks (global links): { id, name, kind:'mp'|'group', key, stage, pos, title, text }
   groups: [],          // user-defined groups for group-scoped blocks: { id, name, slug, members:[template id] }
   autoField: true,     // a field typed into a System Prompt list is added to the Output Schema by itself
-  undo: null,          // { tid, snap, label } for the last automatic change
 };
 const cur = () => S.tpls.find(t => t.id === S.sel);
 const byId = id => S.tpls.find(t => t.id === id);

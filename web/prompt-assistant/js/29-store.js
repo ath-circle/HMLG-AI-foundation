@@ -210,7 +210,7 @@ function loadWorkspace(boot) {
   S.me = boot.me || null;
   S.caps = boot.capabilities || { createOptions: false };
   S.opts = { pm: new Set(DATA.options.pm), gi: new Set(DATA.options.gi), bt: new Set(DATA.options.bt) };
-  S.tpls = []; S.at = {}; S.blocks = []; S.groups = []; S.undo = null;
+  S.tpls = []; S.at = {}; S.blocks = []; S.groups = []; histClear();
   S.sb = { docs: {}, base: {}, auto: true, saving: false, last: null, err: '', conflictNote: '' };
   for (const d of boot.docs || []) {
     const key = d.kind + ':' + d.key;

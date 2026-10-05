@@ -4,22 +4,121 @@
    ============================================================ */
 const ACT = {}, IN = {}, CH = {};
 
+/* ---------- undo / redo of edits ----------
+   Every click, change or drop that changes a prompt, a shared block or a group is one step; typing in one field
+   is one step per pause. A step keeps only what it changed (as JSON text), so 80 of them are small.
+   Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y work anywhere outside a text box (inside one the browser undoes the typing).
+   Not covered: what the server does (push, publish, delete), and the list of prompts itself (new, fork, delete
+   a prompt, reload): those clear the history, since the steps would point at prompts that are gone. */
+const HIST = { undo: [], redo: [], max: 80, burst: null, busy: false, stamp: 0 };   // stamp: bumped by every undo / redo, so the action that ran it is not recorded as an edit
+const HIST_KEYS = ['name', 'scopes', 'calls', 'c1', 'c2', 'validation', 'L'];   // what a person edits; the rest of a prompt is bookkeeping
+const histStr = T => { const o = {}; HIST_KEYS.forEach(k => { o[k] = T[k]; }); return JSON.stringify(o); };
+function histSnap() {
+  const t = {};
+  S.tpls.forEach(T => { t[T.id] = histStr(T); });
+  return { t, blocks: JSON.stringify(S.blocks), groups: JSON.stringify(S.groups) };
+}
+// the step that takes b back to a (null if nothing differs)
+function histDiff(a, b) {
+  const e = { t: {} };
+  for (const id in b.t) if (a.t[id] !== undefined && a.t[id] !== b.t[id]) e.t[id] = a.t[id];
+  if (a.blocks !== b.blocks) e.blocks = a.blocks;
+  if (a.groups !== b.groups) e.groups = a.groups;
+  return Object.keys(e.t).length || e.blocks !== undefined || e.groups !== undefined ? e : null;
+}
+function histClear() { HIST.undo = []; HIST.redo = []; HIST.burst = null; }
+function histPush(e) {
+  HIST.undo.push(e);
+  if (HIST.undo.length > HIST.max) HIST.undo.shift();
+  HIST.redo = [];
+  HIST.burst = null;
+}
+function histEnd(a) {
+  const b = histSnap();
+  const ids = Object.keys(a.t);
+  if (ids.length !== Object.keys(b.t).length || ids.some(id => !(id in b.t))) { histClear(); return; }
+  const e = histDiff(a, b);
+  if (e) histPush(e);
+}
+// run one user action and record it if it changed something
+function histRun(fn) {
+  if (HIST.busy || S.status !== 'ready') return fn();
+  const a = histSnap(), s0 = HIST.stamp;
+  const r = fn();
+  if (HIST.stamp === s0) histEnd(a);
+  return r;
+}
+// typing: the first keystroke of a burst in one field starts a step, the rest of the burst joins it
+function histType(el, fn) {
+  const key = el.dataset.in + ':' + (el.dataset.id || el.dataset.bid || el.dataset.stage || el.dataset.key || '');
+  const now = Date.now();
+  if (HIST.busy || S.status !== 'ready') return fn();
+  if (HIST.burst && HIST.burst.key === key && now - HIST.burst.t < 1500) { HIST.burst.t = now; return fn(); }
+  const a = histSnap(), s0 = HIST.stamp;
+  const r = fn();
+  const e = HIST.stamp === s0 ? histDiff(a, histSnap()) : null;
+  if (e) { histPush(e); HIST.burst = { key, t: now }; }
+  return r;
+}
+// put a step's text back; returns the step that undoes it
+function histApply(e) {
+  const back = { t: {} };
+  for (const id in e.t) {
+    const T = byId(id);
+    if (!T) continue;
+    back.t[id] = histStr(T);
+    const o = JSON.parse(e.t[id]);
+    HIST_KEYS.forEach(k => { T[k] = o[k]; });
+  }
+  if (e.blocks !== undefined) { back.blocks = JSON.stringify(S.blocks); S.blocks.splice(0, S.blocks.length, ...JSON.parse(e.blocks)); }
+  if (e.groups !== undefined) { back.groups = JSON.stringify(S.groups); S.groups.splice(0, S.groups.length, ...JSON.parse(e.groups)); }
+  return back;
+}
+function histUndo(redo) {
+  const from = redo ? HIST.redo : HIST.undo, to = redo ? HIST.undo : HIST.redo;
+  if (S.status !== 'ready') return false;
+  HIST.stamp++;
+  let e;
+  while ((e = from.pop())) {
+    HIST.busy = true;
+    let back;
+    try { back = histApply(e); } finally { HIST.busy = false; }
+    if (!Object.keys(back.t).length && back.blocks === undefined && back.groups === undefined) continue;   // everything it touched is gone
+    to.push(back);
+    HIST.burst = null;
+    const ids = Object.keys(back.t);
+    if (ids.length && !ids.includes(S.sel)) { S.sel = ids[0]; S.stage = 'c1'; S.pvStage = null; }   // show where it happened
+    renderAll();
+    toast(redo ? '已重做' : '已撤销（Ctrl+Shift+Z 或 Ctrl+Y 重做）');
+    return true;
+  }
+  toast(redo ? '没有可重做的改动' : '没有可撤销的改动');
+  return false;
+}
+// is the key press going into a box the browser undoes typing in itself?
+const histTyping = el => !!el && (el.isContentEditable || el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !/^(checkbox|radio|button|range|submit)$/.test(el.type)));
+
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]');
   if (!el) return;
   const fn = ACT[el.dataset.act];
-  if (fn) fn(el, e);
+  if (fn) histRun(() => fn(el, e));
 });
 document.addEventListener('input', e => {
   const el = e.target.closest('[data-in]');
-  if (el && IN[el.dataset.in]) IN[el.dataset.in](el, e);
+  if (el && IN[el.dataset.in]) histType(el, () => IN[el.dataset.in](el, e));
 });
 document.addEventListener('change', e => {
   const el = e.target.closest('[data-ch]');
-  if (el && CH[el.dataset.ch]) CH[el.dataset.ch](el, e);
+  if (el && CH[el.dataset.ch]) histRun(() => CH[el.dataset.ch](el, e));
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && S.modal) closeModal();
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'z' || e.key === 'Z' || e.key === 'y' || e.key === 'Y')) {
+    if (S.modal || histTyping(e.target)) return;
+    e.preventDefault();
+    histUndo(e.key.toLowerCase() === 'y' || e.shiftKey);
+  }
 });
 
 /* ---------- helpers ---------- */
@@ -173,7 +272,7 @@ ACT['cell-del'] = el => {
   f.list.splice(f.i, 1);
   S.open.delete(id);
   renderMain(); renderSideSoft();
-  toast('已删除这一格（还没推送，Airtable 不受影响）');
+  toast('已删除这一格（还没推送，Airtable 不受影响）', true);
 };
 ACT['cell-add'] = el => {
   const T = cur();
@@ -399,16 +498,7 @@ CH['cell-commit'] = el => {
   refreshDerived();
   toast('已把 ' + r.names.join('、') + ' 补进' + (f.T.calls === 2 ? (f.st === 'c1' ? ' Call 1' : ' Call 2') : '') + ' 的 Output Schema', true);
 };
-ACT['undo'] = () => {
-  const u = S.undo;
-  if (!u) return;
-  const i = S.tpls.findIndex(t => t.id === u.tid);
-  if (i < 0) return;
-  S.tpls[i] = u.snap;
-  S.undo = null;
-  renderAll();
-  toast('已撤销');
-};
+ACT['undo'] = () => { histUndo(false); };   // the 撤销 button of a toast = Ctrl+Z
 ACT['sync-fields'] = el => {
   const T = cur(), st = el.dataset.stage, cid = el.dataset.id || null;
   const fs = fieldSync(T, st);
@@ -818,12 +908,14 @@ document.addEventListener('drop', e => {
   const tgt = findCell(cell.dataset.cell);
   if (!f || !tgt || f.cell === tgt.cell) return;
   const before = cell.classList.contains('drop-before');
-  f.list.splice(f.i, 1);
-  let j = f.list.indexOf(tgt.cell);
-  if (!before) j++;
-  f.list.splice(j, 0, f.cell);
-  S.drag = null;
-  renderMain(); renderSideSoft();
+  histRun(() => {
+    f.list.splice(f.i, 1);
+    let j = f.list.indexOf(tgt.cell);
+    if (!before) j++;
+    f.list.splice(j, 0, f.cell);
+    S.drag = null;
+    renderMain(); renderSideSoft();
+  });
 });
 document.addEventListener('dragend', () => {
   S.drag = null;

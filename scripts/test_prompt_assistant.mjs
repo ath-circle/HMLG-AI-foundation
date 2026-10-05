@@ -7,13 +7,14 @@
 //   test_api.mjs            the Edge Function handler: auth, load, save/conflicts, push, publish, retire, delete
 //   test_client.mjs         the page's own scripts + that handler together: start up, autosave, push, drift, delete, two browsers
 //   test_limits.mjs ...     the page's model: limits and variables, refactoring a field, checks, shared blocks, field sync
+//   test_undo.mjs           undo / redo (Ctrl+Z) of cell moves, deletes, typing, shared blocks
 //   test_tour.mjs           admin only (the page, boot.js, the home tile), the guided tour, the guide page
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), "prompt-assistant");
-const files = ["test_api.mjs", "test_client.mjs", "test_limits.mjs", "test_refactor.mjs", "test_checks.mjs", "test_blocks_fields.mjs", "test_tour.mjs"];
+const files = ["test_api.mjs", "test_client.mjs", "test_limits.mjs", "test_refactor.mjs", "test_checks.mjs", "test_blocks_fields.mjs", "test_tour.mjs", "test_undo.mjs"];
 let failed = 0;
 for (const f of files) {
   const r = spawnSync(process.execPath, ["--disable-warning=ExperimentalWarning", path.join(dir, f)], { encoding: "utf8" });

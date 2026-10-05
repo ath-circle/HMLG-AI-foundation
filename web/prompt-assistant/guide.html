@@ -305,6 +305,7 @@
       <li><span class="n">3</span><span class="t">每个位置的底部有 <span class="ui">添加一格</span> 和 <span class="ui">从其它模板复制一格…</span>。后者可以多选，也可以按模板整批勾；格子里的变量会按来源模板展开成当前的值，所以复制过来的是完整的文字。每格底部的 <span class="ui">从其它模板替换…</span> 是整格替换。</span></li>
       <li><span class="n">4</span><span class="t">没动过的格子推送出去一字不差：每格都记着自己前后的空白，拼回去和原来的字段一模一样。</span></li>
       <li><span class="n">5</span><span class="t">头部的 <span class="ui">Scope</span> 选这个 prompt 适用于哪些类目：<code>All categories</code> 是兜底，具体的 Category / Item Type 优先于它。<span class="ui">1 call</span> / <span class="ui">2 calls</span> 可以随时切换。</span></li>
+      <li><span class="n">6</span><span class="t"><b>撤销 / 重做</b>：在文本框外面按 <code>Ctrl+Z</code> 撤销上一步改动（挪格子、删格子、开关、联动、改共享块……），<code>Ctrl+Shift+Z</code> 或 <code>Ctrl+Y</code> 重做；一次连续打字算一步。在文本框里按 Ctrl+Z 是浏览器自己撤销打的字。最多记 80 步；新建、Fork、删除整个 prompt 或重新载入之后，历史清空。推送、Publish 这类写进 Airtable 的操作撤销不了。</span></li>
     </ol>
 
     <h3>一个 prompt 有哪些位置</h3>

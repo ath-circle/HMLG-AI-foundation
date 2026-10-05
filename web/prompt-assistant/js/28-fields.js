@@ -112,10 +112,8 @@ function autoSync(T, stage) {
   if (!S.autoField) return null;
   const adds = fieldSync(T, stage).adds.filter(a => a.valid);
   if (!adds.length) return null;
-  const snap = clone(T);
   const names = Array.from(new Set(adds.map(a => a.name)));
   applySync(T, stage, { adds, fills: [] });
-  S.undo = { tid: T.id, snap, label: names.join('、') };
   return { names };
 }
 
