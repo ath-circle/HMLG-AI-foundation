@@ -7,7 +7,7 @@
 function openModal(m) { S.modal = m; renderModal(); }
 function closeModal() {
   if (S.modal && S.modal.locked) return;
-  S.modal = null;
+  S.modal = (S.modal && S.modal.back) || null;   // a dialog opened from the field manager goes back to it
   renderModal();
 }
 
@@ -648,6 +648,55 @@ const MODALS = {
     return {
       title: `推到 Airtable：${esc(T.name)}`, plain: '推到 Airtable', wide: true, body,
       foot: `<span class="sp"></span><button class="btn" data-act="modal-close">取消</button><button class="btn primary" id="push-go" data-act="push-go" ${canPush(m) ? '' : 'disabled'}>${m.publish ? (T.retired ? '推送并停用' : '推送并 Publish') : '推送'}</button>`,
+    };
+  },
+
+  fields(m) {
+    const T = byId(m.tid);
+    if (!T) return { title: '字段管理', plain: '字段管理', body: '<div class="empty-s">这个 prompt 已经不在了。</div>', foot: '<button class="btn primary" data-act="modal-close">关闭</button>' };
+    const st = T.calls === 2 ? m.stage : 'c1';
+    const nodes = nodesOf(T, st);
+    const sb = schemaBlock(T, st);
+    const note = d => {
+      const b = [];
+      if (d.minLength != null || d.maxLength != null) b.push((d.minLength == null ? '' : d.minLength) + '–' + (d.maxLength == null ? '' : d.maxLength) + ' 字符');
+      if (d.minItems != null || d.maxItems != null) b.push((d.minItems == null ? '' : d.minItems) + '–' + (d.maxItems == null ? '' : d.maxItems) + ' 条');
+      const it = d.items;
+      if (it && it.type !== 'object' && (it.minLength != null || it.maxLength != null)) b.push('每条 ' + (it.minLength == null ? '' : it.minLength) + '–' + (it.maxLength == null ? '' : it.maxLength) + ' 字符');
+      return b.join(' · ');
+    };
+    const rows = nodes.map(n => {
+      const cond = n.enum ? `<span class="chiprow tight">${enumChipsHTML(n, st)}</span>` : `<span class="mut sm">${esc(note(n.def))}</span>`;
+      const at = `data-stage="${st}" data-path="${esc(n.path)}"`;
+      return `<tr><td class="fm-n"><span style="padding-left:${n.depth * 16}px"><code>${esc(n.name)}</code></span></td><td class="nw sm">${esc(nodeTypeLabel(n))}</td>
+        <td class="nw"><input type="checkbox" data-ch="field-req" ${at} ${n.required ? 'checked' : ''} aria-label="必填"></td><td>${cond}</td>
+        <td class="nw"><button class="ib" data-act="field-rename" ${at} title="改名（Schema、校验、文字里的变量一起改）" aria-label="改名">${ic('pencil')}</button><button class="ib danger" data-act="field-del" ${at} title="删除这个字段" aria-label="删除">${ic('trash')}</button></td></tr>`;
+    }).join('');
+    const tabs = T.calls === 2 ? `<div class="seg"><button class="${st === 'c1' ? 'on' : ''}" data-act="fm-stage" data-s="c1">Call 1</button><button class="${st === 'c2' ? 'on' : ''}" data-act="fm-stage" data-s="c2">Call 2</button></div>` : '';
+    return {
+      title: `字段管理 · ${esc(T.name)}`, plain: '字段管理', wide: 'xl',
+      body: `<div class="mnote">${esc(T.name)} 的 Output Schema 里的全部字段。改名、删除、必填、可选值在这里一处管；System Prompt 里的字段清单、校验、变量、Call 2 的引用都会跟着变。${sb ? `<br><b>这份 Schema 是共享块 <code>${esc(sb.name)}</code>：在这里改的是共享的那一份，用到它的 prompt 一起变。</b>` : ''}</div>
+        <div class="storebar">${tabs}<span class="sp"></span><button class="btn sm primary" data-act="field-add" data-stage="${st}">${ic('plus')}添加字段</button></div>
+        ${nodes.length ? `<div class="tablewrap fmt"><table class="lt"><thead><tr><th>字段</th><th>类型</th><th>必填</th><th>可选值 / 范围</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="empty-s">Output Schema 里没有字段，或者它不是合法的 JSON。</div>'}
+        <div class="mut sm">长度 / 条数的数字在「字段与长度」里改；字段的类型、其它限制，在 Output Schema 的「编辑 JSON」里改。所有改动都可以 Ctrl+Z。</div>`,
+      foot: '<button class="btn primary" data-act="modal-close">完成</button>',
+    };
+  },
+
+  enumren(m) {
+    const T = byId(m.tid), node = nodeAt(T, m.stage, m.path);
+    const problem = node ? enumProblem(node, m.name, m.old) : '找不到这个字段';
+    const ments = findMentions(T, m.old);
+    return {
+      title: `改可选值：${esc(m.old)}`, plain: '改可选值',
+      body: `<div class="mnote">把 <code>${esc(m.path)}</code> 的可选值 <code>${esc(m.old)}</code> 改名。Output Schema 里的这个值会改；文字里用 <code>⟦enum:…⟧</code> 的清单会自动跟上。</div>
+        <label class="fld"><span>新的值</span><input class="inp mono" data-in="enumren-name" data-autofocus value="${esc(m.name)}" spellcheck="false" autocomplete="off"></label>
+        <div class="fmsg ${problem ? 'bad' : 'ok'}" id="enr-msg">${problem ? esc(problem) : '会同步修改下面勾上的'}</div>
+        ${ments.length ? `<div class="pb-h">${ic('list')}文字里直接写了「${esc(m.old)}」的地方（${ments.length} 处）</div>
+          <div class="ments">${ments.map(x => `<label class="ment${m.sel.includes(x.id) ? ' on' : ''}"><input type="checkbox" data-ch="enumren-ment" data-id="${esc(x.id)}" ${m.sel.includes(x.id) ? 'checked' : ''}>
+            <span class="badge">${x.stage === 'c1' ? 'Call 1' : 'Call 2'}</span><span class="mut sm">${esc(POS_LABEL[x.pos])}${x.cell.title ? ' · # ' + esc(x.cell.title) : ''}</span><div class="mtx">${esc(x.snippet)}</div></label>`).join('')}</div>
+          <div class="mut sm">这些是普通文字，不是变量，所以要你确认。勾上的会一起改成新的值。</div>` : ''}`,
+      foot: `<button class="btn" data-act="modal-close">取消</button><button class="btn primary" id="enr-go" data-act="enumren-go" ${problem || m.name.trim() === m.old ? 'disabled' : ''}>改名</button>`,
     };
   },
 

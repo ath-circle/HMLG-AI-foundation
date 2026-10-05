@@ -127,7 +127,7 @@ const TOUR_STEPS = [
     },
   },
   {
-    section: TOUR_SEC.link, target: '#rail .libbtn', enter: () => tourView({ rail: true }),
+    section: TOUR_SEC.link, target: '#rail [data-act="lib-open"]', enter: () => tourView({ rail: true }),
     title: { zh: '共享库：一处改，处处变', en: 'Shared library: edit once, change everywhere' },
     body: {
       zh: '<p>把一格文字存成<b>共享块</b>，很多 prompt 引用同一份：在哪里改一次，用到它的 prompt 一起变。范围是整个 Marketplace，或你自己挑的一个分组（可以跨 Marketplace）。</p><p>Airtable 里存的仍是展开后的普通文字；受影响的 prompt 会变成「有未推送的改动」，可以批量推送。</p>',

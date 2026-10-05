@@ -320,3 +320,50 @@ function setRequired(T, stage, path, on) {
     h.required = req;
   }).text);
 }
+
+/* ---------- the values of an enum (a field whose value must be one of a list) ---------- */
+function enumRef(root, path) {
+  const def = defAt(root, path);
+  if (!def) return null;
+  return Array.isArray(def.enum) ? def.enum : def.items && Array.isArray(def.items.enum) ? def.items.enum : null;
+}
+// '' when the value is fine to add (or to rename `except` to)
+function enumProblem(node, value, except) {
+  const v = String(value).trim();
+  if (!v) return '值不能为空';
+  if (/[\n"\\]/.test(v)) return '值里不能有换行、引号和反斜杠';
+  if ((node.enum || []).some(x => x === v && x !== except)) return '已经有「' + v + '」了';
+  return '';
+}
+function enumEdit(T, stage, path, fn) {
+  setSchemaRaw(T, stage, editJSONRaw(schemaRaw(T, stage), root => {
+    const arr = enumRef(root, path);
+    if (!arr) throw new Error('找不到这个字段的可选值');
+    fn(arr);
+  }).text);
+}
+function enumAdd(T, stage, path, value) {
+  const v = String(value).trim();
+  enumEdit(T, stage, path, arr => { arr.push(v); });
+}
+function enumRemove(T, stage, path, value) {
+  enumEdit(T, stage, path, arr => {
+    if (arr.length <= 1) throw new Error('至少要留一个可选值');
+    const i = arr.indexOf(value);
+    if (i < 0) throw new Error('没有这个值：' + value);
+    arr.splice(i, 1);
+  });
+}
+// rename a value in place; mentionIds = the places in the prompt's text (plain words, not variables) to change too
+function enumRename(T, stage, path, oldV, newV, mentionIds) {
+  const picked = findMentions(T, oldV).filter(x => (mentionIds || []).includes(x.id));
+  enumEdit(T, stage, path, arr => {
+    const i = arr.indexOf(oldV);
+    if (i < 0) throw new Error('没有这个值：' + oldV);
+    arr[i] = newV;
+  });
+  const byCell = new Map();
+  for (const m of picked) { if (!byCell.has(m.cell)) byCell.set(m.cell, []); byCell.get(m.cell).push({ a: m.a, b: m.b, text: newV }); }
+  for (const [cell, edits] of byCell) cell.text = replaceSpans(cell.text, edits);
+  return { mentions: picked.length };
+}

@@ -92,6 +92,13 @@ function railListHTML() {
   return groups || '<div class="empty-s">没有符合条件的模板。</div>';
 }
 
+// one line for the field manager's button in the rail: what the open prompt has
+function fieldManagerSummary() {
+  const T = cur();
+  if (!T) return '改名 · 删除 · 加字段 · 改可选值';
+  const nodes = ['c1'].concat(T.calls === 2 ? ['c2'] : []).flatMap(st => nodesOf(T, st));
+  return nodes.length + ' 个字段 · ' + nodes.filter(n => n.enum).length + ' 个有可选值 · 改名 / 删除 / 加字段 / 改可选值';
+}
 function renderRail() {
   const f = S.rail;
   const bases = railBases();
@@ -108,7 +115,7 @@ function renderRail() {
       </div>
     </div>
     <div class="rail-list">${groups}</div>
-    <div class="rail-lib"><button class="libbtn" data-act="lib-open">${ic('link')}<span><b>共享库</b><small>${S.blocks.length} 个共享块 · ${S.groups.length} 个分组 · 一处改，所有用到的 prompt 一起变</small></span></button></div>
+    <div class="rail-lib"><button class="libbtn fm" data-act="fields-open">${ic('list')}<span><b>字段管理</b><small>${fieldManagerSummary()}</small></span></button><button class="libbtn" data-act="lib-open">${ic('link')}<span><b>共享库</b><small>${S.blocks.length} 个共享块 · ${S.groups.length} 个分组 · 一处改，所有用到的 prompt 一起变</small></span></button></div>
     <div class="rail-ft"><button class="btn sm" data-act="refresh-at" title="重新读一遍 Airtable：别人在 Airtable 里改的、新加的行都会出现">${ic('refresh')}刷新 Airtable</button><span class="mut sm" id="at-stamp">${S.atStamp ? '读取于 ' + esc(S.atStamp) : ''}</span></div>`;
 }
 
@@ -390,6 +397,20 @@ function schemaViewHTML(T, stage) {
   if (obj) outlineRows(obj, 0, '', rows);
   return `<div class="outline">${rows.map(r => `<div class="orow" style="padding-left:${r.depth * 16}px"><code class="on">${esc(r.name)}</code><span class="ot">${esc(r.type)}</span>${r.note ? `<span class="onote">${esc(r.note)}</span>` : ''}</div>`).join('') || '<span class="mut">（空）</span>'}</div>`;
 }
+// chips for the values of one enum field (rename / remove each) and a box to add one
+function enumChipsHTML(n, stage) {
+  const at = `data-stage="${stage}" data-path="${esc(n.path)}"`;
+  return n.enum.map(v => typeof v !== 'string' ? `<span class="wl">${esc(String(v))}</span>`
+      : `<span class="wl"><i class="dot ok"></i>${esc(v)}<button class="x" data-act="enum-rename" ${at} data-v="${esc(v)}" title="改名" aria-label="改名 ${esc(v)}">${ic('pencil')}</button><button class="x" data-act="enum-del" ${at} data-v="${esc(v)}" title="删除这个值" aria-label="删除 ${esc(v)}">${ic('x')}</button></span>`).join('')
+    + `<input class="inp xs enum-new" data-ch="enum-add" ${at} placeholder="＋ 新值，回车" autocomplete="off" spellcheck="false" aria-label="给 ${esc(n.path)} 加一个值">`;
+}
+// the values of every enum field: chips to rename or remove one, and a box to add one
+function enumEditorHTML(T, stage) {
+  const nodes = nodesOf(T, stage).filter(n => n.enum);
+  if (!nodes.length) return '';
+  return `<div class="enumed"><div class="pb-h">${ic('list')}可选值 <small class="mut">加、改名、删：Schema 和文字里的 ⟦enum:…⟧ 清单一起变</small></div>${nodes.map(n => `<div class="enrow"><code>${esc(n.path)}</code>
+    <span class="chiprow tight">${enumChipsHTML(n, stage)}</span></div>`).join('')}</div>`;
+}
 function schemaMetaHTML(T, stage) {
   if (schemaProblem(T, stage)) return '<span class="badt">JSON 有误</span>';
   const n = nodesOf(T, stage).length;
@@ -417,6 +438,7 @@ function schemaSection(T, stage) {
   const stageLabel = T.calls === 1 ? '' : stage === 'c1' ? '（Call 1 的输出 = Call 2 的输入）' : '（最终文案）';
   const body = `${sb ? blockBannerHTML(T, cell, sb) + '<div class="mut sm">改字段名、增删字段，改的是共享的这一份：用到它的 prompt 一起变，但它们各自的 System Prompt、Validation Rules 里的字段名要自己跟上（检查会提示）。「联动」不会改共享的 Schema 里的数字，要改请直接在这里写 ⟦limit:…⟧。</div>' : ''}
     <div data-sv="${stage}">${schemaViewHTML(T, stage)}</div>
+    ${enumEditorHTML(T, stage)}
     <div class="jtools"><button class="btn xs" data-act="json-toggle" data-key="${key}">${open ? '收起 JSON' : '编辑 JSON'}</button>
       ${open ? jsonVarSelect(T, stage, 'schema:' + stage) : ''}${shareBar}<span class="mut sm">数字可以换成变量，和 System Prompt、Validation 用同一个值</span></div>
     ${open ? jsonEd(`data-in="schema-text" data-stage="${stage}"`, schemaRaw(T, stage)) : ''}`;

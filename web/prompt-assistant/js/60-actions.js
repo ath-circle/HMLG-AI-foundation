@@ -388,14 +388,17 @@ CH['field-req'] = el => {
   const T = cur();
   try { setRequired(T, el.dataset.stage, el.dataset.path, el.checked); } catch (e) { toast(e.message); }
   renderMain(); renderSideSoft();
+  if (S.modal && S.modal.type === 'fields') renderModal();
 };
 
+// the field manager, when a dialog is being opened from it (so the dialog can return there)
+const mgrBack = () => (S.modal && S.modal.type === 'fields' ? S.modal : null);
 ACT['field-rename'] = el => {
   const T = cur();
   const node = nodeAt(T, el.dataset.stage, el.dataset.path);
   if (!node) return;
   const pv = renamePreview(T, el.dataset.stage, node.path, node.name);
-  openModal({ type: 'rename', tid: T.id, stage: el.dataset.stage, path: node.path, name: node.name, sel: pv.mentions.filter(x => node.name.includes('_')).map(x => x.id) });
+  openModal({ type: 'rename', back: mgrBack(), tid: T.id, stage: el.dataset.stage, path: node.path, name: node.name, sel: pv.mentions.filter(x => node.name.includes('_')).map(x => x.id) });
 };
 IN['rename-name'] = el => {
   const m = S.modal, T = byId(m.tid);
@@ -415,20 +418,71 @@ ACT['rename-go'] = () => {
   const m = S.modal, T = byId(m.tid);
   try {
     const r = renameNode(T, m.stage, m.path, m.name.trim(), m.sel);
-    S.modal = null;
+    S.modal = m.back || null;
     renderAll();
     toast('已改名为 ' + m.name.trim() + '：Schema、校验、变量、格子对应关系都跟着改了' + (r.mentions ? '，文字里 ' + r.mentions + ' 处提到的也改了' : ''));
   } catch (e) { toast(e.message); }
 };
 
-ACT['field-del'] = el => openModal({ type: 'delfield', tid: cur().id, stage: el.dataset.stage, path: el.dataset.path, deleteCells: false });
+/* ---------- the values of an enum ---------- */
+CH['enum-add'] = el => {
+  const T = cur(), st = el.dataset.stage, node = nodeAt(T, st, el.dataset.path), v = el.value.trim();
+  if (!node || !v) return;
+  const p = enumProblem(node, v);
+  if (p) { toast(p); return; }
+  try { enumAdd(T, st, node.path, v); } catch (e) { toast(e.message); return; }
+  renderAll();
+  toast('已加上可选值 ' + v + '：Schema 和文字里的 ⟦enum:…⟧ 清单都跟着变', true);
+};
+ACT['enum-del'] = el => {
+  const T = cur(), st = el.dataset.stage, v = el.dataset.v, node = nodeAt(T, st, el.dataset.path);
+  if (!node) return;
+  const n = findMentions(T, v).length;
+  try { enumRemove(T, st, node.path, v); } catch (e) { toast(e.message); return; }
+  renderAll();
+  toast('已删掉可选值 ' + v + (n ? '；文字里还有 ' + n + ' 处直接写着它（普通文字不会自动改，要的话自己改）' : ''), true);
+};
+ACT['enum-rename'] = el => {
+  const T = cur(), v = el.dataset.v;
+  openModal({ type: 'enumren', back: mgrBack(), tid: T.id, stage: el.dataset.stage, path: el.dataset.path, old: v, name: v, sel: v.includes('_') ? findMentions(T, v).map(x => x.id) : [] });
+};
+IN['enumren-name'] = el => {
+  const m = S.modal, T = byId(m.tid), node = nodeAt(T, m.stage, m.path);
+  m.name = el.value;
+  const p = node ? enumProblem(node, m.name, m.old) : '找不到这个字段';
+  const msg = $('#enr-msg');
+  msg.className = 'fmsg ' + (p ? 'bad' : 'ok');
+  msg.textContent = p || '会同步修改下面勾上的';
+  $('#enr-go').disabled = !!p || m.name.trim() === m.old;
+};
+CH['enumren-ment'] = el => {
+  const m = S.modal, id = el.dataset.id;
+  m.sel = el.checked ? m.sel.concat(id) : m.sel.filter(x => x !== id);
+  renderModal();
+};
+ACT['enumren-go'] = () => {
+  const m = S.modal, T = byId(m.tid);
+  try {
+    const r = enumRename(T, m.stage, m.path, m.old, m.name.trim(), m.sel);
+    S.modal = m.back || null;
+    renderAll();
+    toast('已把可选值 ' + m.old + ' 改成 ' + m.name.trim() + (r.mentions ? '，文字里 ' + r.mentions + ' 处直接写的也改了' : ''), true);
+  } catch (e) { toast(e.message); }
+};
+
+ACT['fields-open'] = () => {
+  const T = cur();
+  if (T) openModal({ type: 'fields', tid: T.id, stage: S.stage });
+};
+ACT['fm-stage'] = el => { S.modal.stage = el.dataset.s; renderModal(); };
+ACT['field-del'] = el => openModal({ type: 'delfield', back: mgrBack(), tid: cur().id, stage: el.dataset.stage, path: el.dataset.path, deleteCells: false });
 CH['df-cells'] = el => { S.modal.deleteCells = el.checked; };
 ACT['df-go'] = () => {
   const m = S.modal, T = byId(m.tid);
-  try { removeNode(T, m.stage, m.path, { deleteCells: m.deleteCells }); S.modal = null; renderAll(); toast('已删除字段 ' + m.path); } catch (e) { toast(e.message); }
+  try { removeNode(T, m.stage, m.path, { deleteCells: m.deleteCells }); S.modal = m.back || null; renderAll(); toast('已删除字段 ' + m.path); } catch (e) { toast(e.message); }
 };
 
-ACT['field-add'] = el => openModal(afState(cur(), el.dataset.stage));
+ACT['field-add'] = el => openModal(Object.assign(afState(cur(), el.dataset.stage), { back: mgrBack() }));
 ACT['cell-newfield'] = el => {
   const f = findCell(el.dataset.id);
   if (!f) return;
@@ -475,7 +529,7 @@ ACT['af-go'] = () => {
     });
     let cross = null, crossErr = '';
     if (m.stage === 'c1' && T.calls === 2 && m.cross) { try { cross = insertCrossRef(T, r.path, m.crossCell || null); } catch (e) { crossErr = e.message; } }
-    S.modal = null;
+    S.modal = m.back || null;
     const open = r.wroteInto || r.cell || cell;
     if (open) S.open.add(open.id);
     S.closed.delete(m.stage + '.system');

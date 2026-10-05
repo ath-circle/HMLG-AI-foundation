@@ -647,3 +647,20 @@ body .tour-fab{display:none}
 @media (max-width:600px){ .themeseg{display:none} }   /* the topbar has to fit 导览 + 使用说明 + 退出 on a phone; the theme follows the system there */
 /* while the tour runs, the template drawer (narrow screens) must be in place the moment the step asks for it, or the spotlight lands where it is sliding from */
 body.touring .rail{transition:none}
+
+/* ---- the values of an enum field ---- */
+.enumed{margin:10px 0 4px}
+.enrow{display:flex;gap:12px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--line)}
+.enrow>code{flex:none;min-width:170px;max-width:240px;word-break:break-all}
+.enrow .chiprow{flex:1}
+.enrow .wl .x{margin-left:4px}
+.enum-new{width:150px}
+
+/* ---- field manager ---- */
+.rail-lib{display:flex;flex-direction:column;gap:8px;padding-bottom:8px}
+.libbtn.fm{border-color:var(--line2);background:var(--panel2);color:var(--ink)}
+.libbtn.fm:hover{border-color:var(--accent)}
+.libbtn.fm .ic{color:var(--muted);flex:none}
+.fmt{max-height:56vh;margin:8px 0}
+.fmt .lt{min-width:760px}
+.fm-n code{white-space:nowrap}
