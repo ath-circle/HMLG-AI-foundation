@@ -71,6 +71,8 @@ addStrings({
     'pg.amazonUpcLabel': '按 UPC 搜',
     'pg.search': '查找并写入 Airtable',
     'pg.searching': '处理中…',
+    'pg.progress': '处理中… 已完成 {done} / {total}',
+    'pg.notRun': '前面有一批出错，这一行没有运行，请重新粘贴',
     'pg.done': '完成 {n} 条',
     'pg.th.input': '输入', 'pg.th.sku': 'Supplier SKU', 'pg.th.model': '内部型号',
     'pg.th.images': '图片数', 'pg.th.action': 'Airtable', 'pg.th.err': '错误',
@@ -93,6 +95,8 @@ addStrings({
     'pg.amazonUpcLabel': 'Search by UPC',
     'pg.search': 'Search & write to Airtable',
     'pg.searching': 'Working…',
+    'pg.progress': 'Working… {done} / {total} done',
+    'pg.notRun': 'An earlier batch failed, so this row did not run. Paste it again.',
     'pg.done': 'Done — {n} items',
     'pg.th.input': 'Input', 'pg.th.sku': 'Supplier SKU', 'pg.th.model': 'Model #',
     'pg.th.images': 'Images', 'pg.th.action': 'Airtable', 'pg.th.err': 'Error',
@@ -245,26 +249,72 @@ function parseGroups(text) {
     .filter(group => group.length)
 }
 
+// One request that runs past ~150s is cut off by Supabase's gateway and the
+// page only sees "Edge Function returned a non-2xx status code". Each SKU
+// takes a few seconds, so a long paste goes out in chunks of roughly
+// CHUNK_VALUES values and the results are stitched back together. A group
+// (one Overstock family) is never split across chunks.
+const CHUNK_VALUES = 8
+
+function chunkGroups(groups) {
+  const chunks = []
+  let cur = [], n = 0
+  for (const g of groups) {
+    if (n && n + g.length > CHUNK_VALUES) { chunks.push(cur); cur = []; n = 0 }
+    cur.push(g); n += g.length
+  }
+  if (cur.length) chunks.push(cur)
+  return chunks
+}
+
+// supabase-js hides the real reason behind a generic message; the response
+// body (our function's { error }) is on error.context.
+async function errorText(error) {
+  try {
+    const j = await error.context.json()
+    if (j?.error) return j.error
+  } catch { /* not a JSON body: timeout / gateway page */ }
+  return error.message ?? String(error)
+}
+
 async function runSearch() {
   if (!session) { promptLogin(); return }
   const marketplace = $('marketplace').value
   const searchBy = isAmazon() ? 'upc' : currentSearchBy()
   const groups = parseGroups($('values').value)
   if (!groups.length) return
+  const chunks = chunkGroups(groups)
+  const total = groups.reduce((n, g) => n + g.length, 0)
+  const runAt = new Date().toISOString()
+  const results = []
   $('search').disabled = true
-  setStatus(t('pg.searching'))
   $('results').innerHTML = ''
   try {
-    const { data, error } = await sb.functions.invoke('dropbox-export', {
-      body: { marketplace, searchBy, groups },
-    })
-    if (error) throw error
+    for (let i = 0; i < chunks.length; i++) {
+      setStatus(chunks.length > 1 ? t('pg.progress', { done: results.length, total }) : t('pg.searching'))
+      const { data, error } = await sb.functions.invoke('dropbox-export', {
+        body: { marketplace, searchBy, groups: chunks[i], runAt, orderOffset: results.length },
+      })
+      if (error) {
+        // Keep what already succeeded; mark this chunk's rows as failed so
+        // they can be re-pasted.
+        const msg = await errorText(error)
+        for (const g of chunks[i]) for (const v of g) results.push({ input: v, supplierSku: null, modelNumber: null, imageCount: 0, airtableAction: null, error: msg })
+        if (!(error.context?.status === 429 || error.context?.status >= 500)) {
+          for (const c of chunks.slice(i + 1)) for (const g of c) for (const v of g) results.push({ input: v, supplierSku: null, modelNumber: null, imageCount: 0, airtableAction: null, error: t('pg.notRun') })
+          break
+        }
+        continue
+      }
+      results.push(...data.results)
+    }
     setStatus('')
-    renderResults(data)
-    toast(t('pg.done', { n: data.results.length }))
+    renderResults({ results })
+    toast(t('pg.done', { n: results.length }))
   } catch (e) {
     setStatus('')
-    $('results').innerHTML = `<p class="err">${esc(e.message ?? String(e))}</p>`
+    renderResults({ results })
+    $('results').insertAdjacentHTML('afterbegin', `<p class="err">${esc(e.message ?? String(e))}</p>`)
   } finally {
     $('search').disabled = false
   }

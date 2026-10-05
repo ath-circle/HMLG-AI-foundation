@@ -663,7 +663,15 @@ async function airtableFindByField(tableId: string, fieldName: string, value: st
 // row gets "Last Run" (same timestamp for the whole request) and "Batch
 // Order" (1-based position in what was pasted); sort by those two.
 type Run = { at: string; n: number };
-function newRun(): Run { return { at: new Date().toISOString(), n: 0 }; }
+// The frontend splits a long paste into several requests (one request that
+// runs past ~150s gets cut off by Supabase's gateway), so it passes the same
+// runAt and a running orderOffset to keep one timestamp and one continuous
+// Batch Order across all the chunks.
+function newRun(body: { runAt?: unknown; orderOffset?: unknown } = {}): Run {
+  const at = typeof body.runAt === "string" && !Number.isNaN(Date.parse(body.runAt)) ? new Date(body.runAt).toISOString() : new Date().toISOString();
+  const offset = Number.isInteger(body.orderOffset) && (body.orderOffset as number) > 0 ? (body.orderOffset as number) : 0;
+  return { at, n: offset };
+}
 function stampRun(fields: Record<string, unknown>, run: Run): void {
   fields["Last Run"] = run.at;
   fields["Batch Order"] = ++run.n;
@@ -941,7 +949,7 @@ Deno.serve(async (req: Request) => {
       const accessToken = await dbxAccessToken();
       const modelNumbers = await lookupModelNumbersByUpcs(values);
       const results: Result[] = [];
-      const run = newRun();
+      const run = newRun(body);
       for (const upc of values) results.push(await processAmazonByUpc(accessToken, upc, modelNumbers.get(upc) ?? null, run));
       return json({ marketplace, searchBy: "upc", results });
     }
@@ -995,7 +1003,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (isOverstock) {
-      const run = newRun();
+      const run = newRun(body);
       const itemByValue = new Map(items.map((it) => [it.input, it]));
       for (const group of groups) {
         const groupItems = group.map((v) => itemByValue.get(v)).filter((it): it is Item => !!it);
@@ -1004,7 +1012,7 @@ Deno.serve(async (req: Request) => {
       return json({ marketplace, searchBy, results });
     }
 
-    const run = newRun();
+    const run = newRun(body);
     for (const item of items) {
       try {
         let files: DbxFile[];
