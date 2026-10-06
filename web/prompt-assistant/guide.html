@@ -426,7 +426,7 @@
     <figure class="shot"><a href="img/library.png" target="_blank" rel="noopener"><img src="img/library.png" alt="共享库" loading="lazy"></a><figcaption>共享库。左边是共享块，右边是它的文字、被哪些 prompt 用到、展开后的样子。</figcaption></figure>
     <figure class="shot"><a href="img/library-suggest.png" target="_blank" rel="noopener"><img src="img/library-suggest.png" alt="共享库的建议页" loading="lazy"></a><figcaption>「建议」页：工具找出「一字不差、却各存一份」的格子。</figcaption></figure>
 
-    <div class="callout"><b>影响面大</b>：改共享块之前，先看一眼那张名单。只想在一个 prompt 里试，就先 <span class="ui">断开成本地副本</span>，或者用测试模板（Fork 默认会把共享块变成各自的本地文字，见第 10 章）。Airtable 里存的始终是展开后的普通文字，所以改共享块不会碰 Airtable，直到你推送。</div>
+    <div class="callout"><b>影响面大</b>：改共享块之前，先看一眼那张名单。只想在一个 prompt 里试，就先 <span class="ui">断开成本地副本</span>，或者用测试模板（Fork 默认会把共享块变成各自的本地文字，见第 10 章）。Airtable 里存的始终是展开后的普通文字，所以改共享块不会碰 Airtable，直到你推送。<br><b>块里的长度变量</b>：共享块里写的 <code class="v">⟦limit:…⟧</code> 去用它的那个 prompt 自己的长度值里找。把块放进一个还没有这些值的 prompt 时，工具会自动从已经在用这个块的 prompt 里把缺的值带过来（各处的数字不变）；手动写进去的引用没带的话，检查里会有一个 <span class="ui">从共享块带上长度值</span> 按钮。</div>
   </section>
 
   <!-- 07 -->
@@ -755,7 +755,7 @@
     <figure class="shot"><a href="img/en/library.png" target="_blank" rel="noopener"><img src="img/en/library.png" alt="The shared library" loading="lazy"></a><figcaption>The shared library. Shared blocks on the left; on the right its text, which prompts use it and what it expands to.</figcaption></figure>
     <figure class="shot"><a href="img/en/library-suggest.png" target="_blank" rel="noopener"><img src="img/en/library-suggest.png" alt="The Suggestions page of the shared library" loading="lazy"></a><figcaption>The “Suggestions” page: the tool finds cells that are word-for-word identical yet stored separately.</figcaption></figure>
 
-    <div class="callout"><b>Wide reach</b>: before editing a shared block, look at that list. To try something in just one prompt, first <span class="ui">Detach into a local copy</span>, or use a test prompt (Fork turns shared blocks into local text by default; see chapter 10). What Airtable holds is always the expanded plain text, so editing a shared block does not touch Airtable until you push.</div>
+    <div class="callout"><b>Wide reach</b>: before editing a shared block, look at that list. To try something in just one prompt, first <span class="ui">Detach into a local copy</span>, or use a test prompt (Fork turns shared blocks into local text by default; see chapter 10). What Airtable holds is always the expanded plain text, so editing a shared block does not touch Airtable until you push.<br><b>Length variables inside a block</b>: a <code class="v">⟦limit:…⟧</code> in a shared block is looked up in the length values of the prompt that uses it. When a block goes into a prompt that does not have those values yet, the tool brings the missing ones from a prompt that already uses the block (the numbers stay the same); for a reference you typed in by hand, the checks offer <span class="ui">Bring in the length values of the shared block</span>.</div>
   </section>
 
   <!-- 07 -->

@@ -629,7 +629,13 @@ ACT['check-fix'] = el => {
   const it = runChecks(T).items[+el.dataset.n];
   if (!it || !it.fix) return;
   const fx = it.fix;
-  if (fx.act === 'resolve-dbl') openModal({ type: 'dbl', tid: T.id, name: fx.name, text: '' });
+  if (fx.act === 'seed-limits') {
+    const r = seedLimitsOf(T);
+    renderAll();
+    toast(r.added.length
+      ? tr('已从共享块带上 ' + r.added.length + ' 个长度值：' + r.added.join('、'), 'Brought in ' + r.added.length + ' length ' + plural(r.added.length, 'value', 'values') + ' from the shared block: ' + r.added.join(', ')) + (r.none.length ? tr('；还有 ' + r.none.length + ' 个没有地方可取', '; ' + r.none.length + ' more have nowhere to come from') : '')
+      : tr('没有可以带上的长度值（其它 prompt 里也没有）', 'No length values to bring in (no other prompt has them either)'), r.added.length > 0);
+  } else if (fx.act === 'resolve-dbl') openModal({ type: 'dbl', tid: T.id, name: fx.name, text: '' });
   else if (fx.act === 'link-open') openModal({ type: 'link', tid: T.id, stage: fx.stage, plan: planLink(T, fx.stage, fx.key || null) });
   else if (fx.act === 'field-scaffold') {
     const node = nodeAt(T, fx.stage, fx.path);
@@ -1147,8 +1153,9 @@ CH['schema-use-block'] = el => {
   const T = cur(), st = el.dataset.stage, b = blockByName(el.value);
   if (!T || !b || b.pos !== 'schema' || b.stage !== st || !blockApplies(b, T)) return;
   T[st].schema = '⟦' + b.name + '⟧';
+  const got = seedBlockLimits(T, b);
   renderAll();
-  toast(tr('这份 Output Schema 现在用共享块 ' + b.name + '（原来的内容没有了，可以 Ctrl+Z 撤销）', 'This Output Schema now uses the shared block ' + b.name + ' (its old content is gone; Ctrl+Z undoes it)'));
+  toast(tr('这份 Output Schema 现在用共享块 ' + b.name + '（原来的内容没有了，可以 Ctrl+Z 撤销）' + (got.length ? '；另带上了 ' + got.length + ' 个长度值' : ''), 'This Output Schema now uses the shared block ' + b.name + ' (its old content is gone; Ctrl+Z undoes it)' + (got.length ? '; ' + got.length + ' length ' + plural(got.length, 'value', 'values') + ' brought along' : '')));
 };
 ACT['cell-expand'] = el => {
   const f = findCell(el.dataset.id), b = blockByName(el.dataset.name);
@@ -1163,6 +1170,8 @@ CH['ins-block'] = el => {
   const ta = $('textarea[data-id="' + el.dataset.id + '"]');
   if (ta) insertAtCursor(ta, '⟦' + el.value + '⟧');
   el.value = '';
+  const T = cur();
+  if (T) seedLimitsOf(T);   // the block's length values come with it
   renderMain();
 };
 IN['block-text'] = el => {

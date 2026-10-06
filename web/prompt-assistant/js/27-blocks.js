@@ -157,6 +157,7 @@ function applyShare(spec) {
     c.text = tok; c.orig = tok;
     if (g && !g.members.includes(U.id)) g.members.push(U.id);
   }
+  for (const { U } of spec.members || []) seedBlockLimits(U, b);
   return b;
 }
 
@@ -198,15 +199,16 @@ function applyCandidates(b) {
     let used = false;
     eachCell(U, c => { if (c.text.includes('⟦' + b.name + '⟧')) used = true; });
     if (used) continue;
-    const mine = resolveBlock(b.name, U, b.stage);
+    const V = viaDonors(U, b);   // U as it would be once it has the block's length values
+    const mine = resolveBlock(b.name, V, b.stage);
     let cell, state;
     if (b.pos === 'schema') {
       cell = schemaCell(U, b.stage);
-      state = !String(cell.text).trim() ? 'none' : soleBlock(cell) ? 'other' : schemaText(U, b.stage) === resolveLimitTokens(mine, U, b.stage) ? 'same' : 'diff';
+      state = !String(cell.text).trim() ? 'none' : soleBlock(cell) ? 'other' : schemaText(U, b.stage) === resolveLimitTokens(mine, V, b.stage) ? 'same' : 'diff';
     } else {
       const want = (b.title || '').trim().toLowerCase();
       cell = ((U[b.stage] || {})[b.pos] || []).find(x => x.title.trim().toLowerCase() === want) || null;
-      state = !cell ? 'none' : soleBlock(cell) ? 'other' : resolveVars(cell.text, U, b.stage) === mine ? 'same' : 'diff';
+      state = !cell ? 'none' : soleBlock(cell) ? 'other' : resolveVars(cell.text, V, b.stage) === mine ? 'same' : 'diff';
     }
     out.push({ U, cell, state });
   }
@@ -224,9 +226,69 @@ function applyBlockTo(b, list) {
       c.orig = tok;
       U[b.stage][b.pos].push(c);
     }
+    seedBlockLimits(U, b);
     n++;
   }
   return n;
+}
+
+/* ---------- the length values a block needs ----------
+   ⟦limit:a.b.items.min⟧ in a block's text is looked up in the length values (T.L) of the prompt that USES the block.
+   A prompt that takes a block over without having those values would show the variable as undefined, and when the
+   block is (or sits next to) the Output Schema everything built on the schema (⟦fields:…⟧, ⟦enum:…⟧, ⟦in:…⟧) breaks
+   with it. The numbers are the same ones the block was made from, so a prompt that lacks a value takes it from a prompt
+   that already uses the block. */
+function blockLimitKeys(b) {
+  const out = new Set();
+  for (const m of b.text.matchAll(/⟦limit:([^⟧\n]+)⟧/g)) { const i = m[1].lastIndexOf('.'); if (i > 0) out.add(m[1].slice(0, i)); }
+  return Array.from(out);
+}
+const hasLimit = (T, stage, key) => !!(T.L && T.L[stage] && T.L[stage][key]);
+function limitDonor(b, T, key) {
+  for (const U of usedTemplates(blockUsers(b))) if (U !== T && hasLimit(U, b.stage, key)) return U.L[b.stage][key];
+  return null;
+}
+// what T lacks of b's length values: { add: [{ key, val }], none: [key] } (none = nobody to take it from)
+function limitsToSeed(T, b) {
+  const add = [], none = [];
+  for (const key of blockLimitKeys(b)) {
+    if (hasLimit(T, b.stage, key)) continue;
+    const val = limitDonor(b, T, key);
+    if (val) add.push({ key, val }); else none.push(key);
+  }
+  return { add, none };
+}
+function seedBlockLimits(T, b) {
+  const { add } = limitsToSeed(T, b);
+  if (!add.length) return [];
+  T.L = T.L || newLimits();
+  T.L[b.stage] = T.L[b.stage] || {};
+  for (const { key, val } of add) T.L[b.stage][key] = clone(val);
+  return add.map(x => x.key);
+}
+// every shared block T uses (in a cell or as its Output Schema)
+function blocksOf(T) {
+  const out = new Set();
+  eachCell(T, c => { for (const t of blockTokensIn(c.text)) { const b = blockByName(t.name); if (b && blockApplies(b, T)) out.add(b); } });
+  return Array.from(out);
+}
+// all of them: { added: [keys], none: [keys] }
+function seedLimitsOf(T) {
+  const added = [], none = [];
+  for (const b of blocksOf(T)) {
+    added.push(...seedBlockLimits(T, b));
+    none.push(...limitsToSeed(T, b).none);
+  }
+  return { added, none };
+}
+// T as if it already had the values it could take from the block's other users (for deciding what applying would change)
+function viaDonors(T, b) {
+  const { add } = limitsToSeed(T, b);
+  if (!add.length) return T;
+  const L = clone(T.L || newLimits());
+  L[b.stage] = L[b.stage] || {};
+  for (const { key, val } of add) L[b.stage][key] = clone(val);
+  return Object.assign({}, T, { L });
 }
 // every block of a group into every member where that changes nothing a person wrote ('same' or 'none')
 function applyGroupBlocks(g) {

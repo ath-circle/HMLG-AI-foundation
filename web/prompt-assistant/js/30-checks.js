@@ -69,6 +69,9 @@ function runChecks(T) {
   const stages = two ? ['c1', 'c2'] : ['c1'];
   const STAGE_NAME = { c1: two ? 'Call 1' : tr('单次调用', 'Single call'), c2: 'Call 2' };
   const owner = ownerStage(T);
+  // length values a shared block needs and this prompt lacks, that another prompt using the block has
+  const seedFix = { act: 'seed-limits', label: tr('从共享块带上长度值', 'Bring in the length values of the shared block') };
+  const canSeed = blocksOf(T).some(b => limitsToSeed(T, b).add.length > 0);
 
   if (T.retired) {
     add('info', 'retired', tr('这一行在 Airtable 里是停用状态', 'This row is retired in Airtable'),
@@ -188,7 +191,7 @@ function runChecks(T) {
       const lab = g.field + ' · ' + (M_LABEL[g.metric] || g.metric);
       if (g.status === 'broken') {
         clean = false;
-        add('error', 'broken-' + st + g.key, tr('变量「' + g.key + '」没有定义', 'The variable "' + g.key + '" is not defined'), sn + tr(' 里用到了它，但长度限制里没有这一项，推送出去会是字面的 ⟦…⟧。', ' uses it, but the lengths have no such item, so it would go out as a literal ⟦…⟧.'), loc);
+        add('error', 'broken-' + st + g.key, tr('变量「' + g.key + '」没有定义', 'The variable "' + g.key + '" is not defined'), sn + tr(' 里用到了它，但长度限制里没有这一项，推送出去会是字面的 ⟦…⟧。', ' uses it, but the lengths have no such item, so it would go out as a literal ⟦…⟧.'), loc, canSeed ? seedFix : undefined);
         continue;
       }
       if (g.mismatch && g.status !== 'linked') {
@@ -297,7 +300,7 @@ function runChecks(T) {
       seenBlocks.add(b.id); nBlocks++;
       for (const p of blockProblems(b)) {
         blockBad = true;
-        add(p.sev, 'blk-' + b.id + p.text.length, tr('共享块 ' + b.name + '：' + (p.sev === 'error' ? '有问题' : '要留意'), 'Shared block ' + b.name + ': ' + (p.sev === 'error' ? 'has a problem' : 'needs attention')), p.text, { stage, pos, cell: cell.id });
+        add(p.sev, 'blk-' + b.id + p.text.length, tr('共享块 ' + b.name + '：' + (p.sev === 'error' ? '有问题' : '要留意'), 'Shared block ' + b.name + ': ' + (p.sev === 'error' ? 'has a problem' : 'needs attention')), p.text, { stage, pos, cell: cell.id }, /⟦limit:/.test(p.text) && limitsToSeed(T, b).add.length ? seedFix : undefined);
       }
     }
   }
