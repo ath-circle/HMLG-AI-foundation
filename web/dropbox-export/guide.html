@@ -316,7 +316,7 @@
         <div class="a-row" style="align-items:center">
           <span class="a-select">Overstock &#9662;</span>
         </div>
-        <div class="a-warnbox" data-zh="Overstock <strong>必须</strong>按 family 分组：同一个 family（比如同款不同色）放一起，<strong>中间要空一行</strong>再放下一个 family——不空行会被当成同一个 family，结果算错。">Overstock <strong>must</strong> be grouped by family: put one family's colorways together, with a <strong>blank line between families</strong> — skip the blank line and it gets treated as one family, which gives the wrong result.</div>
+        <div class="a-warnbox" data-zh="Overstock <strong>必须</strong>按 family 分组：同一个 family（比如同款不同色）放一起，<strong>中间要空一行</strong>再放下一个 family——不空行会被当成同一个 family，结果算错。<br><strong>同款号、不同颜色</strong>才算一个 family；<strong>款号不同</strong>，或 <strong>#2 / #3 / -2 / -3 这类套装</strong>，各自单独一组（只有每组第一行带 PDF 和 Product Image）。">Overstock <strong>must</strong> be grouped by family: put one family's colorways together, with a <strong>blank line between families</strong> — skip the blank line and it gets treated as one family, which gives the wrong result.<br><strong>Same style number, different colors</strong> is one family. A <strong>different style number</strong>, or a <strong>#2 / #3 / -2 / -3 set</strong>, gets its own group (only the first row of each group gets the PDF and Product Image).</div>
         <span class="hl block"><i class="mk">1</i><div class="a-textarea" style="min-height:120px">194S9516BLK-1PWH
 194S9516BRW-1PWH
 194S9516TPE-1PWH
@@ -338,6 +338,22 @@
         <tr><td><code>Product PDF 1</code> / <code>PDF 1 Type</code></td><td data-zh="写在这一行">On this row</td><td data-zh="只写在第一行（anchor）">First row (anchor) only</td></tr>
       </tbody>
     </table></div>
+
+    <p style="margin:26px 0 14px;font-weight:600;font-size:14.5px" data-zh="怎么判断是不是同一个 family：工具自己不判断，完全看你有没有空行。可以这样分：">How to tell whether two SKUs are one family: the tool doesn't decide, it only looks at your blank lines. Use this:</p>
+
+    <div class="compare-wrap"><table class="compare">
+      <thead><tr><th data-zh="情况">Case</th><th data-zh="怎么放">What to do</th><th data-zh="例子">Example</th></tr></thead>
+      <tbody>
+        <tr><td data-zh="同一个款号，不同颜色，套装后缀相同">Same style number, different colors, same set suffix</td><td data-zh="放一组，中间不空行">One group, no blank line</td><td><code>194S4208BLK-1</code>, <code>194S4208BUE-1</code>, <code>194S4208CAM-1</code>, <code>194S4208GRN-1</code></td></tr>
+        <tr><td data-zh="款号不同">Different style number</td><td data-zh="分开，空一行">Separate groups, blank line between</td><td><code>194S9516BLK-1PWH</code> / <code>194S1031BGY-1</code></td></tr>
+        <tr><td data-zh="只有一个款式">A single product</td><td data-zh="自己一组">Its own group</td><td><code>194S9747BU-1</code></td></tr>
+        <tr><td data-zh="<code>#2</code> / <code>#3</code> / <code>-2</code> / <code>-3</code> 这类套装 SKU">A <code>#2</code> / <code>#3</code> / <code>-2</code> / <code>-3</code> set SKU</td><td data-zh="每个单独一组，空一行">Each in its own group, blank line between</td><td><code>194S9515DGY#2</code> / <code>194S9515DGY-2</code></td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout" data-zh="<b>拿不准就分开。</b>多分一组的后果只是每一行都带自己的 PDF。放错到一起的后果是：除了第一行，后面几行没有 PDF 和 Product Image。套装 SKU 在 Dropbox 里只有各自的 PDF，没有照片，所以它们一定要各自一组，否则只有第一行拿到 PDF。跑完看结果表里的「图片数」：本来该有 PDF 的行却是 0，多半就是该分开。">
+      <b>When unsure, split.</b> An extra group only means every row gets its own PDF. Grouping wrongly means every row after the first has no PDF and no Product Image. Set SKUs have only their own PDFs in Dropbox and no photos, so each needs its own group, otherwise only the first one gets a PDF. After a run, check the Images column: a row that should have a PDF but shows 0 usually needs to be split off.
+    </div>
 
     <div class="callout" data-zh="<b>每组的第一行就是 anchor</b>，所以想排在最前面的颜色要写在这个 family 的第一行。背景图（<code>_BG</code>）不会写进任何图片字段。">
       <b>The first line of each group is the anchor</b>, so put the color you want to lead with on the first line of its family. Background shots (<code>_BG</code>) never go into any image field.
