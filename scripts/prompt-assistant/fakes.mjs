@@ -48,6 +48,7 @@ export class FakeWorld {
       "tok-admin": { id: "11111111-1111-4111-8111-111111111111", email: "admin@example.com", role: "admin", active: true, name: "Admin Tester" },
       "tok-editor": { id: "22222222-2222-4222-8222-222222222222", email: "editor@example.com", role: "editor", active: true, name: "Editor Tester" },
       "tok-off": { id: "33333333-3333-4333-8333-333333333333", email: "off@example.com", role: "admin", active: false, name: "Disabled Admin" },
+      "tok-reviewer": { id: "44444444-4444-4444-8444-444444444444", email: "reviewer@example.com", role: "reviewer", active: true, name: "Reviewer Tester" },
     };
     this.env = { AIRTABLE_API_KEY: "at-main", AIRTABLE_BASE_ID: baseId, SB_URL: sbUrl, SB_SERVICE_ROLE_KEY: "sb-service" };
 

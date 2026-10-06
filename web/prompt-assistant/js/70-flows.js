@@ -35,6 +35,7 @@ const pickFirst = () => S.tpls.slice().sort((a, b) => (isProd(b.marketplace) - i
 function startApp(boot) {
   const r = loadWorkspace(boot);
   S.status = 'ready'; S.fatal = '';
+  S.readOnly = !!(S.me && S.me.role !== 'admin');   // editors look, admins edit (85-readonly.js)
   S.atStamp = hhmm();
   const who = $('#who');
   if (who && S.me) who.textContent = S.me.displayName || S.me.email || '';
@@ -43,8 +44,9 @@ function startApp(boot) {
   S.stage = 'c1'; S.open = new Set(); S.closed = new Set(); S.jsonOpen = new Set(['c2.schema', 'validation']);
   if (first && first.c1.system[0]) S.open.add(first.c1.system[0].id);
   renderAll();
-  if (r.imported.length) toast(tr('已从 Airtable 导入 ' + r.imported.length + ' 个 prompt，正在存进 Supabase…', 'Imported ' + r.imported.length + ' ' + plural(r.imported.length, 'prompt', 'prompts') + ' from Airtable; saving to Supabase…'));
+  if (r.imported.length && !S.readOnly) toast(tr('已从 Airtable 导入 ' + r.imported.length + ' 个 prompt，正在存进 Supabase…', 'Imported ' + r.imported.length + ' ' + plural(r.imported.length, 'prompt', 'prompts') + ' from Airtable; saving to Supabase…'));
   startPolling();
+  if (S.readOnly) roWatch();
   if (APP.onReady) { try { APP.onReady(); } catch (e) { console.warn('onReady', e); } }
   return r;
 }
@@ -59,7 +61,7 @@ async function loadAll() {
     startApp(await API.call('load'));
   } catch (e) {
     // the server's own answer to anyone who is not an admin (boot.js usually spots that before asking)
-    S.status = e.code === 'NOT_ADMIN' ? 'denied' : 'error';
+    S.status = e.code === 'NOT_ALLOWED' ? 'denied' : 'error';
     S.fatal = e.message + (e.code === 'NOT_SIGNED_IN' ? tr(' 刷新页面重新登录。', ' Refresh the page and sign in again.') : '');
     renderAll();
   }
@@ -104,12 +106,14 @@ function sbTouch() {
   clearTimeout(_sbTimer);
   if (!S.sb || S.status !== 'ready') return;
   renderSbChips();
+  if (S.readOnly) return;   // nothing here is ever saved
   if (!S.sb.auto || S.sb.saving) return;
   if (S.sb.err && Date.now() - _sbErrAt < 15000) return;            // do not hammer a server that just failed
   if (sbPending(sbScan()).length || sbRemovedKeys().length) _sbTimer = setTimeout(() => { sbFlush(); }, 1200);
 }
 // one save at a time; a call while one is running waits for that one (and the next sbTouch picks up anything newer)
 function sbFlush() {
+  if (S.readOnly) return Promise.resolve();
   if (!_flushing) _flushing = sbFlushNow().finally(() => { _flushing = null; });
   return _flushing;
 }

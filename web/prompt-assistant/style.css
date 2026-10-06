@@ -638,6 +638,8 @@ a.brand:hover{color:var(--accent-text)}
 
 /* ============ admin only, tour, guide link ============ */
 /* signed in but not an admin: one centred notice, no list and no panels */
+#robar{padding:7px 16px;font-size:13px;background:var(--warn-bg, #f6e7c9);color:var(--warn, #6b4a10);border-bottom:1px solid var(--line, #d8c9b3)}
+body.ro .main textarea,body.ro .main input[type=text]{cursor:default}
 .app.denied{grid-template-columns:minmax(0,1fr)}
 .app.denied .rail,.app.denied .side{display:none}
 .empty.denied{display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap;color:var(--ink);text-align:left;padding:90px 24px}

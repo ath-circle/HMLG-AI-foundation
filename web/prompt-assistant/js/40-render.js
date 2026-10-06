@@ -658,8 +658,8 @@ function renderMain() {
   const top = el.scrollTop;
   if (S.status === 'loading') { el.innerHTML = '<div class="empty">' + ic('loader', 'spin') + ' ' + tr('正在读取 Airtable 和 Supabase…', 'Reading Airtable and Supabase…') + '</div>'; return; }
   if (S.status === 'denied') {
-    el.innerHTML = `<div class="empty denied" id="denied">${ic('lock')}<div><b>${tr('Prompt Assistant 只有 admin 账号能用', 'Prompt Assistant is for admin accounts only')}</b>
-      <div class="mut">${S.who ? tr('你现在登录的是 ' + esc(S.who) + '，它不是 admin。', 'You are signed in as ' + esc(S.who) + ', which is not an admin.') : tr('你现在登录的账号不是 admin。', 'The account you are signed in with is not an admin.')}${tr('需要用的话，请找 admin 把你的角色改成 admin。', ' If you need it, ask an admin to change your role to admin.')}</div></div>
+    el.innerHTML = `<div class="empty denied" id="denied">${ic('lock')}<div><b>${tr('这个账号不能使用 Prompt Assistant', 'This account cannot use Prompt Assistant')}</b>
+      <div class="mut">${S.who ? tr('你现在登录的是 ' + esc(S.who) + '，它没有这个权限（reviewer 或已停用）。', 'You are signed in as ' + esc(S.who) + ', which has no access (a reviewer or deactivated account).') : tr('你现在登录的账号没有这个权限（reviewer 或已停用）。', 'The account you are signed in with has no access (a reviewer or deactivated account).')}${tr('需要用的话，请找 admin。', ' If you need it, ask an admin.')}</div></div>
       <a class="btn" href="/">${tr('回到首页', 'Back to the home page')}</a></div>`;
     return;
   }
@@ -851,7 +851,7 @@ function syncChrome() {
   $('#rail').classList.toggle('open', S.railOpen);
   $('#scrim').classList.toggle('show', S.railOpen);
   $('.app').classList.toggle('denied', S.status === 'denied');
-  $('#guidelink').hidden = S.status === 'denied';   // the guide is for admins too
+  $('#guidelink').hidden = S.status === 'denied';
 }
 
 function renderAll() {

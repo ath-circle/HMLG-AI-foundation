@@ -262,8 +262,8 @@ function applyGate(session) {
   setTimeout(() => refreshAdminTools(who), 0);
 }
 
-// Admin-only tools (Prompt Assistant) are only listed for a signed-in, active admin. UI only: the tool's page
-// and its Edge Function check the role again, so typing the address as anyone else gets nothing. A signed-in
+// Prompt Assistant is listed for active editors (read-only) and admins; reviewers never see it. UI
+// only: the tool's page and its Edge Function check the role again. A signed-in
 // user may read their own app_users row (policy app_users_self_read), which is all this needs.
 const adminCards = [document.getElementById("paCard")];
 let roleSeq = 0;
@@ -276,7 +276,7 @@ async function refreshAdminTools(session) {
   if (session) {
     try {
       const { data } = await sb.from("app_users").select("role,active").eq("user_id", uid).maybeSingle();
-      admin = !!(data && data.active && data.role === "admin");
+      admin = !!(data && data.active && (data.role === "admin" || data.role === "editor"));
     } catch { /* can't tell: leave the tools hidden */ }
   }
   if (seq !== roleSeq) return; // a newer sign-in / sign-out answered first

@@ -12,7 +12,7 @@
 // ?dev=1&as=tok-editor signs in as one of the fake non-admin accounts, to see what they get (see fakes.mjs).
 const FILES = [
   '00-util', '01-i18n', '05-data', '10-model', '25-schema', '20-limits', '26-refactor', '27-blocks', '28-fields',
-  '29-store', '30-checks', '40-render', '50-modals', '60-actions', '70-flows', '80-tour',
+  '29-store', '30-checks', '40-render', '50-modals', '60-actions', '70-flows', '80-tour', '85-readonly',
 ];
 const params = new URLSearchParams(location.search);
 const DEV = params.has('dev') && /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
@@ -33,18 +33,19 @@ const loadScript = src => new Promise((ok, bad) => {
   document.head.appendChild(el);
 });
 
-// Is this signed-in person an active admin? 'admin' | 'not-admin' | 'unknown' (could not read it: leave it to the
-// server, which answers 403 NOT_ADMIN to anyone else). A signed-in user may read their own app_users row.
+// May this signed-in person open the page? 'allowed' (active editor or admin) | 'denied' | 'unknown' (could not read it:
+// leave it to the server, which answers 403 NOT_ALLOWED). Reviewers may not; editors look; only admins may change anything
+// (the server decides: 403 NOT_ADMIN on every write). A signed-in user may read their own app_users row.
 async function roleOf(sb, session) {
   try {
     const { data, error } = await sb.from('app_users').select('role,active').eq('user_id', session.user.id).maybeSingle();
     if (error) return 'unknown';
-    return data && data.active && data.role === 'admin' ? 'admin' : 'not-admin';
+    return data && data.active && (data.role === 'admin' || data.role === 'editor') ? 'allowed' : 'denied';
   } catch { return 'unknown'; }
 }
 
 async function main() {
-  let sb = null, role = 'admin', who = '';
+  let sb = null, role = 'allowed', who = '';
   if (!DEV) {
     ({ sb } = await import('/export-template/shared.js'));
     const toLogin = () => location.replace('/?next=' + encodeURIComponent(location.pathname + location.search));
@@ -94,7 +95,7 @@ async function main() {
   // the guide is a separate page; on the dev server it needs ?dev=1 too, or it would send you to sign in
   if (DEV) document.getElementById('guidelink').href += '?dev=1';
 
-  if (role === 'not-admin') {
+  if (role === 'denied') {
     S.status = 'denied';
     renderAll();
     return;

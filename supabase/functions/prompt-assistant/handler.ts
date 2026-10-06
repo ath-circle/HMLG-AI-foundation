@@ -9,7 +9,8 @@
 //     (sql/92_prompt_assistant_docs.sql);
 //   - thin on purpose. The cells, variables, shared blocks, checks and diffs
 //     all live in the page. Here: look the caller up, validate, move bytes.
-//   - admin only (same bar as editing a prompt anywhere else in this repo).
+//   - editors and admins may READ: load / docs / airtable / record. Reviewers get nothing (403 NOT_ALLOWED).
+//     Everything that writes or publishes is admin only (same bar as editing a prompt anywhere else in this repo).
 //
 // Actions (POST JSON { action, ... }):
 //   load          everything the page needs to start: caller, docs, Airtable
@@ -77,8 +78,8 @@ function sbEnv(d: Deps) {
 }
 
 // The caller's own access token -> app_users row (same lookup as listing-api's
-// callerRole). A token is not enough: the account must be active and admin.
-async function requireAdmin(req: Request, d: Deps): Promise<Admin> {
+// callerRole). A token is not enough: the account must be active and an editor or admin.
+async function requireCaller(req: Request, d: Deps): Promise<Admin> {
   const { url, key } = sbEnv(d);
   const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
   if (!token) throw new HttpError(401, "请先登录。", "NOT_SIGNED_IN");
@@ -91,8 +92,8 @@ async function requireAdmin(req: Request, d: Deps): Promise<Admin> {
   );
   const rows = roleResp.ok ? await roleResp.json().catch(() => []) : [];
   const row = rows?.[0];
-  if (!row?.active || row.role !== "admin") {
-    throw new HttpError(403, "只有 admin 账号可以使用 Prompt Assistant。", "NOT_ADMIN");
+  if (!row?.active || (row.role !== "admin" && row.role !== "editor")) {
+    throw new HttpError(403, "这个账号没有使用 Prompt Assistant 的权限（需要 editor 或 admin）。", "NOT_ALLOWED");
   }
   return { user_id: row.user_id, display_name: row.display_name ?? "", email: user.email ?? null, role: row.role };
 }
@@ -406,13 +407,19 @@ async function actionDeletePrompt(d: Deps, p: any) {
 }
 
 // -------------------------------------------------------------
+const READ_ACTIONS = new Set(["load", "docs", "airtable", "record"]);
+
 export async function handle(req: Request, d: Deps): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   try {
     if (req.method !== "POST") throw new HttpError(405, "POST only");
-    const admin = await requireAdmin(req, d);
+    const admin = await requireCaller(req, d);
     let p: any = {};
     try { p = await req.json(); } catch { throw new HttpError(400, "请求体不是 JSON"); }
+    // editors can look, not touch
+    if (!READ_ACTIONS.has(String(p?.action)) && admin.role !== "admin") {
+      throw new HttpError(403, "只有 admin 账号可以修改 Prompt Assistant 里的内容（你的账号只能查看）。", "NOT_ADMIN");
+    }
     switch (p?.action) {
       case "load": return json(await actionLoad(d, admin));
       case "docs": return json({ docs: await loadDocs(d) });

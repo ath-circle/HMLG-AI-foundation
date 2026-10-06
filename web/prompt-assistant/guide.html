@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Prompt 助手 · 使用说明</title>
-<!-- Guide for /prompt-assistant/ (admins edit; reviewers and editors read). Same look as the other tools' guides. In Chinese and English (two copies of the content: #doc and #doc-en, switched by the 中 / EN switch; the choice is the tool's own localStorage 'lang').
+<!-- Guide for /prompt-assistant/ (admins edit; editors read; reviewers have no access). Same look as the other tools' guides. In Chinese and English (two copies of the content: #doc and #doc-en, switched by the 中 / EN switch; the choice is the tool's own localStorage 'lang').
      The content stays hidden until the page has confirmed a signed-in, active account (UI only: it is a static page,
      so this keeps the page tidy for everyone else; the tool's data and actions are what the server really protects). -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;600;700&family=Noto+Sans+SC:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
@@ -285,7 +285,7 @@
     </div>
     <p>运行时（sync-prompts、生成流程）从来不读第 ① 层的草稿，它只认 Airtable 里的普通文字。所以在这个工具里怎么拆格子、用不用变量，都不影响线上，直到你推送并 Publish。</p>
 
-    <div class="callout"><b>谁能用</b>：admin 可以做一切修改。reviewer 和 editor 能打开页面、看所有 prompt、预览、检查结果和共享库，但页面顶部会显示「只读」，所有会改东西的按钮和输入框都是灰的。被停用的账号打不开。就算绕过页面直接调用，后台函数也只接受 admin 的修改。</div>
+    <div class="callout"><b>谁能用</b>：admin 可以做一切修改。editor 能打开页面、看所有 prompt、预览、检查结果和共享库，但页面顶部会显示「只读」，所有会改东西的按钮和输入框都是灰的。reviewer 和被停用的账号看不到入口，打不开页面。就算绕过页面直接调用，后台函数也只接受 admin 的修改，并且不给 reviewer 任何内容。</div>
   </section>
 
   <!-- 02 -->
@@ -521,8 +521,8 @@
     <div class="chapter-head"><span class="chapter-num">12</span><h2>出问题时</h2></div>
     <div class="tablewrap"><table class="t">
       <tr><th>现象</th><th>原因和做法</th></tr>
-      <tr><td>顶部有「只读」提示，按钮是灰的</td><td>你的账号是 reviewer 或 editor，只能查看。需要修改请找 admin。</td></tr>
-      <tr><td>打开页面只看到「这个账号不能使用」</td><td>你的账号已被停用。找 admin 处理。</td></tr>
+      <tr><td>顶部有「只读」提示，按钮是灰的</td><td>你的账号是 editor，只能查看。需要修改请找 admin。</td></tr>
+      <tr><td>打开页面只看到「这个账号不能使用」</td><td>你的账号是 reviewer，或已被停用。reviewer 不能使用这个工具，找 admin 处理。</td></tr>
       <tr><td>提示「登录已经过期」</td><td>刷新页面，重新登录。</td></tr>
       <tr><td>推送报「这个字段在 Airtable 里设了编辑权限」</td><td>后台用的 token 写不了那个字段（报错里会点名）。到 Airtable 里放开该字段的编辑权限，或让开发者换一个有权限的 token。</td></tr>
       <tr><td>推送被拦：Marketplace 选项缺失</td><td>Airtable 的接口不能给下拉字段加选项，而后台没配「创建选项」的 token。到 Airtable 的 Prompt Manager 给 Marketplace 手动加这个选项（任意一格输入新值，选 Create），或让开发者配 <code>AIRTABLE_SCHEMA_TOKEN</code>。</td></tr>
@@ -546,7 +546,7 @@
 
   <aside class="rail">
     <div class="rail-brand">
-      <p class="kicker">Operator's guide · admin only</p>
+      <p class="kicker">Operator's guide</p>
       <strong>Prompt Assistant</strong>
     </div>
     <div class="lang-toggle" data-theme-toggle>
@@ -575,9 +575,9 @@
   <div class="main">
   <div class="page">
 
-  <p class="kicker">Listing automation · admin only</p>
+  <p class="kicker">Listing automation</p>
   <h1>Prompt Assistant: edit a prompt cell by cell</h1>
-  <p class="lede">In the Airtable Prompt Manager a prompt is a dozen very long fields. This tool cuts them into cells, links the field and length requirements automatically, and pushes the result back to Airtable in one click once the checks are clean. <b>Only admin accounts can see or use it.</b></p>
+  <p class="lede">In the Airtable Prompt Manager a prompt is a dozen very long fields. This tool cuts them into cells, links the field and length requirements automatically, and pushes the result back to Airtable in one click once the checks are clean. <b>Admins can change things; editors can look but not change; reviewers cannot see it.</b></p>
 
   <!-- 01 -->
   <section class="chapter" id="what-en">
@@ -614,7 +614,7 @@
     </div>
     <p>The runtime (sync-prompts, the generation flow) never reads the draft in layer ①; it only knows the plain text in Airtable. So how you cut cells or whether you use variables in this tool does not affect production until you push and Publish.</p>
 
-    <div class="callout"><b>Who can use it</b>: admins only. On the home page, accounts that are not admin do not see this entry; if they type the address, the page only says “Prompt Assistant is for admin accounts only”; and even if they bypass the page and call the back end directly, the function refuses anyone who is not an admin (a deactivated admin included).</div>
+    <div class="callout"><b>Who can use it</b>: admins can change everything. Editors can open the page and look at every prompt, the preview, the checks and the library, but the top of the page says “Read-only” and every control that would change something is greyed out. Reviewers and deactivated accounts do not see the entry and cannot open the page. Even if someone bypasses the page and calls the back end directly, the function only accepts changes from admins and gives reviewers nothing.</div>
   </section>
 
   <!-- 02 -->
@@ -850,7 +850,8 @@
     <div class="chapter-head"><span class="chapter-num">12</span><h2>When something goes wrong</h2></div>
     <div class="tablewrap"><table class="t">
       <tr><th>What you see</th><th>Cause and what to do</th></tr>
-      <tr><td>Opening the page only shows “Prompt Assistant is for admin accounts only”</td><td>Your account is not an admin, or it was deactivated. Ask an admin to change the role in the account management.</td></tr>
+      <tr><td>The top of the page says “Read-only” and the buttons are grey</td><td>Your account is an editor, which can only look. Ask an admin if something needs changing.</td></tr>
+      <tr><td>Opening the page only shows “This account cannot use Prompt Assistant”</td><td>Your account is a reviewer, or it was deactivated. Reviewers cannot use this tool; ask an admin.</td></tr>
       <tr><td>“Your sign-in has expired”</td><td>Refresh the page and sign in again.</td></tr>
       <tr><td>A push says “This field has edit permissions in Airtable”</td><td>The token the back end uses cannot write that field (the message names it). In Airtable open up that field's edit permission, or ask a developer for a token that has access.</td></tr>
       <tr><td>A push is blocked: the Marketplace option is missing</td><td>The Airtable API cannot add options to a dropdown field, and the back end has no token that can create options. In the Airtable Prompt Manager add this option to Marketplace by hand (type the new value into any cell and choose Create), or ask a developer to set <code>AIRTABLE_SCHEMA_TOKEN</code>.</td></tr>
@@ -879,7 +880,7 @@
   let guideShown = false, gateState = null;
   const GATE = {
     check: { zh: '正在确认你的账号…', en: 'Checking your account…' },
-    notAdmin: { zh: '<b>这份说明只给 admin 看</b>你现在登录的账号不是 admin。<br><a href="/">回到首页</a>', en: '<b>This guide is for admins only</b>The account you are signed in with is not an admin.<br><a href="/">Back to the home page</a>' },
+    notAdmin: { zh: '<b>这份说明只给 admin 和 editor 看</b>你现在登录的账号没有这个权限。<br><a href="/">回到首页</a>', en: '<b>This guide is for admins and editors only</b>The account you are signed in with does not have access.<br><a href="/">Back to the home page</a>' },
   };
   const docEl = () => document.getElementById(LANG === 'en' ? 'doc-en' : 'doc');
   const baseId = (id) => id.replace(/-en$/, '');
@@ -1009,7 +1010,7 @@
       if (!data.session) { location.replace('/?next=' + encodeURIComponent(location.pathname)); return; }
       const r = await sb.from('app_users').select('role,active').eq('user_id', data.session.user.id).maybeSingle();
       if (r.error) throw r.error;
-      if (r.data && r.data.active && r.data.role === 'admin') { show(); return; }
+      if (r.data && r.data.active && (r.data.role === 'admin' || r.data.role === 'editor')) { show(); return; }
       setGate('notAdmin');
     } catch (e) {
       setGate({ error: e && e.message || e });

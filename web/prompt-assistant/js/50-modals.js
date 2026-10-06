@@ -265,7 +265,8 @@ function errorHint(e) {
     case 'RECORD_GONE': return tr('Airtable 里已经没有这一行了。刷新 Airtable 后，这个 prompt 会标成「Airtable 里已没有这一行」；再推送会新建一行。', 'This row is no longer in Airtable. After you refresh Airtable this prompt will be marked “No longer in Airtable”; pushing again creates a new row.');
     case 'OTHERS_PENDING': return tr('同一个 marketplace 里这几行还勾着 Publish：' + ((b.rows || []).map(r => r.name).join('、')) + '。sync-prompts 会把它们一起发布，所以先让对应的人处理（或在 Airtable 里取消勾选），再试。', 'These rows in the same marketplace still have Publish ticked: ' + ((b.rows || []).map(r => r.name).join(', ')) + '. sync-prompts would publish them too, so ask the people who own them to deal with it first (or untick them in Airtable), then try again.');
     case 'INVALID': return (b.details || []).join(tr('；', '; '));
-    case 'NOT_ADMIN': return tr('只有 admin 账号能用这个页面。', 'Only admin accounts can use this page.');
+    case 'NOT_ADMIN': return tr('只有 admin 账号能修改。你的账号只能查看。', 'Only admin accounts can change things. Your account can only look.');
+    case 'NOT_ALLOWED': return tr('这个账号不能使用 Prompt Assistant。', 'This account cannot use Prompt Assistant.');
     case 'NOT_SIGNED_IN': return tr('登录已经过期，刷新页面重新登录。', 'Your sign-in has expired; refresh the page and sign in again.');
     default: return '';
   }
@@ -470,6 +471,7 @@ function sbChipState(T) {
   return { k: 'ok', text: tr('源已存 Supabase', 'Source saved in Supabase') + (mine ? ' · rev ' + mine.rev : ''), title: tr('带变量的源存在 Supabase。点开看详情。', 'The source, with its variables, is stored in Supabase. Open for details.') };
 }
 function sbChipHTML(T) {
+  if (S.readOnly) return `<span class="sbchip ok" title="${tr('只读：这个账号不能修改', 'Read-only: this account cannot change anything')}">${ic('db')}${tr('只读', 'Read-only')}</span>`;
   const s = sbChipState(T);
   const dot = { ok: 'ok', dirty: 'dirty', run: 'dirty', bad: 'drift', info: 'new' }[s.k];
   return `<button class="sbchip ${s.k}" data-act="sb-open" title="${esc(s.title)}">${ic('db')}<i class="dot ${dot}"></i>${esc(s.text)}</button>`;

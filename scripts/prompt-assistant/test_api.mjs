@@ -50,9 +50,18 @@ function fieldsOf(world, rec, over = {}) {
   T.eq((await call("load", {}, "")).status, 401, "no token -> 401");
   T.eq((await call("load", {}, "nope")).status, 401, "unknown token -> 401");
   const ed = await call("load", {}, "tok-editor");
-  T.ok(ed.status === 403 && ed.body.code === "NOT_ADMIN", "an editor is refused (admin only)");
-  T.eq((await call("load", {}, "tok-off")).status, 403, "a disabled admin is refused");
-  T.eq((await call("save", { docs: [] }, "tok-editor")).status, 403, "writes are refused for an editor too");
+  T.ok(ed.status === 200 && ed.body.me.role === "editor", "an editor may read (load)");
+  T.eq((await call("docs", {}, "tok-editor")).status, 200, "...and refresh the docs");
+  T.eq((await call("airtable", {}, "tok-editor")).status, 200, "...and the Airtable side");
+  const off = await call("load", {}, "tok-off");
+  T.ok(off.status === 403 && off.body.code === "NOT_ALLOWED", "a disabled account is refused");
+  const rv = await call("load", {}, "tok-reviewer");
+  T.ok(rv.status === 403 && rv.body.code === "NOT_ALLOWED", "a reviewer is refused, even for reading");
+  T.eq((await call("docs", {}, "tok-reviewer")).status, 403, "...docs too");
+  for (const a of ["save", "delete_doc", "push", "publish", "retire", "delete_check", "delete_prompt"]) {
+    const w = await call(a, { docs: [] }, "tok-editor");
+    T.ok(w.status === 403 && w.body.code === "NOT_ADMIN", "an editor cannot " + a + " (admin only)");
+  }
   const bad = await call("nonsense");
   T.ok(bad.status === 400 && /不认识/.test(bad.body.error), "unknown action -> 400");
   const w = setup();

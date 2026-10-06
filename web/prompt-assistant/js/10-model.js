@@ -28,6 +28,7 @@ const JSON_FIELDS = new Set(['Call 1 Output Schema', 'Call 2 Output Schema', 'Ca
 /* ---------- app state ---------- */
 const S = {
   theme: 'light',
+  readOnly: false,     // editors: look, do not change (js/85-readonly.js)
   tpls: [],            // templates
   at: {},              // template id -> what Airtable currently holds (the fields as plain text) | null
   sel: null,           // selected template id

@@ -101,21 +101,24 @@ const histTyping = el => !!el && (el.isContentEditable || el.tagName === 'TEXTAR
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]');
   if (!el) return;
+  if (roBlocks('act', el.dataset.act)) return;   // 85-readonly.js
   const fn = ACT[el.dataset.act];
   if (fn) histRun(() => fn(el, e));
 });
 document.addEventListener('input', e => {
   const el = e.target.closest('[data-in]');
+  if (el && roBlocks('in', el.dataset.in)) return;
   if (el && IN[el.dataset.in]) histType(el, () => IN[el.dataset.in](el, e));
 });
 document.addEventListener('change', e => {
   const el = e.target.closest('[data-ch]');
+  if (el && roBlocks('ch', el.dataset.ch)) return;
   if (el && CH[el.dataset.ch]) histRun(() => CH[el.dataset.ch](el, e));
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && S.modal) closeModal();
   if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'z' || e.key === 'Z' || e.key === 'y' || e.key === 'Y')) {
-    if (S.modal || histTyping(e.target)) return;
+    if (S.readOnly || S.modal || histTyping(e.target)) return;
     e.preventDefault();
     histUndo(e.key.toLowerCase() === 'y' || e.shiftKey);
   }
@@ -938,6 +941,7 @@ CH['fork-keep'] = el => { S.modal.keepShared = el.checked; renderModal(); };
 document.addEventListener('dragstart', e => {
   const g = e.target.closest && e.target.closest('[data-drag]');
   if (!g) return;
+  if (S.readOnly) { e.preventDefault(); return; }
   const cell = g.closest('.cell');
   S.drag = { id: g.dataset.drag, sp: cell.dataset.sp };
   e.dataTransfer.effectAllowed = 'move';

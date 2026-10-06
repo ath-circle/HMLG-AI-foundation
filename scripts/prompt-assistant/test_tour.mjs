@@ -116,17 +116,37 @@ function pageDoc(X) {
   T.eq(results.admin.status, "ready", "an admin gets the page");
   T.eq(results.admin.ready, 1, "...and the page tells boot.js it is ready (that is when the tour is offered)");
   T.ok(results.admin.tpls > 0, "...with the prompts");
-  for (const who of ["editor", "disabled admin"]) {
+  T.eq(results.editor.status, "ready", "an editor gets the page (read-only)");
+  T.ok(results.editor.tpls > 0 && results.editor.ready === 1, "...with the prompts");
+  for (const who of ["disabled admin"]) {
     const r = results[who];
-    T.eq(r.status, "denied", who + ": the server's 403 NOT_ADMIN turns into the admin-only screen");
+    T.eq(r.status, "denied", who + ": the server's 403 NOT_ALLOWED turns into the not-allowed screen");
     T.eq(r.ready, 0, who + ": no tour, no polling");
     T.eq(r.tpls, 0, who + ": no prompts reach the page");
-    T.ok(/只有 admin 账号能用/.test(r.main) && /id="denied"/.test(r.main), who + ": the main pane says so");
+    T.ok(/这个账号不能使用/.test(r.main) && /id="denied"/.test(r.main), who + ": the main pane says so");
     T.ok(!/data-act="(new-open|push-open)"/.test(r.main), who + ": ...and offers no action");
     T.eq([r.rail, r.side], ["", ""], who + ": the list and the panels are empty");
   }
   T.eq(results.nobody.status, "error", "signed out: an error, not the admin-only screen");
   T.ok(/重新登录/.test(results.nobody.fatal), "...that tells the person to sign in again");
+}
+{
+  T.section("read-only mode for editors");
+  const ed = await bootClient({ token: "tok-editor", load: false });
+  const ad = await bootClient({ token: "tok-admin", load: false });
+  for (const X of [ed, ad]) X.startApp(await X.API.call("load"));
+  T.ok(ed.S.readOnly === true && ad.S.readOnly === false, "an editor's page is read-only, an admin's is not");
+  T.ok(ed.roBlocks("act", "push-go") && ed.roBlocks("act", "cell-add") && ed.roBlocks("act", "del-go") && ed.roBlocks("act", "new-go"), "an editor's page drops the editing and publishing actions");
+  T.ok(ed.roBlocks("in", "cell-text") && ed.roBlocks("ch", "cell-enable"), "...and typing / ticking into a prompt");
+  T.ok(!ed.roBlocks("act", "pick") && !ed.roBlocks("act", "stage") && !ed.roBlocks("act", "tour") && !ed.roBlocks("in", "rail-q"), "...but not moving around, the tour or the search box");
+  T.ok(!ad.roBlocks("act", "push-go") && !ad.roBlocks("in", "cell-text"), "an admin's page drops nothing");
+  // every action the page defines is either on the view list or dropped: the view list must name real actions
+  T.ok([...ed.VIEW_ACT].every((k) => k in ed.ACT), "every name on the view list is a real action");
+  let called = 0;
+  ed.API.call = async () => { called++; return {}; };
+  await ed.sbFlush();
+  ed.sbTouch();
+  T.eq(called, 0, "an editor's page never calls save");
 }
 {
   T.section("the admin-only screen names the account");
@@ -151,11 +171,11 @@ function pageDoc(X) {
   const roleOf = new Function(body + "\nreturn roleOf;")();
   const sbWith = (row, error, boom) => ({ from: (t) => { if (t !== "app_users") throw new Error("reads " + t); return { select: () => ({ eq: (c, v) => ({ maybeSingle: async () => { if (boom) throw new Error("network"); return { data: row, error }; } }) }) }; } });
   const session = { user: { id: "u1" } };
-  T.eq(await roleOf(sbWith({ role: "admin", active: true }), session), "admin", "an active admin");
-  T.eq(await roleOf(sbWith({ role: "editor", active: true }), session), "not-admin", "an editor");
-  T.eq(await roleOf(sbWith({ role: "reviewer", active: true }), session), "not-admin", "a reviewer");
-  T.eq(await roleOf(sbWith({ role: "admin", active: false }), session), "not-admin", "a disabled admin");
-  T.eq(await roleOf(sbWith(null), session), "not-admin", "signed in but not in app_users at all");
+  T.eq(await roleOf(sbWith({ role: "admin", active: true }), session), "allowed", "an active admin");
+  T.eq(await roleOf(sbWith({ role: "editor", active: true }), session), "allowed", "an editor (may open the page, read-only)");
+  T.eq(await roleOf(sbWith({ role: "reviewer", active: true }), session), "denied", "a reviewer (may not)");
+  T.eq(await roleOf(sbWith({ role: "admin", active: false }), session), "denied", "a disabled admin");
+  T.eq(await roleOf(sbWith(null), session), "denied", "signed in but not in app_users at all");
   T.eq(await roleOf(sbWith(null, { message: "rls" }), session), "unknown", "a query error: leave it to the server (which checks again)");
   T.eq(await roleOf(sbWith(null, null, true), session), "unknown", "the network failing: same");
 }
@@ -184,7 +204,10 @@ function pageDoc(X) {
   await refresh(null);
   T.ok(!shown(), "signed out: gone");
   await refresh(user("e"));
-  T.ok(!shown(), "an editor does not see it");
+  T.ok(shown(), "an editor sees it too (read-only inside)");
+  roles.r = { role: "reviewer", active: true };
+  await refresh(user("r"));
+  T.ok(!shown(), "a reviewer does not see it");
   await refresh(user("d"));
   T.ok(!shown(), "a disabled admin does not see it");
   await refresh(user("x"));
@@ -201,14 +224,14 @@ function pageDoc(X) {
 
   // an old answer must not overwrite a newer one: admin 'a' is slow, then an editor signs in
   await refresh(null);
-  delay = { a: 60, e: 0 };
+  delay = { a: 60, d: 0 };
   const slowAdmin = refresh(user("a"));
-  const editor = refresh(user("e"));
+  const editor = refresh(user("d"));
   await Promise.all([slowAdmin, editor]);
   T.ok(!shown(), "a slow answer for the previous user cannot show the tile to the user who signed in after");
-  delay = { a: 0, e: 60 };
+  delay = { a: 0, d: 60 };
   await refresh(user("a"));
-  const slowEditor = refresh(user("e"));
+  const slowEditor = refresh(user("d"));
   const admin = refresh(user("a"));
   await Promise.all([slowEditor, admin]);
   T.ok(shown(), "...and the other way round");
@@ -359,6 +382,8 @@ function pageDoc(X) {
   T.eq(imgs.filter((f) => f.startsWith("img/en/")).map((f) => f.replace("img/en/", "img/")).sort(), imgs.filter((f) => !f.startsWith("img/en/")).sort(), "each screenshot has an English twin");
   T.ok(imgs.every((f) => /alt="[^"]+"/.test(html.slice(html.indexOf(f), html.indexOf(f) + 200))), "...and has alt text");
   T.ok(!/(sk-|eyJ|Bearer |AIRTABLE_PAT|SERVICE_ROLE)/.test(html.replace(/AIRTABLE_SCHEMA_TOKEN/g, "")), "no secrets in the page");
+  const left = (enHtml.match(/.{0,20}[、-〿一-鿿＀-￯]+.{0,20}/g) || []).filter((x) => !/中/.test(x));
+  T.eq(left, [], "the English copy has no Chinese left in it (apart from the 中 on the switch)");
   // what the guide says about the tool should match the tool: the button names it points at exist on the page
   const pageText = CLIENT_FILES.map((f) => read("web/prompt-assistant/js/" + f + ".js")).join("\n") + read("web/prompt-assistant/index.html");
   const strip = (s) => s.replace(/^[↑↓]$/, "").replace(/…$/, "").replace(/^\+ /, "").trim();
@@ -371,5 +396,3 @@ function pageDoc(X) {
 }
 
 process.exitCode = T.done() ? 1 : 0;
-  const left = (enHtml.match(/.{0,20}[、-〿一-鿿＀-￯]+.{0,20}/g) || []).filter((x) => !/中/.test(x));
-  T.eq(left, [], "the English copy has no Chinese left in it (apart from the 中 on the switch)");
