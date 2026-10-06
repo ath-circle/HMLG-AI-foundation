@@ -115,6 +115,7 @@
 // =============================================================
 
 import { MARKETPLACE_CODE } from "../_shared/marketplaces.ts";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 const SB_URL = Deno.env.get("SB_URL") ?? Deno.env.get("SUPABASE_URL")!;
 const SB_ANON = Deno.env.get("SB_ANON_KEY") ?? Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -430,8 +431,18 @@ async function dbxAccessToken(): Promise<string> {
 // above RATE_LIMIT_MAX_WAIT_S we fail fast with a message the page recognizes
 // ("rate-limited") and the page re-sends those rows after waiting.
 const RATE_LIMIT_MAX_WAIT_S = 20;
+
+// Supabase cuts a request off at ~150s. Each request gets a time budget
+// (REQUEST_BUDGET_MS); once it is used up, further Dropbox calls fail fast
+// with a "rate-limited" message so the request still returns on time with
+// what it finished, and the page re-sends the rest. AsyncLocalStorage keeps
+// the deadline per request when one isolate serves several at once.
+const REQUEST_BUDGET_MS = 110_000;
+const budget = new AsyncLocalStorage<{ deadline: number }>();
+function budgetLeftMs(): number { const b = budget.getStore(); return b ? b.deadline - Date.now() : Infinity; }
 async function dbxPost(accessToken: string, api: string, body: unknown): Promise<any> {
   for (let attempt = 0; ; attempt++) {
+    if (budgetLeftMs() <= 0) throw new Error("Dropbox is rate-limited (this request ran out of time), retry later");
     const r = await fetch(`https://api.dropboxapi.com/2/${api}`, {
       method: "POST",
       headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
@@ -442,7 +453,7 @@ async function dbxPost(accessToken: string, api: string, body: unknown): Promise
       let wait = Number(r.headers.get("retry-after"));
       if (!wait) { try { wait = JSON.parse(text)?.error?.retry_after; } catch { /* not JSON */ } }
       wait = Number(wait) || 5;
-      if (wait > RATE_LIMIT_MAX_WAIT_S || attempt >= 2) throw new Error(`Dropbox is rate-limited, retry in ${wait}s`);
+      if (wait > RATE_LIMIT_MAX_WAIT_S || attempt >= 2 || (wait + 1) * 1000 > budgetLeftMs()) throw new Error(`Dropbox is rate-limited, retry in ${wait}s`);
       await new Promise((res) => setTimeout(res, (wait + 1) * 1000));
       continue;
     }
@@ -917,7 +928,7 @@ async function processAmazonByUpc(accessToken: string, upc: string, modelNumber:
   }
 }
 
-Deno.serve(async (req: Request) => {
+async function handle(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
 
@@ -1109,4 +1120,6 @@ Deno.serve(async (req: Request) => {
     const status = (e as any)?.status ?? 500;
     return json({ error: (e as Error).message ?? String(e) }, status);
   }
-});
+}
+
+Deno.serve((req: Request) => budget.run({ deadline: Date.now() + REQUEST_BUDGET_MS }, () => handle(req)));

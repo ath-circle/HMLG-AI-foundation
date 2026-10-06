@@ -257,6 +257,7 @@ function parseGroups(text) {
 const CHUNK_VALUES = 6
 const MAX_RETRY_ROUNDS = 3
 const sleep = (ms) => new Promise(r => setTimeout(r, ms))
+const sleepReal = sleep
 const isRateLimited = (r) => /rate-limited|too_many_requests/i.test(r.error ?? '')
 
 function chunkIdx(groups, idxs) {
@@ -310,14 +311,24 @@ async function runSearch() {
         // A group at a time keeps Batch Order right when only some groups are re-sent
         for (const gi of chunk) byGroup[gi] = null
         let data, error
-        for (let attempt = 0; attempt < 3; attempt++) {
-          ;({ data, error } = await sb.functions.invoke('dropbox-export', {
-            body: { marketplace, searchBy, groups: chunk.map(i => groups[i]), runAt, orderOffset: starts[chunk[0]] },
-          }))
-          const st = error?.context?.status
-          if (!error || (st && st < 500 && st !== 429)) break // success, or a real 4xx we can't fix by retrying
-          await sleep(5000 * (attempt + 1))
-        }
+        const t0 = Date.now()
+        const tick = setInterval(() => setStatus(t('pg.progress', { done: doneCount(), total }) + ` (${Math.round((Date.now() - t0) / 1000)}s)`), 1000)
+        try {
+          for (let attempt = 0; attempt < 2; attempt++) {
+            // supabase-js has no timeout of its own: a hung request would leave
+            // the page on "0 / N" for minutes. Give up after 140s (the gateway
+            // limit is ~150s) and treat it like a 504.
+            ;({ data, error } = await Promise.race([
+              sb.functions.invoke('dropbox-export', {
+                body: { marketplace, searchBy, groups: chunk.map(i => groups[i]), runAt, orderOffset: starts[chunk[0]] },
+              }),
+              sleepReal(140000).then(() => ({ data: null, error: { message: 'timeout', context: { status: 504, text: async () => 'no response after 140s' } } })),
+            ]))
+            const st = error?.context?.status
+            if (!error || (st && st < 500 && st !== 429)) break // success, or a real 4xx we can't fix by retrying
+            await sleep(5000)
+          }
+        } finally { clearInterval(tick) }
         if (error) {
           const msg = await describeError(error)
           for (const gi of chunk) byGroup[gi] = failRows(groups[gi], msg)
