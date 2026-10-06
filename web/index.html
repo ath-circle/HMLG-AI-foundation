@@ -155,7 +155,7 @@
       </span>
       <span class="arrow">&rarr;</span>
     </a>
-    <a class="app-card" href="/wholesale-generator">
+    <a class="app-card hidden" id="wgCard" href="/wholesale-generator">
       <span class="num">02</span>
       <span class="body">
         <h2 data-i18n="home.wg.title">Wholesale Generator</h2>
@@ -274,10 +274,10 @@ function applyGate(session) {
   setTimeout(() => refreshAdminTools(who), 0);
 }
 
-// Prompt Assistant is listed for active editors (read-only) and admins; reviewers never see it. UI
+// Prompt Assistant and Wholesale Generator are listed for active editors and admins; reviewers never see them. UI
 // only: the tool's page and its Edge Function check the role again. A signed-in
 // user may read their own app_users row (policy app_users_self_read), which is all this needs.
-const adminCards = [document.getElementById("paCard")];
+const adminCards = [document.getElementById("paCard"), document.getElementById("wgCard")];
 let roleSeq = 0;
 let adminFor = null; // id of the user the cards were last shown for
 async function refreshAdminTools(session) {

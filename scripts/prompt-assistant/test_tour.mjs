@@ -185,6 +185,7 @@ function pageDoc(X) {
   T.section("home page: the Prompt Assistant tile");
   const html = read("web/index.html");
   T.ok(/<a class="app-card hidden" id="paCard" href="\/prompt-assistant\/">/.test(html), "the tile is in the markup but hidden until an admin is confirmed");
+  T.ok(/<a class="app-card hidden" id="wgCard" href="\/wholesale-generator">/.test(html), "the Wholesale Generator tile is hidden the same way (editors and admins only)");
   const from = html.indexOf("const adminCards");
   const to = html.indexOf("\n}\n", html.indexOf("async function refreshAdminTools")) + 2;
   T.ok(from > 0 && to > from, "found the tile logic in index.html");
@@ -192,7 +193,7 @@ function pageDoc(X) {
   const card = { classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c), toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)) } };
   let roles = {}, delay = {};
   const sb = { from: () => ({ select: () => ({ eq: (_c, uid) => ({ maybeSingle: async () => { await new Promise((r) => setTimeout(r, delay[uid] ?? 0)); if (roles[uid] === "boom") throw new Error("net"); return { data: roles[uid] ?? null }; } }) }) }) };
-  const ctx = vm.createContext({ sb, document: { getElementById: (id) => (id === "paCard" ? card : null) }, setTimeout });
+  const ctx = vm.createContext({ sb, document: { getElementById: (id) => (id === "paCard" || id === "wgCard" ? card : null) }, setTimeout });
   vm.runInContext(html.slice(from, to), ctx);
   const refresh = (s) => vm.runInContext("refreshAdminTools", ctx)(s);
   const shown = () => !classes.has("hidden");

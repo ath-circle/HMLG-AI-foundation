@@ -105,9 +105,9 @@
 
   <section id="generate">
     <h2 data-zh="生成文案">Generate copy</h2>
-    <p class="sub" data-zh="所有账号（reviewer、editor、admin）都能用。">Every account (reviewer, editor, admin) can do this.</p>
+    <p class="sub" data-zh="editor 和 admin 账号才能用这个页面；reviewer 账号看不到它，也不能调用。">Only editor and admin accounts can use this page; a reviewer account doesn't see it and the server refuses its requests.</p>
     <ol class="steps">
-      <li><span data-zh="右上角登录。没登录时页面里什么都不显示。">Sign in at the top right. Until you do, the page shows nothing to use.</span></li>
+      <li><span data-zh="右上角登录。没登录时页面里什么都不显示；reviewer 账号登录后会提示没有权限。">Sign in at the top right. Until you do, the page shows nothing to use; a reviewer account is told it has no access.</span></li>
       <li><span data-zh="平台那一栏固定显示 <span class='pill'>website-wholesale</span>，不用选。">The marketplace shows as <span class="pill">website-wholesale</span> and is fixed; there is nothing to pick.</span></li>
       <li><span data-zh="在「Model Numbers」里贴型号，<b>一行一个</b>（也可以直接从 Excel 复制一整列）。右上角会显示识别到几个，重复的会自动去掉。">Paste model numbers into "Model Numbers", <b>one per line</b> (a whole Excel column pastes fine). The counter shows how many were recognised; duplicates are dropped.</span></li>
       <li><span data-zh="点 <b>Generate</b>。页面出现批次号和进度条，每个型号一行，状态从「等待」变成「完成」，并显示生成的产品名。可以放着不管；刷新或关掉页面也不会中断，回来后会自动接上。">Click <b>Generate</b>. A batch code and progress bar appear, with one row per model going from Waiting to Done and showing the generated name. You can leave it running; refreshing or closing the page does not stop it, and it picks up again when you return.</span></li>

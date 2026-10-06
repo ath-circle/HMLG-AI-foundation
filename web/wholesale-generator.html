@@ -167,7 +167,8 @@
     <p class="sub" data-i18n="wg.sub">Paste model numbers and the AI writes the website-wholesale listing copy. Results land in Airtable for review.</p>
   </div>
 
-  <div class="card hidden" id="signedOutCard" style="margin-top:26px" data-i18n="wg.signIn.body">Sign in at the top right to use the Wholesale Generator — every account (reviewer, editor, or admin) can generate copy; admin also gets the Payload Viewer.</div>
+  <div class="card hidden" id="signedOutCard" style="margin-top:26px" data-i18n="wg.signIn.body">Sign in at the top right to use the Wholesale Generator — it is for editor and admin accounts; admin also gets the Payload Viewer.</div>
+  <div class="card hidden" id="noAccessCard" style="margin-top:26px" data-i18n="wg.noAccess">Your account can't use the Wholesale Generator — it is for editor and admin accounts. Ask an admin for editor access.</div>
 
   <div class="tabs hidden" id="tabs">
     <button class="tab-btn active" id="tabGenerate" type="button" data-i18n="wg.tab.generate">Generate</button>
@@ -293,7 +294,8 @@ addStrings({
     'wg.kicker': '文案自动化',
     'wg.title': 'Wholesale 文案生成器',
     'wg.sub': '粘贴型号，AI 帮你写 website-wholesale 的 listing 文案，结果会写进 Airtable 等你审核。',
-    'wg.signIn.body': '右上角登录后才能使用 Wholesale Generator——reviewer、editor、admin 账号都能生成文案；admin 还能看到 Payload 查看器。',
+    'wg.signIn.body': '右上角登录后才能使用 Wholesale Generator——只有 editor 和 admin 账号可以用；admin 还能看到 Payload 查看器。',
+    'wg.noAccess': '你的账号不能使用 Wholesale Generator——只有 editor 和 admin 账号可以用。需要的话请找 admin 开通 editor 权限。',
     'wg.resume': '恢复批次',
     'wg.resumePh': '例如 OT-...-bs8f',
     'wg.resumeTitle': '粘贴 Batch Code，回到这个批次的进度条和取消按钮。',
@@ -379,7 +381,8 @@ addStrings({
     'wg.kicker': 'Listing Automation',
     'wg.title': 'Wholesale Generator',
     'wg.sub': 'Paste model numbers and the AI writes the website-wholesale listing copy. Results land in Airtable for review.',
-    'wg.signIn.body': 'Sign in at the top right to use the Wholesale Generator — every account (reviewer, editor, or admin) can generate copy; admin also gets the Payload Viewer.',
+    'wg.signIn.body': 'Sign in at the top right to use the Wholesale Generator — it is for editor and admin accounts; admin also gets the Payload Viewer.',
+    'wg.noAccess': "Your account can't use the Wholesale Generator — it is for editor and admin accounts. Ask an admin for editor access.",
     'wg.resume': 'Resume a batch',
     'wg.resumePh': 'e.g. OT-...-bs8f',
     'wg.resumeTitle': 'Paste a Batch Code to get back to its progress bar and Cancel button.',
@@ -558,9 +561,10 @@ var tour = initTour({
   ],
 });
 
-// Every action needs a real signed-in account (reviewer/editor/admin — see
-// requireAnyRole() etc. server-side). currentRole is null when signed out,
-// inactive, or not yet in app_users.
+// This page is for editor and admin only. currentRole is null when signed
+// out, inactive, or not yet in app_users; a reviewer gets a "no access" card
+// instead of the form. UI only — listing-api refuses a reviewer's start /
+// list_batches for this marketplace too (requireEditorUp).
 let currentRole = null;
 let currentSession = null;
 let currentDisplayName = "";
@@ -588,9 +592,11 @@ async function refreshRole(session) {
     } catch { /* treat as signed out */ }
   }
   isAdmin = currentRole === "admin";
+  const allowed = isAdmin || currentRole === "editor";
 
   $("signedOutCard").classList.toggle("hidden", !!currentRole);
-  if (currentRole) showForm(); else hideForm();
+  $("noAccessCard").classList.toggle("hidden", !currentRole || allowed);
+  if (allowed) showForm(); else hideForm();
   $("tabAdmin").classList.toggle("hidden", !isAdmin);
   // A tab that just got hidden (role changed, or someone signed out) can't
   // stay the active one — fall back to Generate, which every role can see.

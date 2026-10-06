@@ -308,6 +308,19 @@ async function requireAdminRole(req: Request): Promise<{ role: string; active: b
   return row;
 }
 
+// The Wholesale Generator (web/wholesale-generator.html) is for editor and
+// admin only — a reviewer's account is refused here, not just hidden in the
+// page. Applies to whatever touches this marketplace by name (start,
+// list_batches); status/cancel/item_detail work off a batch_id the caller
+// can only have got through one of those.
+const WHOLESALE_MARKETPLACE = "website-wholesale";
+async function requireEditorUp(req: Request): Promise<void> {
+  const row = await callerRole(req);
+  if (!row?.active || !EXPORT_ROLES.includes(row.role)) {
+    throw new Error("The Wholesale Generator is for editor and admin accounts — ask an admin for access.");
+  }
+}
+
 // Listing Generator's baseline gate: a real signed-in account, any role
 // (reviewer/editor/admin) — the page used to work fully anonymously, but now
 // that access is split by role there is no such thing as "the generic
@@ -2306,7 +2319,11 @@ Deno.serve(async (req) => {
     // from its own environment, so there's no browser caller to resolve a
     // role for. Every action a browser can reach now requires a real
     // signed-in account, at minimum — see requireAnyRole().
-    if (action === "start")   { await requireAnyRole(req); return await handleStart(payload as StartPayload); }
+    if (action === "start")   {
+      await requireAnyRole(req);
+      if (String(payload.marketplace ?? "").trim() === WHOLESALE_MARKETPLACE) await requireEditorUp(req);
+      return await handleStart(payload as StartPayload);
+    }
     if (action === "process") {
       if (!payload.batch_id) return json({ error: "batch_id is required" }, 400);
       return await handleProcess(payload as unknown as ProcessPayload);
@@ -2334,6 +2351,7 @@ Deno.serve(async (req) => {
       // Optional marketplace scope: the Wholesale Generator page passes
       // "website-wholesale" so it only ever lists its own batches (sql/94).
       const mp = String(payload.marketplace ?? "").trim();
+      if (mp === WHOLESALE_MARKETPLACE) await requireEditorUp(req);
       return json(await rpc("wf2_list_batches", {
         p_limit: Number(payload.limit ?? 20),
         p_marketplace_code: mp ? resolveMarketplaceCode(mp) : null,
