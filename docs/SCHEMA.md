@@ -348,7 +348,9 @@ code-side check of the same rule, keyed by output field name:
                         "target_item_min_words": 18, "target_item_max_words": 22 }
 }
 ```
-`min_words`/`max_words`/`exact_items`/`item_*`/`total_*` are hard PASS/FAIL;
+Lengths can be written in words or in characters, whichever the prompt itself uses (both may be given, each is checked on its own): a scalar field takes `min_words`/`max_words` and/or `min_chars`/`max_chars`; an array takes `exact_items`, `item_min_words`/`item_max_words` and/or `item_min_chars`/`item_max_chars` (per item), and `total_min_words`/`total_max_words` and/or `total_min_chars`/`total_max_chars` (summed over the items). When a field has a character rule, its retry request asks in characters.
+
+`min_*`/`max_*`/`exact_items`/`item_*`/`total_*` are hard PASS/FAIL;
 `target_*` are generation guidance only — never checked, only used to phrase
 a failed field's retry request tighter than the bare legal range. Empty
 object (the default) means no content validation, always PASS — this is a

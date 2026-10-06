@@ -18,7 +18,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), "prompt-assistant");
-const files = ["test_api.mjs", "test_client.mjs", "test_limits.mjs", "test_refactor.mjs", "test_checks.mjs", "test_blocks_fields.mjs", "test_tour.mjs", "test_undo.mjs", "test_schema_block.mjs", "test_block_apply.mjs", "test_enum_edit.mjs", "test_i18n.mjs"];
+const files = ["test_api.mjs", "test_client.mjs", "test_limits.mjs", "test_refactor.mjs", "test_checks.mjs", "test_blocks_fields.mjs", "test_tour.mjs", "test_undo.mjs", "test_schema_block.mjs", "test_block_apply.mjs", "test_enum_edit.mjs", "test_i18n.mjs", "test_validation_keys.mjs"];
 let failed = 0;
 for (const f of files) {
   const r = spawnSync(process.execPath, ["--disable-warning=ExperimentalWarning", path.join(dir, f)], { encoding: "utf8" });

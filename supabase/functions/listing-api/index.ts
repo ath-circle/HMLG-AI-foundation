@@ -544,6 +544,14 @@ function countWords(value: unknown): number {
   return m ? m.length : 0;
 }
 
+// An array item's length in characters (what a schema's maxLength counts too,
+// give or take astral characters). Non-strings count as empty, like countWords.
+function charLen(value: unknown): number {
+  return typeof value === "string" ? value.length : 0;
+}
+const hasItemCharRules = (r: { item_min_chars?: number; item_max_chars?: number; total_min_chars?: number; total_max_chars?: number }) =>
+  r.item_min_chars !== undefined || r.item_max_chars !== undefined || r.total_min_chars !== undefined || r.total_max_chars !== undefined;
+
 interface FieldValidationRule {
   min_words?: number; max_words?: number;
   target_min_words?: number; target_max_words?: number;
@@ -556,6 +564,12 @@ interface FieldValidationRule {
   item_min_words?: number; item_max_words?: number;
   target_item_min_words?: number; target_item_max_words?: number;
   total_min_words?: number; total_max_words?: number;
+  // The same three array rules in characters, for a prompt whose length
+  // requirement is written in characters (an item's string length; the total
+  // is the sum over the items). Words and characters can both be given: each
+  // is checked on its own.
+  item_min_chars?: number; item_max_chars?: number;
+  total_min_chars?: number; total_max_chars?: number;
 }
 // Every key is a field name -> FieldValidationRule; there's no reserved
 // non-field key any more (max_retries used to live here — see MAX_RETRIES
@@ -592,14 +606,14 @@ function validateListingOutput(
     const value = parsed[field];
     const isArrayRule = rule.exact_items !== undefined || rule.item_min_words !== undefined
       || rule.item_max_words !== undefined || rule.total_min_words !== undefined
-      || rule.total_max_words !== undefined;
+      || rule.total_max_words !== undefined || hasItemCharRules(rule);
 
     if (isArrayRule) {
       const arr = Array.isArray(value) ? value : [];
       if (rule.exact_items !== undefined && arr.length !== rule.exact_items) {
         errors.push({ field, rule: "exact_items", expected: rule.exact_items, actual: arr.length });
       }
-      let total = 0;
+      let total = 0, totalChars = 0;
       arr.forEach((item, index) => {
         const n = countWords(item);
         total += n;
@@ -609,12 +623,26 @@ function validateListingOutput(
         if (rule.item_max_words !== undefined && n > rule.item_max_words) {
           errors.push({ field, index, rule: "item_max_words", expected: rule.item_max_words, actual: n });
         }
+        const len = charLen(item);
+        totalChars += len;
+        if (rule.item_min_chars !== undefined && len < rule.item_min_chars) {
+          errors.push({ field, index, rule: "item_min_chars", expected: rule.item_min_chars, actual: len });
+        }
+        if (rule.item_max_chars !== undefined && len > rule.item_max_chars) {
+          errors.push({ field, index, rule: "item_max_chars", expected: rule.item_max_chars, actual: len });
+        }
       });
       if (rule.total_min_words !== undefined && total < rule.total_min_words) {
         errors.push({ field, rule: "total_min_words", expected: rule.total_min_words, actual: total });
       }
       if (rule.total_max_words !== undefined && total > rule.total_max_words) {
         errors.push({ field, rule: "total_max_words", expected: rule.total_max_words, actual: total });
+      }
+      if (rule.total_min_chars !== undefined && totalChars < rule.total_min_chars) {
+        errors.push({ field, rule: "total_min_chars", expected: rule.total_min_chars, actual: totalChars });
+      }
+      if (rule.total_max_chars !== undefined && totalChars > rule.total_max_chars) {
+        errors.push({ field, rule: "total_max_chars", expected: rule.total_max_chars, actual: totalChars });
       }
     } else {
       if (rule.min_chars !== undefined || rule.max_chars !== undefined) {
@@ -698,9 +726,17 @@ async function targetedRetry(
       for (const idx of indices) {
         const current = String(arr[idx] ?? "");
         const n = countWords(current);
+        const itemChars = rule.item_min_chars !== undefined || rule.item_max_chars !== undefined;
+        const itemWords = rule.item_min_words !== undefined || rule.item_max_words !== undefined
+          || rule.target_item_min_words !== undefined || rule.target_item_max_words !== undefined;
+        // the unit(s) the prompt's rule is written in; with no rule at all it stays the words block it always was
+        const ranges = [
+          ...(itemChars ? [rangeBlock(current.length, rule.item_min_chars, rule.item_max_chars, undefined, "characters")] : []),
+          ...(itemWords || !itemChars ? [rangeBlock(n, rule.item_min_words, rule.item_max_words, [rule.target_item_min_words, rule.target_item_max_words])] : []),
+        ].join("\n");
         const retryMsg = `${writeUserMsg}\n\n---\nVALIDATION RETRY — only ${field}[${idx + 1}] needs revision; every other item is unchanged.\n\n` +
           `Previous ${field}[${idx + 1}]:\n"${current}"\n\n` +
-          `${rangeBlock(n, rule.item_min_words, rule.item_max_words, [rule.target_item_min_words, rule.target_item_max_words])}\n\n` +
+          `${ranges}\n\n` +
           `${EXPAND_GUIDANCE}\n\n` +
           `Return only the revised text for this one item — no labels, no quotation marks, no commentary.`;
         try {
@@ -722,6 +758,10 @@ async function targetedRetry(
       const currentArr = currentValue as unknown[];
       const exact = rule.exact_items ?? currentArr.length;
       const total = currentArr.reduce((sum, item) => sum + countWords(item), 0);
+      const totalChars = currentArr.reduce((sum, item) => sum + charLen(item), 0);
+      const usesChars = hasItemCharRules(rule);
+      const usesWords = rule.item_min_words !== undefined || rule.item_max_words !== undefined
+        || rule.total_min_words !== undefined || rule.total_max_words !== undefined;
       const schema = {
         type: "object",
         properties: { [field]: { type: "array", items: { type: "string" }, minItems: exact, maxItems: exact } },
@@ -734,9 +774,12 @@ async function targetedRetry(
         ? `Target per item: ${rule.target_item_min_words ?? "-"}–${rule.target_item_max_words ?? "-"} words.`
         : "";
       const retryMsg = `${writeUserMsg}\n\n---\nVALIDATION RETRY — ${field} did not meet requirements (${errSummary}).\n\n` +
-        `Previous ${field} (${total} words total across ${currentArr.length} item(s)):\n${currentList}\n\n` +
-        `Required: exactly ${exact} items, ${rule.item_min_words ?? "-"}–${rule.item_max_words ?? "-"} words each, ` +
-        `${rule.total_min_words ?? "-"}–${rule.total_max_words ?? "-"} words total. ${totalTarget}\n\n` +
+        `Previous ${field} (${usesChars ? `${totalChars} characters / ` : ""}${total} words total across ${currentArr.length} item(s)):\n${currentList}\n\n` +
+        `Required: ${[
+          `exactly ${exact} items`,
+          ...(usesChars ? [`${rule.item_min_chars ?? "-"}–${rule.item_max_chars ?? "-"} characters each`, `${rule.total_min_chars ?? "-"}–${rule.total_max_chars ?? "-"} characters total`] : []),
+          ...(usesWords || !usesChars ? [`${rule.item_min_words ?? "-"}–${rule.item_max_words ?? "-"} words each`, `${rule.total_min_words ?? "-"}–${rule.total_max_words ?? "-"} words total`] : []),
+        ].join(", ")}. ${totalTarget}\n\n` +
         `${EXPAND_GUIDANCE}\n\n` +
         `Rewrite the full ${field} array. Return only JSON matching the schema.`;
       try {

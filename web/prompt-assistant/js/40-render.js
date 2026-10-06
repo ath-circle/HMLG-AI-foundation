@@ -470,7 +470,7 @@ function validationSection(T) {
     <div class="jtools"><button class="btn xs" data-act="json-toggle" data-key="validation">${open ? tr('收起 JSON', 'Hide JSON') : tr('编辑 JSON', 'Edit JSON')}</button>
       ${open ? jsonVarSelect(T, stage, 'validation') : ''}<span class="mut sm">${tr('字段名要和 Output Schema 一致；数字可以用变量', 'Field names must match the Output Schema; numbers can be variables')}</span></div>
     ${open ? jsonEd('data-in="valid-text"', T.validation) : ''}
-    <div class="mut sm">${tr('校验代码读取的键：min/max_chars、min/max_words、target_min/max_words、exact_items、item_min/max_words、target_item_min/max_words、total_min/max_words。其它键写了也不会生效。', 'The keys the validation code reads: min/max_chars, min/max_words, target_min/max_words, exact_items, item_min/max_words, target_item_min/max_words, total_min/max_words. Any other key has no effect.')}</div>`;
+    <div class="mut sm">${tr('校验代码读取的键：min/max_chars、min/max_words、target_min/max_words、exact_items、item_min/max_words、target_item_min/max_words、total_min/max_words、item_min/max_chars、total_min/max_chars。其它键写了也不会生效。', 'The keys the validation code reads: min/max_chars, min/max_words, target_min/max_words, exact_items, item_min/max_words, target_item_min/max_words, total_min/max_words, item_min/max_chars, total_min/max_chars. Any other key has no effect.')}</div>`;
   return secWrap('validation', 'Validation Rules <small class="mut">' + tr('（Call 2 · 内容校验）', '(Call 2 · content validation)') + '</small>', validationMetaHTML(T), body, '');
 }
 

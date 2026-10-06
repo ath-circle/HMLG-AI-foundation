@@ -24,7 +24,7 @@ const METRIC_ORDER = ['chars', 'target', 'words', 'twords', 'items', 'ichars', '
 const VAL_SUPPORTED = new Set([
   'min_chars', 'max_chars', 'min_words', 'max_words', 'target_min_words', 'target_max_words',
   'exact_items', 'item_min_words', 'item_max_words', 'target_item_min_words', 'target_item_max_words',
-  'total_min_words', 'total_max_words',
+  'total_min_words', 'total_max_words', 'item_min_chars', 'item_max_chars', 'total_min_chars', 'total_max_chars',
 ]);
 const VKEYS = {
   chars: ['min_chars', 'max_chars'], words: ['min_words', 'max_words'], twords: ['target_min_words', 'target_max_words'],

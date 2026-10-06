@@ -395,7 +395,7 @@
     <ul class="dots">
       <li>页面从文字、Schema、校验里认出「830–1300 字符」「5 条」这样的要求，列成一张表：每项在哪几处出现、值是多少。写得不一致的标 <span class="ui">对不上</span>。</li>
       <li>点 <span class="ui">联动</span>（或 <span class="ui">联动全部可联动项</span>）：写死的数字换成 <code class="v">⟦limit:…⟧</code>，几处共用同一个值。之后在表里改这个数，几处一起变。联动前会让你看清楚会改哪里；几处写的值不一样时，要你选采用哪一个。</li>
-      <li>校验代码只读特定的键（<code>min/max_chars</code>、<code>min/max_words</code>、<code>exact_items</code> 等）；写了别的键不会生效，表里会标「不生效」。</li>
+      <li>校验代码只读特定的键（<code>min/max_chars</code>、<code>min/max_words</code>、<code>exact_items</code>、<code>item_min/max_chars</code>、<code>total_min/max_chars</code> 等）；写了别的键不会生效，表里会标「不生效」。</li>
     </ul>
 
     <h3>Call 1 的输出 → Call 2</h3>
@@ -724,7 +724,7 @@
     <ul class="dots">
       <li>The page recognises requirements such as “830–1300 characters” or “5 items” in the text, the Schema and the Validation and lists them in a table: where each appears and what its value is. Ones written differently are marked <span class="ui">Mismatch</span>.</li>
       <li>Click <span class="ui">Link</span> (or <span class="ui">Link everything that can be linked</span>): the hard-coded numbers are replaced with <code class="v">⟦limit:…⟧</code> and share one value. After that, change the number in the table and all the places change. Before linking you are shown what will change; when the places hold different values, you choose which one to use.</li>
-      <li>The validation code only reads certain keys (<code>min/max_chars</code>, <code>min/max_words</code>, <code>exact_items</code> and so on); any other key has no effect, and the table marks it “no effect”.</li>
+      <li>The validation code only reads certain keys (<code>min/max_chars</code>, <code>min/max_words</code>, <code>exact_items</code>, <code>item_min/max_chars</code>, <code>total_min/max_chars</code> and so on); any other key has no effect, and the table marks it “no effect”.</li>
     </ul>
 
     <h3>Call 1's output → Call 2</h3>
