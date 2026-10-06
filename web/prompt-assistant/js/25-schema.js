@@ -22,7 +22,7 @@ function tokensIn(text) {
 function scanJSON(text) {
   let i = 0;
   const items = [];
-  const fail = msg => { const e = new Error(msg + '（第 ' + (text.slice(0, i).split('\n').length) + ' 行）'); throw e; };
+  const fail = msg => { const e = new Error(msg + tr('（第 ', ' (line ') + (text.slice(0, i).split('\n').length) + tr(' 行）', ')')); throw e; };
   const ws = () => { while (i < text.length && /\s/.test(text[i])) i++; };
   const str = () => {
     const a = i;
@@ -33,7 +33,7 @@ function scanJSON(text) {
       if (c === '"') { i++; return JSON.parse(text.slice(a, i)); }
       i++;
     }
-    fail('字符串没有结束');
+    fail(tr('字符串没有结束', 'the string never ends'));
     return '';
   };
   const val = path => {
@@ -44,13 +44,13 @@ function scanJSON(text) {
     if (c === '"') { const v = str(); items.push({ kind: 'str', a, b: i, path, value: v }); return; }
     if (c === '⟦') {
       const e = text.indexOf('⟧', i);
-      if (e < 0) fail('变量没有结束');
+      if (e < 0) fail(tr('变量没有结束', 'the variable is never closed'));
       i = e + 1;
       items.push({ kind: 'tok', a, b: i, path, text: text.slice(a, i) });
       return;
     }
     const m = /^(?:-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null)/.exec(text.slice(i, i + 40));
-    if (!m) fail('这里应该是一个值');
+    if (!m) fail(tr('这里应该是一个值', 'a value is expected here'));
     i += m[0].length;
     const num = /^[-\d]/.test(m[0]);
     items.push({ kind: num ? 'num' : 'lit', a, b: i, path, value: num ? Number(m[0]) : m[0] });
@@ -60,17 +60,17 @@ function scanJSON(text) {
     if (text[i] === '}') { i++; return; }
     for (;;) {
       ws();
-      if (text[i] !== '"') fail('这里应该是字段名');
+      if (text[i] !== '"') fail(tr('这里应该是字段名', 'a field name is expected here'));
       const a = i, k = str();
       items.push({ kind: 'key', a, b: i, path: path.concat(k), key: k, parent: path });
       ws();
-      if (text[i] !== ':') fail('字段名后面应该是冒号');
+      if (text[i] !== ':') fail(tr('字段名后面应该是冒号', 'a colon is expected after the field name'));
       i++;
       val(path.concat(k));
       ws();
       if (text[i] === ',') { i++; continue; }
       if (text[i] === '}') { i++; return; }
-      fail('这里应该是逗号或 }');
+      fail(tr('这里应该是逗号或 }', 'a comma or } is expected here'));
     }
   };
   const arr = path => {
@@ -81,12 +81,12 @@ function scanJSON(text) {
       ws();
       if (text[i] === ',') { i++; continue; }
       if (text[i] === ']') { i++; return; }
-      fail('这里应该是逗号或 ]');
+      fail(tr('这里应该是逗号或 ]', 'a comma or ] is expected here'));
     }
   };
   try {
     val([]); ws();
-    if (i < text.length) fail('后面还有多余的内容');
+    if (i < text.length) fail(tr('后面还有多余的内容', 'there is extra content at the end'));
     return { ok: true, items };
   } catch (e) {
     return { ok: false, err: e.message, items };
@@ -117,7 +117,7 @@ function replaceSpans(text, edits) {
 // Re-prints the whole JSON, so use it for structural edits only.
 function editJSON(raw, fn) {
   const sc = scanJSON(raw);
-  if (!sc.ok) throw new Error('JSON 有误：' + sc.err);
+  if (!sc.ok) throw new Error(tr('JSON 有误：', 'Invalid JSON: ') + sc.err);
   const toks = sc.items.filter(x => x.kind === 'tok').sort((x, y) => x.a - y.a);
   let work = raw;
   for (let i = toks.length - 1; i >= 0; i--) work = work.slice(0, toks[i].a) + '"@@T' + i + '@@"' + work.slice(toks[i].b);
@@ -187,7 +187,7 @@ function childLines(node) {
   return Object.entries(props).map(([k, d]) => { const n = fixedCount(d); return n && n > 1 ? '- ' + n + ' ' + k : '- ' + k; }).join('\n');
 }
 const enumLines = node => (node.enum ? node.enum.map(v => '- ' + v).join('\n') : null);
-const nodeTypeLabel = n => ({ object: '对象', listobj: '列表（对象）', list: '列表', text: n.enum ? '枚举' : '文本', other: n.def.type || '—' }[n.kind]);
+const nodeTypeLabel = n => ({ object: tr('对象', 'object'), listobj: tr('列表（对象）', 'list of objects'), list: tr('列表', 'list'), text: n.enum ? tr('枚举', 'enum') : tr('文本', 'text'), other: n.def.type || '—' }[n.kind]);
 
 /* ---------- variables ---------- */
 function resolveLimitTokens(text, T, stage) {

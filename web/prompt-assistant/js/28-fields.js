@@ -210,10 +210,10 @@ function linkCrossMentions(T, onlyPath) {
 // give Call 2 a sentence that names a Call 1 field it does not use yet
 function insertCrossRef(T, path, cellId) {
   const node = nodeAt(T, 'c1', path);
-  if (!node) throw new Error('Call 1 里没有字段 ' + path);
+  if (!node) throw new Error(tr('Call 1 里没有字段 ', 'Call 1 has no field ') + path);
   let cell = cellId ? T.c2.system.find(c => c.id === cellId) : null;
   if (!cell) { const m = c2MapFor(T, node); cell = (m && m.cell) || T.c2.system[T.c2.system.length - 1]; }
-  if (!cell) throw new Error('Call 2 还没有 System Prompt 的格子');
+  if (!cell) throw new Error(tr('Call 2 还没有 System Prompt 的格子', 'Call 2 has no System Prompt cell yet'));
   const line = 'Use the approved ⟦in:' + path + '⟧ from the content plan.';
   cell.text = (cell.text.trim() ? cell.text.replace(/\s+$/, '') + '\n\n' : '') + line;
   return cell;

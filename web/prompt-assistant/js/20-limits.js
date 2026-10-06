@@ -15,9 +15,9 @@ const METRICS = {
   other: [],
 };
 const M_LABEL = {
-  chars: '字符数', target: '偏好字符数', words: '词数', twords: '偏好词数',
-  items: '条数', ichars: '每条字符数', itarget: '每条偏好字符数', tchars: '总字符数',
-  iwords: '每条词数', itwords: '每条偏好词数', totwords: '总词数',
+  get chars() { return tr('字符数', 'characters'); }, get target() { return tr('偏好字符数', 'preferred characters'); }, get words() { return tr('词数', 'words'); }, get twords() { return tr('偏好词数', 'preferred words'); },
+  get items() { return tr('条数', 'items'); }, get ichars() { return tr('每条字符数', 'characters per item'); }, get itarget() { return tr('每条偏好字符数', 'preferred characters per item'); }, get tchars() { return tr('总字符数', 'total characters'); },
+  get iwords() { return tr('每条词数', 'words per item'); }, get itwords() { return tr('每条偏好词数', 'preferred words per item'); }, get totwords() { return tr('总词数', 'total words'); },
 };
 const METRIC_ORDER = ['chars', 'target', 'words', 'twords', 'items', 'ichars', 'itarget', 'tchars', 'iwords', 'totwords', 'itwords'];
 // the keys listing-api's validateListingOutput() + targetedRetry() actually read; anything else is ignored
@@ -424,15 +424,15 @@ function variableOptions(T, stage) {
   for (const key of Object.keys(L)) {
     const i = key.lastIndexOf('.');
     const lab = key.slice(0, i) + ' · ' + (M_LABEL[key.slice(i + 1)] || key.slice(i + 1));
-    const parts = key.endsWith('.items') ? [['val', ''], ['min', ' 最小'], ['max', ' 最大']] : [['range', ' 范围'], ['min', ' 最小'], ['max', ' 最大']];
+    const parts = key.endsWith('.items') ? [['val', ''], ['min', tr(' 最小', ' min')], ['max', tr(' 最大', ' max')]] : [['range', tr(' 范围', ' range')], ['min', tr(' 最小', ' min')], ['max', tr(' 最大', ' max')]];
     for (const [p, l] of parts) lim.push({ v: 'limit:' + key + '.' + p, label: lab + l + '  = ' + (limitText(T, stage, key + '.' + p) || '?') });
   }
   const groups = [
-    { label: '长度 / 条数', opts: lim },
-    { label: '字段清单（一行一个）', opts: nodes.filter(n => n.kind === 'object' || n.kind === 'listobj').map(n => ({ v: 'fields:' + n.path, label: n.path + ' 的字段' })) },
-    { label: '枚举清单（一行一个）', opts: nodes.filter(n => n.enum).map(n => ({ v: 'enum:' + n.path, label: n.path + ' 的可选值' })) },
-    { label: '字段名', opts: nodes.map(n => ({ v: 'field:' + n.path, label: n.path })) },
-    { label: 'Call 1 输出的字段名（引用）', opts: stage === 'c2' && T.calls === 2 ? nodesOf(T, 'c1').map(n => ({ v: 'in:' + n.path, label: '← ' + n.path })) : [] },
+    { label: tr('长度 / 条数', 'Lengths / counts'), opts: lim },
+    { label: tr('字段清单（一行一个）', 'Field list (one per line)'), opts: nodes.filter(n => n.kind === 'object' || n.kind === 'listobj').map(n => ({ v: 'fields:' + n.path, label: n.path + tr(' 的字段', ': fields') })) },
+    { label: tr('枚举清单（一行一个）', 'Enum list (one per line)'), opts: nodes.filter(n => n.enum).map(n => ({ v: 'enum:' + n.path, label: n.path + tr(' 的可选值', ': allowed values') })) },
+    { label: tr('字段名', 'Field name'), opts: nodes.map(n => ({ v: 'field:' + n.path, label: n.path })) },
+    { label: tr('Call 1 输出的字段名（引用）', 'Field name from Call 1\'s output (reference)'), opts: stage === 'c2' && T.calls === 2 ? nodesOf(T, 'c1').map(n => ({ v: 'in:' + n.path, label: '← ' + n.path })) : [] },
   ];
   return groups.filter(g => g.opts.length);
 }

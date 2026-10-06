@@ -1,7 +1,7 @@
 /* ============================================================
    Guided tour: the shared tour engine (/export-template/tour.js, also used by the other tool pages) pointed at
    this page. boot.js sets APP.onReady = setupTour, so the engine is only loaded once there is a prompt on screen
-   to point at; it offers the tour on a first visit and the topbar's 导览 button replays it. If the engine cannot
+   to point at; it offers the tour on a first visit and the topbar's Tour button replays it. If the engine cannot
    load, nothing else changes.
 
    A step is { target, section, title, body, enter }:
@@ -55,7 +55,7 @@ const TOUR_STEPS = [
     title: { zh: '搜索、筛选、新建', en: 'Search, filter, new' },
     body: {
       zh: '<p>按名字、Marketplace、Prompt Code 搜索；按 Marketplace、生产/测试、几次调用筛选。</p><p><b>新建</b>可以从空白开始，也可以从任何一个现有模板复制出来再改。左下角的「刷新 Airtable」会重新读一遍 Airtable。</p>',
-      en: '<p>Search by name, marketplace or Prompt Code; filter by marketplace, production/test, number of calls.</p><p><b>新建 (New)</b> starts blank or from a copy of any existing prompt. 「刷新 Airtable」 at the bottom re-reads Airtable.</p>',
+      en: '<p>Search by name, marketplace or Prompt Code; filter by marketplace, production/test, number of calls.</p><p><b>New</b> starts blank or from a copy of any existing prompt. “Refresh Airtable” at the bottom re-reads Airtable.</p>',
     },
   },
   {
@@ -81,7 +81,7 @@ const TOUR_STEPS = [
     title: { zh: '一格 = 字段里的一段', en: 'A cell is one part of a field' },
     body: {
       zh: '<p>Airtable 里一个很长的字段（比如 Call 1 System Prompt）按「# 标题」切成一格一格。每格单独改；推送时按顺序拼回去，没改过的格子一字不差。</p><ul><li>开关：先停用不想要的格子，它就不进推送内容</li><li>↑ ↓ 或拖动调顺序；也可以复制、删除（删除要点两次）</li><li>每个位置底部有「添加一格」和「从其它模板复制一格…」</li></ul>',
-      en: '<p>A long Airtable field (say Call 1 System Prompt) is cut into cells at its 「# heading」 lines. Edit each cell on its own; a push joins them back in order, and cells you did not touch come out byte for byte.</p><ul><li>The switch turns a cell off so it is left out of the push</li><li>↑ ↓ or drag to reorder; copy; delete (click twice)</li><li>Each part has 「添加一格」 and 「从其它模板复制一格…」 at the bottom</li></ul>',
+      en: '<p>A long Airtable field (say Call 1 System Prompt) is cut into cells at its “# heading” lines. Edit each cell on its own; a push joins them back in order, and cells you did not touch come out byte for byte.</p><ul><li>The switch turns a cell off so it is left out of the push</li><li>↑ ↓ or drag to reorder; copy; delete (click twice)</li><li>Each part has “Add a cell” and “Copy a cell from another prompt…” at the bottom</li></ul>',
     },
   },
   {
@@ -89,7 +89,7 @@ const TOUR_STEPS = [
     title: { zh: '格子底部的工具', en: 'Tools under a cell' },
     body: {
       zh: '<ul><li><b>插入变量…</b>：把数字、字段清单换成变量 <code>⟦…⟧</code>，和 Schema、校验共用同一个值</li><li><b>新字段…</b>：在这一格里新增一个输出字段，Output Schema、校验、Call 2 一起跟上</li><li><b>设为共享块…</b>：存进共享库，很多 prompt 共用一份</li><li><b>从其它模板替换…</b>：用另一个 prompt 里的同名格子替换这一格</li></ul><p><code>⟦ ⟧</code> 是这个工具自己的变量，不要和 User Template 里的 <code>{slot}</code>、没人填的 <code>{{ }}</code> 混了。</p>',
-      en: '<ul><li><b>插入变量…</b> turns numbers and field lists into variables <code>⟦…⟧</code> shared with the Schema and Validation</li><li><b>新字段…</b> adds an output field from this cell; the Output Schema, Validation and Call 2 follow</li><li><b>设为共享块…</b> puts it in the shared library, one text for many prompts</li><li><b>从其它模板替换…</b> replaces this cell with the same cell from another prompt</li></ul><p><code>⟦ ⟧</code> are this tool\'s own variables; do not mix them up with the <code>{slot}</code> of a User Template or a <code>{{ }}</code> that nobody fills.</p>',
+      en: '<ul><li><b>Insert variable…</b> turns numbers and field lists into variables <code>⟦…⟧</code> shared with the Schema and Validation</li><li><b>New field…</b> adds an output field from this cell; the Output Schema, Validation and Call 2 follow</li><li><b>Make a shared block…</b> puts it in the shared library, one text for many prompts</li><li><b>Replace from another prompt…</b> replaces this cell with the same cell from another prompt</li></ul><p><code>⟦ ⟧</code> are this tool\'s own variables; do not mix them up with the <code>{slot}</code> of a User Template or a <code>{{ }}</code> that nobody fills.</p>',
     },
   },
 
@@ -115,7 +115,7 @@ const TOUR_STEPS = [
     title: { zh: '长度 / 条数：同一个值，三处共用', en: 'Lengths and counts: one value' },
     body: {
       zh: '<p>比如「830–1300 字符」同时写在文字、Schema、校验里。点<b>联动</b>，写死的数字就换成变量 <code>⟦limit:…⟧</code>：改一个数字，三处一起变；三处写得不一致会标「对不上」。</p><p>推送到 Airtable 的永远是展开后的普通文字，看不到 <code>⟦ ⟧</code>。</p>',
-      en: '<p>A range like 「830–1300 characters」 appears in the text, the Schema and the Validation. 联动 (link) swaps the hard-coded numbers for a variable <code>⟦limit:…⟧</code>: change one number and all three follow; places that disagree are flagged 「对不上」.</p><p>What is pushed to Airtable is always the expanded plain text, never a <code>⟦ ⟧</code>.</p>',
+      en: '<p>A range like “830–1300 characters” appears in the text, the Schema and the Validation. <b>Link</b> swaps the hard-coded numbers for a variable <code>⟦limit:…⟧</code>: change one number and all three follow; places that disagree are flagged “Mismatch”.</p><p>What is pushed to Airtable is always the expanded plain text, never a <code>⟦ ⟧</code>.</p>',
     },
   },
   {
@@ -123,7 +123,7 @@ const TOUR_STEPS = [
     title: { zh: 'Call 1 的输出 → Call 2', en: 'Call 1 output → Call 2' },
     body: {
       zh: '<p>Call 2 只靠 Call 1 的输出拿内容。这张表列出 Call 1 的每个字段，Call 2 的 System Prompt 有没有用到。</p><p>「让 Call 2 引用…」会加一句 <code>Use the approved ⟦in:字段⟧ from the content plan.</code>：是<b>引用</b>，Call 1 里改名或删除，Call 2 跟着变，不会悬空。</p>',
-      en: '<p>Call 2 only gets its content from Call 1\'s output. This table lists each Call 1 field and whether Call 2\'s System Prompt uses it.</p><p>「让 Call 2 引用…」 adds <code>Use the approved ⟦in:field⟧ from the content plan.</code> It is a <b>reference</b>: rename or delete the field in Call 1 and Call 2 follows, nothing dangles.</p>',
+      en: '<p>Call 2 only gets its content from Call 1\'s output. This table lists each Call 1 field and whether Call 2\'s System Prompt uses it.</p><p>“Make Call 2 use them…” adds <code>Use the approved ⟦in:field⟧ from the content plan.</code> It is a <b>reference</b>: rename or delete the field in Call 1 and Call 2 follows, nothing dangles.</p>',
     },
   },
   {
@@ -131,7 +131,7 @@ const TOUR_STEPS = [
     title: { zh: '共享库：一处改，处处变', en: 'Shared library: edit once, change everywhere' },
     body: {
       zh: '<p>把一格文字存成<b>共享块</b>，很多 prompt 引用同一份：在哪里改一次，用到它的 prompt 一起变。范围是整个 Marketplace，或你自己挑的一个分组（可以跨 Marketplace）。</p><p>Airtable 里存的仍是展开后的普通文字；受影响的 prompt 会变成「有未推送的改动」，可以批量推送。</p>',
-      en: '<p>Save a cell as a <b>shared block</b> and many prompts reference one text: edit it anywhere and every prompt that uses it changes. The scope is a whole marketplace, or a group you pick (it may span marketplaces).</p><p>Airtable still holds the expanded plain text; affected prompts show 「有未推送的改动」 and can be pushed in one go.</p>',
+      en: '<p>Save a cell as a <b>shared block</b> and many prompts reference one text: edit it anywhere and every prompt that uses it changes. The scope is a whole marketplace, or a group you pick (it may span marketplaces).</p><p>Airtable still holds the expanded plain text; affected prompts show “Unpushed changes” and can be pushed in one go.</p>',
     },
   },
 
@@ -183,7 +183,7 @@ const TOUR_STEPS = [
     title: { zh: '测试：Fork 与合回生产', en: 'Testing: fork and promote' },
     body: {
       zh: '<p>生产 prompt 上有 <b>Fork 成测试</b>：复制一份测试（Marketplace 变成「原名-后缀」），生产那一行完全不动。测试做好后，在测试 prompt 上点<b>合回生产</b>，把有用的改动勾选搬回去。</p>',
-      en: '<p>A production prompt has <b>Fork 成测试</b>: it makes a test copy (marketplace becomes 「name-suffix」) and leaves the production row alone. When the test is good, 合回生产 on the test prompt moves the changes you tick back.</p>',
+      en: '<p>A production prompt has <b>Fork as test</b>: it makes a test copy (marketplace becomes “name-suffix”) and leaves the production row alone. When the test is good, “Merge back to production” on the test prompt moves the changes you tick back.</p>',
     },
   },
   {
@@ -199,7 +199,7 @@ const TOUR_STEPS = [
     title: { zh: '还有完整的使用说明', en: 'And a full guide' },
     body: {
       zh: '<p>每个功能的细节和常见问题（字段被锁、选项缺失、别人改过……）都在这份说明里。这个导览随时可以点旁边的「导览」重看。</p><p>这个工具只有 admin 看得到、用得了。</p>',
-      en: '<p>The guide has the details of every feature and the usual problems (locked fields, missing options, someone else\'s edits...). The 导览 button next to it replays this tour.</p><p>This tool is only visible to, and usable by, admins.</p>',
+      en: '<p>The guide has the details of every feature and the usual problems (locked fields, missing options, someone else\'s edits...). The Tour button next to it replays this tour.</p><p>This tool is only visible to, and usable by, admins.</p>',
     },
   },
 ];
@@ -245,3 +245,10 @@ async function setupTour() {
   }
 }
 ACT['tour'] = () => { if (_tour) _tour.start(); };
+
+// the tour engine keeps its own copy of the language (in /export-template/shared.js): hand it the new one
+function tourSyncLang() {
+  try {
+    import('/export-template/shared.js').then(m => { if (m.setLang) m.setLang(LANG); if (_tour) _tour.refresh(); }).catch(() => { /* the engine is not there: nothing to keep in step */ });
+  } catch { /* no dynamic import here */ }
+}

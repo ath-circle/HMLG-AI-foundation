@@ -124,6 +124,12 @@ export function addStrings(more) {
 }
 
 export const lang = () => LANG
+// 页面自己带了语言开关（比如 Prompt Assistant）时，让这里的 lang() 跟着变（导览引擎读的就是它）
+export function setLang(l) {
+  if (!DICT[l] || l === LANG) return
+  LANG = l
+  try { localStorage.setItem('lang', LANG) } catch { /* 隐私模式 */ }
+}
 export function t(key, vars) {
   let s = DICT[LANG][key] ?? DICT.zh[key] ?? key
   if (vars) for (const k in vars) s = s.replaceAll('{' + k + '}', vars[k])

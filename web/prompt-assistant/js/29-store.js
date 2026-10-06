@@ -29,7 +29,7 @@ function canon(v) {
   return JSON.stringify(v === undefined ? null : v);
 }
 
-const SB_KIND = { prompt: 'Prompt 源', block: '共享块', group: '分组' };
+const SB_KIND = trTable({ prompt: 'Prompt 源', block: '共享块', group: '分组' }, { prompt: 'Prompt source', block: 'Shared block', group: 'Group' });
 
 const cellSrc = c => ({ title: c.title, headSep: c.headSep, text: c.text, gap: c.gap, enabled: c.enabled, field: c.field });
 const cellsSrc = list => (list || []).map(cellSrc);

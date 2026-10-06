@@ -11,17 +11,25 @@
 // built from airtable-backup/, no sign-in) so the page can be tried without touching anything real.
 // ?dev=1&as=tok-editor signs in as one of the fake non-admin accounts, to see what they get (see fakes.mjs).
 const FILES = [
-  '00-util', '05-data', '10-model', '25-schema', '20-limits', '26-refactor', '27-blocks', '28-fields',
+  '00-util', '01-i18n', '05-data', '10-model', '25-schema', '20-limits', '26-refactor', '27-blocks', '28-fields',
   '29-store', '30-checks', '40-render', '50-modals', '60-actions', '70-flows', '80-tour',
 ];
 const params = new URLSearchParams(location.search);
 const DEV = params.has('dev') && /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 
+// before the scripts are there (or when they fail to load) tr() does not exist yet
+const BL = (zh, en) => {
+  let l = '';
+  try { l = localStorage.getItem('lang') || ''; } catch { /* private mode */ }
+  if (!l) l = /^zh/i.test(navigator.language || 'zh') ? 'zh' : 'en';
+  return l === 'en' ? en : zh;
+};
+
 const loadScript = src => new Promise((ok, bad) => {
   const el = document.createElement('script');
   el.src = src;
   el.onload = ok;
-  el.onerror = () => bad(new Error('没能加载 ' + src));
+  el.onerror = () => bad(new Error(BL('没能加载 ', 'Could not load ') + src));
   document.head.appendChild(el);
 });
 
@@ -67,7 +75,7 @@ async function main() {
         let json = {};
         try { json = await error.context.json(); } catch { /* not JSON */ }
         if (status) throw new ApiError(status, json);
-        throw new Error('连不上服务器：' + error.message);
+        throw new Error(tr('连不上服务器：', 'Cannot reach the server: ') + error.message);
       }
       return data;
     };
@@ -76,6 +84,7 @@ async function main() {
   try { theme = localStorage.getItem('theme') || ''; } catch { /* private mode */ }
   S.theme = theme || (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   S.who = who;
+  setupLang();   // 01-i18n.js: the fixed words of the page + the 中 / EN switch
   syncChrome();
 
   const out = document.getElementById('signout');
@@ -95,6 +104,7 @@ async function main() {
 }
 
 main().catch(err => {
-  document.getElementById('main').innerHTML = '<div class="empty err"><div><b>页面没能启动</b><div class="mut">' +
+  document.body.classList.add('i18n-ready');   // whatever failed, do not leave the topbar hidden
+  document.getElementById('main').innerHTML = '<div class="empty err"><div><b>' + BL('页面没能启动', 'The page could not start') + '</b><div class="mut">' +
     String(err && err.message || err).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])) + '</div></div></div>';
 });

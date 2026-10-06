@@ -17,7 +17,7 @@ function printJSON(obj) {
 // like editJSON, but the callback may also place rawTok(...) values
 function editJSONRaw(raw, fn) {
   const sc = scanJSON(raw);
-  if (!sc.ok) throw new Error('JSON 有误：' + sc.err);
+  if (!sc.ok) throw new Error(tr('JSON 有误：', 'Invalid JSON: ') + sc.err);
   const toks = sc.items.filter(x => x.kind === 'tok').sort((x, y) => x.a - y.a);
   let work = raw;
   for (let i = toks.length - 1; i >= 0; i--) work = work.slice(0, toks[i].a) + '"@@T' + i + '@@"' + work.slice(toks[i].b);
@@ -82,9 +82,9 @@ function renamePreview(T, stage, path, newName) {
   const A = analyzeStage(T, stage);
   const sibling = nodesOf(T, stage).find(n => n.parent === node.parent && n.name === newName && n.path !== path);
   let problem = '';
-  if (!newName) problem = '请填新名字';
-  else if (!validName(newName)) problem = '名字只能用字母、数字和下划线，且不能以数字开头';
-  else if (sibling) problem = '同一层已经有「' + newName + '」了';
+  if (!newName) problem = tr('请填新名字', 'Enter the new name');
+  else if (!validName(newName)) problem = tr('名字只能用字母、数字和下划线，且不能以数字开头', 'A name can only use letters, digits and underscores, and cannot start with a digit');
+  else if (sibling) problem = tr('同一层已经有「' + newName + '」了', '"' + newName + '" already exists at this level');
   const L = T.L[stage] || {};
   const texts = stageCellsAll(T, stage).map(c => c.text).concat([schemaRaw(T, stage)], stage === ownerStage(T) ? [T.validation] : []);
   let tokenCount = 0;
@@ -108,7 +108,7 @@ function validationHasKey(T, key) {
 /* ---------- rename ---------- */
 function renameNode(T, stage, path, newName, mentionIds) {
   const node = nodeAt(T, stage, path);
-  if (!node) throw new Error('找不到字段 ' + path);
+  if (!node) throw new Error(tr('找不到字段 ', 'Field not found: ') + path);
   const pv = renamePreview(T, stage, path, newName);
   if (pv.problem) throw new Error(pv.problem);
   const oldName = node.name, newPath = joinPath(node.parent, newName);
@@ -153,8 +153,8 @@ function renameNode(T, stage, path, newName, mentionIds) {
 function addField(T, stage, spec) {
   const name = spec.name;
   const parent = spec.parent || '';
-  if (!validName(name)) throw new Error('名字只能用字母、数字和下划线，且不能以数字开头');
-  if (nodesOf(T, stage).some(n => n.parent === parent && n.name === name)) throw new Error('已经有一个叫「' + name + '」的字段');
+  if (!validName(name)) throw new Error(tr('名字只能用字母、数字和下划线，且不能以数字开头', 'A name can only use letters, digits and underscores, and cannot start with a digit'));
+  if (nodesOf(T, stage).some(n => n.parent === parent && n.name === name)) throw new Error(tr('已经有一个叫「' + name + '」的字段', 'There is already a field called "' + name + '"'));
   const path = joinPath(parent, name);
   const kind = spec.kind;
   const L = T.L[stage];
@@ -171,7 +171,7 @@ function addField(T, stage, spec) {
 
   setSchemaRaw(T, stage, editJSONRaw(schemaRaw(T, stage), root => {
     const h = holderAt(root, parent);
-    if (!h) throw new Error('找不到父字段 ' + parent);
+    if (!h) throw new Error(tr('找不到父字段 ', 'Parent field not found: ') + parent);
     if (!h.properties || typeof h.properties !== 'object') h.properties = {};
     let def;
     if (kind === 'object') {
@@ -274,7 +274,7 @@ function scaffoldCellFor(T, stage, node) {
 /* ---------- remove ---------- */
 function removeNode(T, stage, path, opts) {
   const node = nodeAt(T, stage, path);
-  if (!node) throw new Error('找不到字段 ' + path);
+  if (!node) throw new Error(tr('找不到字段 ', 'Field not found: ') + path);
   const A = analyzeStage(T, stage);
   const bound = !node.parent ? T[stage].system.filter(c => boundNode(c, A.nodes) === node) : [];
 
@@ -330,15 +330,15 @@ function enumRef(root, path) {
 // '' when the value is fine to add (or to rename `except` to)
 function enumProblem(node, value, except) {
   const v = String(value).trim();
-  if (!v) return '值不能为空';
-  if (/[\n"\\]/.test(v)) return '值里不能有换行、引号和反斜杠';
-  if ((node.enum || []).some(x => x === v && x !== except)) return '已经有「' + v + '」了';
+  if (!v) return tr('值不能为空', 'The value cannot be empty');
+  if (/[\n"\\]/.test(v)) return tr('值里不能有换行、引号和反斜杠', 'A value cannot contain a line break, a quote or a backslash');
+  if ((node.enum || []).some(x => x === v && x !== except)) return tr('已经有「' + v + '」了', '"' + v + '" is already there');
   return '';
 }
 function enumEdit(T, stage, path, fn) {
   setSchemaRaw(T, stage, editJSONRaw(schemaRaw(T, stage), root => {
     const arr = enumRef(root, path);
-    if (!arr) throw new Error('找不到这个字段的可选值');
+    if (!arr) throw new Error(tr('找不到这个字段的可选值', 'This field has no list of allowed values'));
     fn(arr);
   }).text);
 }
@@ -348,9 +348,9 @@ function enumAdd(T, stage, path, value) {
 }
 function enumRemove(T, stage, path, value) {
   enumEdit(T, stage, path, arr => {
-    if (arr.length <= 1) throw new Error('至少要留一个可选值');
+    if (arr.length <= 1) throw new Error(tr('至少要留一个可选值', 'At least one allowed value must stay'));
     const i = arr.indexOf(value);
-    if (i < 0) throw new Error('没有这个值：' + value);
+    if (i < 0) throw new Error(tr('没有这个值：', 'No such value: ') + value);
     arr.splice(i, 1);
   });
 }
@@ -359,7 +359,7 @@ function enumRename(T, stage, path, oldV, newV, mentionIds) {
   const picked = findMentions(T, oldV).filter(x => (mentionIds || []).includes(x.id));
   enumEdit(T, stage, path, arr => {
     const i = arr.indexOf(oldV);
-    if (i < 0) throw new Error('没有这个值：' + oldV);
+    if (i < 0) throw new Error(tr('没有这个值：', 'No such value: ') + oldV);
     arr[i] = newV;
   });
   const byCell = new Map();

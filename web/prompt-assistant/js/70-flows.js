@@ -8,7 +8,7 @@
 
 class ApiError extends Error {
   constructor(status, body) {
-    super((body && body.error) || ('请求失败（HTTP ' + status + '）'));
+    super((body && body.error) || tr('请求失败（HTTP ' + status + '）', 'Request failed (HTTP ' + status + ')'));
     this.status = status;
     this.code = (body && body.code) || null;
     this.body = body || {};
@@ -17,7 +17,7 @@ class ApiError extends Error {
 const API = {
   transport: null,    // async (body) => json, throws ApiError for a non-2xx answer; set by boot.js
   call(action, payload) {
-    if (!API.transport) return Promise.reject(new Error('还没有连上服务器'));
+    if (!API.transport) return Promise.reject(new Error(tr('还没有连上服务器', 'Not connected to the server yet')));
     return API.transport(Object.assign({ action }, payload || {}));
   },
 };
@@ -43,7 +43,7 @@ function startApp(boot) {
   S.stage = 'c1'; S.open = new Set(); S.closed = new Set(); S.jsonOpen = new Set(['c2.schema', 'validation']);
   if (first && first.c1.system[0]) S.open.add(first.c1.system[0].id);
   renderAll();
-  if (r.imported.length) toast('已从 Airtable 导入 ' + r.imported.length + ' 个 prompt，正在存进 Supabase…');
+  if (r.imported.length) toast(tr('已从 Airtable 导入 ' + r.imported.length + ' 个 prompt，正在存进 Supabase…', 'Imported ' + r.imported.length + ' ' + plural(r.imported.length, 'prompt', 'prompts') + ' from Airtable; saving to Supabase…'));
   startPolling();
   if (APP.onReady) { try { APP.onReady(); } catch (e) { console.warn('onReady', e); } }
   return r;
@@ -52,7 +52,7 @@ async function loadAll() {
   // a reload replaces what is on screen with what Supabase holds: save first, and do not go on if that fails
   if (S.status === 'ready' && S.sb) {
     await sbFlush();
-    if (sbPending(sbScan()).length) { toast('还有没保存的改动，先不重新载入：' + (S.sb.err || '')); return; }
+    if (sbPending(sbScan()).length) { toast(tr('还有没保存的改动，先不重新载入：', 'There are unsaved changes, so it was not reloaded: ') + (S.sb.err || '')); return; }
   }
   S.status = 'loading'; renderAll();
   try {
@@ -60,7 +60,7 @@ async function loadAll() {
   } catch (e) {
     // the server's own answer to anyone who is not an admin (boot.js usually spots that before asking)
     S.status = e.code === 'NOT_ADMIN' ? 'denied' : 'error';
-    S.fatal = e.message + (e.code === 'NOT_SIGNED_IN' ? ' 刷新页面重新登录。' : '');
+    S.fatal = e.message + (e.code === 'NOT_SIGNED_IN' ? tr(' 刷新页面重新登录。', ' Refresh the page and sign in again.') : '');
     renderAll();
   }
 }
@@ -73,9 +73,9 @@ async function refreshAirtable() {
     const r = applyAirtable({ airtable: res.airtable, marketplaces: DATA.prodMarketplaces });
     S.atStamp = hhmm();
     renderAll();
-    toast('已重新读取 Airtable' + (r.imported.length ? '；新加了 ' + r.imported.length + ' 个 prompt：' + r.imported.map(t => t.name).join('、') : '') + (r.vanished ? '；有 ' + r.vanished + ' 个 prompt 在 Airtable 里已经没有这一行' : ''));
+    toast(tr('已重新读取 Airtable' + (r.imported.length ? '；新加了 ' + r.imported.length + ' 个 prompt：' + r.imported.map(t => t.name).join('、') : '') + (r.vanished ? '；有 ' + r.vanished + ' 个 prompt 在 Airtable 里已经没有这一行' : ''), 'Read Airtable again' + (r.imported.length ? '; ' + r.imported.length + ' new ' + plural(r.imported.length, 'prompt', 'prompts') + ': ' + r.imported.map(t => t.name).join(', ') : '') + (r.vanished ? '; ' + r.vanished + ' ' + plural(r.vanished, 'prompt is', 'prompts are') + ' no longer in Airtable' : '')));
     return r;
-  } catch (e) { toast('刷新 Airtable 失败：' + e.message); return null; }
+  } catch (e) { toast(tr('刷新 Airtable 失败：', 'Refreshing Airtable failed: ') + e.message); return null; }
 }
 ACT['refresh-at'] = () => refreshAirtable();
 
@@ -139,7 +139,7 @@ async function sbFlushNow() {
     S.sb.saving = false;
   }
   if (dups.length) await dropDuplicates(dups);
-  if (conflicts) toast('有 ' + conflicts + ' 个文档和别人的改动冲突，没有保存：点顶部的「源有冲突」处理');
+  if (conflicts) toast(tr('有 ' + conflicts + ' 个文档和别人的改动冲突，没有保存：点顶部的「源有冲突」处理', conflicts + ' ' + plural(conflicts, 'document conflicts', 'documents conflict') + ' with someone else\'s changes and ' + plural(conflicts, 'was', 'were') + ' not saved: click “Source conflict” at the top to deal with it'));
   if (S.modal && S.modal.type === 'store') renderModal();
   sbTouch();
 }
@@ -148,7 +148,7 @@ async function dropDuplicates(keys) {
   for (const key of keys) { const T = byId(key.slice('prompt:'.length)); if (T) removeTemplateLocally(T); }
   try { await refreshDocs({ quiet: true }); } catch (e) { /* the next refresh will do it */ }
   renderAll();
-  toast('这一行刚被别人导入过了：已改用他们保存的那份');
+  toast(tr('这一行刚被别人导入过了：已改用他们保存的那份', 'Someone has just imported this row: switched to the copy they saved'));
 }
 
 /* ---------- seeing other people's saves ---------- */
@@ -158,7 +158,7 @@ async function refreshDocs(opts) {
   const added = sbAdoptRemote();
   if (added.length) renderAll();
   sbTouch();
-  if (!opts || !opts.quiet) toast(added.length ? '别人新建了 ' + added.length + ' 个文档，已经加进来' : '已检查：' + (sbScan().some(d => d.state === 'behind' || d.state === 'conflict') ? '有别人保存的新版本' : '没有别人的新改动'));
+  if (!opts || !opts.quiet) toast(added.length ? tr('别人新建了 ' + added.length + ' 个文档，已经加进来', 'Others created ' + added.length + ' ' + plural(added.length, 'document', 'documents') + '; added here') : tr('已检查：', 'Checked: ') + (sbScan().some(d => d.state === 'behind' || d.state === 'conflict') ? tr('有别人保存的新版本', 'someone saved a newer version') : tr('没有别人的新改动', 'no new changes from others')));
 }
 let _polling = false;
 function startPolling() {
@@ -177,12 +177,12 @@ function startPolling() {
 
 ACT['sb-open'] = () => openModal({ type: 'store' });
 CH['sb-auto'] = el => { S.sb.auto = el.checked; sbTouch(); renderModal(); };
-ACT['sb-save'] = async () => { S.sb.err = ''; await sbFlush(); toast(S.sb.err ? '保存失败：' + S.sb.err : '已保存'); };
-ACT['sb-refresh'] = async () => { try { await refreshDocs(); renderModal(); } catch (e) { toast('检查失败：' + e.message); } };
-ACT['sb-pull'] = el => { sbPull(el.dataset.key); renderAll(); toast('已拉取别人保存的版本'); };
-ACT['sb-pull-all'] = () => { sbScan().filter(d => d.state === 'behind').forEach(d => sbPull(d.key)); renderAll(); toast('已拉取别人保存的新版本'); };
-ACT['sb-over'] = async el => { sbOverwrite(el.dataset.key); renderAll(); await sbFlush(); toast(S.sb.err ? '保存失败：' + S.sb.err : '已用我的版本覆盖 Supabase 上的那份'); };
-ACT['sb-drop'] = el => { sbDropLocal(el.dataset.key); renderAll(); toast('已丢弃我这边的这一份'); };
+ACT['sb-save'] = async () => { S.sb.err = ''; await sbFlush(); toast(S.sb.err ? tr('保存失败：', 'Save failed: ') + S.sb.err : tr('已保存', 'Saved')); };
+ACT['sb-refresh'] = async () => { try { await refreshDocs(); renderModal(); } catch (e) { toast(tr('检查失败：', 'Check failed: ') + e.message); } };
+ACT['sb-pull'] = el => { sbPull(el.dataset.key); renderAll(); toast(tr('已拉取别人保存的版本', 'Pulled the version someone else saved')); };
+ACT['sb-pull-all'] = () => { sbScan().filter(d => d.state === 'behind').forEach(d => sbPull(d.key)); renderAll(); toast(tr('已拉取别人保存的新版本', 'Pulled the newer versions others saved')); };
+ACT['sb-over'] = async el => { sbOverwrite(el.dataset.key); renderAll(); await sbFlush(); toast(S.sb.err ? tr('保存失败：', 'Save failed: ') + S.sb.err : tr('已用我的版本覆盖 Supabase 上的那份', 'Overwrote the one in Supabase with my version')); };
+ACT['sb-drop'] = el => { sbDropLocal(el.dataset.key); renderAll(); toast(tr('已丢弃我这边的这一份', 'Discarded my copy')); };
 
 /* ---------- push / publish ---------- */
 ACT['push-open'] = async () => {
@@ -202,7 +202,7 @@ ACT['push-pull'] = () => {
   pullFromSnapshot(T);
   S.modal = null;
   renderAll();
-  toast('已拉回 Airtable 的版本');
+  toast(tr('已拉回 Airtable 的版本', 'Pulled in the Airtable version'));
 };
 CH['push-gibt'] = el => { S.modal.giBt = el.checked; renderModal(); };
 
@@ -221,11 +221,11 @@ async function runPush() {
   const p = pushState(T, m);
   m.phase = 'running'; m.locked = true; m.error = null;
   m.steps = stepList([
-    { id: 'check', label: '校验模板', note: p.r.warn ? p.r.warn + ' 个警告，0 个错误' : '0 个错误' },
-    { id: 'sb', label: '把源保存到 Supabase（prompt_assistant_docs）', note: p.sbPend.length ? p.sbPend.length + ' 项未保存 → 先存' : '已是最新，不用再存' },
-    { id: 'write', label: p.newRow ? '在 Prompt Manager 新建一行' : `更新 Prompt Manager 的 #${T.code} 行`, note: p.newRow ? '' : p.keys.length + ' 个字段有改动（变量已展开成最终文字）' },
-    ...(m.publish ? [{ id: 'pub', label: T.retired ? '勾选 Publish：sync-prompts 认出 REMOVE，调用 prompt_retire_pair' : '勾选 Publish，调用 sync-prompts', note: T.retired ? '没有新版本，线上版本变 RETIRED' : (T.calls === 2 ? 'prompt_publish_pair：两个 Call 一起上线' : '单次调用：只发布一个版本') }] : []),
-    { id: 'verify', label: '读回 Airtable，和拼装结果逐字比对', note: '' },
+    { id: 'check', label: tr('校验模板', 'Validate the prompt'), note: p.r.warn ? tr(p.r.warn + ' 个警告，0 个错误', p.r.warn + ' ' + plural(p.r.warn, 'warning', 'warnings') + ', 0 errors') : tr('0 个错误', '0 errors') },
+    { id: 'sb', label: tr('把源保存到 Supabase（prompt_assistant_docs）', 'Save the source to Supabase (prompt_assistant_docs)'), note: p.sbPend.length ? tr(p.sbPend.length + ' 项未保存 → 先存', p.sbPend.length + ' unsaved → saving first') : tr('已是最新，不用再存', 'already up to date, nothing to save') },
+    { id: 'write', label: p.newRow ? tr('在 Prompt Manager 新建一行', 'Create a new row in the Prompt Manager') : tr('更新 Prompt Manager 的 #' + T.code + ' 行', 'Update row #' + T.code + ' of the Prompt Manager'), note: p.newRow ? '' : tr(p.keys.length + ' 个字段有改动（变量已展开成最终文字）', p.keys.length + ' ' + plural(p.keys.length, 'field', 'fields') + ' changed (variables expanded into the final text)') },
+    ...(m.publish ? [{ id: 'pub', label: T.retired ? tr('勾选 Publish：sync-prompts 认出 REMOVE，调用 prompt_retire_pair', 'Tick Publish: sync-prompts recognises REMOVE and calls prompt_retire_pair') : tr('勾选 Publish，调用 sync-prompts', 'Tick Publish and call sync-prompts'), note: T.retired ? tr('没有新版本，线上版本变 RETIRED', 'no new version; the live version becomes RETIRED') : (T.calls === 2 ? tr('prompt_publish_pair：两个 Call 一起上线', 'prompt_publish_pair: both calls go live together') : tr('单次调用：只发布一个版本', 'single call: only one version is published')) }] : []),
+    { id: 'verify', label: tr('读回 Airtable，和拼装结果逐字比对', 'Read Airtable back and compare it word for word with the assembled result'), note: '' },
   ]);
   renderModal();
   const result = { warnings: [], missing: [], verify: '' };
@@ -239,25 +239,25 @@ async function runPush() {
       else if (s.id === 'sb') {
         await sbFlush();
         const bad = sbBlockers(T);
-        if (bad.length) throw new Error('源在 Supabase 上有冲突：' + bad.map(d => d.label).join('、'));
-        if (sbPending(sbScan()).some(d => d.key === 'prompt:' + T.id)) throw new Error('源没能保存到 Supabase' + (S.sb.err ? '：' + S.sb.err : ''));
+        if (bad.length) throw new Error(tr('源在 Supabase 上有冲突：', 'The source conflicts in Supabase: ') + bad.map(d => d.label).join(tr('、', ', ')));
+        if (sbPending(sbScan()).some(d => d.key === 'prompt:' + T.id)) throw new Error(tr('源没能保存到 Supabase', 'The source could not be saved to Supabase') + (S.sb.err ? tr('：', ': ') + S.sb.err : ''));
       } else if (s.id === 'write') {
         const res = await API.call('push', { recordId: p.newRow ? null : T.airtableId, fields: pushFields(T), createOptions: m.giBt ? ['gi', 'bt'] : [] });
         applyPushResult(T, res);
         result.warnings.push(...(res.warnings || []));
         result.missing = res.missingOptions || [];
-        s.note = (p.newRow ? '新建成功 · Prompt Code #' + T.code : '写入成功') + ((res.optionsCreated || []).length ? ' · 创建了选项 ' + res.optionsCreated.map(o => o.table).join('、') : '');
+        s.note = (p.newRow ? tr('新建成功 · Prompt Code #', 'Created · Prompt Code #') + T.code : tr('写入成功', 'Written')) + ((res.optionsCreated || []).length ? tr(' · 创建了选项 ', ' · created options ') + res.optionsCreated.map(o => o.table).join(tr('、', ', ')) : '');
       } else if (s.id === 'pub') {
         const res = await API.call(T.retired ? 'retire' : 'publish', { recordId: T.airtableId });
         const row = rowFromRecord(res.record, DATA.lk);
         if (row) attachRow(T, row);
-        if (!res.ok) { const e = new Error(T.retired ? '停用没有成功' : 'Publish 没有成功（sync-prompts 的回答在下面）'); e.detail = res.liveInfoHead; throw e; }
+        if (!res.ok) { const e = new Error(T.retired ? tr('停用没有成功', 'Retiring did not succeed') : tr('Publish 没有成功（sync-prompts 的回答在下面）', 'Publish did not succeed (sync-prompts\'s answer is below)')); e.detail = res.liveInfoHead; throw e; }
         s.note = String(res.summary || '').split('\n')[0];
       } else if (s.id === 'verify') {
         const diff = changedKeys(toAirtable(T), S.at[T.id] || {});
-        result.verify = diff.length ? '读回后有 ' + diff.length + ' 个字段和拼装结果不同：' + diff.join('、') : '读回后和拼装结果逐字一致';
+        result.verify = diff.length ? tr('读回后有 ' + diff.length + ' 个字段和拼装结果不同：' + diff.join('、'), 'After reading back, ' + diff.length + ' ' + plural(diff.length, 'field differs', 'fields differ') + ' from the assembled result: ' + diff.join(', ')) : tr('读回后和拼装结果逐字一致', 'After reading back, it is identical to the assembled result, word for word');
         s.note = result.verify;
-        if (diff.length) result.warnings.push('读回的 Airtable 内容和刚写进去的不完全一样：' + diff.join('、') + '。多半是 Airtable 对空白做了处理，可以打开「对比」看。');
+        if (diff.length) result.warnings.push(tr('读回的 Airtable 内容和刚写进去的不完全一样：' + diff.join('、') + '。多半是 Airtable 对空白做了处理，可以打开「对比」看。', 'What was read back from Airtable is not exactly what was just written: ' + diff.join(', ') + '. Most likely Airtable processed the whitespace; open “Diff” to see.'));
       }
       s.st = 'ok';
       renderModal();
@@ -282,13 +282,13 @@ async function pushAffected(b) {
   const list = usedTemplates(blockUsers(b)).filter(t => status(t).k === 'dirty');
   for (const T of list) {
     try {
-      if (!T.airtableId || T.orphan) { out.skipped.push([T, '它还没在 Airtable 里（先单独推送一次）']); continue; }
+      if (!T.airtableId || T.orphan) { out.skipped.push([T, tr('它还没在 Airtable 里（先单独推送一次）', 'it is not in Airtable yet (push it on its own first)')]); continue; }
       await refreshRecord(T);
       const p = pushState(T, {});
-      if (status(T).k === 'drift' || p.drift) { out.skipped.push([T, 'Airtable 里被人改过，要先看对比']); continue; }
-      if (p.r.err) { out.skipped.push([T, '检查里有 ' + p.r.err + ' 个错误']); continue; }
-      if (p.sbBad.length) { out.skipped.push([T, '源在 Supabase 上有冲突']); continue; }
-      if (p.miss.includes('pm')) { out.skipped.push([T, 'Airtable 里没有它的 Marketplace 选项']); continue; }
+      if (status(T).k === 'drift' || p.drift) { out.skipped.push([T, tr('Airtable 里被人改过，要先看对比', 'it was changed in Airtable; look at the diff first')]); continue; }
+      if (p.r.err) { out.skipped.push([T, tr('检查里有 ' + p.r.err + ' 个错误', 'the checks have ' + p.r.err + ' ' + plural(p.r.err, 'error', 'errors'))]); continue; }
+      if (p.sbBad.length) { out.skipped.push([T, tr('源在 Supabase 上有冲突', 'its source conflicts in Supabase')]); continue; }
+      if (p.miss.includes('pm')) { out.skipped.push([T, tr('Airtable 里没有它的 Marketplace 选项', 'Airtable does not have its Marketplace option')]); continue; }
       await sbFlush();
       const res = await API.call('push', { recordId: T.airtableId, fields: pushFields(T), createOptions: [] });
       applyPushResult(T, res);
@@ -309,7 +309,7 @@ ACT['lib-push-all'] = async () => {
   const r = await pushAffected(b);
   m.locked = false; m.pushing = false; m.pushResult = r;
   renderAll();
-  toast('已把 ' + r.pushed.length + ' 个 prompt 推到 Airtable（没有 Publish）' + (r.skipped.length ? '；跳过 ' + r.skipped.length + ' 个：' + r.skipped.map(([t, why]) => t.name + '（' + why + '）').join('；') : ''));
+  toast(tr('已把 ' + r.pushed.length + ' 个 prompt 推到 Airtable（没有 Publish）' + (r.skipped.length ? '；跳过 ' + r.skipped.length + ' 个：' + r.skipped.map(([t, why]) => t.name + '（' + why + '）').join('；') : ''), 'Pushed ' + r.pushed.length + ' ' + plural(r.pushed.length, 'prompt', 'prompts') + ' to Airtable (not published)' + (r.skipped.length ? '; skipped ' + r.skipped.length + ': ' + r.skipped.map(([t, why]) => t.name + ' (' + why + ')').join('; ') : '')));
 };
 
 /* ---------- delete a prompt: retire first, then confirm twice ---------- */
@@ -348,9 +348,9 @@ ACT['del-retire'] = async () => {
   if (!T || !T.airtableId || !(m.active && m.active.length) || !delRetireOk(m)) return;
   m.phase = 'retiring'; m.locked = true; m.error = null;
   m.steps = stepList([
-    { id: 'write', label: 'Scope 改成「REMOVE — retire this prompt (no new version)」并勾上 Publish', note: '只写 Airtable 的这两个字段，不动别的内容' },
-    { id: 'sync', label: 'sync-prompts 认出 REMOVE，调用 prompt_retire_pair', note: '没有新版本' },
-    { id: 'verify', label: '向 Supabase 再确认：没有 ACTIVE 版本了', note: '' },
+    { id: 'write', label: tr('Scope 改成「REMOVE — retire this prompt (no new version)」并勾上 Publish', 'Change the Scope to “REMOVE — retire this prompt (no new version)” and tick Publish'), note: tr('只写 Airtable 的这两个字段，不动别的内容', 'only these two fields in Airtable are written; nothing else is touched') },
+    { id: 'sync', label: tr('sync-prompts 认出 REMOVE，调用 prompt_retire_pair', 'sync-prompts recognises REMOVE and calls prompt_retire_pair'), note: tr('没有新版本', 'no new version') },
+    { id: 'verify', label: tr('向 Supabase 再确认：没有 ACTIVE 版本了', 'Confirm with Supabase again: there is no ACTIVE version any more'), note: '' },
   ]);
   renderModal();
   let step = null;
@@ -361,20 +361,20 @@ ACT['del-retire'] = async () => {
     if (row) afterRetire(T, row);
     step.st = 'ok';
     step = m.steps[1];
-    if (!res.ok) { const e = new Error('停用没有成功（sync-prompts 的回答在下面）'); e.detail = res.liveInfoHead; throw e; }
+    if (!res.ok) { const e = new Error(tr('停用没有成功（sync-prompts 的回答在下面）', 'Retiring did not succeed (sync-prompts\'s answer is below)')); e.detail = res.liveInfoHead; throw e; }
     step.st = 'ok'; step.note = String(res.summary || '').split('\n')[0];
     step = m.steps[2]; step.st = 'run'; renderModal();
     const chk = await API.call('delete_check', { recordId: T.airtableId });
     m.active = chk.active || [];
-    if (m.active.length) throw new Error('Supabase 里还有线上版本：' + activeText(m.active));
-    step.st = 'ok'; step.note = '没有线上版本了';
+    if (m.active.length) throw new Error(tr('Supabase 里还有线上版本：', 'There is still a live version in Supabase: ') + activeText(m.active));
+    step.st = 'ok'; step.note = tr('没有线上版本了', 'no live version any more');
     m.phase = 'check';
   } catch (e) {
     if (step) { step.st = 'err'; step.note = e.message; }
     m.phase = 'error'; m.error = e;
   } finally { m.locked = false; }
   renderAll();
-  if (m.phase === 'check') toast('已停用：线上版本变成了 RETIRED。现在可以进入删除的两次确认（也可以就停在这里）。');
+  if (m.phase === 'check') toast(tr('已停用：线上版本变成了 RETIRED。现在可以进入删除的两次确认（也可以就停在这里）。', 'Retired: the live version became RETIRED. You can now go on to the two deletion confirmations (or stop here).'));
 };
 
 ACT['del-go'] = async () => {
@@ -384,10 +384,10 @@ ACT['del-go'] = async () => {
   const airtableName = S.at[T.id] ? S.at[T.id]['Prompt Name'] : T.name;
   m.phase = 'running'; m.locked = true; m.error = null;
   m.steps = stepList([
-    { id: 'check', label: '再核对：Supabase 里没有线上版本', note: '' },
-    ...(info.inAirtable ? [{ id: 'at', label: '删除 Airtable Prompt Manager 的 #' + T.code + ' 行', note: '' }] : []),
-    { id: 'sb', label: '删除 Supabase 里的源（prompt_assistant_docs）', note: '' },
-    { id: 'clean', label: '清理分组、派生关系', note: info.groups.length || info.forks.length ? info.groups.length + ' 个分组 · ' + info.forks.length + ' 个测试副本' : '没有需要清理的' },
+    { id: 'check', label: tr('再核对：Supabase 里没有线上版本', 'Check again: no live version in Supabase'), note: '' },
+    ...(info.inAirtable ? [{ id: 'at', label: tr('删除 Airtable Prompt Manager 的 #' + T.code + ' 行', 'Delete row #' + T.code + ' of the Airtable Prompt Manager'), note: '' }] : []),
+    { id: 'sb', label: tr('删除 Supabase 里的源（prompt_assistant_docs）', 'Delete the source in Supabase (prompt_assistant_docs)'), note: '' },
+    { id: 'clean', label: tr('清理分组、派生关系', 'Clean up groups and fork links'), note: info.groups.length || info.forks.length ? tr(info.groups.length + ' 个分组 · ' + info.forks.length + ' 个测试副本', info.groups.length + ' ' + plural(info.groups.length, 'group', 'groups') + ' · ' + info.forks.length + ' test ' + plural(info.forks.length, 'copy', 'copies')) : tr('没有需要清理的', 'nothing to clean up') },
   ]);
   renderModal();
   let step = null, deleted = null;

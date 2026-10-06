@@ -184,6 +184,11 @@ web/
                                 (export-template/tour.js) at the page;
                                 guide.html is the Chinese guide, content shown
                                 only after an admin is confirmed.
+                                The page is in Chinese or English (the 中 / EN slide
+                                switch in the top right, stored under the same
+                                'lang' key as the other tools): every word is
+                                written twice in place, tr('中文', 'English'), in
+                                js/01-i18n.js's terms. The guide is Chinese only.
   guide.html                   Static prose walkthrough of the whole pipeline,
                                 meant for a human reading it in a browser.
 
@@ -309,6 +314,7 @@ instead of added by hand in Airtable); the page is part of `web/` like the other
 (`js/80-tour.js`) finds its targets by selector and the tests check that every one of them is on the
 rendered page, so a markup change that moves one fails `test_tour.mjs` — fix the selector there. The
 script list in `boot.js` (`FILES`) and the test harness (`CLIENT_FILES`) must stay the same (also tested).
+New words go in as `tr('中文', 'English')` (never one language alone; words that end up *inside* a prompt — cell text, enum values, field names — are the prompt's own and are not translated); `test_i18n.mjs` draws every prompt, side tab and dialog in English and fails on any Chinese left over.
 Airtable can refuse API writes to individual fields (see the comment above `atPatch` in sync-prompts): the page
 names the field when that happens.
 

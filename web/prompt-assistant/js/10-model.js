@@ -218,22 +218,22 @@ const changedKeys = (a, b) => AT_FIELDS.filter(k => normField(k, a[k]) !== normF
 
 // 'new' | 'ok' | 'dirty' | 'drift'
 function status(T) {
-  if (T.orphan) return { k: 'drift', label: 'Airtable 里已没有这一行' };
+  if (T.orphan) return { k: 'drift', label: tr('Airtable 里已没有这一行', 'No longer in Airtable') };
   const snap = S.at[T.id];
-  if (!snap) return { k: 'new', label: '未推送（新建）' };
+  if (!snap) return { k: 'new', label: tr('未推送（新建）', 'Not pushed yet (new)') };
   const drift = T.last && changedKeys(snap, T.last).length > 0;
-  if (drift) return { k: 'drift', label: 'Airtable 里被改过' };
-  if (changedKeys(toAirtable(T), snap).length > 0) return { k: 'dirty', label: '有未推送的改动' };
-  return { k: 'ok', label: '已和 Airtable 同步' };
+  if (drift) return { k: 'drift', label: tr('Airtable 里被改过', 'Changed in Airtable') };
+  if (changedKeys(toAirtable(T), snap).length > 0) return { k: 'dirty', label: tr('有未推送的改动', 'Unpushed changes') };
+  return { k: 'ok', label: tr('已和 Airtable 同步', 'In sync with Airtable') };
 }
 
 /* ---------- scopes ---------- */
 const scopeIsAll = T => T.scopes.includes(ALL_SCOPE);
 function scopeText(T) {
-  if (T.retired) return '已停用';
-  if (!T.scopes.length) return '未设置';
+  if (T.retired) return tr('已停用', 'Retired');
+  if (!T.scopes.length) return tr('未设置', 'Not set');
   if (scopeIsAll(T)) return 'All categories';
-  return T.scopes.length === 1 ? T.scopes[0] : T.scopes.length + ' 个 scope';
+  return T.scopes.length === 1 ? T.scopes[0] : T.scopes.length + tr(' 个 scope', ' scopes');
 }
 function scopeConflicts(T) {
   const out = [];

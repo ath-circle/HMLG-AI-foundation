@@ -89,10 +89,10 @@ function histUndo(redo) {
     const ids = Object.keys(back.t);
     if (ids.length && !ids.includes(S.sel)) { S.sel = ids[0]; S.stage = 'c1'; S.pvStage = null; }   // show where it happened
     renderAll();
-    toast(redo ? '已重做' : '已撤销（Ctrl+Shift+Z 或 Ctrl+Y 重做）');
+    toast(redo ? tr('已重做', 'Redone') : tr('已撤销（Ctrl+Shift+Z 或 Ctrl+Y 重做）', 'Undone (Ctrl+Shift+Z or Ctrl+Y redoes it)'));
     return true;
   }
-  toast(redo ? '没有可重做的改动' : '没有可撤销的改动');
+  toast(redo ? tr('没有可重做的改动', 'Nothing to redo') : tr('没有可撤销的改动', 'Nothing to undo'));
   return false;
 }
 // is the key press going into a box the browser undoes typing in itself?
@@ -176,13 +176,13 @@ function refreshCellChips(T) {
     const f = findCell(el.dataset.cell);
     if (!f) return;
     const pv = $('.cell-pv', el);
-    if (pv) pv.innerHTML = f.cell.text.trim() ? chipify(f.cell.text, T, 'cell', f.pos, f.st) : '<span class="mut">（空）</span>';
+    if (pv) pv.innerHTML = f.cell.text.trim() ? chipify(f.cell.text, T, 'cell', f.pos, f.st) : '<span class="mut">' + tr('（空）', '(empty)') + '</span>';
     const vl = $('.varsline', el);
     const html = cellVarsLine(T, f.st, f.cell);
     if (vl) { if (html) vl.outerHTML = html; else vl.remove(); }
     else if (html && $('.ed-f', el)) $('.ed-f', el).insertAdjacentHTML('afterend', html);
     const cnt = $('[data-cnt]', el);
-    if (cnt) cnt.textContent = fmt(resolveVars(f.cell.text, T, f.st).length) + ' 字符';
+    if (cnt) cnt.textContent = fmt(resolveVars(f.cell.text, T, f.st).length) + ' ' + tr('字符', 'characters');
     const cp = $('[data-cprop]', el);
     if (cp) cp.outerHTML = cellPropsHTML(T, f.st, f.cell);
   });
@@ -273,7 +273,7 @@ ACT['cell-del'] = el => {
   f.list.splice(f.i, 1);
   S.open.delete(id);
   renderMain(); renderSideSoft();
-  toast('已删除这一格（还没推送，Airtable 不受影响）', true);
+  toast(tr('已删除这一格（还没推送，Airtable 不受影响）', 'Cell deleted (not pushed yet, so Airtable is not affected)'), true);
 };
 ACT['cell-add'] = el => {
   const T = cur();
@@ -295,7 +295,7 @@ ACT['cell-sync'] = el => {
   peers.forEach(p => { const t = swapNames(text, f.T.base, p.U.base); p.cell.text = t; p.cell.orig = t; });
   f.cell.orig = f.cell.text;
   renderAll();
-  toast('已把这一格同步到 ' + peers.length + ' 个模板（它们现在都有未推送的改动）');
+  toast(tr('已把这一格同步到 ' + peers.length + ' 个模板（它们现在都有未推送的改动）', 'Synced this cell to ' + peers.length + ' ' + plural(peers.length, 'prompt', 'prompts') + ' (they all have unpushed changes now)'));
 };
 ACT['scope-open'] = () => { const T = cur(); openModal({ type: 'scope', tid: T.id, sel: T.scopes.slice(), q: '' }); };
 ACT['calls'] = el => {
@@ -306,7 +306,7 @@ ACT['calls'] = el => {
   if (n === 2) ensureC2(T);
   S.stage = 'c1'; S.pvStage = null;
   renderAll();
-  toast(n === 1 ? '单次调用：Call 1 的字段就是整个 prompt。Call 2 的内容保留着，但不会推送。' : '两段式：Call 2 拿 Call 1 的结果（{content_plan}）来写文案。');
+  toast(n === 1 ? tr('单次调用：Call 1 的字段就是整个 prompt。Call 2 的内容保留着，但不会推送。', 'Single call: Call 1\'s fields are the whole prompt. Call 2\'s content is kept but not pushed.') : tr('两段式：Call 2 拿 Call 1 的结果（{content_plan}）来写文案。', 'Two calls: Call 2 takes Call 1\'s result ({content_plan}) and writes the copy.'));
 };
 ACT['wl-open'] = el => {
   const T = cur(), kind = el.dataset.kind;
@@ -334,7 +334,7 @@ function refreshCopy() {
   const n = copySelected(m).length;
   const b = $('#copy-go');
   b.disabled = !n;
-  b.textContent = (m.replaceId ? '替换' : '复制') + (n ? '（' + n + '）' : '');
+  b.textContent = (m.replaceId ? tr('替换', 'Replace') : tr('复制', 'Copy')) + (n ? tr('（' + n + '）', ' (' + n + ')') : '');
 }
 ACT['copy-go'] = () => {
   const m = S.modal;
@@ -343,7 +343,7 @@ ACT['copy-go'] = () => {
   S.closed.delete(m.stage + '.' + m.pos);
   S.modal = null;
   renderAll();
-  toast(r.added || r.replaced ? (r.added ? '已复制 ' + r.added + ' 格' : '') + (r.added && r.replaced ? '，' : '') + (r.replaced ? '替换了 ' + r.replaced + ' 格' : '') + '。变量已展开成文字；还没推送，Airtable 不受影响。' : '没有改动');
+  toast(r.added || r.replaced ? tr((r.added ? '已复制 ' + r.added + ' 格' : '') + (r.added && r.replaced ? '，' : '') + (r.replaced ? '替换了 ' + r.replaced + ' 格' : '') + '。变量已展开成文字；还没推送，Airtable 不受影响。', (r.added ? 'Copied ' + r.added + ' ' + plural(r.added, 'cell', 'cells') : '') + (r.added && r.replaced ? ', ' : '') + (r.replaced ? (r.added ? 'replaced ' : 'Replaced ') + r.replaced + ' ' + plural(r.replaced, 'cell', 'cells') : '') + '. Variables were turned into text; not pushed yet, so Airtable is not affected.') : tr('没有改动', 'No changes'));
 };
 
 /* ---------- fields & lengths ---------- */
@@ -358,13 +358,13 @@ ACT['link-apply'] = () => {
   S.modal = null;
   S.closed.delete(m.stage + '.contract');
   renderAll();
-  toast('已联动：' + r.numbers + ' 处数字、' + r.lists + ' 个清单变成了变量。现在在「字段与长度」里改一处就行。');
+  toast(tr('已联动：' + r.numbers + ' 处数字、' + r.lists + ' 个清单变成了变量。现在在「字段与长度」里改一处就行。', 'Linked: ' + r.numbers + ' ' + plural(r.numbers, 'number', 'numbers') + ' and ' + r.lists + ' ' + plural(r.lists, 'list', 'lists') + ' became variables. Now change one place under “Fields and lengths”.'));
 };
 ACT['limit-unlink'] = el => {
   const T = cur();
   unlinkKeys(T, el.dataset.stage, [el.dataset.key]);
   renderAll();
-  toast('已取消联动：这一项变回了写死的数字');
+  toast(tr('已取消联动：这一项变回了写死的数字', 'Unlinked: this one is back to hard-coded numbers'));
 };
 ACT['flatten-open'] = el => openModal({ type: 'flatten', tid: cur().id, stage: el.dataset.stage });
 ACT['flatten-go'] = () => {
@@ -372,7 +372,7 @@ ACT['flatten-go'] = () => {
   flattenStage(T, m.stage);
   S.modal = null;
   renderAll();
-  toast('变量都展开成了文字');
+  toast(tr('变量都展开成了文字', 'All variables were turned into text'));
 };
 ACT['field-scaffold'] = el => {
   const T = cur();
@@ -382,7 +382,7 @@ ACT['field-scaffold'] = el => {
   S.open.add(c.id); S.closed.delete(el.dataset.stage + '.system');
   renderMain(); renderSideSoft();
   flashEl($('[data-cell="' + c.id + '"]'));
-  toast('已新建一格「# ' + c.title + '」，里面的数字可以「联动」');
+  toast(tr('已新建一格「# ' + c.title + '」，里面的数字可以「联动」', 'Created the cell “# ' + c.title + '”; its numbers can be linked'));
 };
 CH['field-req'] = el => {
   const T = cur();
@@ -406,7 +406,7 @@ IN['rename-name'] = el => {
   const pv = renamePreview(T, m.stage, m.path, m.name.trim());
   const msg = $('#rn-msg');
   msg.className = 'fmsg ' + (pv.problem ? 'bad' : 'ok');
-  msg.textContent = pv.problem || '会同步修改下面这些';
+  msg.textContent = pv.problem || tr('会同步修改下面这些', 'These change too');
   $('#rn-go').disabled = !!pv.problem || m.name.trim() === pv.node.name;
 };
 CH['rename-ment'] = el => {
@@ -420,7 +420,7 @@ ACT['rename-go'] = () => {
     const r = renameNode(T, m.stage, m.path, m.name.trim(), m.sel);
     S.modal = m.back || null;
     renderAll();
-    toast('已改名为 ' + m.name.trim() + '：Schema、校验、变量、格子对应关系都跟着改了' + (r.mentions ? '，文字里 ' + r.mentions + ' 处提到的也改了' : ''));
+    toast(tr('已改名为 ' + m.name.trim() + '：Schema、校验、变量、格子对应关系都跟着改了' + (r.mentions ? '，文字里 ' + r.mentions + ' 处提到的也改了' : ''), 'Renamed to ' + m.name.trim() + ': the Schema, Validation, variables and cell links all followed' + (r.mentions ? ', and ' + r.mentions + ' ' + plural(r.mentions, 'mention', 'mentions') + ' in the text too' : '')));
   } catch (e) { toast(e.message); }
 };
 
@@ -432,7 +432,7 @@ CH['enum-add'] = el => {
   if (p) { toast(p); return; }
   try { enumAdd(T, st, node.path, v); } catch (e) { toast(e.message); return; }
   renderAll();
-  toast('已加上可选值 ' + v + '：Schema 和文字里的 ⟦enum:…⟧ 清单都跟着变', true);
+  toast(tr('已加上可选值 ' + v + '：Schema 和文字里的 ⟦enum:…⟧ 清单都跟着变', 'Added the allowed value ' + v + ': the Schema and the ⟦enum:…⟧ lists in the text followed'), true);
 };
 ACT['enum-del'] = el => {
   const T = cur(), st = el.dataset.stage, v = el.dataset.v, node = nodeAt(T, st, el.dataset.path);
@@ -440,7 +440,7 @@ ACT['enum-del'] = el => {
   const n = findMentions(T, v).length;
   try { enumRemove(T, st, node.path, v); } catch (e) { toast(e.message); return; }
   renderAll();
-  toast('已删掉可选值 ' + v + (n ? '；文字里还有 ' + n + ' 处直接写着它（普通文字不会自动改，要的话自己改）' : ''), true);
+  toast(tr('已删掉可选值 ' + v + (n ? '；文字里还有 ' + n + ' 处直接写着它（普通文字不会自动改，要的话自己改）' : ''), 'Deleted the allowed value ' + v + (n ? '; ' + n + ' ' + plural(n, 'place', 'places') + ' in the text still write it directly (plain text is not changed automatically; change it yourself if you want)' : '')), true);
 };
 ACT['enum-rename'] = el => {
   const T = cur(), v = el.dataset.v;
@@ -449,10 +449,10 @@ ACT['enum-rename'] = el => {
 IN['enumren-name'] = el => {
   const m = S.modal, T = byId(m.tid), node = nodeAt(T, m.stage, m.path);
   m.name = el.value;
-  const p = node ? enumProblem(node, m.name, m.old) : '找不到这个字段';
+  const p = node ? enumProblem(node, m.name, m.old) : tr('找不到这个字段', 'Field not found');
   const msg = $('#enr-msg');
   msg.className = 'fmsg ' + (p ? 'bad' : 'ok');
-  msg.textContent = p || '会同步修改下面勾上的';
+  msg.textContent = p || tr('会同步修改下面勾上的', 'The ticked ones below change too');
   $('#enr-go').disabled = !!p || m.name.trim() === m.old;
 };
 CH['enumren-ment'] = el => {
@@ -466,7 +466,7 @@ ACT['enumren-go'] = () => {
     const r = enumRename(T, m.stage, m.path, m.old, m.name.trim(), m.sel);
     S.modal = m.back || null;
     renderAll();
-    toast('已把可选值 ' + m.old + ' 改成 ' + m.name.trim() + (r.mentions ? '，文字里 ' + r.mentions + ' 处直接写的也改了' : ''), true);
+    toast(tr('已把可选值 ' + m.old + ' 改成 ' + m.name.trim() + (r.mentions ? '，文字里 ' + r.mentions + ' 处直接写的也改了' : ''), 'Changed the allowed value ' + m.old + ' to ' + m.name.trim() + (r.mentions ? ', and ' + r.mentions + ' ' + plural(r.mentions, 'place', 'places') + ' written directly in the text too' : '')), true);
   } catch (e) { toast(e.message); }
 };
 
@@ -479,7 +479,7 @@ ACT['field-del'] = el => openModal({ type: 'delfield', back: mgrBack(), tid: cur
 CH['df-cells'] = el => { S.modal.deleteCells = el.checked; };
 ACT['df-go'] = () => {
   const m = S.modal, T = byId(m.tid);
-  try { removeNode(T, m.stage, m.path, { deleteCells: m.deleteCells }); S.modal = m.back || null; renderAll(); toast('已删除字段 ' + m.path); } catch (e) { toast(e.message); }
+  try { removeNode(T, m.stage, m.path, { deleteCells: m.deleteCells }); S.modal = m.back || null; renderAll(); toast(tr('已删除字段 ', 'Deleted the field ') + m.path); } catch (e) { toast(e.message); }
 };
 
 ACT['field-add'] = el => openModal(Object.assign(afState(cur(), el.dataset.stage), { back: mgrBack() }));
@@ -495,7 +495,7 @@ function refreshAf() {
   const p = addFieldProblem(m);
   const msg = $('#af-msg');
   msg.className = 'fmsg ' + (p ? 'bad' : 'ok');
-  msg.textContent = p || '这样一次加完：';
+  msg.textContent = p || tr('这样一次加完：', 'Added all at once like this:');
   $('#af-go').disabled = !!p;
 }
 ACT['af-kind'] = el => { S.modal.kind = el.dataset.v; renderModal(); };
@@ -537,30 +537,30 @@ ACT['af-go'] = () => {
     if (open) flashEl($('[data-cell="' + open.id + '"]'));
     const bits = ['Output Schema'];
     if (r.validationAdded) bits.push('Validation Rules');
-    bits.push(r.wroteInto ? '这一格' : r.cell ? 'System Prompt 里新的一格' : r.listsUpdated ? '这一格的字段清单' : 'System Prompt');
-    if (cross) bits.push('Call 2 的「# ' + (cross.title || '无标题') + '」');
-    toast('已添加字段 ' + r.path + '：' + bits.join('、') + '都跟上了' + (crossErr ? '（Call 2 没加上：' + crossErr + '）' : ''));
+    bits.push(r.wroteInto ? tr('这一格', 'this cell') : r.cell ? tr('System Prompt 里新的一格', 'a new cell in the System Prompt') : r.listsUpdated ? tr('这一格的字段清单', 'the field list of this cell') : 'System Prompt');
+    if (cross) bits.push(tr('Call 2 的「# ' + (cross.title || '无标题') + '」', 'Call 2\'s “# ' + (cross.title || 'untitled') + '”'));
+    toast(tr('已添加字段 ' + r.path + '：' + bits.join('、') + '都跟上了' + (crossErr ? '（Call 2 没加上：' + crossErr + '）' : ''), 'Added the field ' + r.path + ': ' + bits.join(', ') + ' followed' + (crossErr ? ' (Call 2 was not updated: ' + crossErr + ')' : '')));
   } catch (e) { toast(e.message); }
 };
 
 /* ---------- new fields written in a prompt -> Output Schema ---------- */
-CH['auto-field'] = el => { S.autoField = el.checked; refreshDerived(); toast(el.checked ? '已开启：清单里新写的字段名，离开这一格时自动补进 Output Schema' : '已关闭：只提示，不自动补'); };
+CH['auto-field'] = el => { S.autoField = el.checked; refreshDerived(); toast(el.checked ? tr('已开启：清单里新写的字段名，离开这一格时自动补进 Output Schema', 'On: a new field name written in a list is added to the Output Schema when you leave the cell') : tr('已关闭：只提示，不自动补', 'Off: only a hint, nothing is added automatically')); };
 CH['cell-commit'] = el => {
   const f = findCell(el.dataset.id);
   if (!f || f.pos !== 'system') return;
   const r = autoSync(f.T, f.st);
   if (!r) return;
   refreshDerived();
-  toast('已把 ' + r.names.join('、') + ' 补进' + (f.T.calls === 2 ? (f.st === 'c1' ? ' Call 1' : ' Call 2') : '') + ' 的 Output Schema', true);
+  toast(tr('已把 ' + r.names.join('、') + ' 补进' + (f.T.calls === 2 ? (f.st === 'c1' ? ' Call 1' : ' Call 2') : '') + ' 的 Output Schema', 'Added ' + r.names.join(', ') + ' to the' + (f.T.calls === 2 ? (f.st === 'c1' ? ' Call 1' : ' Call 2') : '') + ' Output Schema'), true);
 };
-ACT['undo'] = () => { histUndo(false); };   // the 撤销 button of a toast = Ctrl+Z
+ACT['undo'] = () => { histUndo(false); };   // the Undo button of a toast = Ctrl+Z
 ACT['sync-fields'] = el => {
   const T = cur(), st = el.dataset.stage, cid = el.dataset.id || null;
   const fs = fieldSync(T, st);
   const pick = x => !cid || x.cell.id === cid;
   const r = applySync(T, st, { adds: fs.adds.filter(pick), fills: fs.fills.filter(pick) });
   renderMain(); renderSideSoft();
-  toast((r.added ? '已把 ' + r.added + ' 个字段补进 Output Schema' : '') + (r.added && r.filled ? '；' : '') + (r.filled ? '已把 ' + r.filled + ' 个字段补进格子里的清单' : '') || '没有需要同步的');
+  toast([r.added ? tr('已把 ' + r.added + ' 个字段补进 Output Schema', 'Added ' + r.added + ' ' + plural(r.added, 'field', 'fields') + ' to the Output Schema') : '', r.filled ? tr('已把 ' + r.filled + ' 个字段补进格子里的清单', 'Added ' + r.filled + ' ' + plural(r.filled, 'field', 'fields') + ' to the list in the cell') : ''].filter(Boolean).join(tr('；', '. ')) || tr('没有需要同步的', 'Nothing to sync'));
 };
 ACT['prop-apply'] = el => {
   const T = cur(), st = el.dataset.stage;
@@ -568,7 +568,7 @@ ACT['prop-apply'] = el => {
   if (!p) return;
   try { applyProposal(T, st, p); } catch (e) { toast(e.message); return; }
   renderMain(); renderSideSoft();
-  toast('已新增字段 ' + p.name + '（含 ' + p.children.join('、') + '）：Output Schema 里有了，这一格对应它，清单改成了跟 Schema 联动的变量' + (st === 'c1' && T.calls === 2 ? '。Call 2 还没引用它，见「Call 1 的输出 → Call 2」' : ''));
+  toast(tr('已新增字段 ' + p.name + '（含 ' + p.children.join('、') + '）：Output Schema 里有了，这一格对应它，清单改成了跟 Schema 联动的变量' + (st === 'c1' && T.calls === 2 ? '。Call 2 还没引用它，见「Call 1 的输出 → Call 2」' : ''), 'Added the field ' + p.name + ' (with ' + p.children.join(', ') + '): it is in the Output Schema now, this cell is linked to it, and its list became a variable linked to the Schema' + (st === 'c1' && T.calls === 2 ? '. Call 2 does not reference it yet; see “Call 1\'s output → Call 2”' : '')));
 };
 
 /* ---------- Call 1 output -> Call 2 System Prompt ---------- */
@@ -576,7 +576,7 @@ ACT['cross-link'] = el => {
   const T = cur();
   const n = linkCrossMentions(T, el.dataset.path || null);
   renderMain(); renderSideSoft();
-  toast(n ? '已把 ' + n + ' 处字段名换成引用（⟦in:…⟧）：推送出去的文字不变，Call 1 改名 / 删除时 Call 2 会跟着变' : '没有可联动的');
+  toast(n ? tr('已把 ' + n + ' 处字段名换成引用（⟦in:…⟧）：推送出去的文字不变，Call 1 改名 / 删除时 Call 2 会跟着变', 'Turned ' + n + ' ' + plural(n, 'field name', 'field names') + ' into references (⟦in:…⟧): the pushed text does not change, and Call 2 follows when Call 1 renames / deletes') : tr('没有可联动的', 'Nothing to link'));
 };
 ACT['cross-ref-open'] = el => {
   const T = cur();
@@ -597,7 +597,7 @@ ACT['xr-go'] = () => {
   if (last) S.open.add(last.id);
   renderAll();
   if (last) flashEl($('[data-cell="' + last.id + '"]'));
-  if (n) toast('已在 Call 2 的 System Prompt 里引用了 ' + n + ' 个 Call 1 字段');
+  if (n) toast(tr('已在 Call 2 的 System Prompt 里引用了 ' + n + ' 个 Call 1 字段', 'Call 2\'s System Prompt now references ' + n + ' Call 1 ' + plural(n, 'field', 'fields')));
 };
 ACT['cross-newfield'] = el => openModal(afState(cur(), 'c1', { name: el.dataset.name, cross: false }));
 
@@ -609,13 +609,13 @@ ACT['diff-pull'] = () => {
   const T = cur();
   pullFromSnapshot(T);
   renderAll();
-  toast('已拉回 Airtable 的版本，格子已按它重新拆开');
+  toast(tr('已拉回 Airtable 的版本，格子已按它重新拆开', 'Pulled in the Airtable version; the cells were split again from it'));
 };
 ACT['diff-keep'] = () => {
   const T = cur();
   T.last = clone(S.at[T.id]);
   renderAll();
-  toast('已确认：下次推送会覆盖 Airtable 里的那处改动');
+  toast(tr('已确认：下次推送会覆盖 Airtable 里的那处改动', 'Confirmed: the next push overwrites that change in Airtable'));
 };
 ACT['check-locate'] = el => {
   const it = runChecks(cur()).items[+el.dataset.n];
@@ -630,23 +630,23 @@ ACT['check-fix'] = el => {
   else if (fx.act === 'link-open') openModal({ type: 'link', tid: T.id, stage: fx.stage, plan: planLink(T, fx.stage, fx.key || null) });
   else if (fx.act === 'field-scaffold') {
     const node = nodeAt(T, fx.stage, fx.path);
-    if (node) { const c = scaffoldCellFor(T, fx.stage, node); S.open.add(c.id); S.stage = T.calls === 2 ? fx.stage : 'c1'; renderAll(); flashEl($('[data-cell="' + c.id + '"]')); toast('已新建一格「# ' + c.title + '」'); }
+    if (node) { const c = scaffoldCellFor(T, fx.stage, node); S.open.add(c.id); S.stage = T.calls === 2 ? fx.stage : 'c1'; renderAll(); flashEl($('[data-cell="' + c.id + '"]')); toast(tr('已新建一格「# ' + c.title + '」', 'Created the cell “# ' + c.title + '”')); }
   } else if (fx.act === 'wl-add') {
     const l = fx.kind === 'facts' ? T.c1.facts : T.c1.attrs;
     if (!l.includes(fx.name)) l.push(fx.name);
-    renderAll(); toast('已把 ' + fx.name + ' 加进白名单');
+    renderAll(); toast(tr('已把 ' + fx.name + ' 加进白名单', 'Added ' + fx.name + ' to the whitelist'));
   } else if (fx.act === 'wl-drop') {
     const l = fx.kind === 'facts' ? T.c1.facts : T.c1.attrs;
     fx.names.forEach(n => { const i = l.indexOf(n); if (i >= 0) l.splice(i, 1); });
-    renderAll(); toast('已从白名单移除 ' + fx.names.length + ' 个');
+    renderAll(); toast(tr('已从白名单移除 ' + fx.names.length + ' 个', 'Removed ' + fx.names.length + ' from the whitelist'));
   } else if (fx.act === 'sync-fields') {
     const fs2 = fieldSync(T, fx.stage);
     const pick = x => x.cell.id === fx.cellId;
     applySync(T, fx.stage, { adds: fs2.adds.filter(pick), fills: fs2.fills.filter(pick) });
-    renderAll(); toast('已同步：Output Schema 和这一格的清单对上了');
+    renderAll(); toast(tr('已同步：Output Schema 和这一格的清单对上了', 'Synced: the Output Schema and this cell\'s list match'));
   } else if (fx.act === 'propose-apply') {
     const p = proposeFields(T, fx.stage).find(x => x.cell.id === fx.cellId);
-    if (p) { applyProposal(T, fx.stage, p); renderAll(); toast('已新增字段 ' + p.name); }
+    if (p) { applyProposal(T, fx.stage, p); renderAll(); toast(tr('已新增字段 ', 'Added the field ') + p.name); }
   } else if (fx.act === 'cross-ref-open') {
     ACT['cross-ref-open']({ dataset: {} });
   } else if (fx.act === 'cross-link-all') {
@@ -655,10 +655,10 @@ ACT['check-fix'] = el => {
     const c = T.c2.user[0];
     if (c) c.text = (c.text.trim() ? c.text.replace(/\s+$/, '') + '\n\n' : '') + '## CONTENT PLAN\n\n{content_plan}';
     else T.c2.user.push(mkCell({ title: '', headSep: '', gap: '', text: '## CONTENT PLAN\n\n{content_plan}' }));
-    renderAll(); toast('已在 Call 2 的 User Template 里补上 {content_plan}');
+    renderAll(); toast(tr('已在 Call 2 的 User Template 里补上 {content_plan}', 'Added {content_plan} to the Call 2 User Template'));
   } else if (fx.act === 'rm-plan') {
     T.c1.user.forEach(c => { c.text = c.text.replace(/\{content_plan\}/g, '(none)'); });
-    renderAll(); toast('已去掉 {content_plan}');
+    renderAll(); toast(tr('已去掉 {content_plan}', 'Removed {content_plan}'));
   }
 };
 
@@ -680,7 +680,7 @@ ACT['scope-apply'] = () => {
   if (T.retired && T.scopes.length) T.retired = false;
   S.modal = null;
   renderAll();
-  toast(T.scopes.length ? 'Scope 已更新' : 'Scope 为空：这个 prompt 不适用于任何类目');
+  toast(T.scopes.length ? tr('Scope 已更新', 'Scope updated') : tr('Scope 为空：这个 prompt 不适用于任何类目', 'The Scope is empty: this prompt applies to no category'));
 };
 
 ACT['wl-apply'] = () => {
@@ -702,7 +702,7 @@ ACT['fork-go'] = () => {
   S.sel = N.id; S.stage = 'c1'; S.modal = null;
   if (N.c1.system[0]) S.open.add(N.c1.system[0].id);
   renderAll();
-  toast('已创建测试模板「' + N.name + '」。改它，不会影响生产；做好后点「合回生产」。');
+  toast(tr('已创建测试模板「' + N.name + '」。改它，不会影响生产；做好后点「合回生产」。', 'Created the test prompt “' + N.name + '”. Editing it does not affect production; when it is good, click “Merge back to production”.'));
 };
 
 ACT['promote-open'] = () => {
@@ -724,7 +724,7 @@ ACT['dbl-replace'] = () => {
   });
   S.modal = null;
   renderAll();
-  toast('已替换 ' + n + ' 处');
+  toast(tr('已替换 ' + n + ' 处', 'Replaced ' + n + ' ' + plural(n, 'place', 'places')));
 };
 ACT['dbl-off'] = () => {
   const m = S.modal, T = byId(m.tid);
@@ -732,7 +732,7 @@ ACT['dbl-off'] = () => {
   allCells(T).forEach(({ cell }) => { if (new RegExp('\\{\\{\\s*' + escRe(m.name) + '\\s*\\}\\}').test(cell.text)) { cell.enabled = false; n++; } });
   S.modal = null;
   renderAll();
-  toast('已停用 ' + n + ' 个含它的格子（不会出现在推送内容里）');
+  toast(tr('已停用 ' + n + ' 个含它的格子（不会出现在推送内容里）', 'Turned off ' + n + ' ' + plural(n, 'cell', 'cells') + ' that contain it (left out of the push)'));
 };
 
 ACT['new-open'] = () => openModal(newModalState());
@@ -754,7 +754,7 @@ ACT['new-go'] = () => {
   S.sel = N.id; S.stage = 'c1'; S.modal = null;
   if (N.c1.system[0]) S.open.add(N.c1.system[0].id);
   renderAll();
-  toast('已创建「' + N.name + '」' + (m.from ? '，内容复制自「' + byId(m.from).name + '」' : '') + '。推送之前，Airtable 里什么都没有。');
+  toast(tr('已创建「' + N.name + '」' + (m.from ? '，内容复制自「' + byId(m.from).name + '」' : '') + '。推送之前，Airtable 里什么都没有。', 'Created “' + N.name + '”' + (m.from ? ', content copied from “' + byId(m.from).name + '”' : '') + '. Nothing is in Airtable until you push.'));
 };
 
 /* ---------- inputs ---------- */
@@ -771,8 +771,8 @@ function syncSharedBanner(f) {
   if (want && !have) {
     const wrap = document.createElement('div');
     wrap.className = 'shared-banner';
-    wrap.innerHTML = `${ic('link')}<div>这一格和其它 ${peers.length} 个 marketplace 的模板原本一字不差：<b>${esc(peers.map(p => p.U.name).join('、'))}</b>。你改的只影响当前模板，除非同步过去。</div>
-      <button class="btn xs" data-act="cell-sync" data-id="${f.cell.id}">同步到这 ${peers.length} 个模板</button>`;
+    wrap.innerHTML = `${ic('link')}<div>${tr('这一格和其它 ' + peers.length + ' 个 marketplace 的模板原本一字不差：', 'This cell was identical, word for word, in the prompts of ' + peers.length + ' other ' + plural(peers.length, 'marketplace', 'marketplaces') + ': ')}<b>${esc(peers.map(p => p.U.name).join(tr('、', ', ')))}</b>${tr('。你改的只影响当前模板，除非同步过去。', '. Your edit only affects this prompt unless you sync it over.')}</div>
+      <button class="btn xs" data-act="cell-sync" data-id="${f.cell.id}">${tr('同步到这 ' + peers.length + ' 个模板', 'Sync to ' + (peers.length === 1 ? 'that prompt' : 'these ' + peers.length + ' prompts'))}</button>`;
     cellEl.appendChild(wrap);
   } else if (!want && have) have.remove();
 }
@@ -816,7 +816,7 @@ IN['fork-suffix'] = el => {
   const T = byId(m.tid), prob = forkProblem(m), mp = T.base + '-' + m.suffix.trim();
   const msg = $('#fork-msg');
   msg.className = 'fmsg ' + (prob ? 'bad' : 'ok');
-  msg.textContent = prob || '将使用「' + mp + '」';
+  msg.textContent = prob || tr('将使用「' + mp + '」', 'Will use “' + mp + '”');
   $('#fork-mp').textContent = mp;
   $('#fork-go').disabled = !!prob;
 };
@@ -831,7 +831,7 @@ function refreshNew() {
   const from = m.from ? byId(m.from) : null;
   const msg = $('#new-msg');
   msg.className = 'fmsg ' + (prob ? 'bad' : 'ok');
-  msg.textContent = prob || 'Airtable 的 Marketplace 字段会写成「' + newMarketplace(m) + '」' + (from ? '，内容复制自「' + from.name + '」' : '');
+  msg.textContent = prob || tr('Airtable 的 Marketplace 字段会写成「' + newMarketplace(m) + '」' + (from ? '，内容复制自「' + from.name + '」' : ''), 'The Airtable Marketplace field will be “' + newMarketplace(m) + '”' + (from ? ', content copied from “' + from.name + '”' : ''));
   $('#new-go').disabled = !!prob;
   const nm = $('input[data-in="new-name"]');
   if (nm) nm.placeholder = newDefaultName(m);
@@ -1014,14 +1014,14 @@ ACT['lib-apply'] = () => {
   const n = applyBlockTo(b, list);
   m.applyPick = {};
   renderAll();
-  toast('已把 ' + b.name + ' 应用到 ' + n + ' 个 prompt（它们现在有「未推送的改动」才会出现在待推送里）', true);
+  toast(tr('已把 ' + b.name + ' 应用到 ' + n + ' 个 prompt（它们现在有「未推送的改动」才会出现在待推送里）', 'Applied ' + b.name + ' to ' + n + ' ' + plural(n, 'prompt', 'prompts') + ' (they now have unpushed changes)'), true);
 };
 ACT['grp-apply'] = el => {
   const g = groupById(el.dataset.gid);
   if (!g) return;
   const r = applyGroupBlocks(g);
   renderAll();
-  toast(r.applied ? '已把共享块应用到成员：改了 ' + r.applied + ' 处' + (r.skipped ? '；有 ' + r.skipped + ' 处文字不一样或已是别的共享块，没有动（在共享库里选中共享块再决定）' : '') : r.skipped ? '没有动：成员里有 ' + r.skipped + ' 处文字不一样或已是别的共享块，在共享库里选中共享块再决定' : '成员都已经用上了', r.applied > 0);
+  toast(r.applied ? tr('已把共享块应用到成员：改了 ' + r.applied + ' 处' + (r.skipped ? '；有 ' + r.skipped + ' 处文字不一样或已是别的共享块，没有动（在共享库里选中共享块再决定）' : ''), 'Applied the shared blocks to the members: changed ' + r.applied + ' ' + plural(r.applied, 'place', 'places') + (r.skipped ? '; left ' + r.skipped + ' alone because the text differs or it is already another shared block (pick the block in the shared library to decide)' : '')) : r.skipped ? tr('没有动：成员里有 ' + r.skipped + ' 处文字不一样或已是别的共享块，在共享库里选中共享块再决定', 'Nothing changed: ' + r.skipped + ' ' + plural(r.skipped, 'place', 'places') + ' in the members ' + plural(r.skipped, 'has', 'have') + ' different text or ' + plural(r.skipped, 'is', 'are') + ' already another shared block; pick the block in the shared library to decide') : tr('成员都已经用上了', 'Every member already uses them'), r.applied > 0);
 };
 ACT['lib-goto'] = el => gotoCell(el.dataset.tid, el.dataset.cell);
 CH['lib-pv'] = el => { S.modal.pvTid = el.value; $('#lib-aux').innerHTML = libAuxHTML(S.modal); };
@@ -1040,11 +1040,11 @@ CH['lib-name'] = el => {
   const b = blockById(S.modal.sel);
   const nn = el.value.trim();
   if (!b || nn === b.name) return;
-  if (!validBlockName(nn)) { toast('名字格式：@call1·system_prompt·格子名·范围'); el.value = b.name; return; }
-  if (blockByName(nn)) { toast('已经有同名的共享块'); el.value = b.name; return; }
+  if (!validBlockName(nn)) { toast(tr('名字格式：@call1·system_prompt·格子名·范围', 'Name format: @call1·system_prompt·cell_name·scope')); el.value = b.name; return; }
+  if (blockByName(nn)) { toast(tr('已经有同名的共享块', 'A shared block with that name already exists')); el.value = b.name; return; }
   renameBlock(b, nn);
   renderAll();
-  toast('已改名，所有引用它的格子一起更新了');
+  toast(tr('已改名，所有引用它的格子一起更新了', 'Renamed; every cell that references it was updated'));
 };
 ACT['lib-delete'] = () => {
   const m = S.modal, b = blockById(m.sel);
@@ -1053,7 +1053,7 @@ ACT['lib-delete'] = () => {
   deleteBlock(b);
   m.armDel = false; m.sel = (S.blocks[0] || {}).id || null;
   renderAll();
-  toast('已删除共享块：每个 prompt 里的引用都展开成了文字，内容不变');
+  toast(tr('已删除共享块：每个 prompt 里的引用都展开成了文字，内容不变', 'Deleted the shared block: the reference in every prompt was turned into text, nothing is lost'));
 };
 
 // groups
@@ -1063,12 +1063,12 @@ ACT['grp-new'] = () => {
   const m = S.modal, name = m.gname.trim();
   const slug = m.gslug.trim() || groupSlugOf(name);
   if (!name) return;
-  if (!/^[a-z0-9_]+$/.test(slug)) { toast('代号只能用小写字母、数字、下划线'); return; }
-  if (S.groups.some(g => g.slug === slug)) { toast('已经有代号「' + slug + '」的分组'); return; }
+  if (!/^[a-z0-9_]+$/.test(slug)) { toast(tr('代号只能用小写字母、数字、下划线', 'A code can only use lowercase letters, digits and underscores')); return; }
+  if (S.groups.some(g => g.slug === slug)) { toast(tr('已经有代号「' + slug + '」的分组', 'A group with the code “' + slug + '” already exists')); return; }
   S.groups.push({ id: docId('g'), name, slug, members: [] });
   m.gname = ''; m.gslug = '';
   renderAll();
-  toast('已新建分组「' + name + '」，在下面给它加 prompt');
+  toast(tr('已新建分组「' + name + '」，在下面给它加 prompt', 'Created the group “' + name + '”; add prompts to it below'));
 };
 CH['grp-add'] = el => {
   const g = groupById(el.dataset.gid);
@@ -1076,7 +1076,7 @@ CH['grp-add'] = el => {
   g.members.push(el.value);
   renderAll();
   const nb = S.blocks.filter(b => b.kind === 'group' && b.key === g.id).length;
-  if (nb) toast('已加入分组。分组有 ' + nb + ' 个共享块，点「把共享块应用到全部成员」就会放进去');
+  if (nb) toast(tr('已加入分组。分组有 ' + nb + ' 个共享块，点「把共享块应用到全部成员」就会放进去', 'Added to the group. The group has ' + nb + ' shared ' + plural(nb, 'block', 'blocks') + '; click “Apply the shared blocks to all members” to put ' + (nb === 1 ? 'it' : 'them') + ' in'));
 };
 ACT['grp-rm'] = el => {
   const g = groupById(el.dataset.gid), t = byId(el.dataset.tid);
@@ -1087,7 +1087,7 @@ ACT['grp-rm'] = el => {
   });
   g.members = g.members.filter(id => id !== t.id);
   renderAll();
-  toast('已把「' + t.name + '」移出分组' + (n ? '；它里面 ' + n + ' 处共享块引用展开成了本地文字' : ''));
+  toast(tr('已把「' + t.name + '」移出分组' + (n ? '；它里面 ' + n + ' 处共享块引用展开成了本地文字' : ''), 'Removed “' + t.name + '” from the group' + (n ? '; ' + n + ' shared-block ' + plural(n, 'reference', 'references') + ' in it ' + plural(n, 'was', 'were') + ' turned into local text' : '')));
 };
 ACT['grp-del'] = el => { S.groups = S.groups.filter(g => g.id !== el.dataset.gid); renderAll(); };
 ACT['sugg-share'] = el => {
@@ -1108,7 +1108,7 @@ function refreshShare() {
   const n = Object.values(m.pick).filter(Boolean).length + 1;
   const msg = $('#share-msg');
   msg.className = 'fmsg ' + (p ? 'bad' : 'ok');
-  msg.textContent = p || '将创建 1 个共享块，' + n + ' 个 prompt 引用它';
+  msg.textContent = p || tr('将创建 1 个共享块，' + n + ' 个 prompt 引用它', 'Will create 1 shared block, referenced by ' + n + ' ' + plural(n, 'prompt', 'prompts'));
   $('#share-go').disabled = !!p;
   const ni = $('input[data-in="share-name"]');
   if (ni && !m.nameEdited) ni.value = m.name;
@@ -1128,7 +1128,7 @@ ACT['share-go'] = () => {
   S.open.add(m.cellId);
   renderAll();
   flashEl($('[data-cell="' + m.cellId + '"]'));
-  toast('已创建共享块 ' + r.b.name + '：' + r.n + ' 个 prompt 引用它。以后在任何一处改，它们一起变。');
+  toast(tr('已创建共享块 ' + r.b.name + '：' + r.n + ' 个 prompt 引用它。以后在任何一处改，它们一起变。', 'Created the shared block ' + r.b.name + ': ' + r.n + ' ' + plural(r.n, 'prompt', 'prompts') + ' reference it. Change it anywhere from now on and they all change.'));
 };
 
 // using / leaving a block from a cell
@@ -1137,14 +1137,14 @@ ACT['cell-detach'] = el => {
   if (!f) return;
   detachCell(f.cell);
   renderAll();
-  toast('已断开：这一格现在是本地文字，改它不再影响别的 prompt');
+  toast(tr('已断开：这一格现在是本地文字，改它不再影响别的 prompt', 'Detached: this cell is local text now; editing it no longer affects other prompts'));
 };
 CH['schema-use-block'] = el => {
   const T = cur(), st = el.dataset.stage, b = blockByName(el.value);
   if (!T || !b || b.pos !== 'schema' || b.stage !== st || !blockApplies(b, T)) return;
   T[st].schema = '⟦' + b.name + '⟧';
   renderAll();
-  toast('这份 Output Schema 现在用共享块 ' + b.name + '（原来的内容没有了，可以 Ctrl+Z 撤销）');
+  toast(tr('这份 Output Schema 现在用共享块 ' + b.name + '（原来的内容没有了，可以 Ctrl+Z 撤销）', 'This Output Schema now uses the shared block ' + b.name + ' (its old content is gone; Ctrl+Z undoes it)'));
 };
 ACT['cell-expand'] = el => {
   const f = findCell(el.dataset.id), b = blockByName(el.dataset.name);
@@ -1152,7 +1152,7 @@ ACT['cell-expand'] = el => {
   f.cell.text = f.cell.text.split('⟦' + b.name + '⟧').join(b.text);
   f.cell.orig = f.cell.text;
   renderAll();
-  toast('已把这一处引用展开成本地文字');
+  toast(tr('已把这一处引用展开成本地文字', 'Turned this reference into local text'));
 };
 CH['ins-block'] = el => {
   if (!el.value) return;

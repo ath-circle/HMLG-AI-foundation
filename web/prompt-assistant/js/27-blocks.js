@@ -24,7 +24,7 @@ const blockByName = name => S.blocks.find(b => b.name === name) || null;
 const blockById = id => S.blocks.find(b => b.id === id) || null;
 const groupById = id => S.groups.find(g => g.id === id) || null;
 const blockToken = b => '⟦' + b.name + '⟧';
-const scopeLabel = b => (b.kind === 'mp' ? '整个 marketplace「' + dispName(b.key) + '」' : '分组「' + ((groupById(b.key) || {}).name || '（已删除）') + '」');
+const scopeLabel = b => (b.kind === 'mp' ? tr('整个 marketplace「', 'the whole marketplace "') + dispName(b.key) + tr('」', '"') : tr('分组「', 'the group "') + ((groupById(b.key) || {}).name || tr('（已删除）', '(deleted)')) + tr('」', '"'));
 const blockWhere = b => whereLabel(b.stage, b.pos);
 
 function blockApplies(b, T) {
@@ -165,22 +165,22 @@ function blockProblems(b) {
   const out = [];
   const users = blockUsers(b);
   const tpls = usedTemplates(users);
-  if (/⟦@/.test(b.text)) out.push({ sev: 'error', text: '共享块里不能再引用别的共享块（不支持嵌套）。' });
+  if (/⟦@/.test(b.text)) out.push({ sev: 'error', text: tr('共享块里不能再引用别的共享块（不支持嵌套）。', 'A shared block cannot reference another shared block (no nesting).') });
   if (/\b(Hard range|Minimum|Maximum|Preferred target)\s*:\s*\d/i.test(b.text)) {
-    out.push({ sev: 'warn', text: '里面写死了字数。各 prompt 的 Output Schema 不一样，写死的数字会和某些 prompt 对不上 —— 改成 ⟦limit:…⟧ 变量，每个 prompt 用自己的值。' });
+    out.push({ sev: 'warn', text: tr('里面写死了字数。各 prompt 的 Output Schema 不一样，写死的数字会和某些 prompt 对不上 —— 改成 ⟦limit:…⟧ 变量，每个 prompt 用自己的值。', 'It has a hard-coded length. Each prompt\'s Output Schema is different, so a fixed number will not match some prompts — use a ⟦limit:…⟧ variable so each prompt uses its own value.') });
   }
   if (b.kind === 'group') {
     const bases = Array.from(new Set(tpls.map(t => t.base)));
     if (bases.length > 1) {
       const hit = bases.filter(x => nameVariants(x).some(v => new RegExp('\\b' + escRe(v) + '\\b').test(b.text)));
-      if (hit.length) out.push({ sev: 'warn', text: '文字里提到了「' + hit.map(dispName).join('」「') + '」，但这个块被 ' + bases.length + ' 个 marketplace 共用，别的 marketplace 也会看到这个名字。' });
+      if (hit.length) out.push({ sev: 'warn', text: tr('文字里提到了「' + hit.map(dispName).join('」「') + '」，但这个块被 ' + bases.length + ' 个 marketplace 共用，别的 marketplace 也会看到这个名字。', 'The text mentions "' + hit.map(dispName).join('", "') + '", but this block is shared by ' + bases.length + ' marketplaces, so the others will see that name too.') });
     }
   }
   for (const T of tpls) {
-    if (!blockApplies(b, T)) { out.push({ sev: 'error', text: '「' + T.name + '」不在这个共享块的范围里（' + scopeLabel(b) + '），它渲染出来会是字面的 ⟦@…⟧。' }); continue; }
+    if (!blockApplies(b, T)) { out.push({ sev: 'error', text: tr('「' + T.name + '」不在这个共享块的范围里（' + scopeLabel(b) + '），它渲染出来会是字面的 ⟦@…⟧。', '"' + T.name + '" is outside this shared block\'s scope (' + scopeLabel(b) + '), so it would render as a literal ⟦@…⟧.') }); continue; }
     for (const u of users.filter(x => x.T === T)) {
       const bad = tokensIn(b.text).filter(t => t.name.charAt(0) !== '@' && resolveToken(t.name, T, u.stage) == null).map(t => '⟦' + t.name + '⟧');
-      if (bad.length) { out.push({ sev: 'warn', text: '在「' + T.name + '」里，变量 ' + Array.from(new Set(bad)).join('、') + ' 没有定义（那个 prompt 的 Schema / 长度里没有这一项）。' }); break; }
+      if (bad.length) { out.push({ sev: 'warn', text: tr('在「' + T.name + '」里，变量 ' + Array.from(new Set(bad)).join('、') + ' 没有定义（那个 prompt 的 Schema / 长度里没有这一项）。', 'In "' + T.name + '", the variable ' + Array.from(new Set(bad)).join(', ') + ' is not defined (that prompt\'s Schema / lengths have no such item).') }); break; }
     }
   }
   return out;

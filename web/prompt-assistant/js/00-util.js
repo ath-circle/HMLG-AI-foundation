@@ -7,6 +7,7 @@
    boot.js; they share one global scope (that is why files are numbered).
 
      00-util      helpers, icons
+     01-i18n      中文 / English: tr('中文', 'English'), the 中 / EN slide switch in the top right
      05-data      server payload -> rows, lookups
      10-model     state, cells, assembling cells into Airtable fields, templates
      25-schema    JSON scanner, the field tree of an Output Schema, variables

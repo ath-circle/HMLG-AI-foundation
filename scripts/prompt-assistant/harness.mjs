@@ -22,7 +22,7 @@ export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "
 const JS_DIR = path.join(ROOT, "web/prompt-assistant/js");
 // keep in step with FILES in web/prompt-assistant/boot.js
 export const CLIENT_FILES = [
-  "00-util", "05-data", "10-model", "25-schema", "20-limits", "26-refactor", "27-blocks", "28-fields",
+  "00-util", "01-i18n", "05-data", "10-model", "25-schema", "20-limits", "26-refactor", "27-blocks", "28-fields",
   "29-store", "30-checks", "40-render", "50-modals", "60-actions", "70-flows", "80-tour",
 ];
 let _backup = null;

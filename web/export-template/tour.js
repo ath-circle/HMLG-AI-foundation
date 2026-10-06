@@ -320,6 +320,16 @@ export function initTour({ id, steps, autoOffer = true, offerDelay = 900, onStar
   return {
     start, end,
     // 语言切换后调用，刷新浮窗/按钮文案
-    refresh() { paintFab(); if (session) render(false) },
+    refresh() {
+      paintFab()
+      if (offerEl) { // 第一次进入时弹出的「要不要看导览」小卡片也换语言
+        offerEl.querySelector('h4').textContent = ui('offerTitle')
+        offerEl.querySelector('p').textContent = ui('offerBody')
+        offerEl.querySelector('[data-a=start]').textContent = ui('start')
+        offerEl.querySelector('[data-a=later]').textContent = ui('later')
+        offerEl.querySelector('[data-a=never]').textContent = ui('neverAsk')
+      }
+      if (session) render(false)
+    },
   }
 }

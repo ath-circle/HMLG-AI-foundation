@@ -664,3 +664,26 @@ body.touring .rail{transition:none}
 .fmt{max-height:56vh;margin:8px 0}
 .fmt .lt{min-width:760px}
 .fm-n code{white-space:nowrap}
+
+/* ---- 中 / EN slide switch (top right) ---- */
+.langsw{--p:0;position:relative;flex:none;display:grid;grid-template-columns:1fr 1fr;align-items:center;width:68px;height:28px;padding:2px;border:1px solid var(--line2);border-radius:20px;background:var(--bg);color:var(--muted);font:700 12px "Source Sans 3","Noto Sans SC",sans-serif;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.langsw[aria-checked="true"]{--p:1}
+.langsw span{position:relative;z-index:1;text-align:center;line-height:22px;transition:color .18s}
+.langsw .knob{position:absolute;top:2px;left:2px;width:calc(50% - 2px);height:22px;border-radius:20px;background:var(--accent);box-shadow:0 1px 3px rgba(0,0,0,.25);transform:translateX(calc(var(--p) * 100%));transition:transform .18s ease}
+.langsw.dragging{cursor:grabbing}
+.langsw.dragging .knob{transition:none}
+.langsw:not([aria-checked="true"]) .lz,.langsw[aria-checked="true"] .le{color:var(--accent-ink)}
+.langsw:hover{border-color:var(--accent)}
+.langsw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* a phone: the topbar has to fit the title, Tour, Guide, the 中 / EN switch and Sign out in 375px, in either language */
+@media (max-width:600px){
+  .topbar{gap:6px;padding:0 10px}
+  .topbar .btn.sm{padding:3px 6px;font-size:12px}
+  .ptitle{font-size:14.5px;white-space:nowrap}
+  .langsw{width:58px;height:26px}
+  .langsw span{line-height:20px;font-size:11.5px}
+  .langsw .knob{height:20px}
+}
+
+/* the fixed words of index.html are in Chinese until 01-i18n.js has put them in the right language: do not show them in the wrong one meanwhile */
+body:not(.i18n-ready) .topbar .btn,body:not(.i18n-ready) .topbar .seg button,body:not(.i18n-ready) .topbar .langsw{visibility:hidden}
