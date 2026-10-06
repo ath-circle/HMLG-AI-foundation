@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Prompt 助手 · 使用说明</title>
-<!-- Admin-only guide for /prompt-assistant/. Same look as the other tools' guides. Chinese only, like the tool itself.
-     The content stays hidden until the page has confirmed a signed-in, active admin (UI only: it is a static page,
+<!-- Guide for /prompt-assistant/ (admins edit; reviewers and editors read). Same look as the other tools' guides. In Chinese and English (two copies of the content: #doc and #doc-en, switched by the 中 / EN switch; the choice is the tool's own localStorage 'lang').
+     The content stays hidden until the page has confirmed a signed-in, active account (UI only: it is a static page,
      so this keeps the page tidy for everyone else; the tool's data and actions are what the server really protects). -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;600;700&family=Noto+Sans+SC:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
@@ -63,6 +63,7 @@
     position:sticky; top:0; height:100vh; overflow-y:auto;
     padding:28px 20px; display:flex; flex-direction:column; gap:18px;
   }
+  .rail > *{flex-shrink:0}   /* a tall rail scrolls; its parts must not be squeezed to fit */
   .kicker{
     font-family:"JetBrains Mono",ui-monospace,monospace; font-size:12px;
     text-transform:uppercase; letter-spacing:.11em; color:var(--accent-text);
@@ -177,6 +178,17 @@
   .flow .fb em{font-style:normal; color:var(--a-accent); font-weight:600; margin-top:auto}
   .flow .fa{align-self:center; color:var(--a-muted); font-size:18px}
 
+  /* the 中 / EN slide switch (the same one as in the tool's top bar) */
+  .langsw{--p:0; position:relative; flex:none; display:grid; grid-template-columns:1fr 1fr; align-items:center; align-self:flex-start; width:68px; height:28px; padding:2px; border:1px solid var(--side-line); border-radius:20px; background:transparent; color:var(--side-muted); font:700 12px "Source Sans 3","Noto Sans SC",sans-serif; cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none}
+  .langsw[aria-checked="true"]{--p:1}
+  .langsw span{position:relative; z-index:1; text-align:center; line-height:22px; transition:color .18s}
+  .langsw .knob{position:absolute; top:2px; left:2px; width:calc(50% - 2px); height:22px; border-radius:20px; background:var(--accent); box-shadow:0 1px 3px rgba(0,0,0,.25); transform:translateX(calc(var(--p) * 100%)); transition:transform .18s ease}
+  .langsw.dragging{cursor:grabbing}
+  .langsw.dragging .knob{transition:none}
+  .langsw:not([aria-checked="true"]) .lz,.langsw[aria-checked="true"] .le{color:var(--accent-ink)}
+  .langsw:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+  html[lang="en"] body{font-family:"Source Sans 3",-apple-system,"Segoe UI",sans-serif}
+
   figure.shot{margin:0 0 28px}
   figure.shot img{display:block; max-width:100%; height:auto; border:1px solid var(--line); border-radius:12px; box-shadow:0 1px 3px rgba(0,0,0,.08)}
   figure.shot.narrow img{max-width:min(100%,420px)}
@@ -201,18 +213,19 @@
 
 <div class="gate" id="gate">正在确认你的账号…</div>
 
-<div class="layout" id="doc" hidden>
+<div class="layout" id="doc" lang="zh" hidden>
 
   <aside class="rail">
     <div class="rail-brand">
-      <p class="kicker">操作手册 · 仅 admin</p>
+      <p class="kicker">操作手册</p>
       <strong>Prompt 助手</strong>
     </div>
-    <div class="lang-toggle" id="themeToggle">
-      <button type="button" id="themeLight">浅色</button>
-      <button type="button" id="themeDark">深色</button>
+    <div class="lang-toggle" data-theme-toggle>
+      <button type="button" data-theme-btn="light">浅色</button>
+      <button type="button" data-theme-btn="dark">深色</button>
     </div>
-    <a class="rail-back" id="backLink" href="/prompt-assistant/"><span>&larr;</span><span>返回 Prompt 助手</span></a>
+    <button type="button" class="langsw" data-langsw role="switch" aria-checked="false" aria-label="语言 / Language"><span class="lz">中</span><span class="le">EN</span><i class="knob"></i></button>
+    <a class="rail-back" data-back href="/prompt-assistant/"><span>&larr;</span><span>返回 Prompt 助手</span></a>
     <nav>
       <a href="#what" class="active"><span class="n">01</span><span>这是什么</span></a>
       <a href="#start"><span class="n">02</span><span>第一次打开</span></a>
@@ -233,9 +246,9 @@
   <div class="main">
   <div class="page">
 
-  <p class="kicker">上架自动化 · 仅 admin</p>
+  <p class="kicker">上架自动化</p>
   <h1>Prompt 助手：把 prompt 拆成格子来改</h1>
-  <p class="lede">Airtable 的 Prompt Manager 里，一个 prompt 是十几个很长的字段。这个工具把它们拆成一格一格，字段和长度要求自动联动，检查没问题后一键推回 Airtable。<b>只有 admin 账号看得到、用得了。</b></p>
+  <p class="lede">Airtable 的 Prompt Manager 里，一个 prompt 是十几个很长的字段。这个工具把它们拆成一格一格，字段和长度要求自动联动，检查没问题后一键推回 Airtable。<b>admin 账号可以修改；reviewer 和 editor 账号可以打开页面查看全部内容，但不能修改。</b></p>
 
   <!-- 01 -->
   <section class="chapter" id="what">
@@ -272,7 +285,7 @@
     </div>
     <p>运行时（sync-prompts、生成流程）从来不读第 ① 层的草稿，它只认 Airtable 里的普通文字。所以在这个工具里怎么拆格子、用不用变量，都不影响线上，直到你推送并 Publish。</p>
 
-    <div class="callout"><b>谁能用</b>：只有 admin。首页上，非 admin 的账号看不到这个入口；直接输入网址，页面只会告诉你「只有 admin 账号能用」；就算绕过页面直接调用，后台函数也会拒绝非 admin（包括被停用的 admin）。</div>
+    <div class="callout"><b>谁能用</b>：admin 可以做一切修改。reviewer 和 editor 能打开页面、看所有 prompt、预览、检查结果和共享库，但页面顶部会显示「只读」，所有会改东西的按钮和输入框都是灰的。被停用的账号打不开。就算绕过页面直接调用，后台函数也只接受 admin 的修改。</div>
   </section>
 
   <!-- 02 -->
@@ -280,7 +293,7 @@
     <div class="chapter-head"><span class="chapter-num">02</span><h2>第一次打开</h2></div>
     <p class="chapter-sub">页面会自己把 Airtable 里现有的 prompt 导进来，你不用建任何东西。</p>
     <ol class="steps">
-      <li><span class="n">1</span><span class="t">在首页点 <span class="ui">04 Prompt 助手</span>（用 admin 账号登录后才会出现）。第一次打开会弹出导览，也可以随时点顶部的 <span class="ui">导览</span> 重看。</span></li>
+      <li><span class="n">1</span><span class="t">在首页点 <span class="ui">04 Prompt 助手</span>（登录后才会出现）。第一次打开会弹出导览，也可以随时点顶部的 <span class="ui">导览</span> 重看。</span></li>
       <li><span class="n">2</span><span class="t">页面把 Prompt Manager 里所有 prompt 读进来，逐行导入成模板，顶部提示「已从 Airtable 导入 N 个 prompt」，同时把「源」存进 Supabase。<b>导入只读 Airtable，不会改它。</b></span></li>
       <li><span class="n">3</span><span class="t">导入是逐字的：不能按「# 标题」拆成格子的字段，会整段放进一格（头部有提示条说明），推送出去的内容和 Airtable 里的一字不差。</span></li>
       <li><span class="n">4</span><span class="t">左边列表按 Marketplace 分组，生产在前，测试模板缩进在它派生自的生产模板下面。每一项的圆点是状态：<br>已和 Airtable 同步 · 有未推送的改动 · Airtable 里被别人改过 · 未推送（新建）· Airtable 里已没有这一行。</span></li>
@@ -508,7 +521,8 @@
     <div class="chapter-head"><span class="chapter-num">12</span><h2>出问题时</h2></div>
     <div class="tablewrap"><table class="t">
       <tr><th>现象</th><th>原因和做法</th></tr>
-      <tr><td>打开页面只看到「只有 admin 账号能用」</td><td>你的账号不是 admin，或已被停用。找 admin 在账号管理里改角色。</td></tr>
+      <tr><td>顶部有「只读」提示，按钮是灰的</td><td>你的账号是 reviewer 或 editor，只能查看。需要修改请找 admin。</td></tr>
+      <tr><td>打开页面只看到「这个账号不能使用」</td><td>你的账号已被停用。找 admin 处理。</td></tr>
       <tr><td>提示「登录已经过期」</td><td>刷新页面，重新登录。</td></tr>
       <tr><td>推送报「这个字段在 Airtable 里设了编辑权限」</td><td>后台用的 token 写不了那个字段（报错里会点名）。到 Airtable 里放开该字段的编辑权限，或让开发者换一个有权限的 token。</td></tr>
       <tr><td>推送被拦：Marketplace 选项缺失</td><td>Airtable 的接口不能给下拉字段加选项，而后台没配「创建选项」的 token。到 Airtable 的 Prompt Manager 给 Marketplace 手动加这个选项（任意一格输入新值，选 Create），或让开发者配 <code>AIRTABLE_SCHEMA_TOKEN</code>。</td></tr>
@@ -528,19 +542,462 @@
   </div>
 </div>
 
+<div class="layout" id="doc-en" lang="en" hidden>
+
+  <aside class="rail">
+    <div class="rail-brand">
+      <p class="kicker">Operator's guide · admin only</p>
+      <strong>Prompt Assistant</strong>
+    </div>
+    <div class="lang-toggle" data-theme-toggle>
+      <button type="button" data-theme-btn="light">Light</button>
+      <button type="button" data-theme-btn="dark">Dark</button>
+    </div>
+    <button type="button" class="langsw" data-langsw role="switch" aria-checked="false" aria-label="Language"><span class="lz">中</span><span class="le">EN</span><i class="knob"></i></button>
+    <a class="rail-back" data-back href="/prompt-assistant/"><span>&larr;</span><span>Back to Prompt Assistant</span></a>
+    <nav>
+      <a href="#what-en" class="active"><span class="n">01</span><span>What this is</span></a>
+      <a href="#start-en"><span class="n">02</span><span>Opening it the first time</span></a>
+      <a href="#cells-en"><span class="n">03</span><span>Editing: cells</span></a>
+      <a href="#vars-en"><span class="n">04</span><span>Variables</span></a>
+      <a href="#link-en"><span class="n">05</span><span>Linking fields and lengths</span></a>
+      <a href="#shared-en"><span class="n">06</span><span>Shared library</span></a>
+      <a href="#look-en"><span class="n">07</span><span>Preview, checks, diff</span></a>
+      <a href="#save-en"><span class="n">08</span><span>Saving and conflicts</span></a>
+      <a href="#push-en"><span class="n">09</span><span>Push and Publish</span></a>
+      <a href="#test-en"><span class="n">10</span><span>Testing and merging back</span></a>
+      <a href="#delete-en"><span class="n">11</span><span>New, retire, delete</span></a>
+      <a href="#trouble-en"><span class="n">12</span><span>When something goes wrong</span></a>
+    </nav>
+    <p class="rail-foot">Reflects the page as of 2026-10-02. If the page has changed since, trust the page.</p>
+  </aside>
+
+  <div class="main">
+  <div class="page">
+
+  <p class="kicker">Listing automation · admin only</p>
+  <h1>Prompt Assistant: edit a prompt cell by cell</h1>
+  <p class="lede">In the Airtable Prompt Manager a prompt is a dozen very long fields. This tool cuts them into cells, links the field and length requirements automatically, and pushes the result back to Airtable in one click once the checks are clean. <b>Only admin accounts can see or use it.</b></p>
+
+  <!-- 01 -->
+  <section class="chapter" id="what-en">
+    <div class="chapter-head"><span class="chapter-num">01</span><h2>What this is</h2></div>
+    <p class="chapter-sub">First get to know the three panes, then see where the data lives.</p>
+
+    <figure class="shot"><a href="img/en/overview.png" target="_blank" rel="noopener"><img src="img/en/overview.png" alt="The whole page: prompt list on the left, editor in the middle, preview / checks / diff on the right" loading="lazy"></a><figcaption>The whole page. The prompt list is on the left, the editor in the middle, preview / checks / diff on the right. The prompt text in the screenshots is blurred; only the interface is left.</figcaption></figure>
+
+    <div class="screen-frame">
+      <div class="screen-chrome"><i></i><i></i><i></i><span>hmlg-ai-listing.pages.dev/prompt-assistant/</span></div>
+      <div class="screen-body mock">
+        <div class="pane3">
+          <div><b>Left: the prompt list</b>Every row of the Prompt Manager
+            <ul><li>Grouped by Marketplace</li><li>Search, filter, new</li><li>Shared library, Refresh Airtable</li></ul></div>
+          <div><b>Middle: editing</b>Everything in one prompt
+            <ul><li>Top: name, classification, state, <span class="ui">Push to Airtable</span></li><li>Two pages, Call 1 / Call 2</li><li>System Prompt, User Template and so on; each part is made of <b style="display:inline">cells</b></li></ul></div>
+          <div><b>Right: preview / checks / diff</b>Look at them while you edit
+            <ul><li>Preview: what the model really receives</li><li>Checks: what could be wrong</li><li>Diff: how it differs from Airtable</li></ul></div>
+        </div>
+      </div>
+    </div>
+
+    <h3>Where the data lives</h3>
+    <div class="screen-frame">
+      <div class="screen-body mock">
+        <div class="flow">
+          <div class="fb"><b>① Draft · Supabase</b><span class="muted">The “source” with <code class="v">⟦variables⟧</code>: cells, shared blocks, groups, length values</span><em>saved by itself about a second after you stop</em></div>
+          <div class="fa">→</div>
+          <div class="fb"><b>② Airtable · Prompt Manager</b><span class="muted">The expanded plain text, no ⟦ ⟧</span><em>written only when you click “Push to Airtable”</em></div>
+          <div class="fa">→</div>
+          <div class="fb"><b>③ Live · prompt_versions</b><span class="muted">sync-prompts reads Airtable and publishes</span><em>takes effect only when Publish is ticked</em></div>
+        </div>
+      </div>
+    </div>
+    <p>The runtime (sync-prompts, the generation flow) never reads the draft in layer ①; it only knows the plain text in Airtable. So how you cut cells or whether you use variables in this tool does not affect production until you push and Publish.</p>
+
+    <div class="callout"><b>Who can use it</b>: admins only. On the home page, accounts that are not admin do not see this entry; if they type the address, the page only says “Prompt Assistant is for admin accounts only”; and even if they bypass the page and call the back end directly, the function refuses anyone who is not an admin (a deactivated admin included).</div>
+  </section>
+
+  <!-- 02 -->
+  <section class="chapter" id="start-en">
+    <div class="chapter-head"><span class="chapter-num">02</span><h2>Opening it the first time</h2></div>
+    <p class="chapter-sub">The page imports the prompts that are already in Airtable by itself; you do not have to create anything.</p>
+    <ol class="steps">
+      <li><span class="n">1</span><span class="t">On the home page click <span class="ui">04 Prompt Assistant</span> (it only appears after you sign in with an admin account). The first time, a tour pops up; you can replay it any time with <span class="ui">Tour</span> at the top.</span></li>
+      <li><span class="n">2</span><span class="t">The page reads every prompt in the Prompt Manager and imports it row by row as a prompt; a message at the top says “Imported N prompts from Airtable”, and the “source” is saved to Supabase. <b>Importing only reads Airtable; it never changes it.</b></span></li>
+      <li><span class="n">3</span><span class="t">Importing is word for word: a field that cannot be cut into cells at its “# heading” lines without changing it is kept whole in one cell (a bar at the top says so), so what is pushed is identical to Airtable, character for character.</span></li>
+      <li><span class="n">4</span><span class="t">The list on the left is grouped by Marketplace, production first, with a test prompt indented under the production prompt it was forked from. The dot on each item is its state:<br>In sync with Airtable · Unpushed changes · Changed in Airtable · Not pushed yet (new) · No longer in Airtable.</span></li>
+      <li><span class="n">5</span><span class="t">Did someone change or add a row in Airtable? Click <span class="ui">Refresh Airtable</span> at the bottom left to read it again. The page also checks for newer versions that others saved in Supabase every 45 seconds and whenever you switch back to this tab (it only asks Supabase; it does not read Airtable).</span></li>
+    </ol>
+    <figure class="shot"><a href="img/en/head.png" target="_blank" rel="noopener"><img src="img/en/head.png" alt="The header: name, state, classification, buttons" loading="lazy"></a><figcaption>The header. The first line is the name, the Prompt Code and the sync state; below it is the Supabase save state; then the classification (Marketplace, Env, Scope, 1 / 2 calls) and the three buttons <span class="ui">Fork as test</span>, <span class="ui">Push to Airtable</span> and <span class="ui">Delete…</span>; last come the two pages, Call 1 / Call 2.</figcaption></figure>
+    <figure class="shot"><a href="img/en/tour.png" target="_blank" rel="noopener"><img src="img/en/tour.png" alt="One step of the tour" loading="lazy"></a><figcaption>The tour. A spotlight frames the area being explained and a box beside it has Back / Next. Press Esc to leave at any time; the page goes back the way it was.</figcaption></figure>
+
+    <div class="callout ok"><b>Safety net</b>: if you close or refresh the page with unsaved changes, the browser warns you first.</div>
+  </section>
+
+  <!-- 03 -->
+  <section class="chapter" id="cells-en">
+    <div class="chapter-head"><span class="chapter-num">03</span><h2>Editing: cells</h2></div>
+    <p class="chapter-sub">One very long field = several cells. Edit each cell on its own; a push joins them back in order.</p>
+
+    <figure class="shot"><a href="img/en/cell.png" target="_blank" rel="noopener"><img src="img/en/cell.png" alt="An open cell" loading="lazy"></a><figcaption>An open cell. The title bar has the switch, move up / down, duplicate and delete; at the bottom are Insert variable, New field, Make a shared block and Replace from another prompt.</figcaption></figure>
+
+    <ol class="steps">
+      <li><span class="n">1</span><span class="t">Click the title bar of a cell to open it. The title is the “# heading” line of the field, and below it is its text.</span></li>
+      <li><span class="n">2</span><span class="t">The switch on the right of the title bar decides whether the cell goes into the push: a cell that is turned off is not pushed to Airtable. <span class="ui">↑</span> <span class="ui">↓</span> (or drag the dots on the far left) change the order; you can also duplicate and delete (delete asks for a second click).</span></li>
+      <li><span class="n">3</span><span class="t">Each part has <span class="ui">Add a cell</span> and <span class="ui">Copy a cell from another prompt…</span> at the bottom. The latter allows several picks, or ticking a whole prompt at once; the variables in a cell are expanded with the source prompt's current values, so what is copied is complete text. <span class="ui">Replace from another prompt…</span> at the bottom of each cell replaces the whole cell.</span></li>
+      <li><span class="n">4</span><span class="t">A cell you did not touch is pushed byte for byte: each cell remembers the whitespace before and after it, so joined back it is exactly the original field.</span></li>
+      <li><span class="n">5</span><span class="t"><span class="ui">Scope</span> in the header chooses which categories the prompt applies to: <code>All categories</code> is the catch-all, and a specific Category / Item Type wins over it. <span class="ui">1 call</span> / <span class="ui">2 calls</span> can be switched at any time.</span></li>
+      <li><span class="n">6</span><span class="t"><b>Undo / redo</b>: outside a text box press <code>Ctrl+Z</code> to undo the last change (moving a cell, deleting, the switch, linking, editing a shared block…) and <code>Ctrl+Shift+Z</code> or <code>Ctrl+Y</code> to redo; one stretch of typing counts as one step. Inside a text box Ctrl+Z is the browser undoing your typing. It remembers up to 80 steps; the history is cleared after New, Fork, deleting a whole prompt or reloading. What writes to Airtable, such as a push or Publish, cannot be undone.</span></li>
+    </ol>
+
+    <h3>The parts of a prompt</h3>
+    <div class="tablewrap"><table class="t">
+      <tr><th>Part</th><th>Call 1</th><th>Call 2</th></tr>
+      <tr><td>System Prompt</td><td>✓</td><td>✓</td></tr>
+      <tr><td>Optimization preferences (follows the System Prompt)</td><td>✓</td><td>—</td></tr>
+      <tr><td>User Template</td><td>✓</td><td>✓</td></tr>
+      <tr><td>Facts and Attributes whitelist</td><td>✓</td><td>—</td></tr>
+      <tr><td>Fields and lengths</td><td>✓</td><td>✓</td></tr>
+      <tr><td>Output Schema</td><td>✓</td><td>✓</td></tr>
+      <tr><td>Validation Rules</td><td>—</td><td>✓</td></tr>
+      <tr><td>Model (Call 1 also has Photo)</td><td>✓</td><td>✓</td></tr>
+    </table></div>
+    <p>A 1-call prompt has just one page with every part on it (Validation Rules included); Call 2's content is kept, and switching back to 2 calls brings it back.</p>
+  </section>
+
+  <!-- 04 -->
+  <section class="chapter" id="vars-en">
+    <div class="chapter-head"><span class="chapter-num">04</span><h2>Variables <code class="v">⟦ ⟧</code></h2></div>
+    <p class="chapter-sub">⟦ ⟧ are this tool's own variables. The page has other curly braces too; do not mix them up.</p>
+
+    <div class="tablewrap"><table class="t">
+      <tr><th>Written as</th><th>Who fills it in</th><th>Where it appears</th></tr>
+      <tr><td><code class="v">⟦…⟧</code></td><td>This tool. It is expanded into the final text when you push; you never see it in Airtable</td><td>System Prompt, Optimization, Output Schema, Validation Rules</td></tr>
+      <tr><td><code>{slot}</code>, e.g. <code>{attributes}</code></td><td>The Listing Generator, per product when listings are generated</td><td>User Template</td></tr>
+      <tr><td><code>{{…}}</code></td><td>Nothing fills it in; it goes to the model as it is. The page flags a warning, and you can replace it with a piece of text or turn that cell off</td><td>Anywhere (mostly left over from the past)</td></tr>
+      <tr><td><code>{x}</code></td><td>A System Prompt does not fill in curly braces; it goes to the model as it is. The page marks it “{ } as is”</td><td>System Prompt</td></tr>
+    </table></div>
+
+    <h3>Kinds of variable</h3>
+    <div class="tablewrap"><table class="t">
+      <tr><th>Example</th><th>What it is</th></tr>
+      <tr><td><code class="v">⟦limit:romance_copy.chars.max⟧</code></td><td>A length / count (range, minimum, maximum). One value shared by the text, the Schema and the Validation</td></tr>
+      <tr><td><code class="v">⟦fields:title⟧</code></td><td>The list of sub-fields of an object field, one per line. The list follows the Schema</td></tr>
+      <tr><td><code class="v">⟦enum:…⟧</code></td><td>The list of allowed values of a field, one per line</td></tr>
+      <tr><td><code class="v">⟦field:…⟧</code></td><td>A field name. It follows when the field is renamed</td></tr>
+      <tr><td><code class="v">⟦in:description.primary_angle⟧</code></td><td>A field name from Call 1's output, only used in Call 2 (chapter 05)</td></tr>
+      <tr><td><code class="b">⟦@call1·<wbr>system_prompt·<wbr>role·<wbr>wayfair⟧</code></td><td>A shared block (chapter 06)</td></tr>
+    </table></div>
+
+    <ol class="steps">
+      <li><span class="n">1</span><span class="t">Pick one under <span class="ui">Insert variable…</span> at the bottom of a cell; it goes in at the cursor. In the preview a variable shows its current value, for example <code>830–1300</code>.</span></li>
+      <li><span class="n">2</span><span class="t">When a variable is not defined (say its field was deleted), the cell is marked “Variable undefined”, the checks report it too, and it would go out as a literal ⟦…⟧, so fix it before pushing.</span></li>
+      <li><span class="n">3</span><span class="t">To turn variables back into plain text: <span class="ui">Turn all into text</span> under “Fields and lengths”. What is pushed is always the expanded text, so this does not change Airtable; it only means that changing one number later no longer carries over to the other two places.</span></li>
+    </ol>
+  </section>
+
+  <!-- 05 -->
+  <section class="chapter" id="link-en">
+    <div class="chapter-head"><span class="chapter-num">05</span><h2>Linking fields and lengths</h2></div>
+    <p class="chapter-sub">What a field must look like is written in three places at once: the System Prompt text, the Output Schema and the Validation Rules. The “Fields and lengths” section ties them together: change one and the other two follow.</p>
+
+    <h3>A new field: born in the System Prompt</h3>
+    <ul class="dots">
+      <li>Write a new name in the field list of a System Prompt cell and, when you leave the cell, it is added to the Output Schema by itself (you can undo it in the hint bar; the “Auto-complete” tick box can turn it off).</li>
+      <li>Or click <span class="ui">New field…</span> at the bottom of a cell: give the field name, type (text / text list / object), characters or items, and whether it is required. On confirming, everything is added at once: the Output Schema, the Validation Rules (only keys the validation code reads), and a description in this cell (lengths as variables); in a two-call prompt you can also have Call 2 reference it.</li>
+      <li>A field that is in the Output Schema but that no System Prompt cell talks about is marked “no matching cell”; click <span class="ui">Create the cell</span> to make one.</li>
+    </ul>
+
+    <h3>The field table</h3>
+    <figure class="shot"><a href="img/en/fields.png" target="_blank" rel="noopener"><img src="img/en/fields.png" alt="The field table" loading="lazy"></a><figcaption>The field table. Which cell each field belongs to and whether Call 2 uses it; on the right, rename and delete.</figcaption></figure>
+
+    <ul class="dots">
+      <li>Every top-level field ↔ the cell that talks about it ↔ whether Validation Rules has a key for it. The “Required” tick box is the Schema's <code>required</code>.</li>
+      <li>Renaming (pencil) and deleting (bin) change the Schema, the Validation, the variables in the text and the cell links together; field names written directly in the text are listed and you tick whether to change them too.</li>
+      <li>When a field has fixed allowed values (an enum), each value under “Allowed values” in the Output Schema section is a small tag: <span class="ui">+ new value, Enter</span> adds one, the pencil renames, × deletes. The Schema and the <code class="v">⟦enum:…⟧</code> lists in the text change together; when renaming, the places in the text that write the old value directly are listed and you tick whether to change them too. Deleting a value does not touch what is written directly in the text; it only tells you how many places remain. All of it can be undone with Ctrl+Z.</li>
+      <li>To manage all fields in one place: <span class="ui">Field manager</span> at the bottom left (above the shared library). It lists every field of this prompt (Call 1 / Call 2 on separate pages): required tick, pencil to rename, bin to delete, allowed-value tags (add / rename / delete), and <span class="ui">Add a field</span>. The rename, delete and add-a-field dialogs opened from there come back to the field manager when done or cancelled.</li>
+    </ul>
+
+    <h3>Lengths / counts</h3>
+    <figure class="shot"><a href="img/en/limits.png" target="_blank" rel="noopener"><img src="img/en/limits.png" alt="The lengths / counts table" loading="lazy"></a><figcaption>The lengths / counts table. What each one says in the text, the Schema and the Validation; click <span class="ui">Link</span> to turn them into one variable.</figcaption></figure>
+
+    <ul class="dots">
+      <li>The page recognises requirements such as “830–1300 characters” or “5 items” in the text, the Schema and the Validation and lists them in a table: where each appears and what its value is. Ones written differently are marked <span class="ui">Mismatch</span>.</li>
+      <li>Click <span class="ui">Link</span> (or <span class="ui">Link everything that can be linked</span>): the hard-coded numbers are replaced with <code class="v">⟦limit:…⟧</code> and share one value. After that, change the number in the table and all the places change. Before linking you are shown what will change; when the places hold different values, you choose which one to use.</li>
+      <li>The validation code only reads certain keys (<code>min/max_chars</code>, <code>min/max_words</code>, <code>exact_items</code> and so on); any other key has no effect, and the table marks it “no effect”.</li>
+    </ul>
+
+    <h3>Call 1's output → Call 2</h3>
+    <figure class="shot"><a href="img/en/cross.png" target="_blank" rel="noopener"><img src="img/en/cross.png" alt="Call 1's output and how Call 2 uses it" loading="lazy"></a><figcaption>This table on the Call 2 page: every Call 1 field, and whether Call 2 uses it.</figcaption></figure>
+
+    <ul class="dots">
+      <li>Only in a two-call prompt. Call 2 cannot see the raw product data, only Call 1's output. “Fields and lengths” on the Call 2 page has a table: every Call 1 field, and does the Call 2 System Prompt use it (linked / mentioned / not used).</li>
+      <li><span class="ui">Make Call 2 use it…</span>: choose the field and the cell to add it to; a sentence <code>Use the approved ⟦in:field⟧ from the content plan.</code> is added at the end of that cell.</li>
+      <li>Use the reference <code class="v">⟦in:…⟧</code> rather than writing the field name: rename or delete the field in Call 1 and Call 2's text follows; nothing dangles. If Call 2 mentions a field Call 1 does not have, you are offered <span class="ui">Add it to Call 1</span>.</li>
+    </ul>
+  </section>
+
+  <!-- 06 -->
+  <section class="chapter" id="shared-en">
+    <div class="chapter-head"><span class="chapter-num">06</span><h2>Shared library</h2></div>
+    <p class="chapter-sub">Edit once, change everywhere: many prompts share one text.</p>
+    <ol class="steps">
+      <li><span class="n">1</span><span class="t">A <b>shared block</b> = one stored text that cells in many prompts reference; in a cell it is written <code class="b">⟦@call1·<wbr>system_prompt·<wbr>role·<wbr>wayfair⟧</code> (naming: call·position·cell·scope).</span></li>
+      <li><span class="n">2</span><span class="t">There are two kinds of scope, and both work for any cell:<br>The whole Marketplace: every production, test and per-Scope row under this marketplace can use it; usually for System Prompt cells that state this marketplace's own rules;<br>A group: a set of prompts you pick yourself, which may span marketplaces; usually for content that is the same in every marketplace, such as Optimization preferences.</span></li>
+      <li><span class="n">3</span><span class="t">To create one: click <span class="ui">Make a shared block…</span> at the bottom of a cell, choose the scope, look at the name, and tick which prompts' same-name cells are swapped for the reference. You can also go to the “Suggestions” page of <span class="ui">Shared library</span> at the bottom left, where the tool lists cells that are “word-for-word identical yet stored separately”.</span></li>
+      <li><span class="n">4</span><span class="t">A cell that references a shared block has a bar on top: the scope, and used by N prompts (with the list). <b>Edit it in this cell and every prompt on the list changes.</b> <span class="ui">Detach into a local copy</span> turns the cell back into plain text that no longer affects other prompts.</span></li>
+      <li><span class="n">5</span><span class="t">When a shared block is edited, every prompt that uses it shows “Unpushed changes”. The shared library has <span class="ui">Push the N affected to Airtable together</span> (click twice to confirm): it only pushes, it does not Publish; prompts with errors, changed in Airtable, in conflict or missing the Marketplace option are skipped, with the reason listed.</span></li>
+      <li><span class="n">6</span><span class="t"><b>One-click apply</b>: select a shared block and below it lists the prompts in its scope (this marketplace, or this group) that do not use it yet, each marked: same text (swapped straight for the reference), different text (will be overwritten by the shared block; look at the difference first), no such cell (a cell is added), already another shared block (left alone). Tick some and click <span class="ui">Apply to the selected</span>. By default only “same text” and “no such cell” are ticked, so different text you wrote is never overwritten.</span></li>
+      <li><span class="n">7</span><span class="t">On the Groups page every group has <span class="ui">Apply the shared blocks to all members</span>: every shared block of the group goes into every member in one go, again only where the text is the same or the cell is missing, and the rest is counted and reported. It is handiest after adding a new member to a group.</span></li>
+      <li><span class="n">8</span><span class="t"><b>The Output Schema can be shared too</b>: <span class="ui">Make a shared block…</span> in the Output Schema section puts the whole Schema in the shared library, and other prompts switch to the same one with <span class="ui">Use a shared block…</span>. After that, changing a field in any prompt (add, rename, delete, required) or editing the JSON changes the one shared copy and every prompt that uses it; but the field names in each prompt's own System Prompt and Validation Rules have to be followed up by hand, and the checks will say. “Link” does not change numbers in a shared Schema; write <code class="v">⟦limit:…⟧</code> straight into the shared JSON. <span class="ui">Detach into a local copy</span> makes this prompt use its own copy again.</span></li>
+    </ol>
+    <figure class="shot"><a href="img/en/share.png" target="_blank" rel="noopener"><img src="img/en/share.png" alt="Make a shared block" loading="lazy"></a><figcaption><span class="ui">Make a shared block…</span>: choose the scope, look at the name, tick which prompts use it together.</figcaption></figure>
+    <figure class="shot"><a href="img/en/library.png" target="_blank" rel="noopener"><img src="img/en/library.png" alt="The shared library" loading="lazy"></a><figcaption>The shared library. Shared blocks on the left; on the right its text, which prompts use it and what it expands to.</figcaption></figure>
+    <figure class="shot"><a href="img/en/library-suggest.png" target="_blank" rel="noopener"><img src="img/en/library-suggest.png" alt="The Suggestions page of the shared library" loading="lazy"></a><figcaption>The “Suggestions” page: the tool finds cells that are word-for-word identical yet stored separately.</figcaption></figure>
+
+    <div class="callout"><b>Wide reach</b>: before editing a shared block, look at that list. To try something in just one prompt, first <span class="ui">Detach into a local copy</span>, or use a test prompt (Fork turns shared blocks into local text by default; see chapter 10). What Airtable holds is always the expanded plain text, so editing a shared block does not touch Airtable until you push.</div>
+  </section>
+
+  <!-- 07 -->
+  <section class="chapter" id="look-en">
+    <div class="chapter-head"><span class="chapter-num">07</span><h2>Preview, checks, diff</h2></div>
+    <p class="chapter-sub">Three tabs on the right; look at them while you edit.</p>
+    <h3>Preview</h3>
+    <figure class="shot narrow"><a href="img/en/side-preview.png" target="_blank" rel="noopener"><img src="img/en/side-preview.png" alt="Preview" loading="lazy"></a><figcaption>Preview (the text is blurred).</figcaption></figure>
+
+    <p>What the model really receives: System, User and the Response format (OpenAI json_schema), with the character count and an approximate token count. Variables show their current values; click any part to jump to its cell; a two-call prompt can switch between Call 1 / Call 2; “Show cell boundaries” marks where each cell starts and ends.</p>
+    <h3>Checks</h3>
+    <figure class="shot narrow"><a href="img/en/side-checks.png" target="_blank" rel="noopener"><img src="img/en/side-checks.png" alt="Checks" loading="lazy"></a><figcaption>Checks. Each one has “Go to it”, and a fix button where it can be fixed automatically.</figcaption></figure>
+
+    <p>Everything that could be wrong, in three levels of severity; each has “Go to it”, and a fix button where it can be fixed automatically:</p>
+    <table class="t">
+      <tr><td><b>Errors</b> (block the push)</td><td>The System Prompt is empty · the User Template uses a <code>{slot}</code> that is not in the Fact whitelist · the Call 2 User Template has no <code>{content_plan}</code> · the Schema or Validation is not valid JSON · a shared block is not found · a length variable is not defined · the Scope overlaps with another row of the same marketplace</td></tr>
+      <tr><td><b>Warnings</b></td><td>A <code>{{ }}</code> nobody fills · in the whitelist but not used by the template · lengths written differently in the three places · a field with no cell in the System Prompt · a Validation key the code does not recognise · Call 2 mentions a field Call 1 does not have · any other undefined variable</td></tr>
+      <tr><td><b>Notes</b></td><td>A <code>{x}</code> in the System Prompt that goes out as it is · hard-coded numbers that could be linked · the Marketplace option does not exist in Airtable yet</td></tr>
+    </table>
+    <h3>Diff</h3>
+    <figure class="shot narrow"><a href="img/en/side-diff.png" target="_blank" rel="noopener"><img src="img/en/side-diff.png" alt="Diff" loading="lazy"></a><figcaption>Diff: my version against what Airtable holds now, line by line.</figcaption></figure>
+
+    <p>My version against what Airtable holds now, line by line; a test prompt can also be switched to compare with the production prompt it was forked from. Edits someone made straight in Airtable show up here, and you can <span class="ui">Pull in the Airtable version</span> (dropping my unpushed changes) or <span class="ui">Keep mine; the next push overwrites it</span>.</p>
+  </section>
+
+  <!-- 08 -->
+  <section class="chapter" id="save-en">
+    <div class="chapter-head"><span class="chapter-num">08</span><h2>Saving and conflicts</h2></div>
+    <p class="chapter-sub">Drafts are stored in Supabase, so two people editing at once never silently overwrite each other.</p>
+    <ol class="steps">
+      <li><span class="n">1</span><span class="t">The small bar in the header (<span class="ui">Source saved in Supabase</span> · rev N) shows the draft's save state: saved / unsaved (autosaving) / newer version in Supabase / source conflict. Click it to open “Where the data lives”.</span></li>
+      <li><span class="n">2</span><span class="t">About a second after you stop editing it saves by itself. You can turn autosave off in the dialog and save by hand. A failed save says why, and can be retried.</span></li>
+      <li><span class="n">3</span><span class="t">Every document (a prompt, a shared block, a group) exists in three copies at once: the one in Supabase now, the one this page last loaded or saved, and the one on screen. Only I changed it → “not saved yet”; only someone else changed it → “newer version”, click <span class="ui">Pull</span>; <b>both changed it → conflict</b>, nothing is overwritten, and you choose <span class="ui">Pull (drop mine)</span> or <span class="ui">Keep mine</span>.</span></li>
+      <li><span class="n">4</span><span class="t">Prompts, shared blocks and groups that others create appear in your list by themselves the next time it checks.</span></li>
+    </ol>
+    <figure class="shot"><a href="img/en/store.png" target="_blank" rel="noopener"><img src="img/en/store.png" alt="Where the data lives" loading="lazy"></a><figcaption>After clicking the small bar in the header: the save state of every document, the autosave switch, pulling others' newer versions.</figcaption></figure>
+
+    <p>What is stored: each prompt's source (cells, variables, length values, the raw Schema, a snapshot of the text as of the last Airtable sync), shared blocks and groups. Not stored: assembled results, checks, previews and diffs (all computed in the page); the expanded text in Airtable (it belongs to Airtable); the history of published versions (still written only by sync-prompts).</p>
+  </section>
+
+  <!-- 09 -->
+  <section class="chapter" id="push-en">
+    <div class="chapter-head"><span class="chapter-num">09</span><h2>Push and Publish</h2></div>
+    <p class="chapter-sub">A push = writing the expanded text into Airtable. Publish is a separate thing and is off by default.</p>
+    <ol class="steps">
+      <li><span class="n">1</span><span class="t">Click <span class="ui">Push to Airtable</span> at the top right of the header. The page first reads this row in Airtable again (to see whether someone changed it) and then shows a confirmation page.</span></li>
+      <li><span class="n">2</span><span class="t">The confirmation page tells you:<br>· What will be written: a new row (Airtable assigns the Prompt Code), or an update of row #N, with the changed fields listed. Variables are expanded into the final text first. Only the input fields of the Prompt Manager are written; fields written by sync-prompts, such as <code>Live Status</code> / <code>Live Info</code>, are not touched.<br>· Whether the Marketplace option exists (in the Prompt Manager / Generation Items / Batches tables);<br>· Checks: errors block the push, warnings do not;<br>· Source: anything unsaved is saved to Supabase first; if someone else has a newer version it stops;<br>· Changed in Airtable: tick “I know this overwrites” or first <span class="ui">Pull in the Airtable changes first</span>.</span></li>
+      <li><span class="n">3</span><span class="t"><b>Publish</b> = tick Publish on the row, run sync-prompts and read Live Info back to verify. <b>A production marketplace by default only writes Airtable</b>; ticking Publish also asks you to type the marketplace name to confirm; a test marketplace does it in one step by default. sync-prompts publishes every row in the marketplace that has Publish ticked; if other rows are ticked too, it stops first and lists them so their owners can deal with it.</span></li>
+      <li><span class="n">4</span><span class="t">A new Marketplace option: the one in the Prompt Manager is created automatically when the row is written, provided the back end has <code>AIRTABLE_SCHEMA_TOKEN</code> configured. If not, add it by hand in Airtable once (type the new value into any cell and choose Create); a push is not possible while the option is missing. Options in Generation Items / Batches are made by “writing a temporary record and deleting it”, which you tick on the confirmation page.</span></li>
+    </ol>
+<figure class="shot"><a href="img/en/push.png" target="_blank" rel="noopener"><img src="img/en/push.png" alt="The Push to Airtable confirmation page" loading="lazy"></a><figcaption>The push confirmation page: what will be written, the Marketplace option, checks, the source in Supabase, Publish.</figcaption></figure>
+
+      </section>
+
+  <!-- 10 -->
+  <section class="chapter" id="test-en">
+    <div class="chapter-head"><span class="chapter-num">10</span><h2>Testing and merging back</h2></div>
+    <p class="chapter-sub">Do not touch production; try it in a test marketplace first.</p>
+    <ol class="steps">
+      <li><span class="n">1</span><span class="t">On a production prompt click <span class="ui">Fork as test</span> and give a suffix (such as <code>test0930</code> or your name). The test's Marketplace is “name-suffix”. It copies every cell and setting; <b>shared blocks become local text by default</b>, so editing the test does not affect production (tick “The test copy keeps sharing these blocks” to keep sharing, in which case editing a shared block in the test changes production too).</span></li>
+      <li><span class="n">2</span><span class="t">The fork itself does not touch Airtable. Only the first time you push this test prompt is a row created in the Prompt Manager (along with the Marketplace option, if you have the permission).</span></li>
+      <li><span class="n">3</span><span class="t">To try it: in the Listing Generator choose “Other…” as the Marketplace and type this test name; listings are then generated with the test prompt.</span></li>
+      <li><span class="n">4</span><span class="t">When it is good, click <span class="ui">Merge back to production</span> on the test prompt: it lists the differences from the production prompt, you tick the changes to move back and click <span class="ui">Apply to the production prompt</span>. <b>This only changes the production prompt in the tool</b>; the production row in Airtable has not been touched. To make it take effect, open the production prompt, “Push to Airtable”, and Publish if needed.</span></li>
+    </ol>
+<figure class="shot"><a href="img/en/fork.png" target="_blank" rel="noopener"><img src="img/en/fork.png" alt="Fork as test" loading="lazy"></a><figcaption>Fork as test: give a suffix and see what will be done.</figcaption></figure>
+
+      </section>
+
+  <!-- 11 -->
+  <section class="chapter" id="delete-en">
+    <div class="chapter-head"><span class="chapter-num">11</span><h2>New, retire, delete</h2></div>
+    <h3>New</h3>
+    <figure class="shot"><a href="img/en/new.png" target="_blank" rel="noopener"><img src="img/en/new.png" alt="New prompt" loading="lazy"></a><figcaption>New prompt: first choose where to start from, then the classification.</figcaption></figure>
+
+    <p><span class="ui">New</span> at the top left: ① where to start from: any existing prompt, or blank; ② classification: Marketplace (or a new Marketplace), Env (production / test; a test needs a suffix), 1 / 2 calls, Scope, Prompt Name. When copying from another marketplace's prompt you can tick to replace the marketplace name in the text too.</p>
+    <p>Until its first push a new prompt exists only in Supabase (a draft); the first push creates the row in Airtable. A new Marketplace is used as a custom name for now (like “Other…” in the Listing Generator); to become an official marketplace a developer also has to add it to <code>supabase/functions/_shared/marketplaces.ts</code>.</p>
+
+    <h3>Delete: retire first, then confirm twice</h3>
+    <figure class="shot"><a href="img/en/delete.png" target="_blank" rel="noopener"><img src="img/en/delete.png" alt="Delete" loading="lazy"></a><figcaption>Delete: step 1 is to retire, step 2 to tick the checklist, then type the name to confirm.</figcaption></figure>
+
+    <ol class="steps">
+      <li><span class="n">1</span><span class="t"><b>Retire first</b>: if the prompt has a live version in Supabase, its Scope is changed to <code>REMOVE — retire this prompt (no new version)</code>, only the Scope and Publish fields in Airtable are written, and sync-prompts recognises it and turns the live version into RETIRED (the history is kept). A production marketplace asks you to type the marketplace name to confirm. With no live version this step is not needed.</span></li>
+      <li><span class="n">2</span><span class="t">The first confirmation: read the list and tick it. Deleted: this row in Airtable, the prompt's source in Supabase. Not deleted: versions already published (RETIRED, kept as a record); the shared blocks it uses; the test copies forked from it (they only lose “forked from”). It tells you which Scopes will have no prompt after the deletion. <code>All categories</code> is the catch-all; without it, products that no more specific prompt matches will fail to generate.</span></li>
+      <li><span class="n">3</span><span class="t">The second confirmation: type this prompt's name and click <span class="ui">Delete permanently</span>.</span></li>
+    </ol>
+    <div class="callout"><b>Why you must retire first</b>: deleting the Airtable row directly would leave a live version that nobody manages yet still holds the Scope; sync-prompts would report it as an orphan and it could make other prompts fail to publish. Whether there is a live version is decided by what is really live in Supabase, not by the text in Airtable.</div>
+    <p>If someone deleted the row in Airtable, the list marks it “No longer in Airtable”: pushing again creates a new row (with a new Prompt Code), or click <span class="ui">Not needed — delete this prompt…</span>.</p>
+  </section>
+
+  <!-- 12 -->
+  <section class="chapter" id="trouble-en">
+    <div class="chapter-head"><span class="chapter-num">12</span><h2>When something goes wrong</h2></div>
+    <div class="tablewrap"><table class="t">
+      <tr><th>What you see</th><th>Cause and what to do</th></tr>
+      <tr><td>Opening the page only shows “Prompt Assistant is for admin accounts only”</td><td>Your account is not an admin, or it was deactivated. Ask an admin to change the role in the account management.</td></tr>
+      <tr><td>“Your sign-in has expired”</td><td>Refresh the page and sign in again.</td></tr>
+      <tr><td>A push says “This field has edit permissions in Airtable”</td><td>The token the back end uses cannot write that field (the message names it). In Airtable open up that field's edit permission, or ask a developer for a token that has access.</td></tr>
+      <tr><td>A push is blocked: the Marketplace option is missing</td><td>The Airtable API cannot add options to a dropdown field, and the back end has no token that can create options. In the Airtable Prompt Manager add this option to Marketplace by hand (type the new value into any cell and choose Create), or ask a developer to set <code>AIRTABLE_SCHEMA_TOKEN</code>.</td></tr>
+      <tr><td>Publish is blocked: other rows in the same marketplace still have Publish ticked</td><td>sync-prompts would publish them too. Ask their owners to deal with it, or untick them in Airtable, then try again.</td></tr>
+      <tr><td>The state is “Changed in Airtable”</td><td>Someone edited this row directly in Airtable. Look at “Diff” on the right, then pull it in, or keep mine and let the next push overwrite it.</td></tr>
+      <tr><td>The state is “Source conflict”</td><td>You and someone else changed the same draft. Click the small bar in the header and choose “Pull” or “Keep mine” for each.</td></tr>
+      <tr><td>The push says there are errors</td><td>Click “Go to it” or the fix button under “Checks” on the right, and push once there are no errors.</td></tr>
+      <tr><td>A prompt in Airtable looks like a mess</td><td>What is pushed is the expanded plain text. If a literal <code>⟦…⟧</code> shows up in it, a variable is not defined; the Checks page reports it, so fix it and push again.</td></tr>
+      <tr><td>You want to see the tour again</td><td>Click <span class="ui">Tour</span> at the top of the page.</td></tr>
+    </table></div>
+  </section>
+
+  <hr class="div">
+  <footer>Reflects the page as of 2026-10-02; if the page or an Airtable field has changed since, trust what is really there.</footer>
+
+  </div>
+  </div>
+</div>
+
+<script>
+  // ---- language: two copies of the content (#doc = 中文, #doc-en = English); the choice is the tool's own 'lang'
+  let LANG = 'zh';
+  try { LANG = localStorage.getItem('lang') || (/^zh/i.test(navigator.language || 'zh') ? 'zh' : 'en'); } catch { /* private mode */ }
+  if (LANG !== 'en') LANG = 'zh';
+  const TITLES = { zh: 'Prompt 助手 · 使用说明', en: 'Prompt Assistant · Guide' };
+  let guideShown = false, gateState = null;
+  const GATE = {
+    check: { zh: '正在确认你的账号…', en: 'Checking your account…' },
+    notAdmin: { zh: '<b>这份说明只给 admin 看</b>你现在登录的账号不是 admin。<br><a href="/">回到首页</a>', en: '<b>This guide is for admins only</b>The account you are signed in with is not an admin.<br><a href="/">Back to the home page</a>' },
+  };
+  const docEl = () => document.getElementById(LANG === 'en' ? 'doc-en' : 'doc');
+  const baseId = (id) => id.replace(/-en$/, '');
+  function setGate(state, extra) {   // state: a key of GATE, or { error: message }
+    gateState = state;
+    const g = document.getElementById('gate');
+    if (typeof state === 'string') g.innerHTML = GATE[state][LANG];
+    else g.innerHTML = (LANG === 'en' ? '<b>Could not confirm your account</b>' : '<b>没能确认你的账号</b>') + String(state.error).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+      + (LANG === 'en' ? '<br>Refresh the page and try again, or <a href="/">back to the home page</a>.' : '<br>刷新页面再试，或 <a href="/">回到首页</a>。');
+  }
+  function currentSection() {
+    const d = docEl();
+    const a = d && d.querySelector('.rail nav a.active');
+    return a ? baseId(a.getAttribute('href').slice(1)) : null;
+  }
+  function applyLang(place) {
+    document.documentElement.lang = LANG;
+    document.title = TITLES[LANG];
+    document.getElementById('doc').hidden = !(guideShown && LANG === 'zh');
+    document.getElementById('doc-en').hidden = !(guideShown && LANG === 'en');
+    document.querySelectorAll('[data-langsw]').forEach((b) => b.setAttribute('aria-checked', LANG === 'en' ? 'true' : 'false'));
+    if (gateState) setGate(gateState);
+    if (guideShown) {
+      trackScroll();
+      if (place) { const t = document.getElementById(place + (LANG === 'en' ? '-en' : '')); if (t) t.scrollIntoView(); }
+    }
+  }
+  function setLang(l) {
+    if ((l !== 'zh' && l !== 'en') || l === LANG) return;
+    const place = guideShown ? currentSection() : null;
+    LANG = l;
+    try { localStorage.setItem('lang', l); } catch { /* private mode */ }
+    applyLang(place);
+  }
+  // the slide switch: a click flips it, a drag carries the knob to whichever side it is nearer to
+  document.querySelectorAll('[data-langsw]').forEach((sw) => {
+    let drag = null, skipClick = false;
+    const frac = (e, d) => Math.max(0, Math.min(1, d.from + (e.clientX - d.x0) / d.w));
+    sw.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      skipClick = false;
+      drag = { x0: e.clientX, from: LANG === 'en' ? 1 : 0, w: Math.max(1, sw.getBoundingClientRect().width / 2), moved: false };
+      try { sw.setPointerCapture(e.pointerId); } catch { /* not capturable */ }
+    });
+    sw.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      if (Math.abs(e.clientX - drag.x0) > 3) drag.moved = true;
+      if (!drag.moved) return;
+      sw.classList.add('dragging');
+      sw.style.setProperty('--p', String(frac(e, drag)));
+    });
+    const release = (e) => {
+      if (!drag) return;
+      const d = drag; drag = null;
+      sw.classList.remove('dragging'); sw.style.removeProperty('--p');
+      if (d.moved && e.type === 'pointerup') { skipClick = true; setLang(frac(e, d) > 0.5 ? 'en' : 'zh'); }
+    };
+    sw.addEventListener('pointerup', release);
+    sw.addEventListener('pointercancel', release);
+    sw.addEventListener('click', () => { if (skipClick) { skipClick = false; return; } setLang(LANG === 'en' ? 'zh' : 'en'); });
+    sw.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft') { e.preventDefault(); setLang('zh'); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); setLang('en'); }
+    });
+  });
+  document.documentElement.lang = LANG;
+  document.title = TITLES[LANG];
+  setGate('check');
+
+  // ---- theme
+  function setTheme(dark) {
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    document.querySelectorAll('[data-theme-btn]').forEach((b) => b.classList.toggle('on', (b.dataset.themeBtn === 'dark') === dark));
+    try { localStorage.setItem('guide_theme', dark ? 'dark' : 'light'); } catch { /* private mode */ }
+  }
+  document.querySelectorAll('[data-theme-btn]').forEach((b) => b.addEventListener('click', () => setTheme(b.dataset.themeBtn === 'dark')));
+  // same order of preference as the tool page: this guide's own choice, then the tool's, then the system's
+  let savedTheme = '';
+  try { savedTheme = localStorage.getItem('guide_theme') || localStorage.getItem('theme') || ''; } catch { /* private mode */ }
+  const systemPrefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  setTheme(savedTheme ? savedTheme === 'dark' : systemPrefersDark);
+
+  // ---- highlight the rail entry for the section currently in view (of the copy that is showing)
+  function trackScroll() {
+    const d = docEl();
+    const links = Array.from(d.querySelectorAll('.rail nav a'));
+    const secs = links.map((a) => document.querySelector(a.getAttribute('href'))).filter(Boolean);
+    function mark(id) { links.forEach((a) => a.classList.toggle('active', a.getAttribute('href') === '#' + id)); }
+    let cur = secs[0].id;
+    secs.forEach((sec) => { if (sec.getBoundingClientRect().top <= 120) cur = sec.id; });
+    if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) cur = secs[secs.length - 1].id;
+    mark(cur);
+  }
+  window.addEventListener('scroll', () => { if (guideShown) trackScroll(); }, { passive: true });
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest && e.target.closest('.rail nav a');
+    if (a && guideShown) a.closest('nav').querySelectorAll('a').forEach((x) => x.classList.toggle('active', x === a));
+  });
+  window.addEventListener('guide-shown', () => {
+    guideShown = true; gateState = null;
+    document.getElementById('gate').hidden = true;
+    applyLang();
+    if (location.hash) {
+      const id = location.hash.slice(1);
+      const t = document.getElementById(LANG === 'en' ? baseId(id) + '-en' : baseId(id)) || document.getElementById(id);
+      if (t) t.scrollIntoView();
+    }
+  });
+</script>
+
 <script type="module">
   // The guide is for admins, like the tool. Show it only after a signed-in, active admin is confirmed.
   // ?dev=1 on localhost skips the check (scripts/prompt-assistant/dev_server.mjs has no sign-in).
   const params = new URLSearchParams(location.search);
   const DEV = params.has('dev') && /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-  const gate = document.getElementById('gate');
-  const doc = document.getElementById('doc');
-  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   function show() {
-    gate.hidden = true;
-    doc.hidden = false;
-    if (DEV) document.getElementById('backLink').href += '?dev=1';
+    if (DEV) document.querySelectorAll('[data-back]').forEach((a) => { a.href += '?dev=1'; });
     window.dispatchEvent(new Event('guide-shown'));
   }
 
@@ -553,44 +1010,11 @@
       const r = await sb.from('app_users').select('role,active').eq('user_id', data.session.user.id).maybeSingle();
       if (r.error) throw r.error;
       if (r.data && r.data.active && r.data.role === 'admin') { show(); return; }
-      gate.innerHTML = '<b>这份说明只给 admin 看</b>你现在登录的账号不是 admin。<br><a href="/">回到首页</a>';
+      setGate('notAdmin');
     } catch (e) {
-      gate.innerHTML = '<b>没能确认你的账号</b>' + esc(e && e.message || e) + '<br>刷新页面再试，或 <a href="/">回到首页</a>。';
+      setGate({ error: e && e.message || e });
     }
   })();
-</script>
-
-<script>
-  function setTheme(dark) {
-    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
-    document.getElementById('themeLight').classList.toggle('on', !dark);
-    document.getElementById('themeDark').classList.toggle('on', dark);
-    try { localStorage.setItem('guide_theme', dark ? 'dark' : 'light'); } catch { /* private mode */ }
-  }
-  document.getElementById('themeLight').addEventListener('click', () => setTheme(false));
-  document.getElementById('themeDark').addEventListener('click', () => setTheme(true));
-  // same order of preference as the tool page: this guide's own choice, then the tool's, then the system's
-  let savedTheme = '';
-  try { savedTheme = localStorage.getItem('guide_theme') || localStorage.getItem('theme') || ''; } catch { /* private mode */ }
-  const systemPrefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-  setTheme(savedTheme ? savedTheme === 'dark' : systemPrefersDark);
-
-  // Highlight the rail entry for the section currently in view (starts once the guide is shown).
-  window.addEventListener('guide-shown', function () {
-    const links = Array.from(document.querySelectorAll('.rail nav a'));
-    const secs = links.map((a) => document.querySelector(a.getAttribute('href'))).filter(Boolean);
-    function mark(id) { links.forEach((a) => a.classList.toggle('active', a.getAttribute('href') === '#' + id)); }
-    function onScroll() {
-      let cur = secs[0].id;
-      secs.forEach((sec) => { if (sec.getBoundingClientRect().top <= 120) cur = sec.id; });
-      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) cur = secs[secs.length - 1].id;
-      mark(cur);
-    }
-    window.addEventListener('scroll', onScroll, { passive: true });
-    links.forEach((a) => a.addEventListener('click', () => mark(a.getAttribute('href').slice(1))));
-    onScroll();
-    if (location.hash) { const t = document.querySelector(location.hash); if (t) t.scrollIntoView(); }
-  });
 </script>
 </body>
 </html>

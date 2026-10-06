@@ -1,6 +1,7 @@
 // Takes the screenshots in web/prompt-assistant/img/ that the guide shows.
 //
-//   node scripts/prompt-assistant/guide_shots.mjs
+//   node scripts/prompt-assistant/guide_shots.mjs        the Chinese shots, img/*.png
+//   node scripts/prompt-assistant/guide_shots.mjs en     the same shots of the English page, img/en/*.png
 //
 // Needs Chrome or Edge installed (it drives it over the DevTools protocol; no npm packages). It starts the dev
 // server (fake Airtable + Supabase, nothing real is touched), opens the page in a headless browser, puts the page
@@ -16,7 +17,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const OUT = path.join(ROOT, "web/prompt-assistant/img");
+const LANG = process.argv[2] === "en" ? "en" : "zh";
+const OUT = path.join(ROOT, "web/prompt-assistant/img", LANG === "en" ? "en" : "");
 const PORT = 8534, DEBUG = 9333;
 const BROWSERS = [
   "C:/Program Files/Google/Chrome/Application/chrome.exe",
@@ -101,7 +103,7 @@ try {
   await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   await send("Page.navigate", { url: `http://localhost:${PORT}/prompt-assistant/?dev=1` });
   await waitFor("document.readyState === 'complete' && typeof S !== 'undefined' && S.status === 'ready'", "page ready");
-  await js(`localStorage.setItem('tour_seen_prompt-assistant', '1'); localStorage.setItem('lang', 'zh'); localStorage.setItem('theme', 'light'); S.theme = 'light'; document.head.insertAdjacentHTML('beforeend', ${JSON.stringify(BLUR)}); S.sb.auto = false; ` + firstCell);
+  await js(`localStorage.setItem('tour_seen_prompt-assistant', '1'); localStorage.setItem('lang', '${LANG}'); localStorage.setItem('theme', 'light'); S.theme = 'light'; setLang('${LANG}'); document.head.insertAdjacentHTML('beforeend', ${JSON.stringify(BLUR)}); S.sb.auto = false; ` + firstCell);
   await js("sbFlush().then(() => true)");   // so the storage chip reads 已保存 rather than 未保存
   await js("document.querySelector('.tour-offer')?.remove(); document.querySelector('.tour-fab')?.remove()");
   console.log("shots:");

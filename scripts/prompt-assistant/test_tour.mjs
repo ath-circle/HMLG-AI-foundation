@@ -330,29 +330,46 @@ function pageDoc(X) {
   T.section("guide page");
   const html = read("web/prompt-assistant/guide.html");
   const tree = parseHtml(html);
-  const nav = queryAll(tree, ".rail nav a").map((a) => a.attrs.href);
-  T.ok(nav.length >= 10, nav.length + " chapters in the rail");
-  const ids = new Set(queryAll(tree, "section.chapter").map((s) => s.attrs.id));
-  T.eq(nav.filter((h) => !ids.has(h.slice(1))), [], "every rail link points at a chapter");
-  T.eq([...ids].filter((id) => !nav.includes("#" + id)), [], "every chapter is in the rail");
-  const links = [...html.matchAll(/href="#([\w-]+)"/g)].map((m) => m[1]);
-  T.eq(links.filter((id) => !ids.has(id)), [], "no dead in-page links");
-  T.ok(queryAll(tree, "#doc[hidden]").length === 1 && queryAll(tree, "#gate").length === 1, "the content starts hidden behind the gate");
+  const zhHtml = html.slice(html.indexOf('id="doc"'), html.indexOf('id="doc-en"'));
+  const enHtml = html.slice(html.indexOf('id="doc-en"'), html.indexOf('<script>', html.indexOf('id="doc-en"')));
+  const docs = { zh: queryAll(tree, "#doc")[0], en: queryAll(tree, "#doc-en")[0] };
+  T.ok(docs.zh && docs.en, "two copies of the guide, 中文 (#doc) and English (#doc-en)");
+  for (const [lang, d] of Object.entries(docs)) {
+    const nav = queryAll(d, ".rail nav a").map((a) => a.attrs.href);
+    T.ok(nav.length >= 10, lang + ": " + nav.length + " chapters in the rail");
+    const ids = new Set(queryAll(d, "section.chapter").map((s) => s.attrs.id));
+    T.eq(nav.filter((h) => !ids.has(h.slice(1))), [], lang + ": every rail link points at a chapter");
+    T.eq([...ids].filter((id) => !nav.includes("#" + id)), [], lang + ": every chapter is in the rail");
+    T.ok([...ids].every((id) => id.endsWith("-en") === (lang === "en")), lang + ": chapter ids carry the language suffix, so the two copies never share an id");
+    const links = [...(lang === "en" ? enHtml : zhHtml).matchAll(/href="#([\w-]+)"/g)].map((m) => m[1]);
+    T.eq(links.filter((id) => !ids.has(id)), [], lang + ": no dead in-page links");
+    T.ok(queryAll(d, "[data-langsw]").length === 1 && queryAll(d, "[data-back]").length === 1, lang + ": it has the 中 / EN switch and the way back");
+  }
+  const chapters = (d) => queryAll(d, "section.chapter").map((s) => s.attrs.id.replace(/-en$/, ""));
+  T.eq(chapters(docs.en), chapters(docs.zh), "the two copies have the same chapters in the same order");
+  for (const sel of ["figure.shot", "ol.steps li", "table.t", "h3", "div.callout", "ul.dots li"]) T.eq(queryAll(docs.en, sel).length, queryAll(docs.zh, sel).length, "the same number of " + sel + " in both");
+  T.ok(queryAll(tree, "#doc[hidden]").length === 1 && queryAll(tree, "#doc-en[hidden]").length === 1 && queryAll(tree, "#gate").length === 1, "the content starts hidden behind the gate");
   T.ok(/role === 'admin'/.test(html) && /\.active/.test(html) && /location\.replace\('\/\?next='/.test(html), "it shows the content only for an active admin, and sends a signed-out visitor to sign in");
   T.ok(/DEV = params\.has\('dev'\) && \/\^\(localhost\|127\\\.0\\\.0\\\.1\)\$\/\.test\(location\.hostname\)/.test(html), "the dev bypass is for localhost only");
-  T.ok(!/data-zh/.test(html), "Chinese only, like the tool");
+  T.ok(!/data-zh/.test(html), "(no data-zh attributes: the two languages are two copies, not swapped text)");
+  T.ok(/localStorage\.getItem\('lang'\)/.test(html) && /localStorage\.setItem\('lang'/.test(html), "the language is the tool's own 'lang' setting");
   const imgs = [...html.matchAll(/<img src="([^"]+)"/g)].map((m) => m[1]);
-  T.ok(imgs.length >= 10, imgs.length + " screenshots in the guide");
-  T.eq(imgs.filter((f) => !fs.existsSync(path.join(ROOT, "web/prompt-assistant", f))), [], "every screenshot file exists (scripts/prompt-assistant/guide_shots.mjs makes them)");
+  T.ok(imgs.length >= 20, imgs.length + " screenshots in the guide (both languages)");
+  T.eq(imgs.filter((f) => !fs.existsSync(path.join(ROOT, "web/prompt-assistant", f))), [], "every screenshot file exists (scripts/prompt-assistant/guide_shots.mjs [en] makes them)");
+  T.eq(imgs.filter((f) => f.startsWith("img/en/")).map((f) => f.replace("img/en/", "img/")).sort(), imgs.filter((f) => !f.startsWith("img/en/")).sort(), "each screenshot has an English twin");
   T.ok(imgs.every((f) => /alt="[^"]+"/.test(html.slice(html.indexOf(f), html.indexOf(f) + 200))), "...and has alt text");
   T.ok(!/(sk-|eyJ|Bearer |AIRTABLE_PAT|SERVICE_ROLE)/.test(html.replace(/AIRTABLE_SCHEMA_TOKEN/g, "")), "no secrets in the page");
   // what the guide says about the tool should match the tool: the button names it points at exist on the page
   const pageText = CLIENT_FILES.map((f) => read("web/prompt-assistant/js/" + f + ".js")).join("\n") + read("web/prompt-assistant/index.html");
-  const ui = [...new Set([...html.matchAll(/<span class="ui">([^<]+)<\/span>/g)].map((m) => m[1]))];
-  const strip = (s) => s.replace(/^[↑↓]$/, "").replace(/…$/, "").trim();
-  const known = ui.filter((u) => strip(u) && !/^(04 Prompt 助手|N|\d)/.test(u));
-  const unknown = known.filter((u) => !pageText.includes(strip(u).replace(/ N 个/, "")) && !pageText.includes(strip(u).split(/ N /)[0]));
-  T.eq(unknown, [], "every button or label the guide names appears in the page's own text (" + known.length + " checked)");
+  const strip = (s) => s.replace(/^[↑↓]$/, "").replace(/…$/, "").replace(/^\+ /, "").trim();
+  for (const [lang, h] of [["zh", zhHtml], ["en", enHtml]]) {
+    const ui = [...new Set([...h.matchAll(/<span class="ui">([^<]+)<\/span>/g)].map((m) => m[1]))];
+    const known = ui.filter((u) => strip(u) && !/^(04 Prompt (助手|Assistant)|N|\d)/.test(u));
+    const unknown = known.filter((u) => !pageText.includes(strip(u).replace(/ N 个/, "")) && !pageText.includes(strip(u).split(/ N /)[0]));
+    T.eq(unknown, [], lang + ": every button or label the guide names appears in the page's own text (" + known.length + " checked)");
+  }
 }
 
 process.exitCode = T.done() ? 1 : 0;
+  const left = (enHtml.match(/.{0,20}[、-〿一-鿿＀-￯]+.{0,20}/g) || []).filter((x) => !/中/.test(x));
+  T.eq(left, [], "the English copy has no Chinese left in it (apart from the 中 on the switch)");

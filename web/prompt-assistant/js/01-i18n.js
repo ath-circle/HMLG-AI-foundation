@@ -30,7 +30,7 @@ const CHROME = [
   ['#tourbtn', null, '导览', 'Tour'],
   ['#tourbtn', 'title', '按步骤带你认识这个页面', 'A step-by-step tour of this page'],
   ['#guidelink', null, '使用说明', 'Guide'],
-  ['#guidelink', 'title', '完整的使用说明', 'The full guide (written in Chinese)'],
+  ['#guidelink', 'title', '完整的使用说明', 'The full guide'],
   ['.themeseg', 'aria-label', '主题', 'Theme'],
   ['.themeseg [data-t="light"]', null, '浅色', 'Light'],
   ['.themeseg [data-t="dark"]', null, '深色', 'Dark'],

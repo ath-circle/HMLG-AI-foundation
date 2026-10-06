@@ -182,13 +182,15 @@ web/
                                 lock (static files are public; nothing in them
                                 is data). js/80-tour.js points the shared tour
                                 (export-template/tour.js) at the page;
-                                guide.html is the Chinese guide, content shown
+                                guide.html is the guide in Chinese and English
+                                (two copies of the content, same 中 / EN switch;
+                                screenshots in img/ and img/en/), content shown
                                 only after an admin is confirmed.
                                 The page is in Chinese or English (the 中 / EN slide
                                 switch in the top right, stored under the same
                                 'lang' key as the other tools): every word is
                                 written twice in place, tr('中文', 'English'), in
-                                js/01-i18n.js's terms. The guide is Chinese only.
+                                js/01-i18n.js's terms. The guide has both languages.
   guide.html                   Static prose walkthrough of the whole pipeline,
                                 meant for a human reading it in a browser.
 
