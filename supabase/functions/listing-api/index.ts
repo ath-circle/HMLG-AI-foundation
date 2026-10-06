@@ -2288,7 +2288,13 @@ Deno.serve(async (req) => {
     // day-to-day.
     if (action === "list_batches") {
       await requireAnyRole(req);
-      return json(await rpc("wf2_list_batches", { p_limit: Number(payload.limit ?? 20) }));
+      // Optional marketplace scope: the Wholesale Generator page passes
+      // "website-wholesale" so it only ever lists its own batches (sql/94).
+      const mp = String(payload.marketplace ?? "").trim();
+      return json(await rpc("wf2_list_batches", {
+        p_limit: Number(payload.limit ?? 20),
+        p_marketplace_code: mp ? resolveMarketplaceCode(mp) : null,
+      }));
     }
     if (action === "item_detail") {
       if (!payload.batch_id || !payload.model_number) {

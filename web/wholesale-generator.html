@@ -1,0 +1,1064 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wholesale Generator</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;600;700&family=Noto+Sans+SC:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+  :root{
+    --bg:#f5eee6; --panel:#fffbf6; --ink:#2b1d12; --muted:#7a6553;
+    --line:#e3d3c2; --accent:#c57535; --accent-text:#9a531d; --accent-ink:#ffffff; --accent-soft:#f6e1cf;
+    --ok:#3a5a40; --warn:#8a6d1f; --warn-soft:#f5efdd; --bad:#9b3232;
+    --radius:14px;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#120b06; --panel:#1c130c; --ink:#f0e6da; --muted:#b3a08e;
+      --line:#3b2e23; --accent:#e08f50; --accent-text:#e08f50; --accent-ink:#1f1108; --accent-soft:#3a2616;
+      --ok:#7fa683; --warn:#d4b25c; --warn-soft:#332c17; --bad:#d98080;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#120b06; --panel:#1c130c; --ink:#f0e6da; --muted:#b3a08e;
+    --line:#3b2e23; --accent:#e08f50; --accent-text:#e08f50; --accent-ink:#1f1108; --accent-soft:#3a2616;
+    --ok:#7fa683; --warn:#d4b25c; --warn-soft:#332c17; --bad:#d98080;
+    color-scheme: dark;
+  }
+  /* Same top bar as the Listing Generator: back link on the left, then
+     language / theme / sign-in / Guide on the right. Scoped to .topbar so this
+     page's own global button / input rules don't stretch the small controls. */
+  .topbar{
+    display:flex; align-items:center; gap:14px; padding:10px 20px;
+    border-bottom:1px solid var(--line); background:var(--panel); flex-wrap:wrap;
+  }
+  .topbar .spacer{flex:1}
+  .topbar .home-link{color:var(--muted);font-size:13px;text-decoration:none}
+  .topbar .home-link:hover{color:var(--ink)}
+  .prefs{display:flex;gap:8px;align-items:center}
+  .seg{
+    display:inline-flex;border:1px solid var(--line);border-radius:20px;overflow:hidden;
+    font-size:12px;font-weight:600;background:var(--bg);
+  }
+  .topbar .seg button{
+    border:0;background:transparent;color:var(--muted);padding:5px 11px;
+    cursor:pointer;font:inherit;font-size:12px;font-weight:600;border-radius:0;
+  }
+  .topbar .seg button.on{background:var(--accent);color:var(--accent-ink)}
+  .auth{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted)}
+  .topbar .auth input{
+    width:140px;padding:6px 9px;font-size:12px;border-radius:6px;
+    background:var(--bg);border:1px solid var(--line);color:var(--ink);
+  }
+  .topbar button.btn, .topbar a.btn{
+    font:inherit;font-weight:600;font-size:12.5px;padding:7px 14px;border:0;border-radius:7px;
+    background:var(--accent);color:var(--accent-ink);cursor:pointer;
+    display:inline-flex;align-items:center;text-decoration:none;
+  }
+  .topbar button.ghost{background:transparent;border:1px solid var(--line);color:var(--muted)}
+  .topbar button.ghost:hover{color:var(--ink)}
+  *{box-sizing:border-box}
+  body{
+    margin:0; padding:0; background:var(--bg); color:var(--ink);
+    font-family:"Source Sans 3",-apple-system,"Segoe UI",sans-serif;
+    font-size:16px; line-height:1.6;
+  }
+  html[lang="zh"] body{font-family:"Noto Sans SC","Source Sans 3",-apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+  .wrap{max-width:760px;margin:0 auto;padding:28px 20px 64px}
+  h1{
+    font-family:"Fraunces",Georgia,serif; font-weight:600;
+    font-size:24px;margin:0 0 5px;letter-spacing:-.01em;
+  }
+  .sub{color:var(--muted);font-size:14.5px;margin:0 0 28px;max-width:56ch}
+  .card{
+    background:var(--panel); border:1px solid var(--line);
+    border-radius:var(--radius); padding:22px; margin-bottom:18px;
+  }
+  label{display:block;font-weight:600;font-size:13px;margin-bottom:7px}
+  .hint{color:var(--muted);font-weight:400;font-size:12.5px}
+  select,textarea,input[type=password],input[type=text]{
+    width:100%; padding:10px 12px; font:inherit; font-size:14px; color:var(--ink);
+    background:var(--bg); border:1px solid var(--line);
+    border-radius:8px; outline:none;
+  }
+  select:focus,textarea:focus,input[type=password]:focus,input[type=text]:focus{border-color:var(--accent)}
+  textarea{min-height:190px;resize:vertical;font-family:"JetBrains Mono",Menlo,Consolas,monospace;font-size:13px}
+  .row{display:flex;gap:14px;align-items:flex-end;margin-bottom:18px;flex-wrap:wrap}
+  .count{color:var(--muted);font-size:12.5px;padding-bottom:11px}
+  button{
+    font:inherit;font-weight:600;font-size:14px;padding:11px 22px;border:0;border-radius:8px;
+    background:var(--accent);color:var(--accent-ink);cursor:pointer;
+  }
+  button:disabled{opacity:.5;cursor:not-allowed}
+  .bar{height:7px;background:var(--line);border-radius:4px;overflow:hidden;margin:14px 0 10px}
+  .bar>i{display:block;height:100%;background:var(--accent);width:0;transition:width .35s ease}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-family:"JetBrains Mono",monospace;font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:500}
+  td.mono{font-family:"JetBrains Mono",Menlo,Consolas,monospace;white-space:nowrap}
+  .tag{font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:20px;white-space:nowrap}
+  .t-ok{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}
+  .t-wait{background:color-mix(in srgb,var(--muted) 16%,transparent);color:var(--muted)}
+  .t-bad{background:color-mix(in srgb,var(--bad) 16%,transparent);color:var(--bad)}
+  .err{
+    background:color-mix(in srgb,var(--bad) 10%,transparent);
+    border:1px solid color-mix(in srgb,var(--bad) 35%,transparent);
+    color:var(--bad); padding:12px 14px; border-radius:8px; font-size:13.5px;
+  }
+  /* A warning means the copy was generated but something downstream of the
+     work — usually the Airtable write — did not go through. Visually distinct
+     from .err so it does not read as "your batch failed". */
+  .warn{
+    background:var(--warn-soft);
+    border:1px solid color-mix(in srgb,var(--warn) 40%,transparent);
+    color:var(--warn); padding:12px 14px; border-radius:8px;
+    font-size:13.5px; margin-top:14px;
+  }
+  .hidden{display:none}
+  a{color:var(--accent-text)}
+  .foot{color:var(--muted);font-size:12.5px;margin-top:22px}
+  .btn-link{
+    display:inline-block; font-weight:600; font-size:15px; text-decoration:none;
+    padding:11px 22px; border-radius:8px;
+    background:var(--accent); color:var(--accent-ink);
+  }
+  .btn-link:hover{filter:brightness(1.08)}
+  .tabs{display:flex;gap:6px;margin:22px 0 -1px;max-width:760px}
+  .tab-btn{
+    font:inherit;font-weight:600;font-size:13.5px;padding:9px 16px;
+    border:1px solid var(--line);border-bottom:none;border-radius:8px 8px 0 0;
+    background:var(--bg);color:var(--muted);cursor:pointer;
+  }
+  .tab-btn.active{background:var(--panel);color:var(--ink)}
+  .kicker{
+    font-family:"JetBrains Mono",ui-monospace,monospace; font-size:11px;
+    text-transform:uppercase; letter-spacing:.11em; color:var(--accent-text);
+    font-weight:500; margin:0 0 6px;
+  }
+  .detail-meta{margin-bottom:14px;font-family:"JetBrains Mono",monospace;font-size:12px}
+  .payload{
+    background:var(--bg);border:1px solid var(--line);border-radius:8px;
+    padding:12px 14px;font-family:"JetBrains Mono",Menlo,Consolas,monospace;
+    font-size:12.5px;white-space:pre-wrap;word-break:break-word;
+    max-height:280px;overflow-y:auto;margin:0 0 16px;
+  }
+  /* The marketplace is fixed on this page, so it is a label, not a picker. */
+  .mp-chip{
+    display:inline-block;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px;font-weight:500;
+    padding:7px 14px;border:1px solid var(--line);border-radius:20px;background:var(--accent-soft);color:var(--accent-text);
+  }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <a class="home-link" href="/" data-i18n="home">&larr; Home</a>
+  <div class="spacer"></div>
+  <a class="btn" href="/wholesale-generator/guide" data-i18n="wg.guide">Guide</a>
+  <div class="prefs" id="prefs"></div>
+  <div class="auth" id="auth"></div>
+</div>
+<div class="wrap">
+
+  <div id="wgHead">
+    <p class="kicker" data-i18n="wg.kicker">Listing Automation</p>
+    <h1 data-i18n="wg.title">Wholesale Generator</h1>
+    <p class="sub" data-i18n="wg.sub">Paste model numbers and the AI writes the website-wholesale listing copy. Results land in Airtable for review.</p>
+  </div>
+
+  <div class="card hidden" id="signedOutCard" style="margin-top:26px" data-i18n="wg.signIn.body">Sign in at the top right to use the Wholesale Generator — every account (reviewer, editor, or admin) can generate copy; admin also gets the Payload Viewer.</div>
+
+  <div class="tabs hidden" id="tabs">
+    <button class="tab-btn active" id="tabGenerate" type="button" data-i18n="wg.tab.generate">Generate</button>
+    <button class="tab-btn" id="tabAdmin" type="button" data-i18n="wg.tab.payload">Payload Viewer</button>
+  </div>
+
+  <div class="card hidden" id="resumeCard" style="padding:10px 16px;margin-bottom:14px">
+    <label for="resumeBatchCode" style="margin-bottom:5px;font-size:12px" data-i18n="wg.resume">Resume a batch</label>
+    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+      <input type="text" id="resumeBatchCode" style="max-width:280px;flex:1;padding:7px 10px;font-size:12.5px">
+      <button id="resumeBatch" type="button" data-i18n="wg.lookup" style="background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:7px 12px;font-size:12.5px">Look up</button>
+    </div>
+    <div class="err hidden" id="resumeErr" style="margin-top:6px;padding:8px 10px;font-size:12px"></div>
+  </div>
+
+  <div class="card hidden" id="formCard">
+    <div class="row" id="mpCol" style="margin-bottom:16px">
+      <div>
+        <label data-i18n="wg.marketplace">Marketplace</label>
+        <span class="mp-chip" id="mpChip"></span>
+      </div>
+    </div>
+
+    <div class="row" style="margin-bottom:8px;align-items:baseline">
+      <label for="models" style="margin-bottom:0"><span data-i18n="wg.models">Model Numbers</span> <span class="hint" data-i18n="wg.modelsHint">— one per line</span></label>
+      <div class="count" id="count" style="padding-bottom:0"></div>
+    </div>
+    <textarea id="models" placeholder="1003DGY-1&#10;1003GRN-1&#10;1003DTL-1" spellcheck="false"></textarea>
+
+    <div style="margin-top:16px">
+      <button id="go"></button>
+      <a href="https://airtable.com/invite/l?inviteId=inv1gY1PI4qDF4ln3&inviteToken=40dfdb7e117e988612a83e96d6ba89442acdbeddcb189bb87f2ed82fba428a90&utm_medium=email&utm_source=product_team&utm_content=transactional-alerts" target="_blank" rel="noopener" class="btn-link" data-i18n="wg.viewTable" style="margin-left:8px;background:var(--panel);color:var(--ink);border:1px solid var(--line);font-size:14px;padding:10px 18px">View Table &#8599;</a>
+    </div>
+    <div id="formErr" class="err hidden" style="margin-top:14px"></div>
+  </div>
+
+  <div class="card hidden" id="progressCard">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px">
+      <strong id="progressTitle"></strong>
+      <span style="display:flex;align-items:baseline;gap:10px">
+        <span class="hint mono" id="batchCode"></span>
+        <button id="cancelBatch" type="button" class="hidden" style="padding:5px 12px;font-size:12.5px;background:transparent;color:var(--bad);border:1px solid color-mix(in srgb,var(--bad) 45%,transparent)"></button>
+      </span>
+    </div>
+    <div class="bar"><i id="barFill"></i></div>
+    <div class="hint" id="progressLine"></div>
+
+    <table style="margin-top:16px">
+      <thead><tr><th data-i18n="wg.th.model">Model</th><th data-i18n="wg.th.status">Status</th><th data-i18n="wg.th.name">Generated name</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+
+    <div class="warn hidden" id="warn"></div>
+    <div class="foot" id="doneFoot"></div>
+  </div>
+
+  <div class="card hidden" id="adminCard">
+    <div id="syncBox" style="margin-bottom:22px;padding-bottom:20px;border-bottom:1px solid var(--line)">
+      <label data-i18n="wg.sync.label">Sync Prompts</label>
+      <div class="hint" style="margin-bottom:10px" data-i18n="wg.sync.hint">Publishes whatever is ticked "Publish" in Airtable's Prompt Manager for website-wholesale — nothing takes effect on its own.</div>
+      <div><button id="syncPrompts" type="button" data-i18n="wg.syncPrompts">Sync Prompts</button></div>
+      <div class="hint" id="syncPromptsLine" style="margin-top:8px;white-space:pre-line"></div>
+    </div>
+
+    <label for="batchPick"><span data-i18n="wg.batch">Batch</span> <span class="hint" data-i18n="wg.batchHint">— pick a recent one</span></label>
+    <div class="row">
+      <div style="flex:1"><select id="batchPick"></select></div>
+      <div style="padding-bottom:0"><button id="refreshBatches" type="button" data-i18n="wg.refresh">Refresh</button></div>
+    </div>
+
+    <label for="itemPick"><span data-i18n="wg.item">Item</span> <span class="hint" data-i18n="wg.itemHint">— every model in that batch</span></label>
+    <select id="itemPick" style="margin-bottom:16px"></select>
+
+    <div id="adminEmpty" class="hint" data-i18n="wg.adminEmpty">Pick a batch to see what was actually sent to OpenAI for each model.</div>
+
+    <div id="adminDetail" class="hidden">
+      <div class="detail-meta hint" id="detailMeta"></div>
+
+      <div id="selectionDetail" class="hidden">
+        <label><span data-i18n="wg.p.plan">Content Plan</span> <span class="hint" data-i18n="wg.p.planHint">— from the SELECT (content-planning) stage, before copy was written</span></label>
+        <pre class="payload" id="pPlan"></pre>
+
+        <label><span data-i18n="wg.p.selConfig">Selection Config</span> <span class="hint" data-i18n="wg.p.selConfigHint">— model + request settings actually sent for Call 1</span></label>
+        <pre class="payload" id="pSelConfig"></pre>
+
+        <label data-i18n="wg.p.selSystem">Selection System Prompt</label>
+        <pre class="payload" id="pSelSystem"></pre>
+
+        <label data-i18n="wg.p.selUser">Selection User Message</label>
+        <pre class="payload" id="pSelUser"></pre>
+      </div>
+
+      <label><span data-i18n="wg.p.config">Config</span> <span class="hint" id="writeConfigHint"></span></label>
+      <pre class="payload" id="pConfig"></pre>
+
+      <label><span data-i18n="wg.p.system">System Prompt</span> <span class="hint" id="writeLabelHint"></span></label>
+      <pre class="payload" id="pSystem"></pre>
+
+      <label><span data-i18n="wg.p.user">User Message</span> <span class="hint" data-i18n="wg.p.userHint">— real product data, as sent</span></label>
+      <pre class="payload" id="pUser"></pre>
+
+      <label data-i18n="wg.p.raw">Raw Response</label>
+      <pre class="payload" id="pRaw"></pre>
+
+      <label data-i18n="wg.p.fields">Fields Written</label>
+      <table>
+        <thead><tr><th data-i18n="wg.p.th.field">Field</th><th data-i18n="wg.p.th.value">Value</th><th></th></tr></thead>
+        <tbody id="pFields"></tbody>
+      </table>
+    </div>
+    <div id="adminErr" class="err hidden" style="margin-top:14px"></div>
+  </div>
+
+</div>
+
+<script type="module">
+import { sb, initPrefs, initAuth, addStrings, t, lang } from '/export-template/shared.js';
+import { initTour } from '/export-template/tour.js';
+
+addStrings({
+  zh: {
+    'wg.guide': '使用说明',
+    'wg.kicker': '文案自动化',
+    'wg.title': 'Wholesale 文案生成器',
+    'wg.sub': '粘贴型号，AI 帮你写 website-wholesale 的 listing 文案，结果会写进 Airtable 等你审核。',
+    'wg.signIn.body': '右上角登录后才能使用 Wholesale Generator——reviewer、editor、admin 账号都能生成文案；admin 还能看到 Payload 查看器。',
+    'wg.resume': '恢复批次',
+    'wg.resumePh': '例如 OT-...-bs8f',
+    'wg.resumeTitle': '粘贴 Batch Code，回到这个批次的进度条和取消按钮。',
+    'wg.lookup': '查找',
+    'wg.lookingUp': '查找中…',
+    'wg.marketplace': '平台',
+    'wg.models': '型号',
+    'wg.modelsHint': '— 每行一个',
+    'wg.count.one': '1 个型号',
+    'wg.count.n': '{n} 个型号',
+    'wg.generate': '生成',
+    'wg.submitting': '提交中…',
+    'wg.generating': '生成中…',
+    'wg.another': '再生成一批',
+    'wg.syncPrompts': '同步提示词',
+    'wg.syncing': '同步中…',
+    'wg.retrying': '重试中…',
+    'wg.sync.label': '同步提示词',
+    'wg.sync.hint': '把 Airtable Prompt Manager 里 website-wholesale 已勾「Publish」的改动发布生效——不点这里不会自动生效。',
+    'wg.viewTable': '查看表格 ↗',
+    'wg.cancel': '取消',
+    'wg.cancelling': '取消中…',
+    'wg.starting': '启动中…',
+    'wg.complete': '生成完成',
+    'wg.cancelled': '已取消',
+    'wg.th.model': '型号',
+    'wg.th.status': '状态',
+    'wg.th.name': '生成的名称',
+    'wg.tag.done': '完成',
+    'wg.tag.wait': '等待中',
+    'wg.tag.fail': '失败',
+    'wg.progress': '已完成 {done} / {total}',
+    'wg.progressFailed': '  ·  {n} 个生成失败',
+    'wg.lostContact': '查询进度时断开连接：',
+    'wg.openAirtable': '在 Airtable 里打开结果',
+    'wg.doneNote': '那里的每个单元格都可以直接编辑。你的修改会和 AI 原始输出分开保存，所以重新跑同一批不会覆盖它们。',
+    'wg.confirmCancel': '要停止这个批次吗？已经生成的会保留，还在等待的不会再生成。',
+    'wg.stopped': '已停止。已生成的内容保留在下面的表格里。',
+    'wg.cancelFail': '取消失败：',
+    'wg.err.noModels': '请至少输入一个型号。',
+    'wg.err.resumeEmpty': '请先粘贴 Batch Code。',
+    'wg.err.resumeNone': '最近 200 个 website-wholesale 批次里没有代码为“{code}”的批次。',
+    'wg.retryHint': ' 请再点一次“同步提示词”重试。',
+    'wg.sync.noRow': 'website-wholesale 还没有 Prompt Manager 记录。',
+    'wg.sync.orphans': ' · ⚠ Supabase 里仍在用，但 Airtable 里已没有对应行：',
+    'wg.tab.generate': '生成',
+    'wg.tab.payload': 'Payload 查看器',
+    'wg.batch': '批次',
+    'wg.batchHint': '— 选一个最近的',
+    'wg.refresh': '刷新',
+    'wg.item': '型号',
+    'wg.itemHint': '— 该批次里的每个型号',
+    'wg.adminEmpty': '选一个批次，就能看到每个型号实际发给 OpenAI 的内容。',
+    'wg.noItems': '这个批次里没有型号。',
+    'wg.noBatches': '还没有 website-wholesale 批次。',
+    'wg.noRecord': '这个型号没有记录。',
+    'wg.p.plan': '内容规划',
+    'wg.p.planHint': '— 来自 SELECT（内容规划）阶段，在写文案之前',
+    'wg.p.selConfig': 'Selection 配置',
+    'wg.p.selConfigHint': '— Call 1 实际发送的模型和请求参数',
+    'wg.p.selSystem': 'Selection System Prompt',
+    'wg.p.selUser': 'Selection User Message',
+    'wg.p.config': '配置',
+    'wg.p.configHint': '— 实际发送的模型和请求参数',
+    'wg.p.configHintTwo': '— Call 2（WRITE）；Call 1 见上方 Selection 配置',
+    'wg.p.system': 'System Prompt',
+    'wg.p.systemHintTwo': '— 收到的是上面的内容规划，不是原始产品事实',
+    'wg.p.user': 'User Message',
+    'wg.p.userHint': '— 实际发送的真实产品数据',
+    'wg.p.raw': '原始返回',
+    'wg.p.fields': '写入的字段',
+    'wg.p.th.field': '字段',
+    'wg.p.th.value': '值',
+    'wg.p.edited': '已编辑',
+    'wg.p.noFields': '没有写入任何字段。',
+    'wg.p.noJson': '（SELECT 阶段没有返回有效 JSON）',
+    'wg.p.notRecorded': '（未记录）',
+    'wg.p.notRecordedOld': '（未记录——生成时还没有这个查看器）',
+    'wg.p.none': '（无）',
+  },
+  en: {
+    'wg.guide': 'Guide',
+    'wg.kicker': 'Listing Automation',
+    'wg.title': 'Wholesale Generator',
+    'wg.sub': 'Paste model numbers and the AI writes the website-wholesale listing copy. Results land in Airtable for review.',
+    'wg.signIn.body': 'Sign in at the top right to use the Wholesale Generator — every account (reviewer, editor, or admin) can generate copy; admin also gets the Payload Viewer.',
+    'wg.resume': 'Resume a batch',
+    'wg.resumePh': 'e.g. OT-...-bs8f',
+    'wg.resumeTitle': 'Paste a Batch Code to get back to its progress bar and Cancel button.',
+    'wg.lookup': 'Look up',
+    'wg.lookingUp': 'Looking up…',
+    'wg.marketplace': 'Marketplace',
+    'wg.models': 'Model Numbers',
+    'wg.modelsHint': '— one per line',
+    'wg.count.one': '1 model number',
+    'wg.count.n': '{n} model numbers',
+    'wg.generate': 'Generate',
+    'wg.submitting': 'Submitting…',
+    'wg.generating': 'Generating…',
+    'wg.another': 'Generate another batch',
+    'wg.syncPrompts': 'Sync Prompts',
+    'wg.syncing': 'Syncing…',
+    'wg.retrying': 'Retrying…',
+    'wg.sync.label': 'Sync Prompts',
+    'wg.sync.hint': 'Publishes whatever is ticked "Publish" in Airtable\'s Prompt Manager for website-wholesale — nothing takes effect on its own.',
+    'wg.viewTable': 'View Table ↗',
+    'wg.cancel': 'Cancel',
+    'wg.cancelling': 'Cancelling…',
+    'wg.starting': 'Starting…',
+    'wg.complete': 'Generation complete',
+    'wg.cancelled': 'Cancelled',
+    'wg.th.model': 'Model',
+    'wg.th.status': 'Status',
+    'wg.th.name': 'Generated name',
+    'wg.tag.done': 'Done',
+    'wg.tag.wait': 'Waiting',
+    'wg.tag.fail': 'Failed',
+    'wg.progress': '{done} of {total} done',
+    'wg.progressFailed': '  ·  {n} could not be generated',
+    'wg.lostContact': 'Lost contact while checking progress: ',
+    'wg.openAirtable': 'Open results in Airtable',
+    'wg.doneNote': 'Every cell is editable there. Your edits are kept separately from the original AI output, so re-running a batch will not overwrite them.',
+    'wg.confirmCancel': 'Stop this batch? Items already generated are kept; anything still waiting will not be generated.',
+    'wg.stopped': 'Stopped. Items already generated were kept — see the table below.',
+    'wg.cancelFail': 'Could not cancel: ',
+    'wg.err.noModels': 'Enter at least one model number.',
+    'wg.err.resumeEmpty': 'Paste a Batch Code first.',
+    'wg.err.resumeNone': 'No website-wholesale batch found with code "{code}" in the last 200.',
+    'wg.retryHint': ' Click Sync Prompts again to retry.',
+    'wg.sync.noRow': 'No Prompt Manager row for website-wholesale yet.',
+    'wg.sync.orphans': ' · ⚠ live but no Airtable row: ',
+    'wg.tab.generate': 'Generate',
+    'wg.tab.payload': 'Payload Viewer',
+    'wg.batch': 'Batch',
+    'wg.batchHint': '— pick a recent one',
+    'wg.refresh': 'Refresh',
+    'wg.item': 'Item',
+    'wg.itemHint': '— every model in that batch',
+    'wg.adminEmpty': 'Pick a batch to see what was actually sent to OpenAI for each model.',
+    'wg.noItems': 'This batch has no items.',
+    'wg.noBatches': 'No website-wholesale batches yet.',
+    'wg.noRecord': 'No record for this model.',
+    'wg.p.plan': 'Content Plan',
+    'wg.p.planHint': '— from the SELECT (content-planning) stage, before copy was written',
+    'wg.p.selConfig': 'Selection Config',
+    'wg.p.selConfigHint': '— model + request settings actually sent for Call 1',
+    'wg.p.selSystem': 'Selection System Prompt',
+    'wg.p.selUser': 'Selection User Message',
+    'wg.p.config': 'Config',
+    'wg.p.configHint': '— model + request settings actually sent',
+    'wg.p.configHintTwo': '— Call 2 (WRITE); see Selection Config above for Call 1',
+    'wg.p.system': 'System Prompt',
+    'wg.p.systemHintTwo': '— receives the Content Plan above, not raw product facts',
+    'wg.p.user': 'User Message',
+    'wg.p.userHint': '— real product data, as sent',
+    'wg.p.raw': 'Raw Response',
+    'wg.p.fields': 'Fields Written',
+    'wg.p.th.field': 'Field',
+    'wg.p.th.value': 'Value',
+    'wg.p.edited': 'edited',
+    'wg.p.noFields': 'No fields written.',
+    'wg.p.noJson': '(SELECT stage did not return valid JSON)',
+    'wg.p.notRecorded': '(not recorded)',
+    'wg.p.notRecordedOld': '(not recorded — generated before this viewer existed)',
+    'wg.p.none': '(none)',
+  },
+});
+
+// ---------------------------------------------------------------
+// This page is a separate front end over the same listing-api the Listing
+// Generator uses — the backend treats "website-wholesale" as just another
+// marketplace (a custom one: it must exist as a Marketplace option in
+// Airtable, and have a Prompt Manager row). All that is different here is
+// that the marketplace is fixed, and nothing else (Upload Catalog, Collection
+// Names, the other marketplaces) is reachable from this page.
+// Only the Supabase URL and anon key live here; the Airtable token, the
+// OpenAI key and the service role key stay server-side in the Edge Function.
+// ---------------------------------------------------------------
+const MARKETPLACE = "website-wholesale";
+const SUPABASE_URL = "https://hblbiephzplhcjiyhugd.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_jwoSe50x5Ad1s0KWJWbVuQ_vreiZDis";
+const API = SUPABASE_URL + "/functions/v1/listing-api";
+
+// Shared Airtable view holding the generated rows, opened once a batch finishes.
+const REVIEW_URL = "https://airtable.com/invite/l?inviteId=inv1gY1PI4qDF4ln3&inviteToken=40dfdb7e117e988612a83e96d6ba89442acdbeddcb189bb87f2ed82fba428a90&utm_medium=email&utm_source=product_team&utm_content=transactional-alerts";
+
+// Every poll is one Edge Function invocation.
+const POLL_MS = 5000;
+
+const $ = (id) => document.getElementById(id);
+function esc(s) {
+  return String(s).replace(/[&<>"]/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;" }[c]));
+}
+
+// Labels that change with what the page is doing are stored as state (a key
+// and its vars), not as text, so a language switch mid-batch repaints them.
+const ui = {
+  go: "wg.generate",
+  cancel: "wg.cancel",
+  title: "wg.generating",
+  line: { key: "wg.starting", vars: {}, prefix: "", suffix: "" },
+  status: null,   // last status payload, so rows/footer can be re-rendered
+  countN: 0,
+  cancelled: false,
+};
+
+function repaintLang() {
+  $("resumeBatchCode").placeholder = t("wg.resumePh");
+  $("resumeBatchCode").title = t("wg.resumeTitle");
+  $("mpChip").textContent = MARKETPLACE;
+  $("go").textContent = t(ui.go);
+  $("cancelBatch").textContent = t(ui.cancel);
+  $("progressTitle").textContent = t(ui.title);
+  paintProgressLine();
+  paintCount();
+  if (ui.status) render(ui.status);
+}
+function paintProgressLine() {
+  $("progressLine").textContent = (ui.line.prefix || "") + (ui.line.key ? t(ui.line.key, ui.line.vars) : "") + (ui.line.suffix || "");
+}
+function setProgressLine(key, vars, prefix, suffix) {
+  ui.line = { key, vars: vars || {}, prefix: prefix || "", suffix: suffix || "" };
+  paintProgressLine();
+}
+function setGo(key) { ui.go = key; $("go").textContent = t(key); }
+function setCancelLabel(key) { ui.cancel = key; $("cancelBatch").textContent = t(key); }
+function setProgressTitle(key) { ui.title = key; $("progressTitle").textContent = t(key); }
+function paintCount() {
+  $("count").textContent = ui.countN === 1 ? t("wg.count.one") : t("wg.count.n", { n: ui.countN });
+}
+
+initPrefs(() => { repaintLang(); tour?.refresh(); });
+
+// ---- Guided tour (opt-in popup on first visit; "Tour" button afterwards) ----
+// Points at the real elements; nothing here calls the API or shows demo data.
+// Steps whose target is hidden (the Payload Viewer tab for a non-admin, the
+// whole form when signed out) are skipped by initTour itself.
+var tour = initTour({
+  id: "wholesale-generator",
+  steps: [
+    { target: "#wgHead",
+      title: { zh: "Wholesale 文案生成器", en: "Wholesale Generator" },
+      body: { zh: "<p>贴型号，AI 按 <b>website-wholesale</b> 的提示词写标题、卖点、描述，结果落到 Airtable 供 review。</p>", en: "<p>Paste model numbers and the AI writes the title, bullets and description with the <b>website-wholesale</b> prompt. Results land in Airtable for review.</p>" } },
+    { target: "#auth",
+      title: { zh: "先登录", en: "Sign in first" },
+      body: { zh: "用公司账号邮箱 + 密码登录。生成文案会写入数据，需要登录。", en: "Sign in with your company email and password. Generating copy writes data, so you need to be signed in." } },
+    { target: "#mpChip",
+      title: { zh: "平台是固定的", en: "The marketplace is fixed" },
+      body: { zh: "这个页面只做 <b>website-wholesale</b>，不用选平台。其他平台请用 Listing Generator。", en: "This page only does <b>website-wholesale</b> — there is nothing to pick. Use the Listing Generator for other marketplaces." } },
+    { target: "#models",
+      title: { zh: "贴型号", en: "Paste model numbers" },
+      body: { zh: "<p><b>一行一个</b>，可以直接从 Excel 整列复制。右上角实时显示识别到几个。</p><p>系统会从产品库取这些型号的资料，再交给 AI 写。</p>", en: "<p><b>One per line</b> — paste a whole Excel column. The counter shows how many were recognised.</p><p>The system pulls each model's product data from the catalog and hands it to the AI.</p>" } },
+    { target: "#go",
+      title: { zh: "点「生成」", en: "Click Generate" },
+      body: { zh: "点击后会新建一批任务，逐个型号写文案，并显示进度条。中途想停，点进度卡片右上的<b>取消</b>。失败的型号会标红并写明原因，其余照常生成。", en: "This creates a batch and writes copy model by model, with a progress bar. To stop midway, hit <b>Cancel</b> at the top right of the progress card. A failed model is marked red with the reason; the others carry on." } },
+    { target: "#resumeCard",
+      title: { zh: "找回一批任务", en: "Resume a batch" },
+      body: { zh: "页面刷新或关掉了？输入批次号（Batch Code）就能重新看到那批的进度。", en: "Refreshed or closed the page? Enter the Batch Code to see that batch's progress again." } },
+    { target: "#tabAdmin",
+      title: { zh: "Payload 查看器（admin）", en: "Payload Viewer (admin)" },
+      body: { zh: "查看每条实际发给 AI 的内容，以及<b>同步提示词</b>：在 Airtable 改完 website-wholesale 的 Prompt 并勾「Publish」后，要点这里的同步才会生效。", en: "See exactly what was sent to the AI per item, and <b>Sync Prompts</b>: after editing the website-wholesale prompt in Airtable and ticking Publish, click Sync here for it to take effect." } },
+  ],
+});
+
+// Every action needs a real signed-in account (reviewer/editor/admin — see
+// requireAnyRole() etc. server-side). currentRole is null when signed out,
+// inactive, or not yet in app_users.
+let currentRole = null;
+let currentSession = null;
+let currentDisplayName = "";
+let isAdmin = false;
+// Stamps the signed-in user's real app_users.display_name on the batch.
+function createdByName() {
+  if (currentDisplayName) return currentDisplayName;
+  const email = currentSession?.user?.email || "";
+  return email.split("@")[0] || email;
+}
+// Resolves once the session (and its role, if any) has been read at least
+// once — the auto-resume IIFE below awaits this so it doesn't race initAuth()
+// and call() with no session and wrongly conclude a running batch is gone.
+let roleReady;
+const roleReadyPromise = new Promise((resolve) => { roleReady = resolve; });
+async function refreshRole(session) {
+  currentSession = session;
+  currentRole = null;
+  currentDisplayName = "";
+  if (session) {
+    try {
+      const { data } = await sb.from("app_users").select("role,active,display_name").eq("user_id", session.user.id).maybeSingle();
+      currentRole = (data && data.active) ? data.role : null;
+      currentDisplayName = (data && data.display_name) ? String(data.display_name).trim() : "";
+    } catch { /* treat as signed out */ }
+  }
+  isAdmin = currentRole === "admin";
+
+  $("signedOutCard").classList.toggle("hidden", !!currentRole);
+  if (currentRole) showForm(); else hideForm();
+  $("tabAdmin").classList.toggle("hidden", !isAdmin);
+  // A tab that just got hidden (role changed, or someone signed out) can't
+  // stay the active one — fall back to Generate, which every role can see.
+  if (!isAdmin && TAB_BTNS.admin.classList.contains("active")) selectTab("generate");
+  roleReady?.(); roleReady = null;
+}
+initAuth(refreshRole);
+
+// Forwards the signed-in user's own access token (falling back to the shared
+// anon key when signed out, which is then refused server-side).
+function call(payload) {
+  return fetch(API, {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + (currentSession?.access_token || SUPABASE_ANON_KEY),
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  }).then(async (r) => {
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || ("HTTP " + r.status));
+    return data;
+  });
+}
+repaintLang();
+setProgressLine("wg.starting");
+
+// Whether the tab shell has already been revealed once this sign-in. Guards
+// showForm() against re-running on every refreshRole() call — Supabase
+// refreshes the access token in the background and whenever the browser tab
+// regains focus, firing onAuthStateChange each time even though nothing about
+// who's signed in changed. Without this, coming back from another browser tab
+// would force the page back to "generate".
+let formRevealed = false;
+function hideForm() {
+  formRevealed = false;
+  ["formCard", "resumeCard", "progressCard", "adminCard", "tabs"].forEach((id) => $(id).classList.add("hidden"));
+}
+function showForm() {
+  $("tabs").classList.remove("hidden");
+  if (formRevealed) return;
+  formRevealed = true;
+  selectTab("generate");
+  $("models").focus();
+}
+
+function parseModels(text) {
+  return [...new Set(text.split(/[\n,;\t]/).map((s) => s.trim()).filter(Boolean))];
+}
+
+const TAB_BTNS = { generate: $("tabGenerate"), admin: $("tabAdmin") };
+function selectTab(name) {
+  Object.entries(TAB_BTNS).forEach(([k, btn]) => btn.classList.toggle("active", k === name));
+  // Resume is only offered when there's no batch to resume TO yet — once one
+  // is started/found, batchCode carries its code and the progress card takes
+  // that spot instead.
+  $("resumeCard").classList.toggle("hidden", name !== "generate" || !!$("batchCode").textContent);
+  $("formCard").classList.toggle("hidden", name !== "generate");
+  $("progressCard").classList.toggle("hidden", name !== "generate" || !$("batchCode").textContent);
+  $("adminCard").classList.toggle("hidden", name !== "admin");
+  if (name === "admin" && !$("batchPick").options.length) loadBatches();
+}
+$("tabGenerate").addEventListener("click", () => selectTab("generate"));
+$("tabAdmin").addEventListener("click", () => selectTab("admin"));
+
+// ---------------------------------------------------------------
+// Payload Viewer tab — read-only (apart from Sync Prompts). Answers: what
+// exactly did we send to OpenAI for this model, and what did it hand back.
+// list_batches is scoped to this marketplace server-side (sql/94).
+// ---------------------------------------------------------------
+async function loadBatches() {
+  $("adminErr").classList.add("hidden");
+  try {
+    const batches = await call({ action: "list_batches", limit: 25, marketplace: MARKETPLACE });
+    $("batchPick").innerHTML = batches.map((b) =>
+      `<option value="${b.batch_id}">${esc(b.batch_code)} — ${b.item_count} item(s)</option>`
+    ).join("");
+    if (batches.length) await loadItems(batches[0].batch_id);
+    else {
+      $("itemPick").innerHTML = "";
+      $("adminDetail").classList.add("hidden");
+      $("adminEmpty").textContent = t("wg.noBatches");
+      $("adminEmpty").classList.remove("hidden");
+    }
+  } catch (e) {
+    $("adminErr").textContent = e.message;
+    $("adminErr").classList.remove("hidden");
+  }
+}
+
+async function loadItems(batchId) {
+  const id = batchId || $("batchPick").value;
+  const { items } = await call({ action: "status", batch_id: id });
+  $("itemPick").innerHTML = (items || []).map((it) =>
+    `<option value="${esc(it.model_number)}">${esc(it.model_number)} — ${it.status}${it.selection ? " · " + it.selection : ""}</option>`
+  ).join("");
+  $("itemPick").dataset.batchId = id;
+  if (items && items.length) await showItemDetail(id, items[0].model_number);
+  else { $("adminDetail").classList.add("hidden"); $("adminEmpty").textContent = t("wg.noItems"); $("adminEmpty").classList.remove("hidden"); }
+}
+
+async function showItemDetail(batchId, modelNumber) {
+  $("adminErr").classList.add("hidden");
+  $("adminEmpty").classList.add("hidden");
+  try {
+    const d = await call({ action: "item_detail", batch_id: batchId, model_number: modelNumber });
+    if (!d || !d.batch_item_id) { $("adminEmpty").textContent = t("wg.noRecord"); $("adminEmpty").classList.remove("hidden"); $("adminDetail").classList.add("hidden"); return; }
+    $("adminDetail").classList.remove("hidden");
+    const promptLabel = d.selection_prompt_code
+      ? `select ${d.selection_prompt_code} v${d.selection_prompt_version || "?"} → write ${d.prompt_code || "?"} v${d.prompt_version || "?"}`
+      : `prompt ${d.prompt_code || "?"} v${d.prompt_version || "?"}`;
+    // The model actually used for a past call can differ from whatever the
+    // prompt is set to *now*, so this reads the stored config, not the live row.
+    const modelLabel = d.selection_prompt_code && d.selection_model_config?.model && d.model_config?.model
+        && d.selection_model_config.model !== d.model_config.model
+      ? `model: ${d.selection_model_config.model} (select) → ${d.model_config.model} (write)`
+      : `model: ${d.model_config?.model || d.selection_model_config?.model || "?"}`;
+    $("detailMeta").textContent =
+      `${d.model_number}  ·  ${d.category || "?"} | ${d.item_type || "?"}  ·  ${promptLabel}  ·  ${modelLabel}  ·  called ${d.called_at ? new Date(d.called_at).toLocaleString() : "?"}`;
+
+    // Two-stage: a SELECT (content-planning) call ran before WRITE.
+    if (d.selection_prompt_code) {
+      $("selectionDetail").classList.remove("hidden");
+      $("pPlan").textContent = d.selection_parsed_response
+        ? JSON.stringify(d.selection_parsed_response, null, 2)
+        : (d.selection_raw_response || t("wg.p.noJson"));
+      $("pSelConfig").textContent = d.selection_model_config ? JSON.stringify(d.selection_model_config, null, 2) : t("wg.p.notRecorded");
+      $("pSelSystem").textContent = d.selection_sent_system_prompt || t("wg.p.notRecorded");
+      $("pSelUser").textContent = d.selection_sent_user_message || t("wg.p.notRecorded");
+      $("writeLabelHint").textContent = t("wg.p.systemHintTwo");
+      $("writeConfigHint").textContent = t("wg.p.configHintTwo");
+    } else {
+      $("selectionDetail").classList.add("hidden");
+      $("writeLabelHint").textContent = "";
+      $("writeConfigHint").textContent = t("wg.p.configHint");
+    }
+
+    $("pConfig").textContent = d.model_config ? JSON.stringify(d.model_config, null, 2) : t("wg.p.notRecordedOld");
+    $("pSystem").textContent = d.sent_system_prompt || t("wg.p.notRecordedOld");
+    $("pUser").textContent = d.sent_user_message || t("wg.p.notRecordedOld");
+    $("pRaw").textContent = d.raw_response || t("wg.p.none");
+    $("pFields").innerHTML = (d.field_values || []).map((f) =>
+      `<tr><td class="mono">${esc(f.field_key)}${f.instance > 1 ? "#" + f.instance : ""}</td>` +
+      `<td>${esc(String(f.final_value ?? ""))}</td>` +
+      `<td>${f.overridden ? `<span class="tag t-wait">${t("wg.p.edited")}</span>` : ""}</td></tr>`
+    ).join("") || `<tr><td colspan='3' class='hint'>${t("wg.p.noFields")}</td></tr>`;
+  } catch (e) {
+    $("adminErr").textContent = e.message;
+    $("adminErr").classList.remove("hidden");
+  }
+}
+
+$("refreshBatches").addEventListener("click", loadBatches);
+$("batchPick").addEventListener("change", () => loadItems($("batchPick").value));
+$("itemPick").addEventListener("change", (e) => {
+  showItemDetail($("itemPick").dataset.batchId, e.target.value);
+});
+
+$("models").addEventListener("input", () => {
+  ui.countN = parseModels($("models").value).length;
+  paintCount();
+});
+
+const TAG = {
+  GENERATED: ["t-ok", "wg.tag.done"],
+  PENDING:   ["t-wait", "wg.tag.wait"],
+  FAILED:    ["t-bad", "wg.tag.fail"],
+};
+
+function render(st) {
+  ui.status = st;
+  const total = st.total || 0;
+  const finished = (st.generated || 0) + (st.failed || 0);
+  const pct = total ? Math.round((finished / total) * 100) : 0;
+
+  $("barFill").style.width = pct + "%";
+  if (!ui.cancelled) {
+    setProgressLine("wg.progress", { done: finished, total },
+      "", st.failed ? t("wg.progressFailed", { n: st.failed }) : "");
+  }
+
+  $("rows").innerHTML = (st.items || []).map((it) => {
+    const [cls, labelKey] = TAG[it.status] || ["t-wait", null];
+    const label = labelKey ? t(labelKey) : it.status;
+    return "<tr><td class='mono'>" + esc(it.model_number) + "</td>" +
+           "<td><span class='tag " + cls + "'>" + label + "</span>" +
+           (it.note ? " <span class='hint'>" + esc(it.note) + "</span>" : "") + "</td>" +
+           "<td>" + esc(it.product_name || "") + "</td></tr>";
+  }).join("");
+
+  if (st.pending === 0) {
+    if (!ui.cancelled) setProgressTitle("wg.complete");
+    $("doneFoot").innerHTML =
+      '<a class="btn-link" href="' + REVIEW_URL + '" target="_blank" rel="noopener">' +
+      t("wg.openAirtable") + "</a>" +
+      '<div style="margin-top:12px">' + t("wg.doneNote") + "</div>";
+    return true;
+  }
+  return false;
+}
+
+// Tracks whether #go is in its post-batch "Generate another batch" state.
+// The button reuses one element and one listener for both states.
+let batchDone = false;
+// Set once "start" (or a resume) returns, read by the Cancel button so it can
+// send both IDs back — Supabase owns the actual stop, the Airtable patch is
+// best-effort so a batch mirrored there doesn't sit forever on "Processing".
+let currentBatchId = null;
+let currentAirtableBatchId = "";
+// Flips true the moment Cancel is clicked so the in-flight tick() loop's next
+// iteration exits instead of racing the cancel call.
+let cancelRequested = false;
+
+// Persisted so a page refresh while a batch is still running doesn't lose
+// track of it. Its own key (not "activeBatch"): the Listing Generator is on
+// the same origin and would otherwise pick up — and clear — this page's batch.
+const ACTIVE_BATCH_KEY = "activeBatch:" + MARKETPLACE;
+function saveActiveBatch(batchId, batchCode, airtableBatchId) {
+  try { localStorage.setItem(ACTIVE_BATCH_KEY, JSON.stringify({ batchId, batchCode, airtableBatchId })); } catch { /* private mode */ }
+}
+function clearActiveBatch() {
+  try { localStorage.removeItem(ACTIVE_BATCH_KEY); } catch { /* private mode */ }
+}
+
+function setFormLocked(locked) {
+  $("models").disabled = locked;
+  $("go").disabled = locked;
+}
+
+// Switches the page into "a batch is running" state — shared by a fresh
+// Generate submission and by resuming one after a refresh.
+function enterProgressMode(batchId, batchCode, airtableBatchId) {
+  currentBatchId = batchId;
+  currentAirtableBatchId = airtableBatchId || "";
+  cancelRequested = false;
+  ui.cancelled = false;
+  ui.status = null;
+  batchDone = false;
+  $("resumeCard").classList.add("hidden");
+  $("cancelBatch").classList.remove("hidden");
+  $("cancelBatch").disabled = false;
+  setCancelLabel("wg.cancel");
+  setProgressTitle("wg.generating");
+  setProgressLine("wg.starting");
+  $("batchCode").textContent = batchCode;
+  $("progressCard").classList.remove("hidden");
+  // The form stays visible but locked, so it is obvious which submission
+  // this progress belongs to.
+  setFormLocked(true);
+  setGo("wg.generating");
+}
+
+function leaveProgressMode() {
+  setFormLocked(false);
+  setGo("wg.another");
+  batchDone = true;
+}
+
+// Poll rather than wait on one long request: generating 30 models takes
+// minutes and any single request would time out first.
+function pollBatch(batchId) {
+  const tick = async () => {
+    if (cancelRequested) return; // the Cancel handler now owns the UI
+    try {
+      const st = await call({ action: "status", batch_id: batchId });
+      if (cancelRequested) return; // cancelled while this request was in flight
+      if (render(st)) {
+        clearActiveBatch();
+        $("cancelBatch").classList.add("hidden");
+        leaveProgressMode();
+        return;
+      }
+    } catch (e) {
+      setProgressLine(null, {}, t("wg.lostContact"), e.message);
+    }
+    setTimeout(tick, POLL_MS);
+  };
+  tick();
+}
+
+$("cancelBatch").addEventListener("click", async () => {
+  if (!currentBatchId || cancelRequested) return;
+  if (!confirm(t("wg.confirmCancel"))) return;
+
+  cancelRequested = true;
+  $("cancelBatch").disabled = true;
+  setCancelLabel("wg.cancelling");
+
+  try {
+    await call({
+      action: "cancel",
+      batch_id: currentBatchId,
+      airtable_batch_id: currentAirtableBatchId,
+    });
+    clearActiveBatch();
+    ui.cancelled = true;
+    setProgressTitle("wg.cancelled");
+    setProgressLine("wg.stopped");
+    $("cancelBatch").classList.add("hidden");
+    leaveProgressMode();
+  } catch (e) {
+    // Let the user try again rather than leaving the batch stuck running.
+    cancelRequested = false;
+    $("cancelBatch").disabled = false;
+    setCancelLabel("wg.cancel");
+    $("formErr").textContent = t("wg.cancelFail") + e.message;
+    $("formErr").classList.remove("hidden");
+  }
+});
+
+$("go").addEventListener("click", async () => {
+  if (batchDone) {
+    location.reload();
+    return;
+  }
+
+  const models = parseModels($("models").value);
+  $("formErr").classList.add("hidden");
+
+  if (models.length === 0) {
+    $("formErr").textContent = t("wg.err.noModels");
+    $("formErr").classList.remove("hidden");
+    return;
+  }
+
+  $("go").disabled = true;
+  setGo("wg.submitting");
+
+  try {
+    const res = await call({
+      action: "start",
+      marketplace: MARKETPLACE,
+      model_numbers: models,
+      created_by: createdByName(),
+    });
+
+    enterProgressMode(res.batch_id, res.batch_code, res.airtable_batch_id);
+    saveActiveBatch(res.batch_id, res.batch_code, res.airtable_batch_id);
+
+    // A failed Airtable write does not stop generation — Supabase already has
+    // the batch and the copy. Show it as a warning, not as a failure.
+    if (res.airtable_warning) {
+      $("warn").textContent = res.airtable_warning;
+      $("warn").classList.remove("hidden");
+    }
+
+    pollBatch(res.batch_id);
+  } catch (e) {
+    $("formErr").textContent = e.message;
+    $("formErr").classList.remove("hidden");
+    $("go").disabled = false;
+    setGo("wg.generate");
+  }
+});
+
+// ---------------------------------------------------------------
+// Resume a batch after a refresh — either automatically (this browser
+// started it and it was still running) or by pasting its Batch Code. Only
+// website-wholesale batches are searched (list_batches is scoped server-side).
+// ---------------------------------------------------------------
+$("resumeBatch").addEventListener("click", async () => {
+  $("resumeErr").classList.add("hidden");
+  const code = $("resumeBatchCode").value.trim();
+  if (!code) {
+    $("resumeErr").textContent = t("wg.err.resumeEmpty");
+    $("resumeErr").classList.remove("hidden");
+    return;
+  }
+  $("resumeBatch").disabled = true;
+  $("resumeBatch").textContent = t("wg.lookingUp");
+  try {
+    const batches = await call({ action: "list_batches", limit: 200, marketplace: MARKETPLACE });
+    const match = (batches || []).find((b) => b.batch_code.toLowerCase() === code.toLowerCase());
+    if (!match) {
+      $("resumeErr").textContent = t("wg.err.resumeNone", { code });
+      $("resumeErr").classList.remove("hidden");
+      return;
+    }
+    enterProgressMode(match.batch_id, match.batch_code, "");
+    saveActiveBatch(match.batch_id, match.batch_code, "");
+    pollBatch(match.batch_id);
+  } catch (e) {
+    $("resumeErr").textContent = e.message;
+    $("resumeErr").classList.remove("hidden");
+  } finally {
+    $("resumeBatch").disabled = false;
+    $("resumeBatch").textContent = t("wg.lookup");
+  }
+});
+
+// Auto-resume this browser's own last active batch, but only if it's still
+// actually running — a finished/cancelled one is cleared silently instead of
+// flashing the progress card back open.
+(async () => {
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(ACTIVE_BATCH_KEY) || "null"); } catch { /* private mode */ }
+  if (!saved || !saved.batchId) return;
+  // Wait for the session to resolve first — call() needs a real signed-in
+  // account, and firing this before initAuth() finishes would send the anon
+  // key, get refused, and wrongly clear a batch that is still running.
+  await roleReadyPromise;
+  try {
+    const st = await call({ action: "status", batch_id: saved.batchId });
+    if (st.pending > 0) {
+      enterProgressMode(saved.batchId, saved.batchCode, saved.airtableBatchId);
+      pollBatch(saved.batchId);
+    } else {
+      clearActiveBatch();
+    }
+  } catch {
+    clearActiveBatch();
+  }
+})();
+
+// ---------------------------------------------------------------
+// Sync Prompts (Payload Viewer tab, admin-only). Nothing polls sync-prompts
+// automatically, so ticking Publish in Airtable does not take effect until
+// something calls it. This reports right here whether it actually published
+// something (or why it didn't). Scoped to website-wholesale only.
+// One retry, no more: a real config error (bad Output Schema, a scope clash)
+// fails the same way every time, but a dropped connection or an Airtable /
+// Supabase hiccup often doesn't repeat.
+// ---------------------------------------------------------------
+async function syncOnce() {
+  let data, lastErr;
+  for (let attempt = 1; attempt <= 2 && !data; attempt++) {
+    $("syncPrompts").textContent = attempt === 1 ? t("wg.syncing") : t("wg.retrying");
+    try {
+      data = await call({ action: "sync_prompts", marketplace: MARKETPLACE });
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  return data ? { data } : { err: lastErr };
+}
+
+function syncLine(data) {
+  const rows = data.prompts ?? [];
+  // publish/refresh report a version per call (Call 1 · SELECT, Call 2 ·
+  // WRITE); retire/error rows have neither. single_call means Call 2 System
+  // Prompt was left blank — Call 1's fields published alone (as WRITE).
+  const line = rows.length
+    ? rows.map((r) => {
+        const versions = r.single_call
+          ? (r.call2_version ? ` single call v${r.call2_version}` : "")
+          : (r.call1_version || r.call2_version)
+          ? ` Call 1 v${r.call1_version ?? "?"} / Call 2 v${r.call2_version ?? "?"}`
+          : "";
+        return `${r.promptCode}: ${r.action}${versions}${r.error ? " — " + r.error : ""}`;
+      }).join(" · ")
+    : t("wg.sync.noRow");
+  // Still ACTIVE in Supabase under a Prompt Code no Airtable row has any
+  // more — a rename or deleted row leaves this behind, still live.
+  const orphans = data.orphans ?? [];
+  const orphanLine = orphans.length
+    ? t("wg.sync.orphans") + orphans.map((o) => `${o.prompt_code} v${o.version} (${o.scope})`).join(", ")
+    : "";
+  return line + orphanLine;
+}
+
+$("syncPrompts").addEventListener("click", async () => {
+  $("syncPromptsLine").textContent = "";
+  $("syncPrompts").disabled = true;
+  const { data, err } = await syncOnce();
+  $("syncPromptsLine").textContent = data ? syncLine(data) : err.message + t("wg.retryHint");
+  $("syncPrompts").disabled = false;
+  $("syncPrompts").textContent = t("wg.syncPrompts");
+});
+</script>
+</body>
+</html>

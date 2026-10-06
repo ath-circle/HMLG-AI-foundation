@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wholesale Generator Guide</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;600;700&family=Noto+Sans+SC:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+  :root{
+    --bg:#f5eee6; --surface:#fffbf6; --ink:#2b1d12; --muted:#7a6553;
+    --line:#e3d3c2; --accent:#c57535; --accent-text:#9a531d; --accent-ink:#ffffff; --accent-soft:#f6e1cf;
+    --warn:#8a6d1f; --warn-soft:#f5efdd; --code-bg:#f1e6d9;
+    --radius:14px;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#120b06; --surface:#1c130c; --ink:#f0e6da; --muted:#b3a08e;
+      --line:#3b2e23; --accent:#e08f50; --accent-text:#e08f50; --accent-ink:#1f1108; --accent-soft:#3a2616;
+      --warn:#d4b25c; --warn-soft:#332c17; --code-bg:#2f2318;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#120b06; --surface:#1c130c; --ink:#f0e6da; --muted:#b3a08e;
+    --line:#3b2e23; --accent:#e08f50; --accent-text:#e08f50; --accent-ink:#1f1108; --accent-soft:#3a2616;
+    --warn:#d4b25c; --warn-soft:#332c17; --code-bg:#2f2318;
+    color-scheme: dark;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Source Sans 3",-apple-system,"Segoe UI",sans-serif; font-size:16px; line-height:1.6;
+  }
+  html[lang="zh"] body{font-family:"Noto Sans SC","Source Sans 3",-apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+  .bar{
+    display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:10px 20px;
+    border-bottom:1px solid var(--line); background:var(--surface);
+  }
+  .bar a{color:var(--muted); font-size:13px; text-decoration:none}
+  .bar a:hover{color:var(--ink)}
+  .bar .spacer{flex:1}
+  .toggle{
+    display:inline-flex; border:1px solid var(--line); border-radius:20px; overflow:hidden;
+    font-family:"JetBrains Mono",monospace; font-size:11px; font-weight:500; background:var(--bg);
+  }
+  .toggle button{border:0; background:transparent; color:var(--muted); padding:5px 10px; cursor:pointer; font:inherit}
+  .toggle button.on{background:var(--accent); color:var(--accent-ink)}
+  .page{max-width:720px; margin:0 auto; padding:44px 20px 80px}
+  .kicker{
+    font-family:"JetBrains Mono",ui-monospace,monospace; font-size:12px; text-transform:uppercase;
+    letter-spacing:.11em; color:var(--accent-text); font-weight:500; margin:0 0 12px;
+  }
+  h1{font-family:"Fraunces",Georgia,serif; font-weight:600; font-size:clamp(26px,4vw,34px); line-height:1.15; margin:0 0 14px; letter-spacing:-.01em}
+  h2{font-family:"Fraunces",Georgia,serif; font-weight:600; font-size:22px; margin:0 0 6px}
+  html[lang="zh"] h1, html[lang="zh"] h2{font-family:"Noto Sans SC",sans-serif}
+  .lede{color:var(--muted); font-size:17px; margin:0 0 40px; max-width:58ch}
+  .lede b{color:var(--ink)}
+  section{margin-bottom:48px; scroll-margin-top:20px}
+  .sub{color:var(--muted); font-size:14.5px; margin:0 0 18px}
+  ol.steps{list-style:none; margin:0 0 20px; padding:0; counter-reset:s}
+  ol.steps > li{
+    counter-increment:s; display:flex; gap:14px; align-items:flex-start;
+    padding:12px 0; border-top:1px solid var(--line); font-size:15px;
+  }
+  ol.steps > li:first-child{border-top:none}
+  ol.steps > li::before{
+    content:counter(s); flex:none; width:26px; height:26px; border-radius:50%; margin-top:1px;
+    display:flex; align-items:center; justify-content:center;
+    font-family:"JetBrains Mono",monospace; font-size:13px; color:var(--accent-text); background:var(--accent-soft);
+  }
+  ol.steps > li > span{flex:1; min-width:0}
+  code{font-family:"JetBrains Mono",monospace; font-size:.86em; background:var(--code-bg); padding:.1em .42em; border-radius:5px}
+  .callout{
+    background:var(--warn-soft); border:1px solid color-mix(in srgb, var(--warn) 40%, transparent);
+    border-radius:10px; padding:14px 16px; font-size:14px; margin:0 0 20px;
+  }
+  .callout b{color:var(--warn)}
+  .pill{
+    display:inline-block; font-family:"JetBrains Mono",monospace; font-size:12.5px; font-weight:500;
+    padding:3px 11px; border-radius:20px; background:var(--accent-soft); color:var(--accent-text);
+  }
+  a.cta{
+    display:inline-block; font-weight:600; font-size:14.5px; text-decoration:none;
+    padding:10px 20px; border-radius:8px; background:var(--accent); color:var(--accent-ink);
+  }
+  hr{border:none; border-top:1px solid var(--line); margin:0 0 44px}
+  footer{color:var(--muted); font-size:13px}
+</style>
+</head>
+<body>
+<div class="bar">
+  <a href="/wholesale-generator"><span>&larr;</span> <span data-zh="返回 Wholesale Generator">Back to Wholesale Generator</span></a>
+  <div class="spacer"></div>
+  <div class="toggle"><button type="button" id="langEn" class="on">EN</button><button type="button" id="langZh">中文</button></div>
+  <div class="toggle"><button type="button" id="themeLight">Light</button><button type="button" id="themeDark">Dark</button></div>
+</div>
+<div class="page">
+
+  <p class="kicker" data-zh="操作手册">Operator's Guide</p>
+  <h1 data-zh="怎么用 Wholesale Generator">How to use the Wholesale Generator</h1>
+  <p class="lede" data-zh="贴型号，<b>AI 按 website-wholesale 的提示词写文案</b>，结果自动进 <b>Airtable</b> 给人审。这个页面只做 website-wholesale 一个平台；其他平台、目录上传、Collection 名称都在 Listing Generator。">
+    Paste model numbers, <b>the AI writes the copy with the website-wholesale prompt</b>, and the results land in <b>Airtable</b> for review. This page only does the one marketplace, website-wholesale. Other marketplaces, catalog upload and collection names live in the Listing Generator.
+  </p>
+
+  <section id="generate">
+    <h2 data-zh="生成文案">Generate copy</h2>
+    <p class="sub" data-zh="所有账号（reviewer、editor、admin）都能用。">Every account (reviewer, editor, admin) can do this.</p>
+    <ol class="steps">
+      <li><span data-zh="右上角登录。没登录时页面里什么都不显示。">Sign in at the top right. Until you do, the page shows nothing to use.</span></li>
+      <li><span data-zh="平台那一栏固定显示 <span class='pill'>website-wholesale</span>，不用选。">The marketplace shows as <span class="pill">website-wholesale</span> and is fixed; there is nothing to pick.</span></li>
+      <li><span data-zh="在「Model Numbers」里贴型号，<b>一行一个</b>（也可以直接从 Excel 复制一整列）。右上角会显示识别到几个，重复的会自动去掉。">Paste model numbers into "Model Numbers", <b>one per line</b> (a whole Excel column pastes fine). The counter shows how many were recognised; duplicates are dropped.</span></li>
+      <li><span data-zh="点 <b>Generate</b>。页面出现批次号和进度条，每个型号一行，状态从「等待」变成「完成」，并显示生成的产品名。可以放着不管；刷新或关掉页面也不会中断，回来后会自动接上。">Click <b>Generate</b>. A batch code and progress bar appear, with one row per model going from Waiting to Done and showing the generated name. You can leave it running; refreshing or closing the page does not stop it, and it picks up again when you return.</span></li>
+      <li><span data-zh="跑完后点 <b>Open results in Airtable</b>。每个单元格都能直接改，你的修改和 AI 原始输出分开保存，重新跑同一批不会覆盖。">When it finishes, click <b>Open results in Airtable</b>. Every cell is editable; your edits are stored apart from the AI's original output, so re-running a batch will not overwrite them.</span></li>
+    </ol>
+    <div class="callout" data-zh="<b>型号失败怎么办：</b>失败的型号会标红并写明原因（最常见是产品库里还没有这个型号），其余型号照常生成。补好数据后，把失败的型号单独再跑一批。"><b>If a model fails:</b> it is marked red with the reason (most often the model isn't in the catalog yet) and the others carry on. Fix the data, then run the failed ones again as a new batch.</div>
+  </section>
+
+  <section id="resume">
+    <h2 data-zh="停止、找回一个批次">Stop, or get a batch back</h2>
+    <ol class="steps">
+      <li><span data-zh="<b>取消：</b>进度卡片右上角的 Cancel。已经生成的保留，还在等待的不再生成。">
+        <b>Cancel:</b> the Cancel button at the top right of the progress card. Items already generated are kept; anything still waiting is not generated.</span></li>
+      <li><span data-zh="<b>找回：</b>页面没有自动接上时，在「Resume a batch」里粘贴批次号（<code>OT-…</code> 开头）点 Look up。只会在 website-wholesale 最近 200 个批次里找。">
+        <b>Get one back:</b> if the page didn't reconnect by itself, paste the batch code (starts with <code>OT-</code>) into "Resume a batch" and click Look up. It only searches the last 200 website-wholesale batches.</span></li>
+    </ol>
+  </section>
+
+  <hr>
+
+  <section id="admin">
+    <h2 data-zh="管理员：Prompt 和 Payload">Admins: the prompt and the payload</h2>
+    <p class="sub" data-zh="只有 admin 账号能看到 Payload Viewer 标签。">Only admin accounts see the Payload Viewer tab.</p>
+    <ol class="steps">
+      <li><span data-zh="<b>改 Prompt：</b>在 Airtable 的 Prompt Manager 里找到 Marketplace = website-wholesale 的行修改，改完勾 <code>Publish</code>（用 Prompt Assistant 建也可以）。">
+        <b>Edit the prompt:</b> in Airtable's Prompt Manager, edit the row whose Marketplace is website-wholesale, then tick <code>Publish</code> (building it in the Prompt Assistant works too).</span></li>
+      <li><span data-zh="<b>让它生效：</b>到 Payload Viewer 点 <b>Sync Prompts</b>。只同步 website-wholesale，不会动别的平台。结果会直接显示在按钮下面；失败原因在那一行的 Live Info 里也能看到。">
+        <b>Make it live:</b> in the Payload Viewer click <b>Sync Prompts</b>. It syncs website-wholesale only and leaves other marketplaces alone. The result shows under the button; a failed publish is also explained in that row's Live Info.</span></li>
+      <li><span data-zh="<b>看实际发了什么：</b>选一个批次、选一个型号，就能看到发给 OpenAI 的配置、System Prompt、User Message、原始返回，以及写进 Airtable 的每个字段。批次列表只包含 website-wholesale 的。">
+        <b>See what was sent:</b> pick a batch and a model to see the config, system prompt, user message and raw response sent to OpenAI, plus every field written to Airtable. The batch list only holds website-wholesale batches.</span></li>
+    </ol>
+    <div class="callout" data-zh="<b>第一次使用前要做的一次性设置：</b>① Airtable 的 Batches、Generation Items、Prompt Manager 三张表的 Marketplace 字段里要有 <code>website-wholesale</code> 这个选项（在任意一行的 Marketplace 单元格里输入并选 Create）；② Prompt Manager 里要有一行 website-wholesale 的 Prompt 并已发布。缺第 ① 项时，点 Generate 会直接提示这个平台还不是 Airtable 的选项；缺第 ② 项时，每个型号会因为找不到 Prompt 而失败。"><b>One-time setup before first use:</b> (1) the Marketplace field on Airtable's Batches, Generation Items and Prompt Manager tables needs a <code>website-wholesale</code> option (type it into any row's Marketplace cell and choose Create); (2) Prompt Manager needs a published website-wholesale prompt. Without (1), Generate says the marketplace isn't an Airtable option yet; without (2), each model fails because no prompt is found.</div>
+  </section>
+
+  <p><a class="cta" href="/wholesale-generator" data-zh="去生成">Go generate</a></p>
+  <footer data-zh="如果页面或 Airtable 界面有变动，以实际界面为准。">If the live page or Airtable looks different, trust what's actually there over this page.</footer>
+</div>
+
+<script>
+  // Elements with data-zh cache their English markup the first time they are
+  // switched, so going back to EN restores it exactly.
+  function setLang(zh) {
+    document.querySelectorAll('[data-zh]').forEach((el) => {
+      if (el.dataset.en === undefined) el.dataset.en = el.innerHTML;
+      el.innerHTML = zh ? el.dataset.zh : el.dataset.en;
+    });
+    document.documentElement.lang = zh ? 'zh' : 'en';
+    document.getElementById('langEn').classList.toggle('on', !zh);
+    document.getElementById('langZh').classList.toggle('on', zh);
+    try { localStorage.setItem('guide_lang', zh ? 'zh' : 'en'); } catch { /* private mode */ }
+  }
+  document.getElementById('langEn').addEventListener('click', () => setLang(false));
+  document.getElementById('langZh').addEventListener('click', () => setLang(true));
+  let saved = '';
+  try { saved = localStorage.getItem('guide_lang') || ''; } catch { /* private mode */ }
+  if (saved === 'zh') setLang(true);
+
+  function setTheme(dark) {
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    document.getElementById('themeLight').classList.toggle('on', !dark);
+    document.getElementById('themeDark').classList.toggle('on', dark);
+    try { localStorage.setItem('guide_theme', dark ? 'dark' : 'light'); } catch { /* private mode */ }
+  }
+  document.getElementById('themeLight').addEventListener('click', () => setTheme(false));
+  document.getElementById('themeDark').addEventListener('click', () => setTheme(true));
+  let savedTheme = '';
+  try { savedTheme = localStorage.getItem('guide_theme') || ''; } catch { /* private mode */ }
+  const systemPrefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  setTheme(savedTheme ? savedTheme === 'dark' : systemPrefersDark);
+</script>
+</body>
+</html>
