@@ -86,17 +86,18 @@ const roleCell = (t) => t.c1.system.find((c) => c.title.trim().toUpperCase() ===
   const m = X.shareState(W, "c1", "schema", X.schemaCell(W, "c1"));
   m.pick = {};                                           // only the first prompt for now
   const { b } = { b: X.applyShareFromModal(m).b };
-  const c = X.applyCandidates(b);
+  const mine = (list) => list.filter((x) => x.U.name === F.name);   // other prompts may share the schema, depending on what the backup holds
+  const c = mine(X.applyCandidates(b));
   T.eq(c.map((x) => [x.U.name, x.state]), [[F.name, "same"]], "the test copy with the same schema is a candidate");
   const before = X.toAirtable(F);
   X.applyBlockTo(b, c);
   T.eq(F.c1.schema, "⟦" + b.name + "⟧", "it takes the reference");
   T.eq(X.changedKeys(X.toAirtable(F), before), [], "...without changing what it pushes");
   F.c1.schema = '{"type":"object","properties":{"x":{"type":"string"}}}';
-  const c2 = X.applyCandidates(b);
+  const c2 = mine(X.applyCandidates(b));
   T.eq(c2.map((x) => x.state), ["diff"], "a different schema would be replaced, and is flagged");
   F.c1.schema = "";
-  T.eq(X.applyCandidates(b).map((x) => x.state), ["none"], "an empty schema just takes it");
+  T.eq(mine(X.applyCandidates(b)).map((x) => x.state), ["none"], "an empty schema just takes it");
   X.applyBlockTo(b, X.applyCandidates(b));
   T.eq(F.c1.schema, "⟦" + b.name + "⟧", "...and then holds the reference");
 }
