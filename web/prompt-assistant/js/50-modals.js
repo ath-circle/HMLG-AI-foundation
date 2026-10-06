@@ -16,11 +16,17 @@ function renderModal() {
   const m = S.modal;
   if (!m) { root.innerHTML = ''; document.body.classList.remove('modal-open'); return; }
   const v = MODALS[m.type](m);
+  // drawing the same dialog again (a button that arms, a tick box...) must not throw the person back to the top of it
+  const scrollers = ['.mb', '#lib-list', '#lib-detail'];
+  const same = (root.dataset.mkey || '') === m.type + '|' + (m.tab || '') + '|' + (m.sel || '');
+  const kept = same ? scrollers.map(q => { const e = $(q, root); return e ? Number(e.scrollTop) || 0 : 0; }) : [];
   root.innerHTML = `<div class="mback" data-act="modal-bg"><div class="modal${v.wide ? ' wide' : ''}${v.wide === 'xl' ? ' xl' : ''}" role="dialog" aria-modal="true" aria-label="${esc(v.plain || v.title)}">
     <div class="mh"><h2>${v.title}</h2><button class="ib" data-act="modal-close" aria-label="${tr('关闭', 'Close')}">${ic('x')}</button></div>
     <div class="mb">${v.body}</div>${v.foot ? `<div class="mf">${v.foot}</div>` : ''}</div></div>`;
   document.body.classList.add('modal-open');
+  root.dataset.mkey = m.type + '|' + (m.tab || '') + '|' + (m.sel || '');
   $$('.ed textarea', root).forEach(autosize);
+  kept.forEach((top, i) => { const e = $(scrollers[i], root); if (top && e) e.scrollTop = top; });
   const f = $('[data-autofocus]', root);
   if (f) f.focus();
 }
