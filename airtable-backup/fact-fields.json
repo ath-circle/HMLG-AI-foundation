@@ -10,9 +10,7 @@
                                                    "rec7xX6Q6TT02McJ8",
                                                    "recUilF5DFQZqzjRh",
                                                    "recXqRTXJgvGXWXbu",
-                                                   "recdmNY8C6mWFncHL",
-                                                   "reckRuVYJuxZuMGtB",
-                                                   "recxWFdqiCfq2BHol"
+                                                   "reckRuVYJuxZuMGtB"
                                                ]
                    }
     },
@@ -41,9 +39,7 @@
                                                    "rec7xX6Q6TT02McJ8",
                                                    "recXqRTXJgvGXWXbu",
                                                    "recUilF5DFQZqzjRh",
-                                                   "recdmNY8C6mWFncHL",
-                                                   "reckRuVYJuxZuMGtB",
-                                                   "recxWFdqiCfq2BHol"
+                                                   "reckRuVYJuxZuMGtB"
                                                ]
                    }
     },
@@ -65,9 +61,7 @@
                                                    "rec7xX6Q6TT02McJ8",
                                                    "recXqRTXJgvGXWXbu",
                                                    "recUilF5DFQZqzjRh",
-                                                   "recdmNY8C6mWFncHL",
-                                                   "reckRuVYJuxZuMGtB",
-                                                   "recxWFdqiCfq2BHol"
+                                                   "reckRuVYJuxZuMGtB"
                                                ]
                    }
     },
@@ -156,9 +150,7 @@
                                                    "rec7xX6Q6TT02McJ8",
                                                    "recXqRTXJgvGXWXbu",
                                                    "recUilF5DFQZqzjRh",
-                                                   "recdmNY8C6mWFncHL",
-                                                   "reckRuVYJuxZuMGtB",
-                                                   "recxWFdqiCfq2BHol"
+                                                   "reckRuVYJuxZuMGtB"
                                                ]
                    }
     },
@@ -173,9 +165,7 @@
                                                    "rec7xX6Q6TT02McJ8",
                                                    "recXqRTXJgvGXWXbu",
                                                    "recUilF5DFQZqzjRh",
-                                                   "recdmNY8C6mWFncHL",
-                                                   "reckRuVYJuxZuMGtB",
-                                                   "recxWFdqiCfq2BHol"
+                                                   "reckRuVYJuxZuMGtB"
                                                ]
                    }
     },
@@ -184,6 +174,13 @@
         "createdTime":  "2026-09-02T01:11:42.000Z",
         "fields":  {
                        "Field Name":  "fabric_content"
+                   }
+    },
+    {
+        "id":  "recgP9bTJFD67RTJf",
+        "createdTime":  "2026-10-07T07:06:47.000Z",
+        "fields":  {
+                       "Field Name":  "selling_features"
                    }
     },
     {
@@ -198,6 +195,13 @@
         "createdTime":  "2026-09-02T01:11:42.000Z",
         "fields":  {
                        "Field Name":  "collection_name"
+                   }
+    },
+    {
+        "id":  "reconV7h5u9hEQeyd",
+        "createdTime":  "2026-10-07T07:06:47.000Z",
+        "fields":  {
+                       "Field Name":  "collection_marketing_copy"
                    }
     },
     {
@@ -234,9 +238,7 @@
                                                        "recTO3c8JKAxyZodG",
                                                        "rec7xX6Q6TT02McJ8",
                                                        "recXqRTXJgvGXWXbu",
-                                                       "recUilF5DFQZqzjRh",
-                                                       "recdmNY8C6mWFncHL",
-                                                       "recxWFdqiCfq2BHol"
+                                                       "recUilF5DFQZqzjRh"
                                                    ],
                        "Used in Fact for AI":  [
                                                    "recuN2Xnb6lBAdLg5",
@@ -244,9 +246,7 @@
                                                    "rec7xX6Q6TT02McJ8",
                                                    "recXqRTXJgvGXWXbu",
                                                    "recUilF5DFQZqzjRh",
-                                                   "recdmNY8C6mWFncHL",
-                                                   "reckRuVYJuxZuMGtB",
-                                                   "recxWFdqiCfq2BHol"
+                                                   "reckRuVYJuxZuMGtB"
                                                ]
                    }
     }
