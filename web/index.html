@@ -155,15 +155,23 @@
       </span>
       <span class="arrow">&rarr;</span>
     </a>
-    <div class="app-card disabled hidden" id="wgCard" aria-disabled="true">
+    <a class="app-card hidden" id="ciCard" href="/listing-generator?tab=content">
       <span class="num">02</span>
+      <span class="body">
+        <h2><span data-i18n="home.ci.title">Content Import / Export</span><span class="badge" data-i18n="home.ci.badge">editor / admin</span></h2>
+        <p data-i18n="home.ci.desc">Save each month's New Arrival copy and New Template attributes into the database, and export them back to Excel. A tab of the Listing Generator.</p>
+      </span>
+      <span class="arrow">&rarr;</span>
+    </a>
+    <div class="app-card disabled hidden" id="wgCard" aria-disabled="true">
+      <span class="num">03</span>
       <span class="body">
         <h2><span data-i18n="home.wg.title">Wholesale Generator</span><span class="badge" data-i18n="home.wip">In progress</span></h2>
         <p data-i18n="home.wg.desc">Paste model numbers and the AI writes the website-wholesale listing copy. Results land in Airtable for review.</p>
       </span>
     </div>
     <a class="app-card" href="/dropbox-export/">
-      <span class="num">03</span>
+      <span class="num">04</span>
       <span class="body">
         <h2 data-i18n="home.dx.title">Dropbox Photo Export</h2>
         <p data-i18n="home.dx.desc">Look up a model number, get its Dropbox photo links in order, copy them straight into the marketplace's Airtable image fields.</p>
@@ -171,14 +179,14 @@
       <span class="arrow">&rarr;</span>
     </a>
     <div class="app-card disabled" aria-disabled="true">
-      <span class="num">04</span>
+      <span class="num">05</span>
       <span class="body">
         <h2><span data-i18n="home.et.title">Export Template</span><span class="badge" data-i18n="home.soon">Coming soon</span></h2>
         <p data-i18n="home.et.desc">Save reviewed Airtable records into Supabase for reuse in a marketplace's official export template.</p>
       </span>
     </div>
     <a class="app-card hidden" id="paCard" href="/prompt-assistant/">
-      <span class="num">05</span>
+      <span class="num">06</span>
       <span class="body">
         <h2><span data-i18n="home.pa.title">Prompt Assistant</span><span class="badge" data-i18n="home.pa.badge">admin</span></h2>
         <p data-i18n="home.pa.desc">Build a prompt out of cells, shared blocks and variables, check it, and push it to Airtable's Prompt Manager.</p>
@@ -201,6 +209,9 @@ addStrings({
     'home.lg.desc': '粘贴型号、选一个平台，AI 帮你写好 listing 文案，结果会写进 Airtable 等你审核。',
     'home.wg.title': 'Wholesale 文案生成器',
     'home.wg.desc': '粘贴型号，AI 帮你写 website-wholesale 的 listing 文案，结果会写进 Airtable 等你审核。',
+    'home.ci.title': '内容导入 / 导出',
+    'home.ci.badge': 'editor / admin',
+    'home.ci.desc': '把每月的 New Arrival 文案和 New Template 属性存进数据库，也能导出成 Excel。是 Listing Generator 里的一个标签页。',
     'home.dx.title': 'Dropbox 照片导出',
     'home.dx.desc': '输入型号，按顺序拿到它的 Dropbox 照片链接，直接复制进平台对应的 Airtable 图片字段。',
     'home.et.title': '导出模板',
@@ -227,6 +238,9 @@ addStrings({
     'home.lg.desc': 'Paste model numbers, pick a marketplace, and the AI writes the listing copy. Results land in Airtable for review.',
     'home.wg.title': 'Wholesale Generator',
     'home.wg.desc': 'Paste model numbers and the AI writes the website-wholesale listing copy. Results land in Airtable for review.',
+    'home.ci.title': 'Content Import / Export',
+    'home.ci.badge': 'editor / admin',
+    'home.ci.desc': "Save each month's New Arrival copy and New Template attributes into the database, and export them back to Excel. A tab of the Listing Generator.",
     'home.dx.title': 'Dropbox Photo Export',
     'home.dx.desc': "Look up a model number, get its Dropbox photo links in order, copy them straight into the marketplace's Airtable image fields.",
     'home.et.title': 'Export Template',
@@ -278,7 +292,7 @@ function applyGate(session) {
 // Prompt Assistant and Wholesale Generator are listed for active editors and admins; reviewers never see them. UI
 // only: the tool's page and its Edge Function check the role again. A signed-in
 // user may read their own app_users row (policy app_users_self_read), which is all this needs.
-const adminCards = [document.getElementById("paCard"), document.getElementById("wgCard")];
+const adminCards = [document.getElementById("paCard"), document.getElementById("wgCard"), document.getElementById("ciCard")];
 let roleSeq = 0;
 let adminFor = null; // id of the user the cards were last shown for
 async function refreshAdminTools(session) {

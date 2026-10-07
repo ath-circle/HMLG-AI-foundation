@@ -1372,8 +1372,11 @@ function showForm() {
   $("tabs").classList.remove("hidden");
   if (formRevealed) return; // already on some tab — leave selectTab()'s choice alone
   formRevealed = true;
-  selectTab("generate");
-  $("models").focus();
+  // /listing-generator?tab=content (the home page's Content Import / Export card) opens
+  // that tab; a tab the account can't see is dropped back to Generate by refreshRole().
+  const want = new URLSearchParams(location.search).get("tab");
+  selectTab(want && TAB_BTNS[want] ? want : "generate");
+  if (!want) $("models").focus();
 }
 
 function parseModels(text) {
@@ -1423,7 +1426,7 @@ function selectTab(name) {
   $("collectionsCard").classList.toggle("hidden", name !== "collections");
   if (name === "admin" && !$("batchPick").options.length) loadBatches();
   if (name === "collections") refreshCollectionsAdminPanel();
-  if (name === "content") contentImport?.load();
+  if (name === "content" && isEditorUp) contentImport?.load();
 }
 $("tabGenerate").addEventListener("click", () => selectTab("generate"));
 $("tabAdmin").addEventListener("click", () => selectTab("admin"));

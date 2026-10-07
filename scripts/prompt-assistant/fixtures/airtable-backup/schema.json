@@ -1,0 +1,1234 @@
+[
+    {
+        "id":  "tblGj0WbHiRVzbIkl",
+        "name":  "Prompt Manager",
+        "primaryFieldId":  "fldulendzNaRy3CYA",
+        "fields":  [
+                       {
+                           "type":  "singleLineText",
+                           "id":  "fldulendzNaRy3CYA",
+                           "name":  "Prompt Name"
+                       },
+                       {
+                           "type":  "singleSelect",
+                           "options":  {
+                                           "choices":  [
+                                                           {
+                                                               "id":  "seloYVqCLpoIdMOQ1",
+                                                               "name":  "Wayfair",
+                                                               "color":  "purpleBright"
+                                                           },
+                                                           {
+                                                               "id":  "selQ09qu5sEhJMrJH",
+                                                               "name":  "Home Depot",
+                                                               "color":  "orangeBright"
+                                                           },
+                                                           {
+                                                               "id":  "selRyHrEz4DmrIYmM",
+                                                               "name":  "Amazon",
+                                                               "color":  "greenBright"
+                                                           },
+                                                           {
+                                                               "id":  "sel3ISpZUazwG5yfe",
+                                                               "name":  "Overstock",
+                                                               "color":  "redBright"
+                                                           },
+                                                           {
+                                                               "id":  "selB4XpiAkm4dOKKz",
+                                                               "name":  "Walmart",
+                                                               "color":  "yellowBright"
+                                                           },
+                                                           {
+                                                               "id":  "selvbqPmHuVkLfAve",
+                                                               "name":  "Wayfair LA",
+                                                               "color":  "blueBright"
+                                                           },
+                                                           {
+                                                               "id":  "selk5puhrOEXSRMAI",
+                                                               "name":  "Wayfair-XY",
+                                                               "color":  "purpleLight2"
+                                                           },
+                                                           {
+                                                               "id":  "selpqZcJuexUySEem",
+                                                               "name":  "Wayfair-xingyuan",
+                                                               "color":  "blueLight2"
+                                                           },
+                                                           {
+                                                               "id":  "selQfPn1fR7CwvEXy",
+                                                               "name":  "Wayfair-xingyuanb",
+                                                               "color":  "cyanLight2"
+                                                           },
+                                                           {
+                                                               "id":  "selfzOWbllogoxpIi",
+                                                               "name":  "Wayfair-test1002",
+                                                               "color":  "tealLight2"
+                                                           }
+                                                       ]
+                                       },
+                           "id":  "fldNRdeHFx3dpICeY",
+                           "name":  "Marketplace"
+                       },
+                       {
+                           "type":  "multilineText",
+                           "id":  "fldf3Vwgl39pFgFP1",
+                           "name":  "Call 1 System Prompt",
+                           "description":  "[You edit] Core instruction: role, task, hard rules. Put SEO/AEO guidance in Optimization Preferences instead of repeating it here."
+                       },
+                       {
+                           "type":  "multilineText",
+                           "id":  "fld3YOOUxIQiXjped",
+                           "name":  "Call 1 Optimization Preferences",
+                           "description":  "[You edit] SEO / AEO / conversion guidance. Stored in its own column and appended after System Prompt when the request is built. Nothing stores the combined text, so the two can never fall out of sync."
+                       },
+                       {
+                           "type":  "multilineText",
+                           "id":  "fldWnMF9zSrki7Fod",
+                           "name":  "Call 1 Output Schema"
+                       },
+                       {
+                           "type":  "multilineText",
+                           "id":  "fldRbLUoGLaRlPFKS",
+                           "name":  "Call 1 User Template",
+                           "description":  "[You edit] Slot layout. Use {field_name}. Publishing is rejected if a slot here is not listed in Fact Whitelist."
+                       },
+                       {
+                           "type":  "multipleRecordLinks",
+                           "options":  {
+                                           "linkedTableId":  "tblHX9i8TwnZniS7n",
+                                           "isReversed":  false,
+                                           "prefersSingleRecordLink":  false,
+                                           "inverseLinkFieldId":  "fldkl1siUnndqQMLB"
+                                       },
+                           "id":  "fldM1AaOCCoSaX1iK",
+                           "name":  "Call 1 Fact for AI",
+                           "description":  "[You edit] Product fields allowed to fill a slot in User Template. Pick from Fact Fields — anything not picked here structurally cannot reach the AI."
+                       },
+                       {
+                           "type":  "multipleRecordLinks",
+                           "options":  {
+                                           "linkedTableId":  "tbl42Byx18eheyC0N",
+                                           "isReversed":  false,
+                                           "prefersSingleRecordLink":  false,
+                                           "inverseLinkFieldId":  "fld1ve16rNH6xaUKh"
+                                       },
+                           "id":  "fldnhDAyGBcPYFeSy",
+                           "name":  "Call 1 Attributes for AI",
+                           "description":  "[You edit] Measured attributes allowed to fill the {attributes} slot. Leave empty if User Template does not use {attributes}."
+                       },
+                       {
+                           "type":  "singleSelect",
+                           "options":  {
+                                           "choices":  [
+                                                           {
+                                                               "id":  "sel5ahUl025fFOrCF",
+                                                               "name":  "Always attach",
+                                                               "color":  "grayLight2"
+                                                           },
+                                                           {
+                                                               "id":  "selBSKLRbB4MGoapT",
+                                                               "name":  "First attempt only",
+                                                               "color":  "grayLight2"
+                                                           },
+                                                           {
+                                                               "id":  "sel3gJLDqjMsojYNc",
+                                                               "name":  "Never attach",
+                                                               "color":  "grayLight2"
+                                                           }
+                                                       ]
+                                       },
+                           "id":  "fld9bBCSjPY1OkNkR",
+                           "name":  "Call 1 Photo",
+                           "description":  "[You edit] Whether the SELECT (Call 1) stage attaches the product photo to its OpenAI call. Always attach = photo on every retry attempt. First attempt only = photo on the first try, plain text if it has to retry (current default when this is left blank). Never attach = always text-only, skips the photo download/compress step entirely."
+                       },
+                       {
+                           "type":  "multilineText",
+                           "id":  "fld3fXRFTRrhnQ6oW",
+                           "name":  "Call 2 System Prompt",
+                           "description":  "[You edit] Call 2 = WRITE (copywriting). Turns Call 1\u0027s Content Plan into final marketplace copy — do not redo merchandising selection here, only expression/formatting/marketplace style. No fact/attribute whitelist of its own: driven by {content_plan} in Call 2 User Template, not raw Product Truth."
+                       },
+                       {
+                           "type":  "multilineText",
+                           "id":  "fldBQb8EAGNDl3QF4",
+                           "name":  "Call 2 User Template",
+                           "description":  "[You edit] Use {content_plan} to insert Call 1\u0027s Content Plan as formatted JSON. Raw facts/attributes are not available here by design — Call 2 works from the plan, not the Product Truth directly."
+                       },
+                       {
+                           "type":  "multilineText",
+                           "id":  "fldcUMkUwRZ1zVPaQ",
+                           "name":  "Call 2 Output Schema",
+                           "description":  "[You edit] The final-copy JSON schema Call 2 must return (e.g. product_name/romance_copy/feature_bullets), strict OpenAI json_schema format — same rules as the existing Output Schema field."
+                       },
+                       {
+                           "type":  "multilineText",
+                           "id":  "fldAqAE2TVP4i6T2j",
+                           "name":  "Call 2 Validation Rules",
+                           "description":  "[You edit] Call 2 (WRITE) only — deterministic content rules checked against the parsed output, e.g. word-count ranges. Separate from Output Schema: Output Schema checks the JSON is shaped right (right keys/types); this checks the content satisfies marketplace length rules. JSON object keyed by output field name. Scalar field: {\"min_words\":13,\"max_words\":25,\"target_min_words\":18,\"target_max_words\":22}. Array field: {\"exact_items\":5,\"item_min_words\":15,\"item_max_words\":25,\"total_min_words\":88,\"total_max_words\":113}. min/max are hard pass/fail; target_* only steer a failed field\u0027s retry. Leave empty for no content validation."
+                       },
+                       {
+                           "type":  "multipleRecordLinks",
+                           "options":  {
+                                           "linkedTableId":  "tblSPlmguMuf86EHa",
+                                           "isReversed":  false,
+                                           "prefersSingleRecordLink":  false,
+                                           "inverseLinkFieldId":  "flduecqn8a4RaUuDg"
+                                       },
+                           "id":  "fldOp48A1YlBuCtTr",
+                           "name":  "Scope",
+                           "description":  "[You edit] What this prompt applies to. Pick an Item Type row for one product type, a Category row for everything in that room, or leave empty to make it the catch-all. A more specific prompt always wins over a broader one."
+                       },
+                       {
+                           "type":  "singleSelect",
+                           "options":  {
+                                           "choices":  [
+                                                           {
+                                                               "id":  "selkp1siClvjqpGLV",
+                                                               "name":  "gpt-5.4-mini",
+                                                               "color":  "grayLight2"
+                                                           },
+                                                           {
+                                                               "id":  "sel2r3LzVEWzsGxqR",
+                                                               "name":  "gpt-5.6-luna",
+                                                               "color":  "grayLight2"
+                                                           },
+                                                           {
+                                                               "id":  "selC05GrYwxWjghFe",
+                                                               "name":  "gpt-6-luna",
+                                                               "color":  "cyanLight2"
+                                                           },
+                                                           {
+                                                               "id":  "selfEbQmndixZGXqL",
+                                                               "name":  "gpt-6-sol",
+                                                               "color":  "grayLight2"
+                                                           },
+                                                           {
+                                                               "id":  "sel01MlQ6nP2o8gzs",
+                                                               "name":  "gpt-6.1-sol",
+                                                               "color":  "orangeLight2"
+                                                           }
+                                                       ]
+                                       },
+                           "id":  "fldIjqigi61xoShlo",
+                           "name":  "Call 1 Model",
+                           "description":  "[You edit] Which OpenAI model Call 1 uses. If Call 2 System Prompt is blank (single call), this is the model for the whole prompt. sync-prompts always uses provider=openai, so only real OpenAI model names belong here."
+                       },
+                       {
+                           "type":  "checkbox",
+                           "options":  {
+                                           "icon":  "check",
+                                           "color":  "greenBright"
+                                       },
+                           "id":  "fldR88m663I8SIvk6",
+                           "name":  "Publish",
+                           "description":  "[You press this] Tick to publish everything above as a new version and make it live immediately. Clears itself when done. This is the only write path."
+                       },
+                       {
+                           "type":  "singleSelect",
+                           "options":  {
+                                           "choices":  [
+                                                           {
+                                                               "id":  "selXaDq4PcYLwthhf",
+                                                               "name":  "Synced",
+                                                               "color":  "greenBright"
+                                                           },
+                                                           {
+                                                               "id":  "selHAz2mDfURsI4mm",
+                                                               "name":  "Publishing",
+                                                               "color":  "yellowBright"
+                                                           },
+                                                           {
+                                                               "id":  "selpP50EWGJ9PRy3a",
+                                                               "name":  "Failed",
+                                                               "color":  "redBright"
+                                                           },
+                                                           {
+                                                               "id":  "seltNaFkC6ApR7rDP",
+                                                               "name":  "Never Synced",
+                                                               "color":  "grayBright"
+                                                           },
+                                                           {
+                                                               "id":  "selvD2rsWjAb7QVIL",
+                                                               "name":  "Active",
+                                                               "color":  "blueLight2"
+                                                           },
+                                                           {
+                                                               "id":  "selXn7RB1C9uUZmzO",
+                                                               "name":  "Not Published",
+                                                               "color":  "redLight1"
+                                                           }
+                                                       ]
+                                       },
+                           "id":  "fld9lrDjXYDyjzPFm",
+                           "name":  "Live Status",
+                           "description":  "[Written by the system] Active = live. Publishing = in progress. Failed = rejected, see Live Info. Not Published = no live version yet."
+                       },
+                       {
+                           "type":  "multilineText",
+                           "id":  "fldKvLe7qOgrbYpIc",
+                           "name":  "Live Info",
+                           "description":  "[Written by the system] The exact payload sent to the AI, with slots left unfilled. On a failed publish this shows the reason instead."
+                       },
+                       {
+                           "type":  "dateTime",
+                           "options":  {
+                                           "dateFormat":  {
+                                                              "name":  "iso",
+                                                              "format":  "YYYY-MM-DD"
+                                                          },
+                                           "timeFormat":  {
+                                                              "name":  "24hour",
+                                                              "format":  "HH:mm"
+                                                          },
+                                           "timeZone":  "America/New_York"
+                                       },
+                           "id":  "fldYQlo1VY0xbnPOb",
+                           "name":  "Synced At",
+                           "description":  "[Written by the system] Last sync from Supabase. Replaces Last Synced, which rejects API writes."
+                       },
+                       {
+                           "type":  "autoNumber",
+                           "id":  "fldC8UcCa1FqWVZDh",
+                           "name":  "Prompt Code",
+                           "description":  "[You edit] Matches prompt_versions.prompt_code in Supabase. All versions under one code share a history."
+                       },
+                       {
+                           "type":  "multipleRecordLinks",
+                           "options":  {
+                                           "linkedTableId":  "tblHX9i8TwnZniS7n",
+                                           "isReversed":  false,
+                                           "prefersSingleRecordLink":  false,
+                                           "inverseLinkFieldId":  "fldOqRrThYboDgMTd"
+                                       },
+                           "id":  "fld9JgiyI3dl7YY4U",
+                           "name":  "Call 1 Required Any Of",
+                           "description":  "[Usually leave empty] If every one of these is empty for a product, the AI is not called and the item is marked Missing Info. Empty defaults to Fact for AI + Attributes for AI combined — call the AI if at least one whitelisted fact or attribute is present. Only fill this in to narrow it further (e.g. require one specific fact even though others are whitelisted)."
+                       },
+                       {
+                           "type":  "singleSelect",
+                           "options":  {
+                                           "choices":  [
+                                                           {
+                                                               "id":  "selKDDqMAYLNgBKNj",
+                                                               "name":  "gpt-5.4-mini",
+                                                               "color":  "grayLight2"
+                                                           },
+                                                           {
+                                                               "id":  "sel6ML01yJNGndGfx",
+                                                               "name":  "gpt-5.6-luna",
+                                                               "color":  "blueLight2"
+                                                           },
+                                                           {
+                                                               "id":  "sel8tZj3Bcj7ZC6qW",
+                                                               "name":  "gpt-6-luna",
+                                                               "color":  "cyanLight2"
+                                                           }
+                                                       ]
+                                       },
+                           "id":  "fldNsjLSwLjflsif7",
+                           "name":  "Call 2 Model",
+                           "description":  "[You edit] Which OpenAI model Call 2 (WRITE) uses. Leave blank to use the same model as Call 1 Model. Ignored for a single call (Call 2 System Prompt blank)."
+                       }
+                   ],
+        "views":  [
+                      {
+                          "id":  "viwoEakTmp9W4fkKc",
+                          "name":  "ALL",
+                          "type":  "grid"
+                      },
+                      {
+                          "id":  "viwRYxvUph8N2ICdm",
+                          "name":  "ALL Kanban",
+                          "type":  "kanban"
+                      },
+                      {
+                          "id":  "viwjAuj6AWv8o9MWd",
+                          "name":  "Wayfair",
+                          "type":  "grid"
+                      },
+                      {
+                          "id":  "viwY6XiC7a5fSelWh",
+                          "name":  "THD",
+                          "type":  "grid"
+                      },
+                      {
+                          "id":  "viwvrDB1qmm0hGBps",
+                          "name":  "Amazon",
+                          "type":  "grid"
+                      },
+                      {
+                          "id":  "viwjhr7e05NAOKIqq",
+                          "name":  "Overstock",
+                          "type":  "grid"
+                      },
+                      {
+                          "id":  "viwZfOt9nw3x7u8Cp",
+                          "name":  "Walmart",
+                          "type":  "grid"
+                      },
+                      {
+                          "id":  "viwzbVvLWfTAF5ibZ",
+                          "name":  "XingYuan",
+                          "type":  "grid"
+                      }
+                  ]
+    },
+    {
+        "id":  "tblt1qsvm0qs8gTlp",
+        "name":  "Batches",
+        "description":  "一次「粘贴 Model Number + Generate」动作 = 一个 batch。对应 Supabase batches 表。",
+        "primaryFieldId":  "fldRE3Wt4XjgwVxUS",
+        "fields":  [
+                       {
+                           "type":  "singleLineText",
+                           "id":  "fldRE3Wt4XjgwVxUS",
+                           "name":  "Batch Code"
+                       },
+                       {
+                           "type":  "singleSelect",
+                           "options":  {
+                                           "choices":  [
+                                                           {
+                                                               "id":  "selHvb5BaX6zIwwE7",
+                                                               "name":  "Wayfair",
+                                                               "color":  "grayLight2"
+                                                           },
+                                                           {
+                                                               "id":  "selgolO3mo5lGwHke",
+                                                               "name":  "Amazon",
+                                                               "color":  "grayLight2"
+                                                           },
+                                                           {
+                                                               "id":  "selXzo9ZaMXFk94GI",
+                                                               "name":  "Home Depot",
+                                                               "color":  "grayLight2"
+                                                           },
+                                                           {
+                                                               "id":  "selor1OzNjLP1jQyi",
+                                                               "name":  "Overstock",
+                                                               "color":  "grayLight2"
+                                                           },
+                                                           {
+                                                               "id":  "sel44y62CmyL41zgi",
+                                                               "name":  "Wayfair LA",
+                                                               "color":  "grayLight2"
+                                                           },
+                                                           {
+                                                               "id":  "selOHAAIABtgQsSOj",
+                                                               "name":  "Walmart",
+                                                               "color":  "blueLight2"
+                                                           },
+                                                           {
+                                                               "id":  "selgit1KCXd43PpTd",
+                                                               "name":  "Wayfair-xingyuan",
+                                                               "color":  "blueLight2"
+                                                           },
+                                                           {
+                                                               "id":  "selzPl9tPc2B6u45F",
+                                                               "name":  "Website",
+                                                               "color":  "blueLight2"
+                                                           },
+                                                           {
+                                                               "id":  "sel9KDYSP4plPEMs7",
+                                                               "name":  "Wayfair-xingyuanb",
+                                                               "color":  "blueLight2"
+                                                           },
+                                                           {
+                                                               "id":  "sel2XVAV19qb7FRw0",
+                                                               "name":  "Wayfair-test1002",
+                                                               "color":  "blueLight2"
+                                                           }
+                                                       ]
+                                       },
+                           "id":  "fldm4qsQH6LLOb0cc",
+                           "name":  "Marketplace"
+                       },
+                       {
+                           "type":  "multilineText",
+                           "id":  "fldPVpps5J929zn19",
+                           "name":  "Model Numbers Input",
+                           "description":  "[You edit] One model number per line. Paste the full list, then set Status to Generating to start."
+                       },
+                       {
+                           "type":  "singleSelect",
+                           "options":  {
+                                           "choices":  [
+                                                           {
+                                                               "id":  "selnksVgWexUg0K67",
+                                                               "name":  "Draft",
+                                                               "color":  "grayBright"
+                                                           },
+                                                           {
+                                                               "id":  "selYsbyrs2gMjosC5",
+                                                               "name":  "Generating",
+                                                               "color":  "yellowBright"
+                                                           },
+                                                           {
+                                                               "id":  "selKSnYX7F9q4JHyu",
+                                                               "name":  "Completed",
+                                                               "color":  "greenBright"
+                                                           },
+                                                           {
+                                                               "id":  "selohx6LhRL1Khx9l",
+                                                               "name":  "Error",
+                                                               "color":  "redBright"
+                                                           },
+                                                           {
+                                                               "id":  "selEFhk7F9XWkUIW0",
+                                                               "name":  "Processing",
+                                                               "color":  "blueLight2"
+                                                           }
+                                                       ]
+                                       },
+                           "id":  "fldbHXMqNkeLNiaI6",
+                           "name":  "Status",
+                           "description":  "[Set by the system] Generating = queued, Processing = in flight, Completed / Error = finished. Submissions normally come from the web form, which sets these for you."
+                       },
+                       {
+                           "type":  "number",
+                           "options":  {
+                                           "precision":  0
+                                       },
+                           "id":  "fld2bNQ6KByAnTeQT",
+                           "name":  "Item Count"
+                       },
+                       {
+                           "type":  "dateTime",
+                           "options":  {
+                                           "dateFormat":  {
+                                                              "name":  "iso",
+                                                              "format":  "YYYY-MM-DD"
+                                                          },
+                                           "timeFormat":  {
+                                                              "name":  "24hour",
+                                                              "format":  "HH:mm"
+                                                          },
+                                           "timeZone":  "America/New_York"
+                                       },
+                           "id":  "fldNJtjLFxxrQcKy1",
+                           "name":  "Created At"
+                       },
+                       {
+                           "type":  "multipleRecordLinks",
+                           "options":  {
+                                           "linkedTableId":  "tblFB4bgZUJXsQceU",
+                                           "isReversed":  false,
+                                           "prefersSingleRecordLink":  false,
+                                           "inverseLinkFieldId":  "fldkjGvnQRcfOAf7u"
+                                       },
+                           "id":  "fldbeSXOdEO08lNKq",
+                           "name":  "Generation Items"
+                       },
+                       {
+                           "type":  "count",
+                           "options":  {
+                                           "isValid":  true,
+                                           "recordLinkFieldId":  "fldbeSXOdEO08lNKq"
+                                       },
+                           "id":  "fldlmCtPNrPRJIPQq",
+                           "name":  "Items Generated"
+                       },
+                       {
+                           "type":  "singleLineText",
+                           "id":  "fldvcSdACb5NVm6TS",
+                           "name":  "Supabase Batch ID",
+                           "description":  "对应 Supabase batches.id"
+                       },
+                       {
+                           "type":  "multilineText",
+                           "id":  "fldoJa8GlPt378wEI",
+                           "name":  "Progress Log",
+                           "description":  "[Written by the system] Progress and error detail for this batch. Read-only — edits here are overwritten."
+                       }
+                   ],
+        "views":  [
+                      {
+                          "id":  "viwytxFE2EDJosLyQ",
+                          "name":  "Grid view",
+                          "type":  "grid"
+                      }
+                  ]
+    },
+    {
+        "id":  "tblFB4bgZUJXsQceU",
+        "name":  "Generation Items",
+        "primaryFieldId":  "flds6A9tgsuUarH7V",
+        "fields":  [
+                       {
+                           "type":  "singleLineText",
+                           "id":  "flds6A9tgsuUarH7V",
+                           "name":  "Model Number"
+                       },
+                       {
+                           "type":  "singleLineText",
+                           "id":  "fldSZVC7VS24yhccz",
+                           "name":  "Created By",
+                           "description":  "[Written by the system] Name typed into the \"Your name\" field on the web Generate page when the batch was submitted. One value per batch, copied onto every item row that batch produces."
+                       },
+                       {
+                           "type":  "multipleRecordLinks",
+                           "options":  {
+                                           "linkedTableId":  "tblt1qsvm0qs8gTlp",
+                                           "isReversed":  false,
+                                           "prefersSingleRecordLink":  false,
+                                           "inverseLinkFieldId":  "fldbeSXOdEO08lNKq"
+                                       },
+                           "id":  "fldkjGvnQRcfOAf7u",
+                           "name":  "Batch"
+                       },
+                       {
+                           "type":  "singleSelect",
+                           "options":  {
+                                           "choices":  [
+                                                           {
+                                                               "id":  "selM945yldGi26mjk",
+                                                               "name":  "Wayfair",
+                                                               "color":  "purpleBright"
+                                                           },
+                                                           {
+                                                               "id":  "selEC7CPelKoMQBPt",
+                                                               "name":  "Amazon",
+                                                               "color":  "greenBright"
+                                                           },
+                                                           {
+                                                               "id":  "selPnen5JcDVzclfM",
+                                                               "name":  "Home Depot",
+                                                               "color":  "orangeBright"
+                                                           },
+                                                           {
+                                                               "id":  "selEEOLTBRVCQOtX4",
+                                                               "name":  "Overstock",
+                                                               "color":  "redBright"
+                                                           },
+                                                           {
+                                                               "id":  "selpONGgKbHaxxwj9",
+                                                               "name":  "Walmart",
+                                                               "color":  "yellowBright"
+                                                           },
+                                                           {
+                                                               "id":  "seluBZ51AVFvhQG23",
+                                                               "name":  "Website",
+                                                               "color":  "blueLight2"
+                                                           },
+                                                           {
+                                                               "id":  "selFs9134w98HHfOc",
+                                                               "name":  "Wayfair-xingyuan",
+                                                               "color":  "grayLight2"
+                                                           },
+                                                           {
+                                                               "id":  "selOXNresc6yMCovb",
+                                                               "name":  "Wayfair-xingyuanb",
+                                                               "color":  "cyanLight2"
+                                                           },
+                                                           {
+                                                               "id":  "selea37euWjsIozEu",
+                                                               "name":  "Wayfair-test1002",
+                                                               "color":  "tealLight2"
+                                                           }
+                                                       ]
+                                       },
+                           "id":  "fldOLbdVwgENO2ZoN",
+                           "name":  "Marketplace"
+                       },
+                       {
+                           "type":  "multilineText",
+                           "id":  "fld7f4XJVZ5KjOWMr",
+                           "name":  "Product Name"
+                       },
+                       {
+                           "type":  "multilineText",
+                           "id":  "fldCy3Od1rxGTb98e",
+                           "name":  "Item Highlight",
+                           "description":  "[Set by the system] A short highlight/subtitle field, separate from Product Name — currently only populated for Amazon (its output_schema is the only one with an item_highlight key). Blank for every other marketplace."
+                       },
+                       {
+                           "type":  "multilineText",
+                           "id":  "fld809vWfQKEWz8M6",
+                           "name":  "Romance Copy"
+                       },
+                       {
+                           "type":  "multilineText",
+                           "id":  "fldNvdr6n9O0kKWFd",
+                           "name":  "Feature Bullets"
+                       },
+                       {
+                           "type":  "singleSelect",
+                           "options":  {
+                                           "choices":  [
+                                                           {
+                                                               "id":  "selNUuMh6g9lMXCxg",
+                                                               "name":  "Reviewed",
+                                                               "color":  "tealBright"
+                                                           },
+                                                           {
+                                                               "id":  "sel8PN7iemrEljgJX",
+                                                               "name":  "Needs Review",
+                                                               "color":  "orangeBright"
+                                                           },
+                                                           {
+                                                               "id":  "selqvZGcGud4pAxtY",
+                                                               "name":  "Error",
+                                                               "color":  "redBright"
+                                                           },
+                                                           {
+                                                               "id":  "sele5HPSnlr56vVlC",
+                                                               "name":  "Product Not Found",
+                                                               "color":  "redBright"
+                                                           },
+                                                           {
+                                                               "id":  "selqJF5HUg7LhIBlz",
+                                                               "name":  "Missing Info",
+                                                               "color":  "yellowBright"
+                                                           },
+                                                           {
+                                                               "id":  "sel0Q4EVshBSQqERW",
+                                                               "name":  "Category Not Set Up",
+                                                               "color":  "blueLight2"
+                                                           },
+                                                           {
+                                                               "id":  "seldv7zzKBd6dPTZc",
+                                                               "name":  "Exported",
+                                                               "color":  "greenBright"
+                                                           }
+                                                       ]
+                                       },
+                           "id":  "fldOcavq7BeRs3eBb",
+                           "name":  "Status"
+                       },
+                       {
+                           "type":  "multilineText",
+                           "id":  "flddurVapMfCgyfpu",
+                           "name":  "Notes"
+                       },
+                       {
+                           "type":  "url",
+                           "id":  "fldxBiFTD8K3dDi2L",
+                           "name":  "Image URL",
+                           "description":  "[Written by the system] Main product photo URL from Supabase. Click to open. Not sent to the AI."
+                       },
+                       {
+                           "type":  "multilineText",
+                           "id":  "fldCSPuzkC2xHd9ZD",
+                           "name":  "Call 1 Raw Outcome",
+                           "description":  "[Written by the system] The raw response of Call 1 (the SELECT / content-planning stage), exactly as the model returned it, before it was parsed. Blank for items that had no SELECT stage. Raw AI Output holds Call 2 (WRITE)."
+                       },
+                       {
+                           "type":  "multilineText",
+                           "id":  "fldcakbMZXYDbA8br",
+                           "name":  "Raw AI Output"
+                       },
+                       {
+                           "type":  "singleLineText",
+                           "id":  "flduLWmad6NKxdsEg",
+                           "name":  "Prompt Used"
+                       },
+                       {
+                           "type":  "singleLineText",
+                           "id":  "fldfDRNgFkopMomWx",
+                           "name":  "Supabase Item ID",
+                           "description":  "对应 Supabase batch_items.id，用于回查 raw/final 值和人工覆盖记录"
+                       },
+                       {
+                           "type":  "singleSelect",
+                           "options":  {
+                                           "choices":  [
+                                                           {
+                                                               "id":  "selvTdtV79XlQqRoQ",
+                                                               "name":  "Selected",
+                                                               "color":  "greenBright"
+                                                           },
+                                                           {
+                                                               "id":  "selawZHmJAKlTmjYU",
+                                                               "name":  "Not Selected",
+                                                               "color":  "grayBright"
+                                                           },
+                                                           {
+                                                               "id":  "selef70fsNMxt3HSm",
+                                                               "name":  "Needs Review",
+                                                               "color":  "orangeBright"
+                                                           }
+                                                       ]
+                                       },
+                           "id":  "fldPIFeLgZvr6u66N",
+                           "name":  "Selection Result"
+                       },
+                       {
+                           "type":  "formula",
+                           "options":  {
+                                           "isValid":  true,
+                                           "formula":  "IF(ISERROR(REGEX_EXTRACT({fldNvdr6n9O0kKWFd}, \"^([^\\n]*)\")), \"\", REGEX_EXTRACT({fldNvdr6n9O0kKWFd}, \"^([^\\n]*)\"))",
+                                           "referencedFieldIds":  [
+                                                                      "fldNvdr6n9O0kKWFd"
+                                                                  ],
+                                           "result":  {
+                                                          "type":  "singleLineText"
+                                                      }
+                                       },
+                           "id":  "fldVEZTpHTiCMM9yL",
+                           "name":  "Feature Bullet 1",
+                           "description":  "[Formula, view-mapping only] Splits line 1 of Feature Bullets into its own cell. Reuse this across marketplace views: = Amazon Bullet Point 1, Walmart Key Features 1 / keyFeatures, Wayfair Feature Bullet 1. Does not touch the AI-generated schema."
+                       },
+                       {
+                           "type":  "formula",
+                           "options":  {
+                                           "isValid":  true,
+                                           "formula":  "IF(ISERROR(REGEX_EXTRACT({fldNvdr6n9O0kKWFd}, \"^(?:[^\\n]*\\n){1}([^\\n]*)\")), \"\", REGEX_EXTRACT({fldNvdr6n9O0kKWFd}, \"^(?:[^\\n]*\\n){1}([^\\n]*)\"))",
+                                           "referencedFieldIds":  [
+                                                                      "fldNvdr6n9O0kKWFd"
+                                                                  ],
+                                           "result":  {
+                                                          "type":  "singleLineText"
+                                                      }
+                                       },
+                           "id":  "fld5Fsdgd3Cm8Jawl",
+                           "name":  "Feature Bullet 2",
+                           "description":  "[Formula, view-mapping only] Splits line 2 of Feature Bullets into its own cell. Reuse this across marketplace views: = Amazon Bullet Point 2, Walmart Key Features 2 / keyFeatures, Wayfair Feature Bullet 2. Does not touch the AI-generated schema."
+                       },
+                       {
+                           "type":  "formula",
+                           "options":  {
+                                           "isValid":  true,
+                                           "formula":  "IF(ISERROR(REGEX_EXTRACT({fldNvdr6n9O0kKWFd}, \"^(?:[^\\n]*\\n){2}([^\\n]*)\")), \"\", REGEX_EXTRACT({fldNvdr6n9O0kKWFd}, \"^(?:[^\\n]*\\n){2}([^\\n]*)\"))",
+                                           "referencedFieldIds":  [
+                                                                      "fldNvdr6n9O0kKWFd"
+                                                                  ],
+                                           "result":  {
+                                                          "type":  "singleLineText"
+                                                      }
+                                       },
+                           "id":  "fldnwjwDWIcw8hrkG",
+                           "name":  "Feature Bullet 3",
+                           "description":  "[Formula, view-mapping only] Splits line 3 of Feature Bullets into its own cell. Reuse this across marketplace views: = Amazon Bullet Point 3, Walmart Key Features 3 / keyFeatures, Wayfair Feature Bullet 3. Does not touch the AI-generated schema."
+                       },
+                       {
+                           "type":  "formula",
+                           "options":  {
+                                           "isValid":  true,
+                                           "formula":  "IF(ISERROR(REGEX_EXTRACT({fldNvdr6n9O0kKWFd}, \"^(?:[^\\n]*\\n){3}([^\\n]*)\")), \"\", REGEX_EXTRACT({fldNvdr6n9O0kKWFd}, \"^(?:[^\\n]*\\n){3}([^\\n]*)\"))",
+                                           "referencedFieldIds":  [
+                                                                      "fldNvdr6n9O0kKWFd"
+                                                                  ],
+                                           "result":  {
+                                                          "type":  "singleLineText"
+                                                      }
+                                       },
+                           "id":  "fldXmZVoCqotj0xiH",
+                           "name":  "Feature Bullet 4",
+                           "description":  "[Formula, view-mapping only] Splits line 4 of Feature Bullets into its own cell. Reuse this across marketplace views: = Amazon Bullet Point 4, Walmart Key Features 4 / keyFeatures, Wayfair Feature Bullet 4. Does not touch the AI-generated schema."
+                       },
+                       {
+                           "type":  "formula",
+                           "options":  {
+                                           "isValid":  true,
+                                           "formula":  "IF(ISERROR(REGEX_EXTRACT({fldNvdr6n9O0kKWFd}, \"^(?:[^\\n]*\\n){4}([^\\n]*)\")), \"\", REGEX_EXTRACT({fldNvdr6n9O0kKWFd}, \"^(?:[^\\n]*\\n){4}([^\\n]*)\"))",
+                                           "referencedFieldIds":  [
+                                                                      "fldNvdr6n9O0kKWFd"
+                                                                  ],
+                                           "result":  {
+                                                          "type":  "singleLineText"
+                                                      }
+                                       },
+                           "id":  "fldjh84zqLT4Tomo0",
+                           "name":  "Feature Bullet 5",
+                           "description":  "[Formula, view-mapping only] Splits line 5 of Feature Bullets into its own cell. Reuse this across marketplace views: = Amazon Bullet Point 5, Walmart Key Features 5 / keyFeatures, Wayfair Feature Bullet 5. Does not touch the AI-generated schema."
+                       },
+                       {
+                           "type":  "formula",
+                           "options":  {
+                                           "isValid":  true,
+                                           "formula":  "IF(ISERROR(REGEX_EXTRACT({fldNvdr6n9O0kKWFd}, \"^(?:[^\\n]*\\n){5}([^\\n]*)\")), \"\", REGEX_EXTRACT({fldNvdr6n9O0kKWFd}, \"^(?:[^\\n]*\\n){5}([^\\n]*)\"))",
+                                           "referencedFieldIds":  [
+                                                                      "fldNvdr6n9O0kKWFd"
+                                                                  ],
+                                           "result":  {
+                                                          "type":  "singleLineText"
+                                                      }
+                                       },
+                           "id":  "flds14zOGIaN9aZXD",
+                           "name":  "Feature Bullet 6",
+                           "description":  "[Formula, view-mapping only] Splits line 6 of Feature Bullets into its own cell (overflow slot — most marketplaces only need 5). Does not touch the AI-generated schema."
+                       },
+                       {
+                           "type":  "formula",
+                           "options":  {
+                                           "isValid":  true,
+                                           "formula":  "IF(\n  {fldOLbdVwgENO2ZoN} = \"Overstock\",\n  \"\u003cp\u003e\u003cstrong\u003e|| Fremont \u0026amp; Park \u0026ndash; [FILL: Collection Name] Collection ||\u003c/strong\u003e\u003c/p\u003e\\n\u003cp\u003e\" \u0026 {fld809vWfQKEWz8M6} \u0026 \"\u003cbr/\u003e\\n\u003cbr/\u003e\\n\u003cp\u003e\u003cstrong\u003eHighlights\u003c/strong\u003e\u003c/p\u003e\\n\u003cul\u003e\\n\u003cli\u003e\" \u0026 SUBSTITUTE({fldNvdr6n9O0kKWFd}, \"\\n\", \"\u003c/li\u003e\\n\u003cli\u003e\") \u0026 \"\u003c/li\u003e\\n\u003c/ul\u003e\\n\u003cp\u003e\u003cstrong\u003eProduct Dimension\u003c/strong\u003e\u003c/p\u003e\\n\u003cul\u003e\\n\u003cli\u003e[FILL: Product Dimension — weight, overall size, seat width/depth/height, weight capacity, etc.]\u003c/li\u003e\\n\u003c/ul\u003e\\n\u003cp\u003e\u003cstrong\u003eCare Instruction\u003c/strong\u003e\u003c/p\u003e\\n\u003cul\u003e\\n\u003cli\u003e[CHOOSE ONE — Fabric Cleaning Code (S): Clean with dry cleaning solvent only  |OR|  Fabric Cleaning Code (X): Use vacuuming or light brushing only]\u003c/li\u003e\\n\u003cli\u003eAlways do a spot test before cleaning your furniture\u003c/li\u003e\\n\u003cli\u003eAvoid exposing furniture directly to sunlight, heating, or air conditioning outlets\u003c/li\u003e\\n\u003c/ul\u003e\\n\u003cp\u003e\u003cstrong\u003eBuyer disclaimer\u003c/strong\u003e\u003c/p\u003e\\n\u003cul\u003e\\n\u003cli\u003eColor may vary due to photographic lighting sources or your monitor settings\u003c/li\u003e\\n\u003cli\u003eDue to manual measurement, please allow 0.5~1.0 inch difference\u003c/li\u003e\\n\u003cli\u003e“Left” and “Right” describe the front orientation when facing the product\u003c/li\u003e\\n\u003c/ul\u003e\",\n  \"\"\n)",
+                                           "referencedFieldIds":  [
+                                                                      "fldOLbdVwgENO2ZoN",
+                                                                      "fld809vWfQKEWz8M6",
+                                                                      "fldNvdr6n9O0kKWFd"
+                                                                  ],
+                                           "result":  {
+                                                          "type":  "singleLineText"
+                                                      }
+                                       },
+                           "id":  "fldDbxmsA408sOObJ",
+                           "name":  "Overstock Description (HTML)",
+                           "description":  "[Formula, view-mapping only] Rebuilds Overstock\u0027s Description cell from Romance Copy + Feature Bullets. Verified against all 15 real Overstock Description samples (not just 2-3): \u003cbr/\u003e\u003cbr/\u003e separator + Buyer disclaimer block + the 2 trailing Care Instruction lines are word-for-word identical in every sample, hardcoded here. Still has [FILL: ...] placeholders for 3 pieces Airtable has no data source for: Collection Name (banner), Product Dimension section, and the Fabric Cleaning Code line — for that last one, the 15 samples only ever used 2 known variants (leather items use S, fabric items use X), spelled out inline so you just pick one instead of writing it from scratch. Only populates for Marketplace = Overstock. Does NOT touch the AI-generated schema."
+                       },
+                       {
+                           "type":  "createdTime",
+                           "options":  {
+                                           "result":  {
+                                                          "type":  "dateTime",
+                                                          "options":  {
+                                                                          "dateFormat":  {
+                                                                                             "name":  "local",
+                                                                                             "format":  "l"
+                                                                                         },
+                                                                          "timeFormat":  {
+                                                                                             "name":  "12hour",
+                                                                                             "format":  "h:mma"
+                                                                                         },
+                                                                          "timeZone":  "client"
+                                                                      }
+                                                      }
+                                       },
+                           "id":  "fld4LXXltIzS0l9uO",
+                           "name":  "Created Date",
+                           "description":  "Airtable 原生记录创建时间，自动填充，用于按日期筛选/排序。"
+                       }
+                   ],
+        "views":  [
+                      {
+                          "id":  "viwhB2tmGNpiN49fV",
+                          "name":  "ALL cards",
+                          "type":  "gallery"
+                      },
+                      {
+                          "id":  "viwG3Wu15r5DcrioS",
+                          "name":  "ALL",
+                          "type":  "grid"
+                      },
+                      {
+                          "id":  "viwWoRsxn6lAAfj9E",
+                          "name":  "Wayfair cards",
+                          "type":  "gallery"
+                      },
+                      {
+                          "id":  "viwKmPrHotpyelXLI",
+                          "name":  "THD cards",
+                          "type":  "gallery"
+                      },
+                      {
+                          "id":  "viwfUljrob0x79tQk",
+                          "name":  "Amazon cards",
+                          "type":  "gallery"
+                      },
+                      {
+                          "id":  "viw9b7SXVJZXHDYNi",
+                          "name":  "Overstock cards",
+                          "type":  "gallery"
+                      },
+                      {
+                          "id":  "viwHSNor7OYKSV3zC",
+                          "name":  "Walmart cards",
+                          "type":  "gallery"
+                      },
+                      {
+                          "id":  "viwveAl3BOF3UzyEY",
+                          "name":  "Wayfair",
+                          "type":  "grid"
+                      },
+                      {
+                          "id":  "viwOUXkRmHl2jT4KC",
+                          "name":  "THD",
+                          "type":  "grid"
+                      },
+                      {
+                          "id":  "viw9c5oWjd8djJkI8",
+                          "name":  "Amazon",
+                          "type":  "grid"
+                      },
+                      {
+                          "id":  "viwkbyg6VPuqxNETZ",
+                          "name":  "Overstock",
+                          "type":  "grid"
+                      },
+                      {
+                          "id":  "viwNTrkcSkjrPsezr",
+                          "name":  "Walmart",
+                          "type":  "grid"
+                      },
+                      {
+                          "id":  "viwRGZeaCtON0aqgB",
+                          "name":  "LL - Overstock cards",
+                          "type":  "gallery"
+                      },
+                      {
+                          "id":  "viwpwTc6cH2JmQTAd",
+                          "name":  "LL  -  overstock",
+                          "type":  "grid"
+                      },
+                      {
+                          "id":  "viwq1xQhj7Pf0tlTK",
+                          "name":  "LL - website",
+                          "type":  "grid"
+                      },
+                      {
+                          "id":  "viwKdUcQBHwE9P2vM",
+                          "name":  "Xingyuan",
+                          "type":  "grid"
+                      },
+                      {
+                          "id":  "viwt6qHmYdRLe2hbQ",
+                          "name":  "Grid 10",
+                          "type":  "grid"
+                      }
+                  ]
+    },
+    {
+        "id":  "tblps35x9BsfZFOOE",
+        "name":  "Marketplace Collection Names",
+        "description":  "生成/维护每个 collection 在各个 marketplace 上使用的名字。对应 Supabase collection_marketplace_names 表。",
+        "primaryFieldId":  "fld6DToKVVJOGkzJr",
+        "fields":  [
+                       {
+                           "type":  "singleLineText",
+                           "id":  "fld6DToKVVJOGkzJr",
+                           "name":  "Collection Name"
+                       },
+                       {
+                           "type":  "singleLineText",
+                           "id":  "fldcUNmZSWs31cSv6",
+                           "name":  "Marketplace"
+                       },
+                       {
+                           "type":  "singleLineText",
+                           "id":  "fldQXUDnYikMXskSG",
+                           "name":  "Final Name"
+                       },
+                       {
+                           "type":  "singleSelect",
+                           "options":  {
+                                           "choices":  [
+                                                           {
+                                                               "id":  "selufdzAGXkIXttxm",
+                                                               "name":  "Confirmed",
+                                                               "color":  "grayLight2"
+                                                           }
+                                                       ]
+                                       },
+                           "id":  "flddRPvpDoCnj0cMl",
+                           "name":  "Status"
+                       },
+                       {
+                           "type":  "createdTime",
+                           "options":  {
+                                           "result":  {
+                                                          "type":  "dateTime",
+                                                          "options":  {
+                                                                          "dateFormat":  {
+                                                                                             "name":  "local",
+                                                                                             "format":  "l"
+                                                                                         },
+                                                                          "timeFormat":  {
+                                                                                             "name":  "12hour",
+                                                                                             "format":  "h:mma"
+                                                                                         },
+                                                                          "timeZone":  "client"
+                                                                      }
+                                                      }
+                                       },
+                           "id":  "fldtdSRD67PJynVhE",
+                           "name":  "Created Date"
+                       },
+                       {
+                           "type":  "singleLineText",
+                           "id":  "fldhMIaETLqoM3kvd",
+                           "name":  "Generated Name"
+                       },
+                       {
+                           "type":  "singleLineText",
+                           "id":  "fldrOWOWke3eM1xMH",
+                           "name":  "Confirmed By"
+                       },
+                       {
+                           "type":  "singleLineText",
+                           "id":  "fldqyuEmpvzj0Y8MA",
+                           "name":  "Supabase Row ID"
+                       }
+                   ],
+        "views":  [
+                      {
+                          "id":  "viwn9axfFW3t6jCju",
+                          "name":  "ALL",
+                          "type":  "grid"
+                      },
+                      {
+                          "id":  "viw5k6pr83wHwUJah",
+                          "name":  "Wayfair",
+                          "type":  "grid"
+                      },
+                      {
+                          "id":  "viwbQvYlvBYHtF1tr",
+                          "name":  "THD",
+                          "type":  "grid"
+                      },
+                      {
+                          "id":  "viwnxX0Gz5idnvjRN",
+                          "name":  "Amazon",
+                          "type":  "grid"
+                      },
+                      {
+                          "id":  "viwQbvnRVqzKdWAOs",
+                          "name":  "Overstock",
+                          "type":  "grid"
+                      },
+                      {
+                          "id":  "viwIQfadlRxd2pECD",
+                          "name":  "Walmart",
+                          "type":  "grid"
+                      }
+                  ]
+    },
+    {
+        "id":  "tblSPlmguMuf86EHa",
+        "name":  "Taxonomy Fields (view only)",
+        "description":  "Reference only, do not edit by hand",
+        "primaryFieldId":  "fldWxRaqRU1ZczNi9",
+        "fields":  [
+                       {
+                           "type":  "singleLineText",
+                           "id":  "fldWxRaqRU1ZczNi9",
+                           "name":  "Scope",
+                           "description":  "What a prompt can be scoped to. Item Type rows read Category | Item Type, because the same item type name appears under more than one category."
+                       },
+                       {
+                           "type":  "singleSelect",
+                           "options":  {
+                                           "choices":  [
+                                                           {
+                                                               "id":  "sellKStq6FAc5BdLZ",
+                                                               "name":  "Item Type",
+                                                               "color":  "greenBright"
+                                                           },
+                                                           {
+                                                               "id":  "selJrEmFHuo4eZKzb",
+                                                               "name":  "Category",
+                                                               "color":  "blueLight2"
+                                                           },
+                                                           {
+                                                               "id":  "sel6f596W9H66lnlZ",
+                                                               "name":  "All",
+                                                               "color":  "blueLight2"
+                                                           }
+                                                       ]
+                                       },
+                           "id":  "fldHFnD5p1IWc0vJJ",
+                           "name":  "Level",
+                           "description":  "Item Type is the narrower scope and wins over Category."
+                       },
+                       {
+                           "type":  "singleLineText",
+                           "id":  "fldpwLDTcHbBXkstb",
+                           "name":  "Category"
+                       },
+                       {
+                           "type":  "singleLineText",
+                           "id":  "fldDxWfyUzNVMO2Ql",
+                           "name":  "Item Type"
+                       },
+                       {
+                           "type":  "number",
+                           "options":  {
+                                           "precision":  0
+                                       },
+                           "id":  "fldqYDDInknGJkwEy",
+                           "name":  "Products",
+                           "description":  "How many products fall in this scope."
+                       },
+                       {
+                           "type":  "multipleRecordLinks",
+                           "options":  {
+                                           "linkedTableId":  "tblGj0WbHiRVzbIkl",
+                                           "isReversed":  false,
+                                           "prefersSingleRecordLink":  false,
+                                           "inverseLinkFieldId":  "fldOp48A1YlBuCtTr"
+                                       },
+                           "id":  "flduecqn8a4RaUuDg",
+                           "name":  "Prompt Manager"
+                       }
+                   ],
+        "views":  [
+                      {
+                          "id":  "viw3pjDs9SBDhSU1v",
+                          "name":  "Grid view",
+                          "type":  "grid"
+                      }
+                  ]
+    },
+    {
+        "id":  "tblHX9i8TwnZniS7n",
+        "name":  "Fact Fields (view only)",
+        "description":  "Reference only, do not edit by hand",
+        "primaryFieldId":  "fldI3vfoneFaZMjak",
+        "fields":  [
+                       {
+                           "type":  "singleLineText",
+                           "id":  "fldI3vfoneFaZMjak",
+                           "name":  "Field Name"
+                       },
+                       {
+                           "type":  "multipleRecordLinks",
+                           "options":  {
+                                           "linkedTableId":  "tblGj0WbHiRVzbIkl",
+                                           "isReversed":  false,
+                                           "prefersSingleRecordLink":  false,
+                                           "inverseLinkFieldId":  "fldM1AaOCCoSaX1iK"
+                                       },
+                           "id":  "fldkl1siUnndqQMLB",
+                           "name":  "Used in Fact for AI",
+                           "description":  "Reverse link — which Prompt Manager rows picked this field under \"Call 1 Fact for AI\"."
+                       },
+                       {
+                           "type":  "multipleRecordLinks",
+                           "options":  {
+                                           "linkedTableId":  "tblGj0WbHiRVzbIkl",
+                                           "isReversed":  false,
+                                           "prefersSingleRecordLink":  false,
+                                           "inverseLinkFieldId":  "fld9JgiyI3dl7YY4U"
+                                       },
+                           "id":  "fldOqRrThYboDgMTd",
+                           "name":  "Used in Required Any Of",
+                           "description":  "Reverse link — which Prompt Manager rows picked this field under \"Call 1 Required Any Of\"."
+                       }
+                   ],
+        "views":  [
+                      {
+                          "id":  "viwPfUrjXoO3CpWyo",
+                          "name":  "Grid view",
+                          "type":  "grid"
+                      }
+                  ]
+    },
+    {
+        "id":  "tbl42Byx18eheyC0N",
+        "name":  "Attribute Fields (view only)",
+        "description":  "Reference only, do not edit by hand",
+        "primaryFieldId":  "fldxEdkMtow0Wjob9",
+        "fields":  [
+                       {
+                           "type":  "singleLineText",
+                           "id":  "fldxEdkMtow0Wjob9",
+                           "name":  "Field Name"
+                       },
+                       {
+                           "type":  "multipleRecordLinks",
+                           "options":  {
+                                           "linkedTableId":  "tblGj0WbHiRVzbIkl",
+                                           "isReversed":  false,
+                                           "prefersSingleRecordLink":  false,
+                                           "inverseLinkFieldId":  "fldnhDAyGBcPYFeSy"
+                                       },
+                           "id":  "fld1ve16rNH6xaUKh",
+                           "name":  "Prompt Manager"
+                       }
+                   ],
+        "views":  [
+                      {
+                          "id":  "viwQqdSyHW8TGFZI6",
+                          "name":  "Grid view",
+                          "type":  "grid"
+                      }
+                  ]
+    }
+]

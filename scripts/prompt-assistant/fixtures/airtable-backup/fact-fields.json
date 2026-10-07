@@ -1,0 +1,253 @@
+[
+    {
+        "id":  "rec3FyCXrPPgPpR4h",
+        "createdTime":  "2026-09-22T06:20:08.000Z",
+        "fields":  {
+                       "Field Name":  "marketplace_collection_name",
+                       "Used in Fact for AI":  [
+                                                   "recuN2Xnb6lBAdLg5",
+                                                   "recTO3c8JKAxyZodG",
+                                                   "rec7xX6Q6TT02McJ8",
+                                                   "recUilF5DFQZqzjRh",
+                                                   "recXqRTXJgvGXWXbu",
+                                                   "recdmNY8C6mWFncHL",
+                                                   "reckRuVYJuxZuMGtB",
+                                                   "recxWFdqiCfq2BHol"
+                                               ]
+                   }
+    },
+    {
+        "id":  "rec5banyezPoNh7tH",
+        "createdTime":  "2026-09-02T01:11:42.000Z",
+        "fields":  {
+                       "Field Name":  "description"
+                   }
+    },
+    {
+        "id":  "rec7cVqrihnlFce4P",
+        "createdTime":  "2026-09-02T01:11:42.000Z",
+        "fields":  {
+                       "Field Name":  "model_number"
+                   }
+    },
+    {
+        "id":  "recCykUnf3GA96SyO",
+        "createdTime":  "2026-09-02T01:11:42.000Z",
+        "fields":  {
+                       "Field Name":  "fabric_type",
+                       "Used in Fact for AI":  [
+                                                   "recuN2Xnb6lBAdLg5",
+                                                   "recTO3c8JKAxyZodG",
+                                                   "rec7xX6Q6TT02McJ8",
+                                                   "recXqRTXJgvGXWXbu",
+                                                   "recUilF5DFQZqzjRh",
+                                                   "recdmNY8C6mWFncHL",
+                                                   "reckRuVYJuxZuMGtB",
+                                                   "recxWFdqiCfq2BHol"
+                                               ]
+                   }
+    },
+    {
+        "id":  "recEGS7aJZ5kX55Ol",
+        "createdTime":  "2026-09-02T01:11:42.000Z",
+        "fields":  {
+                       "Field Name":  "cbf"
+                   }
+    },
+    {
+        "id":  "recG5OAtdUzBcvXgI",
+        "createdTime":  "2026-09-02T01:11:42.000Z",
+        "fields":  {
+                       "Field Name":  "setup_size_raw",
+                       "Used in Fact for AI":  [
+                                                   "recuN2Xnb6lBAdLg5",
+                                                   "recTO3c8JKAxyZodG",
+                                                   "rec7xX6Q6TT02McJ8",
+                                                   "recXqRTXJgvGXWXbu",
+                                                   "recUilF5DFQZqzjRh",
+                                                   "recdmNY8C6mWFncHL",
+                                                   "reckRuVYJuxZuMGtB",
+                                                   "recxWFdqiCfq2BHol"
+                                               ]
+                   }
+    },
+    {
+        "id":  "recH5oToEFaSnvAgF",
+        "createdTime":  "2026-09-02T01:11:42.000Z",
+        "fields":  {
+                       "Field Name":  "pieces_per_carton"
+                   }
+    },
+    {
+        "id":  "recHKDWEnaZmW7rgD",
+        "createdTime":  "2026-09-02T01:11:42.000Z",
+        "fields":  {
+                       "Field Name":  "fabric_color",
+                       "Used in Fact for AI":  [
+                                                   "recUilF5DFQZqzjRh",
+                                                   "reckRuVYJuxZuMGtB"
+                                               ]
+                   }
+    },
+    {
+        "id":  "recKM7Z1f8I9ki0TR",
+        "createdTime":  "2026-09-02T01:11:42.000Z",
+        "fields":  {
+                       "Field Name":  "gross_weight"
+                   }
+    },
+    {
+        "id":  "recKVUhaDTgelgPjk",
+        "createdTime":  "2026-09-02T01:11:42.000Z",
+        "fields":  {
+                       "Field Name":  "product_style"
+                   }
+    },
+    {
+        "id":  "recM4qMovQ1dlsks3",
+        "createdTime":  "2026-09-02T01:11:42.000Z",
+        "fields":  {
+                       "Field Name":  "sellable_standalone"
+                   }
+    },
+    {
+        "id":  "recNgr8FNCevCUiEw",
+        "createdTime":  "2026-09-02T01:11:42.000Z",
+        "fields":  {
+                       "Field Name":  "carton_dimension_raw"
+                   }
+    },
+    {
+        "id":  "recPJRc5UkLQaAdmm",
+        "createdTime":  "2026-09-02T01:11:42.000Z",
+        "fields":  {
+                       "Field Name":  "country_of_origin"
+                   }
+    },
+    {
+        "id":  "recRmnR5hCRDMasPh",
+        "createdTime":  "2026-09-02T01:11:42.000Z",
+        "fields":  {
+                       "Field Name":  "variant_group_key"
+                   }
+    },
+    {
+        "id":  "recSfXIE34A6b73zz",
+        "createdTime":  "2026-09-02T01:11:42.000Z",
+        "fields":  {
+                       "Field Name":  "mbs_type"
+                   }
+    },
+    {
+        "id":  "recWiybltwo9oRdSf",
+        "createdTime":  "2026-09-02T01:11:42.000Z",
+        "fields":  {
+                       "Field Name":  "case_pack"
+                   }
+    },
+    {
+        "id":  "recWoEFdZmKImXlEm",
+        "createdTime":  "2026-09-02T01:11:42.000Z",
+        "fields":  {
+                       "Field Name":  "features",
+                       "Used in Fact for AI":  [
+                                                   "recuN2Xnb6lBAdLg5",
+                                                   "recTO3c8JKAxyZodG",
+                                                   "rec7xX6Q6TT02McJ8",
+                                                   "recXqRTXJgvGXWXbu",
+                                                   "recUilF5DFQZqzjRh",
+                                                   "recdmNY8C6mWFncHL",
+                                                   "reckRuVYJuxZuMGtB",
+                                                   "recxWFdqiCfq2BHol"
+                                               ]
+                   }
+    },
+    {
+        "id":  "recWrr2NwEqfGLGbN",
+        "createdTime":  "2026-09-02T01:11:42.000Z",
+        "fields":  {
+                       "Field Name":  "product_type",
+                       "Used in Fact for AI":  [
+                                                   "recuN2Xnb6lBAdLg5",
+                                                   "recTO3c8JKAxyZodG",
+                                                   "rec7xX6Q6TT02McJ8",
+                                                   "recXqRTXJgvGXWXbu",
+                                                   "recUilF5DFQZqzjRh",
+                                                   "recdmNY8C6mWFncHL",
+                                                   "reckRuVYJuxZuMGtB",
+                                                   "recxWFdqiCfq2BHol"
+                                               ]
+                   }
+    },
+    {
+        "id":  "recgIi3pL634pu9QG",
+        "createdTime":  "2026-09-02T01:11:42.000Z",
+        "fields":  {
+                       "Field Name":  "fabric_content"
+                   }
+    },
+    {
+        "id":  "reckSfTCcb0T5mAQw",
+        "createdTime":  "2026-09-02T01:11:42.000Z",
+        "fields":  {
+                       "Field Name":  "internal_category_code"
+                   }
+    },
+    {
+        "id":  "recl3AJWyqv9BoT7x",
+        "createdTime":  "2026-09-02T01:11:42.000Z",
+        "fields":  {
+                       "Field Name":  "collection_name"
+                   }
+    },
+    {
+        "id":  "recqdWTjwGeuyZZ4d",
+        "createdTime":  "2026-09-02T01:11:42.000Z",
+        "fields":  {
+                       "Field Name":  "fabric_cleaning_code"
+                   }
+    },
+    {
+        "id":  "recqkVanFsKXq801B",
+        "createdTime":  "2026-09-02T01:11:42.000Z",
+        "fields":  {
+                       "Field Name":  "net_weight"
+                   }
+    },
+    {
+        "id":  "recqxBOOZQnhAc7n2",
+        "createdTime":  "2026-09-30T07:02:25.000Z",
+        "fields":  {
+                       "Field Name":  "bundle_components",
+                       "Used in Fact for AI":  [
+                                                   "reckRuVYJuxZuMGtB"
+                                               ]
+                   }
+    },
+    {
+        "id":  "recz7aAc90Y2O6yAp",
+        "createdTime":  "2026-09-02T01:11:42.000Z",
+        "fields":  {
+                       "Field Name":  "long_description",
+                       "Used in Required Any Of":  [
+                                                       "recuN2Xnb6lBAdLg5",
+                                                       "recTO3c8JKAxyZodG",
+                                                       "rec7xX6Q6TT02McJ8",
+                                                       "recXqRTXJgvGXWXbu",
+                                                       "recUilF5DFQZqzjRh",
+                                                       "recdmNY8C6mWFncHL",
+                                                       "recxWFdqiCfq2BHol"
+                                                   ],
+                       "Used in Fact for AI":  [
+                                                   "recuN2Xnb6lBAdLg5",
+                                                   "recTO3c8JKAxyZodG",
+                                                   "rec7xX6Q6TT02McJ8",
+                                                   "recXqRTXJgvGXWXbu",
+                                                   "recUilF5DFQZqzjRh",
+                                                   "recdmNY8C6mWFncHL",
+                                                   "reckRuVYJuxZuMGtB",
+                                                   "recxWFdqiCfq2BHol"
+                                               ]
+                   }
+    }
+]

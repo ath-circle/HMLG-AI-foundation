@@ -186,6 +186,8 @@ const page = read("web/listing-generator.html");
 ok(/<button class="tab-btn hidden" id="tabContent"/.test(page) && page.includes('id="contentCard"'), "the page has a Content Import tab that starts hidden, and its card");
 ok(/\$\("tabContent"\)\.classList\.toggle\("hidden", !isEditorUp\)/.test(page), "the tab is shown to editors and admins only");
 ok(page.includes("import { initContentImport } from '/listing-generator/content-import.js'") && page.includes("/functions/v1/import-content"), "the page imports the module and points it at import-content");
+ok(/const want = new URLSearchParams\(location\.search\)\.get\("tab"\)/.test(page) && /name === "content" && isEditorUp/.test(page), "?tab=content opens the Content Import tab, and only loads it for an editor / admin");
+ok(read("web/index.html").includes('href="/listing-generator?tab=content"') && /const adminCards = \[[^\]]*"ciCard"/.test(read("web/index.html")), "the home page has a Content Import / Export tile for editors and admins");
 const fn = read("supabase/functions/import-content/index.ts");
 ok(/EDITOR_ROLES = \["editor", "admin"\]/.test(fn) && /status\)?\s*:?\s*403|, 403\)/.test(fn), "import-content refuses anyone but editor / admin");
 for (const a of ["stage", "list", "preview", "apply", "discard"]) ok(fn.includes(`action === "${a}"`), `import-content handles "${a}"`);

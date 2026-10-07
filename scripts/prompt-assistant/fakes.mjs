@@ -21,8 +21,12 @@ import path from "node:path";
 
 export const RETIRE = "REMOVE — retire this prompt (no new version)";
 
+// The seed is a FROZEN copy of the backup (fixtures/airtable-backup/, taken 2026-10-06), not the live
+// airtable-backup/ folder. That folder is the disaster-recovery snapshot and follows Airtable, so it
+// changes whenever someone adds or deletes a Prompt Manager row (deleting two test rows once turned eight
+// test files red). The tests need the same rows every time; refresh the fixture on purpose, not by accident.
 export function readBackup(root) {
-  const rd = (f) => JSON.parse(fs.readFileSync(path.join(root, "airtable-backup", f), "utf8").replace(/^﻿/, ""));
+  const rd = (f) => JSON.parse(fs.readFileSync(path.join(root, "scripts", "prompt-assistant", "fixtures", "airtable-backup", f), "utf8").replace(/^﻿/, ""));
   return { schema: rd("schema.json"), pm: rd("prompt-manager.json"), facts: rd("fact-fields.json"), attrs: rd("attribute-fields.json"), tax: rd("taxonomy-fields.json") };
 }
 
