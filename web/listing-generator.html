@@ -194,6 +194,7 @@
     <button class="tab-btn active" id="tabGenerate" type="button" data-i18n="lg.tab.generate">Generate</button>
     <button class="tab-btn" id="tabAdmin" type="button" data-i18n="lg.tab.payload">Payload Viewer</button>
     <button class="tab-btn" id="tabUpload" type="button" data-i18n="lg.tab.upload">Upload Catalog</button>
+    <button class="tab-btn hidden" id="tabContent" type="button" data-i18n="lg.tab.content">Content Import</button>
     <button class="tab-btn" id="tabCollections" type="button" data-i18n="lg.tab.collections">Collection Names</button>
   </div>
 
@@ -323,6 +324,8 @@
     </div>
     <div id="adminErr" class="err hidden" style="margin-top:14px"></div>
   </div>
+
+  <div class="card hidden" id="contentCard"></div>
 
   <div class="card hidden" id="uploadCard">
     <label for="catalogFile"><span data-i18n="lg.u.file">Website Export file</span> <span class="hint" data-i18n="lg.u.fileHint">— the .xlsx from the website dashboard. Reads the "Catalog" sheet (required), plus "Bundle" and "Image Link" if present.</span></label>
@@ -484,6 +487,7 @@
 <script type="module">
 import { sb, initPrefs, initAuth, addStrings, t, lang } from '/export-template/shared.js';
 import { initTour } from '/export-template/tour.js';
+import { initContentImport } from '/listing-generator/content-import.js';
 
 addStrings({
   zh: {
@@ -550,6 +554,7 @@ addStrings({
     'lg.tab.generate': '生成',
     'lg.tab.payload': 'Payload 查看器',
     'lg.tab.upload': '上传目录',
+    'lg.tab.content': '内容导入',
     'lg.tab.collections': 'Collection 名称',
     'lg.coll.models': '型号',
     'lg.coll.modelsHint': '— 每行一个，用来查它们的内部 Collection Name',
@@ -748,6 +753,7 @@ addStrings({
     'lg.tab.generate': 'Generate',
     'lg.tab.payload': 'Payload Viewer',
     'lg.tab.upload': 'Upload Catalog',
+    'lg.tab.content': 'Content Import',
     'lg.tab.collections': 'Collection Names',
     'lg.coll.models': 'Model Numbers',
     'lg.coll.modelsHint': '— one per line, to find their internal Collection Name',
@@ -893,6 +899,7 @@ const SUPABASE_URL = "https://hblbiephzplhcjiyhugd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_jwoSe50x5Ad1s0KWJWbVuQ_vreiZDis"; // 2026-09-15 换成新版 publishable key
 const API = SUPABASE_URL + "/functions/v1/listing-api";
 const IMPORT_API = SUPABASE_URL + "/functions/v1/import-catalog";
+const CONTENT_API = SUPABASE_URL + "/functions/v1/import-content";
 
 // Shared Airtable view holding the generated rows, opened once a batch finishes.
 const REVIEW_URL = "https://airtable.com/invite/l?inviteId=inv1gY1PI4qDF4ln3&inviteToken=40dfdb7e117e988612a83e96d6ba89442acdbeddcb189bb87f2ed82fba428a90&utm_medium=email&utm_source=product_team&utm_content=transactional-alerts";
@@ -917,6 +924,9 @@ const $ = (id) => document.getElementById(id);
 // guard, and repaintLang() runs during initial page setup, long before the
 // script reaches that section.
 let collRows = [];
+// The Content Import tab (listing-generator/content-import.js); set up further down,
+// but repaintLang() runs before that, so it has to exist by now.
+let contentImport = null;
 
 const ui = {
   go: "lg.generate",            // #go label key
@@ -946,6 +956,7 @@ function repaintLang() {
   renderMulti();
   if (collRows.length) renderCollRows();
   paintCbNote();
+  contentImport?.repaint();
 }
 
 function paintProgressLine() {
@@ -1268,6 +1279,7 @@ async function refreshRole(session) {
   if (!isAdmin && $("multiToggle").checked) { $("multiToggle").checked = false; applyMultiMode(); }
   $("collPromptAdmin").classList.toggle("hidden", !isAdmin);
   $("tabUpload").classList.toggle("hidden", !isEditorUp);
+  $("tabContent").classList.toggle("hidden", !isEditorUp);
   $("tabAdmin").classList.toggle("hidden", !isAdmin);
   // A tab that just got hidden (role changed, or someone signed out) can't
   // stay the active one — fall back to Generate, which every role can see.
@@ -1295,6 +1307,11 @@ function call(payload) {
     return data;
   });
 }
+contentImport = initContentImport({
+  root: $("contentCard"),
+  url: CONTENT_API,
+  token: () => currentSession?.access_token || SUPABASE_ANON_KEY,
+});
 repaintLang();
 setProgressLine("lg.starting");
 
@@ -1317,6 +1334,7 @@ function hideForm() {
   $("multiCard").classList.add("hidden");
   $("adminCard").classList.add("hidden");
   $("uploadCard").classList.add("hidden");
+  $("contentCard").classList.add("hidden");
   $("collectionsCard").classList.add("hidden");
   $("tabs").classList.add("hidden");
 }
@@ -1356,7 +1374,7 @@ function selectedMarketplace() {
 // Edge Function, just two more read-only actions on it.
 // ---------------------------------------------------------------
 const TAB_BTNS = {
-  generate: $("tabGenerate"), admin: $("tabAdmin"), upload: $("tabUpload"),
+  generate: $("tabGenerate"), admin: $("tabAdmin"), upload: $("tabUpload"), content: $("tabContent"),
   collections: $("tabCollections"),
 };
 function selectTab(name) {
@@ -1372,13 +1390,16 @@ function selectTab(name) {
   $("multiCard").classList.toggle("hidden", name !== "generate" || !multi.length);
   $("adminCard").classList.toggle("hidden", name !== "admin");
   $("uploadCard").classList.toggle("hidden", name !== "upload");
+  $("contentCard").classList.toggle("hidden", name !== "content");
   $("collectionsCard").classList.toggle("hidden", name !== "collections");
   if (name === "admin" && !$("batchPick").options.length) loadBatches();
   if (name === "collections") refreshCollectionsAdminPanel();
+  if (name === "content") contentImport?.load();
 }
 $("tabGenerate").addEventListener("click", () => selectTab("generate"));
 $("tabAdmin").addEventListener("click", () => selectTab("admin"));
 $("tabUpload").addEventListener("click", () => selectTab("upload"));
+$("tabContent").addEventListener("click", () => selectTab("content"));
 $("tabCollections").addEventListener("click", () => selectTab("collections"));
 
 async function loadBatches() {
