@@ -107,6 +107,79 @@ eq(detectKind(["new arrival", "Values", "Sheet1"]), "NEW_ARRIVAL", "a New Arriva
 eq(detectKind(["Sheet1"]), null, "anything else is not recognised");
 
 // ---------------------------------------------------------------
+section("Export: New Arrival sheet");
+const { buildNewArrivalAoA, headerRows, readSharedStrings, placeProducts, fillSheetXml, fillTemplate, ExportError } =
+  await import(pathToFileURL(path.join(ROOT, "web/listing-generator/content-export.js")).href);
+const exData = {
+  products: [
+    { model: "4222BEG-1", found: true, description: "Dining Chair", unit_price: 99, promo_price: null, setup_size: "24 x 25", collection_copy: "Kubo copy", product_copy: "Chair copy", selling_features: ["Easy – one", "Soft – two"], style: [{ slot: "Style_1", value: "Modern" }, { slot: "Style_2", value: "Transitional" }], color: [{ slot: "Color_1", value: "Beige" }] },
+    { model: "4222BEG-2", found: true, description: "Dining Chair", unit_price: 99, product_copy: "Chair copy two", selling_features: [], style: null, color: null, collection_copy: "Kubo copy" },
+    { model: "2501-1*4", found: true, description: "4pc Set", unit_price: 999, product_copy: null, selling_features: [], collection_copy: null },
+    { model: "NOPE-1", found: false },
+  ],
+  blocks: [{ name: "Kubo", models: ["4222BEG-1", "4222BEG-2"] }, { name: "Solas", models: ["2501-1*4", "NOPE-1"] }],
+};
+const na2 = buildNewArrivalAoA(exData);
+eq(na2.aoa[0][9], "Product Marketing Copy", "the header is the New Arrival's own, 17 columns");
+eq(na2.aoa[1].slice(7, 11), ["Kubo", "Kubo copy", "Chair copy", "Easy – one\nSoft – two"], "Collection Name and copy sit on the block's first row, features joined by line breaks");
+eq(na2.aoa[1].slice(11, 15), ["Modern", "Transitional", null, "Beige"], "Style#1-3 and Color#1-3 come from the stored slots");
+eq(na2.aoa[2].slice(7, 9), [null, null], "later rows of a block carry no name or copy");
+eq(na2.aoa[3], [], "blocks are separated by a blank row");
+eq(na2.aoa[4].slice(7, 10), ["Solas", null, null], "a block with no copy keeps its name; a set has no product copy");
+eq(na2.stats.notFound, ["NOPE-1"], "a model that is not in the catalog is reported");
+
+section("Export: filling a New Template");
+const sstXml = '<sst>' + ["Bedroom/Youth", "Style", "Color", "Model#", "Style_1", "Stale", "Style_2", "Color_1", "Color_2", "OLD-1"].map((x) => `<si><t>${x}</t></si>`).join("") + '</sst>';
+const S = (i) => `t="s"><v>${i}</v>`;
+const sheet = '<?xml version="1.0"?><worksheet xmlns="x"><dimension ref="A1:E5"/><sheetViews><sheetView/></sheetViews><cols><col min="1" max="1" style="24"/><col min="2" max="5" style="25"/></cols><sheetData>' +
+  `<row r="1"><c r="B1" ${S(0)}</c></row>` +
+  `<row r="2"><c r="B2" ${S(1)}</c><c r="D2" ${S(2)}</c><c r="E2" ${S(5)}</c></row>` +
+  `<row r="3"><c r="A3" ${S(3)}</c><c r="B3" ${S(4)}</c><c r="C3" ${S(6)}</c><c r="D3" ${S(7)}</c><c r="E3" ${S(8)}</c></row>` +
+  `<row r="4"><c r="A4" s="9" ${S(9)}</c><c r="B4" s="7" ${S(1)}</c></row>` +
+  `<row r="5"><c r="A5" s="9" ${S(9)}</c></row>` +
+  '</sheetData><mergeCells count="1"><mergeCell ref="D2:E2"/></mergeCells><dataValidations count="1"><dataValidation sqref="B4:B9"/></dataValidations></worksheet>';
+const sst = readSharedStrings(sstXml);
+const head = headerRows(sheet, sst, 3);
+eq(head[2].slice(0, 5), ["Model#", "Style_1", "Style_2", "Color_1", "Color_2"], "header rows are read through the shared strings");
+ok(!head[1][4], "a merged range's hidden cells are not read (a stale 'Stale' under Color)");
+const products = [
+  { model: "1603GY-1*", found: true, sheet: "Casegood", category: "Bedroom/Youth", values: [
+    { attr: "Color", slot: "Color_2", value: "Gray" }, { attr: "Style", slot: "Style_1", value: "Traditional" }, { attr: "Style", slot: "Style_2", value: "Transitional" }] },
+  { model: "X-1", found: true, sheet: "Casegood", category: "Bedroom/Youth", values: [{ attr: "Bed Size", slot: "Bed Size", value: "Queen" }, { attr: "Style", slot: "Style_1", value: "4" }] },
+  { model: "NOPE", found: false },
+];
+const exportsList = [{ category: "Bedroom/Youth", attribute: "Color", value: "Gray", export_value: "Gr ay" }];
+const files = {
+  "xl/workbook.xml": '<workbook><sheets><sheet name="Casegood" sheetId="5" r:id="rId1"/></sheets></workbook>',
+  "xl/_rels/workbook.xml.rels": '<Relationships><Relationship Id="rId1" Type="x" Target="worksheets/sheet1.xml"/></Relationships>',
+  "xl/sharedStrings.xml": sstXml, "xl/worksheets/sheet1.xml": sheet, "xl/styles.xml": "<styleSheet/>",
+};
+const FakeZip = (store) => ({
+  file: (p, c) => (c === undefined ? (store.has(p) ? { async: async () => store.get(p) } : null) : (store.set(p, c), undefined)),
+  generateAsync: async () => store,
+});
+const FakeJSZip = { loadAsync: async (f) => FakeZip(new Map(Object.entries(f))) };
+const filled = await fillTemplate(FakeJSZip, files, { products, exports: exportsList });
+const out = filled.bytes.get("xl/worksheets/sheet1.xml");
+ok(/<row r="4"><c r="A4"/.test(out), "the first data row is the first product, in column A");
+ok(/<c r="A4" s="9" t="inlineStr"><is><t xml:space="preserve">1603GY-1\*<\/t>/.test(out), "a cell takes the style the template already used in that column's data rows");
+ok(!out.includes("OLD-1") && !/<c r="A5" s="9" t="s">/.test(out), "the old data rows are gone");
+ok(/<c r="B4" s="7" t="inlineStr"><is><t xml:space="preserve">Traditional<\/t>/.test(out) && /<c r="C4" s="25" t="inlineStr"><is><t xml:space="preserve">Transitional<\/t>/.test(out), "Style_1 / Style_2 land in B and C; a column with no data style falls back to its column style");
+ok(/<c r="E4" s="25" t="inlineStr"><is><t xml:space="preserve">Gr ay<\/t>/.test(out), "Color_2 lands in E and is written with the dropdown's own spelling (non-breaking space)");
+ok(/<c r="B5" s="7"><v>4<\/v><\/c>/.test(out), "a number is written as a number");
+ok(out.includes('<mergeCell ref="D2:E2"/>') && out.includes('<dataValidation sqref="B4:B9"/>') && out.includes('<cols>') && out.includes('<row r="2">'), "merged cells, validations, column definitions and the header rows are untouched");
+ok(out.includes('<dimension ref="A1:E5"/>'), "the dimension covers the new rows");
+eq(filled.stats.notFound, ["NOPE"], "a model not in the catalog is reported, not written");
+eq(filled.stats.unplaced.map((u) => `${u.model}/${u.attr}`), ["X-1/Bed Size"], "a value with no column in this template is reported, not dropped silently");
+eq(filled.stats.products, 2, "two products written");
+try { await fillTemplate(FakeJSZip, { ...files, "xl/worksheets/sheet1.xml": sheet.replace(`<c r="A3" ${S(3)}</c>`, "") }, { products }); ok(false, "no header throws"); }
+catch (e) { ok(e instanceof ExportError && e.code === "tplx.noHeader", "a sheet whose A3 is not Model# is refused"); }
+const two = fillSheetXml(sheet, [new Map([[0, "A"]]), new Map([[0, "B"]]), new Map([[0, "C"]])], 4);
+ok(/<row r="6">/.test(two) && two.includes('<dimension ref="A1:E6"/>'), "more rows than the template had extend it");
+const none = fillSheetXml(sheet, [], 4);
+ok(!/<row r="4"/.test(none) && none.includes('<dimension ref="A1:E3"/>'), "no products leaves only the header rows");
+
+// ---------------------------------------------------------------
 section("Wiring");
 const read = (p) => fs.readFileSync(path.join(ROOT, p), "utf8");
 const page = read("web/listing-generator.html");
@@ -124,5 +197,9 @@ for (const f of ["ci_stage", "ci_apply", "ci_discard"]) {
 ok(/revoke all on function[^;]*ci_apply[^;]*from public, anon, authenticated/.test(sql) && /grant execute on function[^;]*ci_apply[^;]*to service_role/.test(sql), "the SQL functions are for service_role only");
 ok(!/drop table (?!if exists _ci_)|drop (column|view|function)/i.test(sql) && !/alter table product_info_master\s+drop/i.test(sql), "the migration drops nothing that exists (only its own temp tables inside ci_apply)");
 ok(/DRAFT:/.test(sql) && /DRAFT:/.test(fn), "a draft batch is refused in SQL and the function reports it");
+const sqlExport = read("sql/96_content_export.sql");
+ok(fn.includes('action === "export"') && fn.includes('rpc("ci_export"') && /function ci_export\(/.test(sqlExport), "import-content's export calls ci_export");
+ok(/stable as \$\$/.test(sqlExport) && /revoke all on function ci_export[^;]*from public, anon, authenticated/.test(sqlExport) && /grant execute on function ci_export[^;]*to service_role/.test(sqlExport), "ci_export is read-only and for service_role only");
+ok(page.includes("cdnjs.cloudflare.com/ajax/libs/jszip/") && read("web/listing-generator/content-import.js").includes("window.JSZip"), "the page loads JSZip, which the template export needs");
 
 console.log(`\nContent import: ${passed} passed`);

@@ -16,6 +16,8 @@
 //   apply    { batch_id, mark_approved } -> writes the batch to the product
 //              tables. A draft batch is refused unless mark_approved is true.
 //   discard  { batch_id }             -> a STAGED batch is dropped (SUPERSEDED)
+//   export   { kind, models | batch_id } -> the data to lay out into a New Arrival
+//              sheet or a New Template (read-only, sql/96)
 //
 // Editor and admin only, resolved from the caller's own access token.
 // =============================================================
@@ -141,6 +143,22 @@ Deno.serve(async (req) => {
     if (action === "apply") {
       const out = await rpc("ci_apply", { p_batch_id: batchId, p_mark_approved: payload.mark_approved === true, p_by: who });
       return json({ batch_id: batchId, summary: out });
+    }
+
+    // What the Export section lays out into a New Arrival sheet or a New Template
+    // (sql/96). Either a pasted list of models or the models of one batch.
+    if (action === "export") {
+      const kind = String(payload.kind ?? "");
+      if (!["NEW_ARRIVAL", "NEW_TEMPLATE"].includes(kind)) return json({ error: `Unknown kind "${kind}".` }, 400);
+      const bid = payload.batch_id ? String(payload.batch_id) : null;
+      if (bid && !UUID.test(bid)) return json({ error: "batch_id is not valid." }, 400);
+      const models = Array.isArray(payload.models)
+        ? payload.models.map((m) => String(m).trim()).filter(Boolean)
+        : null;
+      if (!bid && (!models || !models.length)) return json({ error: "Give a list of model numbers or a batch." }, 400);
+      if (models && models.length > MAX_ROWS) return json({ error: `More than ${MAX_ROWS} model numbers.` }, 400);
+      const out = await rpc("ci_export", { p_kind: kind, p_models: bid ? null : models, p_batch_id: bid });
+      return json(out);
     }
 
     if (action === "discard") {

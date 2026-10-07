@@ -11,6 +11,7 @@
 // =============================================================
 import { addStrings, t } from "/export-template/shared.js";
 import { parseNewArrival, parseTemplate, ParseError, monthFromFileName, detectKind } from "./content-parse.js";
+import { buildNewArrivalAoA, fillTemplate, ExportError } from "./content-export.js";
 
 addStrings({
   zh: {
@@ -85,6 +86,27 @@ addStrings({
     "ci.view": "查看",
     "ci.noBatches": "还没有批次。",
     "ci.loading": "加载中…",
+    "ci.exKicker": "导出",
+    "ci.exNote": "把数据库里的内容排成 New Arrival 表，或填进 New Template。导出 New Template 要选一份模板文件来填：只替换它 Casegood 和 Seating 的数据行（第 4 行起），表头、合并单元格、下拉选项、Values 页都原样保留。",
+    "ci.exKind": "类型",
+    "ci.exSource": "导出哪些型号",
+    "ci.exPaste": "下面粘贴的型号",
+    "ci.exBatchOpt": "{month} · {file}（{status}）",
+    "ci.exTplFile": "要填的模板文件（.xlsx）",
+    "ci.exTplHint": "用当月的模板文件（或一份空白模板）：每个值放在哪一列，由它的三行表头决定。",
+    "ci.exModels": "型号 — 每行一个",
+    "ci.exGo": "导出",
+    "ci.exWorking": "导出中…",
+    "ci.exNoModels": "请粘贴型号，或选一个批次。",
+    "ci.exNoTpl": "请先选要填的模板文件。",
+    "ci.exDone": "已导出 {n} 个型号，文件“{file}”。",
+    "ci.exNotFound": "{n} 个型号不在产品库里，已跳过：{list}",
+    "ci.exUnplaced": "{n} 个值在这份模板里找不到对应的列，没有写入：{list}",
+    "ci.exMissingSheets": "这份模板里没有 {list} 表，对应的型号没有写入。",
+    "ci.err.tplx.notXlsx": "这不是有效的 .xlsx 文件。",
+    "ci.err.tplx.noHeader": "{sheet} 表看起来不是模板（A3 应该是 Model#）。",
+    "ci.err.tplx.noSheets": "文件里既没有 Casegood 也没有 Seating 表。",
+    "ci.err.tplx.noSheetData": "表格内容读不出来。",
   },
   en: {
     "ci.kicker": "Content import",
@@ -158,6 +180,27 @@ addStrings({
     "ci.view": "View",
     "ci.noBatches": "No batches yet.",
     "ci.loading": "Loading…",
+    "ci.exKicker": "Export",
+    "ci.exNote": "Lays the database out into a New Arrival sheet, or fills a New Template. For a New Template pick the template file to fill: only the data rows (row 4 down) of its Casegood and Seating sheets are replaced; the header rows, merged cells, dropdowns and the Values sheet stay as they are.",
+    "ci.exKind": "Type",
+    "ci.exSource": "Which models",
+    "ci.exPaste": "The models I paste below",
+    "ci.exBatchOpt": "{month} · {file} ({status})",
+    "ci.exTplFile": "Template to fill (.xlsx)",
+    "ci.exTplHint": "Use the current month's template file (or a blank one): its three header rows decide which column each value goes in.",
+    "ci.exModels": "Model numbers — one per line",
+    "ci.exGo": "Export",
+    "ci.exWorking": "Exporting…",
+    "ci.exNoModels": "Paste model numbers or pick a batch.",
+    "ci.exNoTpl": "Choose the template file to fill.",
+    "ci.exDone": "Exported {n} model(s) to \"{file}\".",
+    "ci.exNotFound": "{n} model(s) are not in the catalog and were left out: {list}",
+    "ci.exUnplaced": "{n} value(s) found no column in this template and were not written: {list}",
+    "ci.exMissingSheets": "This template has no {list} sheet; those models were not written.",
+    "ci.err.tplx.notXlsx": "That file is not a valid .xlsx.",
+    "ci.err.tplx.noHeader": "The {sheet} sheet does not look like a template (cell A3 should be \"Model#\").",
+    "ci.err.tplx.noSheets": "The file has neither a Casegood nor a Seating sheet.",
+    "ci.err.tplx.noSheetData": "The sheet's contents could not be read.",
   },
 });
 
@@ -189,6 +232,26 @@ export function initContentImport({ root, url, token }) {
     <div id="ciPreview"></div>
     <div id="ciResult"></div>
     <div id="ciErr" class="err hidden" style="margin-top:14px"></div>
+    <div id="ciExport" style="margin-top:28px;padding-top:18px;border-top:1px solid var(--line)">
+      <p class="kicker" data-ci="exKicker"></p>
+      <div class="hint" data-ci="exNote" style="line-height:1.5"></div>
+      <div class="row" style="margin-top:12px;margin-bottom:0">
+        <div style="flex:0 0 190px"><label for="ciExKind" data-ci="exKind"></label>
+          <select id="ciExKind"><option value="NEW_ARRIVAL"></option><option value="NEW_TEMPLATE"></option></select></div>
+        <div style="flex:1;min-width:220px"><label for="ciExSource" data-ci="exSource"></label><select id="ciExSource"></select></div>
+      </div>
+      <div id="ciExTpl" class="hidden" style="margin-top:12px">
+        <label for="ciExTplFile" data-ci="exTplFile"></label>
+        <input type="file" id="ciExTplFile" accept=".xlsx">
+        <div class="hint" data-ci="exTplHint" style="margin-top:6px;line-height:1.5"></div>
+      </div>
+      <div id="ciExPaste" style="margin-top:12px">
+        <label for="ciExModels" data-ci="exModels"></label>
+        <textarea id="ciExModels" style="min-height:90px" spellcheck="false"></textarea>
+      </div>
+      <div style="margin-top:12px"><button type="button" id="ciExGo"></button></div>
+      <div id="ciExResult" style="margin-top:12px"></div>
+    </div>
     <div id="ciList" style="margin-top:28px;padding-top:18px;border-top:1px solid var(--line)"></div>`;
   const $ = (id) => root.querySelector("#" + id);
 
@@ -307,16 +370,87 @@ export function initContentImport({ root, url, token }) {
     el.innerHTML = `<p class="kicker">${esc(t("ci.list"))}</p>${body}`;
   }
 
+  // ---- export ----
+  // The "which models" choices: the models pasted below, or one batch of the chosen type
+  // (its models in the file's own order). Rebuilt when the type or the batch list changes.
+  function renderExportSource() {
+    const kind = $("ciExKind").value, sel = $("ciExSource"), keep = sel.value;
+    const opts = [`<option value="">${esc(t("ci.exPaste"))}</option>`].concat(
+      (s.batches || []).filter((b) => b.kind === kind && b.status !== "SUPERSEDED").map((b) =>
+        `<option value="${esc(b.id)}">${esc(t("ci.exBatchOpt", { month: b.release_month, file: b.file_name || "", status: t("ci.st." + b.status) }))}</option>`));
+    sel.innerHTML = opts.join("");
+    if ([...sel.options].some((o) => o.value === keep)) sel.value = keep;
+    $("ciExTpl").classList.toggle("hidden", kind !== "NEW_TEMPLATE");
+    $("ciExPaste").classList.toggle("hidden", !!sel.value);
+  }
+  function setExportTexts() {
+    $("ciExKind").options[0].textContent = t("ci.kind.NEW_ARRIVAL");
+    $("ciExKind").options[1].textContent = t("ci.kind.NEW_TEMPLATE");
+    $("ciExGo").textContent = t(s.busy === "export" ? "ci.exWorking" : "ci.exGo");
+    renderExportSource();
+  }
+  $("ciExKind").addEventListener("change", renderExportSource);
+  $("ciExSource").addEventListener("change", () => $("ciExPaste").classList.toggle("hidden", !!$("ciExSource").value));
+
+  function download(bytes, name) {
+    const url = URL.createObjectURL(new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+    const a = document.createElement("a");
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }
+  const cut = (arr, n = 8) => arr.slice(0, n).join(", ") + (arr.length > n ? ` … (+${arr.length - n})` : "");
+
+  $("ciExGo").addEventListener("click", async () => {
+    showErr(""); $("ciExResult").innerHTML = "";
+    const kind = $("ciExKind").value, batchId = $("ciExSource").value;
+    const models = $("ciExModels").value.split(/[\n,;\t]/).map((x) => x.trim()).filter(Boolean);
+    if (!batchId && !models.length) { showErr(t("ci.exNoModels")); return; }
+    const tplFile = $("ciExTplFile").files[0];
+    if (kind === "NEW_TEMPLATE" && !tplFile) { showErr(t("ci.exNoTpl")); return; }
+    s.busy = "export"; $("ciExGo").disabled = true; setExportTexts();
+    try {
+      const data = await api("export", { kind, ...(batchId ? { batch_id: batchId } : { models }) });
+      const lines = [];
+      let name, bytes, count, notFound = [], unplaced = [], missingSheets = null;
+      if (kind === "NEW_ARRIVAL") {
+        const { aoa, stats } = buildNewArrivalAoA(data);
+        const wb = window.XLSX.utils.book_new();
+        const ws = window.XLSX.utils.aoa_to_sheet(aoa);
+        ws["!cols"] = [18, 26, 10, 12, 16, 30, 4, 18, 50, 60, 60, 20, 20, 20, 12, 12, 12].map((wch) => ({ wch }));
+        window.XLSX.utils.book_append_sheet(wb, ws, "new arrival");
+        bytes = window.XLSX.write(wb, { type: "array", bookType: "xlsx" });
+        const label = batchId ? (s.batches || []).find((b) => b.id === batchId)?.release_month : new Date().toISOString().slice(0, 10);
+        name = `New Arrival export ${label || ""}`.trim() + ".xlsx";
+        count = stats.items; notFound = stats.notFound;
+      } else {
+        const out = await fillTemplate(window.JSZip, await tplFile.arrayBuffer(), data);
+        bytes = out.bytes; count = out.stats.products; notFound = out.stats.notFound; unplaced = out.stats.unplaced;
+        missingSheets = out.stats.missingSheets;
+        name = tplFile.name.replace(/\.xlsx$/i, "") + " - export.xlsx";
+      }
+      download(bytes, name);
+      lines.push(`<b>${esc(t("ci.exDone", { n: count, file: name }))}</b>`);
+      if (notFound.length) lines.push(esc(t("ci.exNotFound", { n: notFound.length, list: cut(notFound) })));
+      if (unplaced.length) lines.push(esc(t("ci.exUnplaced", { n: unplaced.length, list: cut(unplaced.map((u) => `${u.model} · ${u.attr} / ${u.slot}`)) })));
+      if (missingSheets) lines.push(esc(t("ci.exMissingSheets", { list: missingSheets.join(", ") })));
+      $("ciExResult").innerHTML = `<div class="hint">${lines.map((l, i) => (i ? `<div class="warn" style="margin-top:8px">${l}</div>` : l)).join("")}</div>`;
+    } catch (e) {
+      showErr(e instanceof ExportError ? t("ci.err." + e.code, e.vars) : e.message);
+    }
+    s.busy = ""; $("ciExGo").disabled = false; setExportTexts();
+  });
+
   function setTexts() {
     root.querySelectorAll("[data-ci]").forEach((el) => { el.textContent = t("ci." + el.dataset.ci); });
     $("ciRead").textContent = t(s.busy === "read" ? "ci.reading" : "ci.read");
+    setExportTexts();
   }
   function repaint() { setTexts(); renderParsed(); renderPreview(); renderResult(); renderList(); }
 
   // ---- actions ----
   async function loadList() {
     try { s.batches = (await api("list")).batches; } catch (e) { s.batches = []; showErr(e.message); }
-    renderList();
+    renderList(); renderExportSource();
   }
 
   $("ciRead").addEventListener("click", async () => {

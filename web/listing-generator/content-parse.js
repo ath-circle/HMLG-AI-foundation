@@ -115,7 +115,7 @@ export function parseNewArrival(aoa) {
 // New Template
 // ---------------------------------------------------------------
 // Reads the three header rows of Casegood / Seating into one entry per column.
-function readTemplateColumns(aoa) {
+export function readTemplateColumns(aoa) {
   const catRow = aoa[0] || [], grpRow = aoa[1] || [], slotRow = aoa[2] || [];
   const width = Math.max(catRow.length, grpRow.length, slotRow.length);
   const cols = [];
