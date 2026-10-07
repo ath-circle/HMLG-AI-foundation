@@ -1014,6 +1014,7 @@ function tourRestoreSnap() {
   $("collModeGenerate").classList.toggle("on", s.collMode === "generate");
   $("collModeUpload").classList.toggle("on", s.collMode === "upload");
   ui.countN = parseModels($("models").value).length; paintCount();
+  contentImport?.demoOff();
   selectTab(s.tab);
 }
 // Put everything back to the untouched state, then let the step apply its own.
@@ -1129,6 +1130,10 @@ function tourMockCreateResults() {
 const TOUR_SEC_COLLECTIONS = { zh: "Collection Names", en: "Collection Names" };
 const TOUR_SEC_GENERATE = { zh: "生成 Listing", en: "Listing Generation" };
 const TOUR_SEC_UPLOAD = { zh: "Upload Catalog", en: "Upload Catalog" };
+const TOUR_SEC_CONTENT = { zh: "内容导入 / 导出", en: "Content Import / Export" };
+// A Content Import step: open that tab (editor/admin only, so a reviewer skips these) and
+// optionally show a made-up screen ("parsed" = a file just read, "preview" = its preview).
+const tourContent = (stage) => () => { if (isEditorUp) { tourView("content"); contentImport?.demo(stage || null); } };
 
 var tour = initTour({
   id: "listing-generator",
@@ -1144,7 +1149,7 @@ var tour = initTour({
       body: { zh: "用公司账号邮箱 + 密码登录。生成名字、生成文案这些会写入数据的操作都需要登录。", en: "Sign in with your company email and password. Anything that writes data — generating names or copy — needs you to be signed in." } },
     { target: "#tabs", enter: () => tourView("generate"),
       title: { zh: "功能标签", en: "The tabs" },
-      body: { zh: "<p><b>Generate</b>：生成 Listing 文案。</p><p><b>Payload Viewer</b>：查看每条实际发给 AI 的内容。</p><p><b>Upload Catalog</b>：导入产品目录。</p><p><b>Collection Names</b>：生成各平台的系列名。</p><p>先切到 Collection Names 看看。</p>", en: "<p><b>Generate</b> — write listing copy.</p><p><b>Payload Viewer</b> — see exactly what was sent to the AI per item.</p><p><b>Upload Catalog</b> — import the product catalog.</p><p><b>Collection Names</b> — generate per-marketplace collection names.</p><p>Let's open Collection Names first.</p>" } },
+      body: { zh: "<p><b>Generate</b>：生成 Listing 文案。</p><p><b>Payload Viewer</b>：查看每条实际发给 AI 的内容。</p><p><b>Upload Catalog</b>：导入产品目录。</p><p><b>Content Import</b>：把每月的 New Arrival 文案和 New Template 属性存进库，也能导出成 Excel。</p><p><b>Collection Names</b>：生成各平台的系列名。</p><p>先切到 Collection Names 看看；Upload Catalog 和 Content Import 在导览最后。</p>", en: "<p><b>Generate</b> — write listing copy.</p><p><b>Payload Viewer</b> — see exactly what was sent to the AI per item.</p><p><b>Upload Catalog</b> — import the product catalog.</p><p><b>Content Import</b> — save each month's New Arrival copy and New Template attributes, and export them back to Excel.</p><p><b>Collection Names</b> — generate per-marketplace collection names.</p><p>Let's open Collection Names first; Upload Catalog and Content Import come at the end of the tour.</p>" } },
 
     // ---- Collection Names ----
     { target: "#tabCollections", enter: () => tourView("collections"), section: TOUR_SEC_COLLECTIONS,
@@ -1229,7 +1234,30 @@ var tour = initTour({
       body: { zh: "系统会先确认每个需要的单品都已经在目录里、且类目一致，才会真正建这个 master——任何一条不满足都不会创建。下一步看看结果长什么样。", en: "The system first checks every required component is already in the catalog and that they agree on department — only then does it actually create the master; if either check fails, nothing is created. Next: what the results look like." } },
     { target: "#cbResultsTable", enter: () => { if (isEditorUp) { tourView("upload", { cbModels: true }); tourMockCreateResults(); } }, demo: true, section: TOUR_SEC_UPLOAD,
       title: { zh: "每一行的结果", en: "A result per row" },
-      body: { zh: "<p><b>已创建</b>：组件都齐、类目一致，master 行、组件关系、内容合并（<code>bundle_components</code>）、Set 分类全部自动做完，不用再手动补。</p><p><b>缺单品</b>会列出具体缺哪个；<b>已存在</b>说明这个 master 型号已经在目录里了——去用上面的 Bundle 表上传，补组件关系就行，不用这个工具。</p><br>导览到这里结束，右下角「导览」按钮可以随时重看。", en: "<p><b>Created</b>: every component was found and they agree on department — the master row, its component links, content rollup (<code>bundle_components</code>), and Set classification all happened automatically, nothing left to do by hand.</p><p><b>Missing component(s)</b> lists exactly which one; <b>Already exists</b> means this master model number is already in the catalog — use the Bundle-sheet upload above to add its component links instead of this tool.</p><br>That's the tour — replay it any time from the Tour button at the bottom right." } },
+      body: { zh: "<p><b>已创建</b>：组件都齐、类目一致，master 行、组件关系、内容合并（<code>bundle_components</code>）、Set 分类全部自动做完，不用再手动补。</p><p><b>缺单品</b>会列出具体缺哪个；<b>已存在</b>说明这个 master 型号已经在目录里了——去用上面的 Bundle 表上传，补组件关系就行，不用这个工具。</p>", en: "<p><b>Created</b>: every component was found and they agree on department — the master row, its component links, content rollup (<code>bundle_components</code>), and Set classification all happened automatically, nothing left to do by hand.</p><p><b>Missing component(s)</b> lists exactly which one; <b>Already exists</b> means this master model number is already in the catalog — use the Bundle-sheet upload above to add its component links instead of this tool.</p>" } },
+
+    // ---- Content Import / Export (editor/admin only, like Upload Catalog) ----
+    { target: "#tabContent", enter: tourContent(), section: TOUR_SEC_CONTENT,
+      title: { zh: "内容导入：把每月的文案和属性存进库", en: "Content Import: keep each month's copy and attributes" },
+      body: { zh: "<p><code>editor</code>/<code>admin</code> 才有这个标签。把每月的 <b>New Arrival</b>（产品文案、卖点、collection 文案）和 <b>New Template</b>（产品的网站筛选属性和可选值）存进数据库；存好之后，Prompt 的 <code>Fact for AI</code> / <code>Attributes for AI</code> 就能直接用，也可以再导出成 Excel。</p><p>文件先暂存、给你看预览，<b>点 Apply 才会真正写入</b>。</p>", en: "<p>Only <code>editor</code>/<code>admin</code> accounts get this tab. It saves each month's <b>New Arrival</b> (product copy, selling features, collection copy) and <b>New Template</b> (each product's website filter attributes and the allowed options) into the database, so a prompt's <code>Fact for AI</code> / <code>Attributes for AI</code> can use them, and so they can be exported back to Excel.</p><p>A file is first staged and previewed; <b>only Apply writes</b>.</p>" } },
+    { target: "#ciFile", enter: tourContent(), section: TOUR_SEC_CONTENT,
+      title: { zh: "选文件，点 Read file", en: "Choose a file, click Read file" },
+      body: { zh: "选一个 New Arrival 或 New Template 的 .xlsx。页面自己认出是哪一种（New Arrival 要有 <code>new arrival</code> 表；New Template 要有 <code>Casegood</code> / <code>Seating</code> 表），在浏览器里解析，这一步<b>不写任何东西</b>。", en: "Pick a New Arrival or New Template .xlsx. The page works out which one it is (a New Arrival has a <code>new arrival</code> sheet; a New Template has <code>Casegood</code> / <code>Seating</code>) and parses it in your browser — <b>nothing is written</b> at this step." } },
+    { target: "#ciParsed", enter: tourContent("parsed"), demo: true, section: TOUR_SEC_CONTENT,
+      title: { zh: "读到了什么，月份和状态", en: "What was read, the month and the status" },
+      body: { zh: "<p>这里是读到的数量（多少个型号、多少个 collection 块……）和任何提示。</p><p><b>发布月份</b>从文件名猜，可以改。<b>状态</b>：只有文件名里有 <code>approved</code> 才默认「已批准」，其余默认「草稿」——<b>草稿可以预览，但不能直接应用</b>。点「存为暂存批次并预览」。</p>", en: "<p>The counts it read (how many models, how many collection blocks…) and any notes.</p><p>The <b>release month</b> is guessed from the file name and can be changed. <b>Status</b>: only a file name containing <code>approved</code> defaults to Approved, everything else to Draft — <b>a draft can be previewed but not applied directly</b>. Then click Save as staged batch &amp; preview.</p>" } },
+    { target: "#ciPreview", enter: tourContent("preview"), demo: true, section: TOUR_SEC_CONTENT,
+      title: { zh: "预览：会改什么，一目了然", en: "The preview: exactly what would change" },
+      body: { zh: "<p><b>New Arrival</b>：产品文案和现在库里的 <code>long_description</code> 比（一致 / 原来是空 / 只有空格不同 / 会被替换，附例子）、卖点新增或替换多少、collection 文案覆盖多少型号、Collection Name 和产品库不一致的、找不到的型号。</p><p><b>New Template</b>：属性新增 / 一致 / 会替换多少、要新建的属性字段、选项的新增和停用、不在选项里的值。</p>", en: "<p><b>New Arrival</b>: product copy against the current <code>long_description</code> (identical / currently empty / only spacing differs / will be replaced, with examples), how many selling features are new or replaced, how many models the collection copy covers, Collection Names that disagree with the catalog, models not found.</p><p><b>New Template</b>: how many attributes are new / unchanged / replaced, new attribute fields to be created, options added or switched off, values not in their options list.</p>" } },
+    { target: "#ciApply", enter: tourContent("preview"), demo: true, section: TOUR_SEC_CONTENT,
+      title: { zh: "Apply 才写入；最后写入的赢", en: "Apply writes; the last write wins" },
+      body: { zh: "<p>点 <code>Apply</code> 才真正写进产品（草稿显示 <code>Mark approved &amp; apply</code>，会再确认一次）。</p><p><b>最后写入的赢</b>：产品文案和网站目录上传写的是同一列 <code>long_description</code>，谁后写谁生效；被替换掉的每个旧值都记在变更日志里。<code>Discard</code> 丢掉这个暂存批次。</p>", en: "<p>Only <code>Apply</code> writes to the products (a draft shows <code>Mark approved &amp; apply</code> and asks once more).</p><p><b>The last write wins</b>: product copy goes to the same <code>long_description</code> column the catalog upload writes, so whichever ran last stays; every old value that gets replaced is kept in the change log. <code>Discard</code> drops the staged batch.</p>" } },
+    { target: "#ciExport", enter: tourContent(), section: TOUR_SEC_CONTENT,
+      title: { zh: "导出：把库里的内容排回 Excel", en: "Export: lay the database back out as Excel" },
+      body: { zh: "<p>选类型和<b>导出哪些型号</b>（某个批次，按原文件顺序；或自己粘贴一列）。</p><p><b>New Arrival</b>：生成一张新表，列和原文件一样。<b>New Template</b>：先选一份模板文件来填——只替换它 Casegood / Seating 的数据行（第 4 行起），表头、合并单元格、下拉选项、Values 页都原样保留。导出后会写明跳过了哪些型号、哪些值没找到列。</p>", en: "<p>Choose the type and <b>which models</b> (a batch, in the original file's order; or paste a column).</p><p><b>New Arrival</b>: builds a new sheet with the files' own columns. <b>New Template</b>: first pick a template file to fill — only the data rows (row 4 down) of its Casegood / Seating sheets are replaced; the header rows, merged cells, dropdowns and the Values sheet stay as they are. Afterwards it says which models were skipped and which values found no column.</p>" } },
+    { target: "#ciList", enter: tourContent(), section: TOUR_SEC_CONTENT,
+      title: { zh: "最近的批次", en: "Recent batches" },
+      body: { zh: "每次上传都是一个批次：待应用 / 已应用 / 已作废。点 <code>View</code> 可以重新看某个批次的预览或应用结果。<br><br>导览到这里结束，右下角「导览」按钮可以随时重看。", en: "Every upload is a batch: Staged / Applied / Discarded. <code>View</code> reopens a batch's preview or result.<br><br>That's the tour — replay it any time from the Tour button at the bottom right." } },
   ],
 });
 

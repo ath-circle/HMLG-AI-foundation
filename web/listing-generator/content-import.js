@@ -477,6 +477,7 @@ export function initContentImport({ root, url, token }) {
   });
 
   async function stage() {
+    if (s.demo) return;     // a tour screen, not a real file
     showErr("");
     if (!/^\d{4}-\d{2}$/.test(s.month)) { showErr(t("ci.month") + ": YYYY-MM"); return; }
     s.busy = "stage"; renderParsed();
@@ -493,7 +494,7 @@ export function initContentImport({ root, url, token }) {
   }
 
   async function apply() {
-    const b = s.batch; if (!b) return;
+    const b = s.batch; if (!b || s.demo) return;
     if (!confirm(t(b.approved ? "ci.confirmApply" : "ci.confirmApprove"))) return;
     showErr(""); s.busy = "apply"; renderPreview();
     try {
@@ -504,7 +505,7 @@ export function initContentImport({ root, url, token }) {
   }
 
   async function discard() {
-    const b = s.batch; if (!b || !confirm(t("ci.confirmDiscard"))) return;
+    const b = s.batch; if (!b || s.demo || !confirm(t("ci.confirmDiscard"))) return;
     showErr(""); s.busy = "discard"; renderPreview();
     try { await api("discard", { batch_id: b.id }); s.batch = null; } catch (e) { showErr(e.message); }
     s.busy = ""; renderPreview(); loadList();
@@ -523,6 +524,39 @@ export function initContentImport({ root, url, token }) {
     root.scrollIntoView?.({ block: "nearest" });
   });
 
+  // ---- tour demo ----
+  // The guided tour shows made-up screens (a read file, a preview) so a step can point at
+  // them. Nothing here calls the API; demoOff() puts back what was on screen before.
+  const DEMO_PREVIEW = {
+    kind: "NEW_ARRIVAL", items: 69, models_not_found: 0, models_not_found_list: [],
+    long_description: { new: 0, same: 67, whitespace_only: 0, differs: 2 },
+    selling_features: { new: 69, same: 0, changed: 0 },
+    collection_copies: { blocks: 10, members: 61 },
+    collection_name_mismatch: [], warnings: [],
+    differs_sample: [{ model: "4222BEG-1", current: "…its high curved back and feather and down blend seating provide comfortable, plush support…", incoming: "…its high curved back and cushioned seat provide comfortable support…" }],
+  };
+  let saved = null;
+  function demo(stage) {
+    if (!saved) saved = { parsed: s.parsed, kind: s.kind, fileName: s.fileName, month: s.month, approved: s.approved, batch: s.batch, result: s.result, error: s.error };
+    Object.assign(s, { parsed: null, batch: null, result: null });
+    if (stage === "parsed" || stage === "preview") {
+      Object.assign(s, {
+        kind: "NEW_ARRIVAL", fileName: "2026_9 New Arrival - approved.xlsx", month: "2026-09", approved: true,
+        parsed: { stats: { items: 69, blocks: 17, blocksWithCopy: 10, withoutCopy: 7 }, warnings: [] },
+      });
+    }
+    if (stage === "preview") {
+      s.batch = { id: "demo", kind: "NEW_ARRIVAL", release_month: "2026-09", file_name: s.fileName, status: "STAGED", approved: true, preview: DEMO_PREVIEW };
+    }
+    s.demo = true; showErr("");
+    renderParsed(); renderPreview(); renderResult();
+  }
+  function demoOff() {
+    if (!saved) return;
+    Object.assign(s, saved); saved = null; s.demo = false;
+    renderParsed(); renderPreview(); renderResult();
+  }
+
   repaint();
-  return { repaint, load: loadList };
+  return { repaint, load: loadList, demo, demoOff };
 }
