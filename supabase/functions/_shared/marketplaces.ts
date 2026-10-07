@@ -48,5 +48,15 @@ export function resolveMarketplaceCode(marketplace: string): string {
 // two-letter identity in every batch code it ever produces.
 export function batchCodePrefix(marketplace: string): string {
   const code = MARKETPLACE_CODE[marketplace];
-  return code ? code.slice(0, 2).toUpperCase() : "OT";
+  if (code) return code.slice(0, 2).toUpperCase();
+  // A custom marketplace that is a real, permanent one (not an ad hoc test
+  // value) gets its own prefix here. It stays out of MARKETPLACE_CODE on
+  // purpose: being in that map skips listing-api's "is this a Marketplace
+  // option in Airtable yet" check and the wf0_ensure_marketplace call.
+  return PERMANENT_CUSTOM_PREFIX[marketplace] ?? "OT";
 }
+
+// Web front end: web/wholesale-generator.html.
+const PERMANENT_CUSTOM_PREFIX: Record<string, string> = {
+  "website-wholesale": "WS",
+};
