@@ -58,7 +58,7 @@ addStrings({
     'ed.tpl_insert': '插入字段…',
     'ed.static': '固定填什么',
     'ed.gen': '用文案里的哪一部分',
-    'gen.product_name': '商品名称', 'gen.romance_copy': '营销文案 Marketing Copy',
+    'gen.product_name': '商品名称', 'gen.product_description': '商品描述 Product Description',
     'gen.item_highlight': '亮点 Item Highlight', 'gen.bullet': '卖点第 {n} 条',
     'ed.img_nth': '用第几张图', 'ed.img_start': '从第几张图开始', 'ed.img_max': '最多几行',
     'ed.child_hint': '这一列在「{s}」表里：每张图占一行，这一列每行都会填。',
@@ -151,7 +151,7 @@ addStrings({
     'ed.tpl_insert': 'Insert field…',
     'ed.static': 'Value',
     'ed.gen': 'Which part of the copy',
-    'gen.product_name': 'Product name', 'gen.romance_copy': 'Marketing copy',
+    'gen.product_name': 'Product name', 'gen.product_description': 'Product description',
     'gen.item_highlight': 'Item highlight', 'gen.bullet': 'Bullet #{n}',
     'ed.img_nth': 'Which image', 'ed.img_start': 'Start from image #', 'ed.img_max': 'At most rows',
     'ed.child_hint': 'This column is on the "{s}" sheet: one row per image, and this column is filled on every row.',
@@ -225,7 +225,7 @@ const SRC = ['CANONICAL', 'STATIC', 'GENERATED', 'ASSET', 'RELATION']
 const METHODS = ['PASSTHROUGH', 'REGEX_EXTRACT', 'ARITHMETIC', 'UNIT_CONVERT', 'LOOKUP', 'TEXT_TEMPLATE', 'RANK_IN_GROUP']
 const UNITS = ['in', 'cm', 'mm', 'ft', 'm', 'lb', 'kg', 'oz', 'g']
 const OP_SIGN = { '*': '×', '/': '÷', '+': '+', '-': '−' }
-const GEN_PARTS = ['product_name', 'romance_copy', 'item_highlight']
+const GEN_PARTS = ['product_name', 'product_description', 'item_highlight']
 const BLOCKING_ERR = ['MISSING_PARAM', 'UNSUPPORTED', 'UNIT_MISMATCH']
 
 const S = {
@@ -480,7 +480,7 @@ const fieldName = code => {
   return lang() === 'zh' && c ? c.display_name : code
 }
 function genPartLabel(path) {
-  const p = (path ?? '').replace(/^\$\./, '')
+  const p = (path ?? '').replace(/^\$\./, '').replace(/^romance_copy$/, 'product_description')   // romance_copy = the old name
   const m = p.match(/^feature_bullets\[(\d+)\]$/)
   if (m) return t('gen.bullet', { n: Number(m[1]) + 1 })
   return GEN_PARTS.includes(p) ? t('gen.' + p) : p

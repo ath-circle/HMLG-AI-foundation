@@ -60,7 +60,7 @@ From the product facts supplied in the user message, produce three pieces of con
    (material, color, distinguishing feature), and end with the category noun.
    Aim for 55-80 characters. Do not pad with adjectives that are not grounded in a supplied fact.
 
-2. romance_copy  (a single string, NOT an array)
+2. product_description  (a single string, NOT an array)
    2-3 paragraphs separated by a blank line inside that one string.
    Help the reader picture the piece in their own home. Concrete, not decorative.
 
@@ -79,7 +79,7 @@ HARD RULES - these override everything above
 - Numbers must be copied exactly as given. Do not round, convert, or combine them.
 
 OUTPUT
-Return a single JSON object with exactly these three keys: product_name (string), romance_copy (string), feature_bullets (array of strings).
+Return a single JSON object with exactly these three keys: product_name (string), product_description (string), feature_bullets (array of strings).
 No preamble, no code fence, no commentary.
 '@
 
@@ -113,10 +113,10 @@ $modules = @{
 
 $outputSchema = @{
   type = "object"; additionalProperties = $false
-  required = @("product_name","romance_copy","feature_bullets")
+  required = @("product_name","product_description","feature_bullets")
   properties = @{
     product_name    = @{ type = "string" }
-    romance_copy    = @{ type = "string" }
+    product_description    = @{ type = "string" }
     feature_bullets = @{ type = "array"; minItems = 3; maxItems = 5; items = @{ type = "string" } }
   }
 } | ConvertTo-Json -Compress -Depth 8

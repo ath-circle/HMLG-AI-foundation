@@ -53,6 +53,14 @@ function rewriteTokenPaths(text, oldPath, newPath, kinds) {
 }
 const underPath = (p, base) => p === base || p.startsWith(base + '.');
 
+// the shared blocks T uses whose text has variables under oldPath: ⟦limit|field|fields|enum⟧ in a block of this stage, ⟦in⟧ in a call-2 block when a call-1 field is renamed
+function blocksToRewrite(T, stage, oldPath, newPath) {
+  return blocksOf(T).filter(b => {
+    if (b.stage === stage) return rewriteTokenPaths(b.text, oldPath, newPath) !== b.text;
+    return stage === 'c1' && b.stage === 'c2' && rewriteTokenPaths(b.text, oldPath, newPath, 'in') !== b.text;
+  });
+}
+
 /* ---------- what a rename touches (for the preview) ---------- */
 function findMentions(T, oldName) {
   const out = [];
@@ -88,9 +96,11 @@ function renamePreview(T, stage, path, newName) {
   const L = T.L[stage] || {};
   const texts = stageCellsAll(T, stage).map(c => c.text).concat([schemaRaw(T, stage)], stage === ownerStage(T) ? [T.validation] : []);
   let tokenCount = 0;
-  for (const t of texts) for (const tk of tokensIn(t)) { const m = /^(limit|field|fields|enum):(.+)$/.exec(tk.name); if (m && underPath(m[2], path)) tokenCount++; }
+  for (const t of texts.concat(blocksOf(T).filter(b => b.stage === stage).map(b => b.text))) for (const tk of tokensIn(t)) { const m = /^(limit|field|fields|enum):(.+)$/.exec(tk.name); if (m && underPath(m[2], path)) tokenCount++; }
+  // shared blocks of this prompt whose text holds variables of this field (they read THIS prompt's schema, so the rename must reach into them)
+  const blocks = blocksToRewrite(T, stage, path, joinPath(node.parent, newName || '_')).map(b => ({ b, others: usedTemplates(blockUsers(b)).filter(U => U !== T).map(U => U.name) }));
   return {
-    node, problem,
+    node, problem, blocks,
     validation: !node.parent && stage === ownerStage(T) && validationHasKey(T, node.name),
     limitKeys: Object.keys(L).filter(k => k.startsWith(path + '.')),
     tokens: tokenCount,
@@ -144,6 +154,11 @@ function renameNode(T, stage, path, newName, mentionIds) {
   setSchemaRaw(T, stage, rw(schemaRaw(T, stage)));
   if (stage === ownerStage(T)) T.validation = rw(T.validation);
   if (stage === 'c1') [].concat(T.c2.system, T.c2.user).forEach(c => { c.text = rewriteTokenPaths(c.text, path, newPath, 'in'); });
+  // ...and the variables inside the shared blocks it uses (a block's text is not in the cells above)
+  for (const b of blocksOf(T)) {
+    if (b.stage === stage) b.text = rw(b.text);
+    else if (stage === 'c1' && b.stage === 'c2') b.text = rewriteTokenPaths(b.text, path, newPath, 'in');
+  }
   return { newPath, mentions: (mentionIds || []).length };
 }
 

@@ -252,7 +252,7 @@ Wayfair Listing Generation Prompt
 ```json
 {
   "product_name": "...",
-  "romance_copy": "...",
+  "product_description": "...",
   "feature_bullets": [
     "...",
     "...",
@@ -288,7 +288,7 @@ Title + Romance + Bullets
 ```json
 {
   "product_name": "string",
-  "romance_copy": "string",
+  "product_description": "string",
   "feature_bullets": [
     "string"
   ]
@@ -416,7 +416,7 @@ LLM
 
 然后 Airtable 自动生成：
 
-| Model    | Product Name | Romance Copy | Feature Bullets |
+| Model    | Product Name | Product Description | Feature Bullets |
 | -------- | ------------ | ------------ | --------------- |
 | B2053-13 | ...          | ...          | ...             |
 | B2053-14 | ...          | ...          | ...             |

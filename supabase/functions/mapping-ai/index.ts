@@ -79,7 +79,7 @@ const nullable = (t: string, extra: Json = {}) => ({ type: [t, "null"], ...extra
 // =============================================================
 const METHODS = ["PASSTHROUGH", "REGEX_EXTRACT", "ARITHMETIC", "UNIT_CONVERT", "LOOKUP", "TEXT_TEMPLATE"];
 const UNITS = ["in", "cm", "mm", "ft", "m", "lb", "kg", "oz", "g"];
-const GEN_PART = /^(product_name|romance_copy|item_highlight|feature_bullets\[[0-7]\])$/;
+const GEN_PART = /^(product_name|product_description|romance_copy|item_highlight|feature_bullets\[[0-7]\])$/;   // romance_copy = the old name of product_description
 // 查对照表只适合写法少的字段；超过这个数就是长文本，每个产品都不一样
 const LOOKUP_MAX_DISTINCT = 60;
 
@@ -140,7 +140,7 @@ source_type CANONICAL — a field from our product data ("catalog" below), then 
   TEXT_TEMPLATE  combine fields into text, e.g. "{collection_name} {fabric_color}". needs template (field codes in braces)
 source_type STATIC     — the same value for every product.              needs static_value
 source_type GENERATED  — reviewed AI marketing copy for this marketplace. needs generated_part, one of:
-                 product_name | romance_copy | item_highlight | feature_bullets[0] … feature_bullets[7]
+                 product_name | product_description | item_highlight | feature_bullets[0] … feature_bullets[7]
 source_type ASSET      — product image URL. On the primary sheet: image_nth (1 = main image).
                  On an image child sheet (sheet ≠ PRIMARY) leave image_nth null: one row per extra image is automatic.
 source_type RELATION   — items inside a set/bundle. relation_mode "count" (total pieces; a non-set counts as 1)
@@ -211,7 +211,7 @@ function buildRule(f: Json, a: Json, catalog: Map<string, Json>): Built {
     case "GENERATED": {
       const p = String(a.generated_part ?? "").replace(/^\$\./, "");
       if (!GEN_PART.test(p)) return { kind: "LEAVE_BLANK", problem: `文案部分「${p}」无效` };
-      rule.output_path = "$." + p;
+      rule.output_path = "$." + (p === "romance_copy" ? "product_description" : p);
       return { kind: "RULE", rule };
     }
     case "ASSET":

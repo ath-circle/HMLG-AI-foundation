@@ -99,6 +99,27 @@ ok(!JSON.parse(toAirtable(T)['Call 2 Output Schema']).required.includes('feature
 X.setRequired(T, 'c2', 'feature_bullets', true);
 ok(JSON.parse(toAirtable(T)['Call 2 Output Schema']).required.includes('feature_bullets'), 'added back');
 
+console.log('== rename a field whose variables sit inside a shared block');
+{
+  const A = mk(10, 'rb1');
+  X.applyPlan(A, 'c2', X.planLink(A, 'c2'));
+  const cellA = A.c2.system.find(c => /⟦limit:romance_copy\./.test(c.text));
+  ok(!!cellA, 'a Call 2 cell uses a ⟦limit:romance_copy.…⟧ variable');
+  X.applyShare({ T: A, stage: 'c2', pos: 'system', cell: cellA, kind: 'mp', name: '@call2·system_prompt·rename·x', members: [] });
+  const b = X.blockByName('@call2·system_prompt·rename·x');
+  ok(/⟦limit:romance_copy\./.test(b.text) && !/⟦limit:/.test(cellA.text), 'the variables are in the block now, the cell only points at it');
+  const want = X.resolveVars(cellA.text, A, 'c2');
+  const B = X.clone(A); B.id = 'rb2'; B.name = 'rb2'; B.airtableId = null; B.code = null; S.tpls.push(B);   // a second prompt on the same block
+  const pv2 = X.renamePreview(A, 'c2', 'romance_copy', 'product_description');
+  ok(pv2.blocks.length === 1 && pv2.blocks[0].others.includes('rb2'), 'the preview names the block and the other prompt that uses it: ' + JSON.stringify(pv2.blocks.map(x => [x.b.name, x.others])));
+  ok(pv2.tokens >= 1, 'the variables inside the block are counted (' + pv2.tokens + ')');
+  X.renameNode(A, 'c2', 'romance_copy', 'product_description', []);
+  ok(!/romance_copy/.test(b.text) && /⟦limit:product_description\./.test(b.text), 'the block text follows the rename');
+  ok(X.resolveVars(cellA.text, A, 'c2') === want, 'the prompt reads exactly the same numbers as before');
+  X.renameNode(B, 'c2', 'romance_copy', 'product_description', []);
+  ok(X.resolveVars(cellA.text, B, 'c2') === want, 'the other prompt, renamed too, reads the same numbers');
+}
+
 console.log('== scaffold for an uncovered field');
 T = mk(10, 's1');
 T.c2.system = T.c2.system.filter(c => !/BULLETS/.test(c.title));

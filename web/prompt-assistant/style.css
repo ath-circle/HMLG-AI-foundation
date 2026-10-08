@@ -348,6 +348,7 @@ textarea.json[readonly]{background:var(--panel2);color:var(--muted)}
 .wd .ok{background:var(--ok-bg);color:var(--ok)}
 .wd .add{background:var(--accent-soft);color:var(--accent-text)}
 .wd .del{background:var(--bad-bg);color:var(--bad)}
+.wd .warn{background:var(--warn-bg);color:var(--warn)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;margin-bottom:6px}
 .grid2 .span2{grid-column:1/-1}
 .plist{display:flex;flex-direction:column;gap:10px}

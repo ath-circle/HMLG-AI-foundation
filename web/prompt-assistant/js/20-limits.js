@@ -2,7 +2,7 @@
    Limits: one length / count rule is written in up to three places —
    prose in the System Prompt, the Output Schema, and Validation Rules.
    This reads all three (for either call), shows where they disagree,
-   and turns the numbers into shared variables  ⟦limit:romance_copy.chars.max⟧
+   and turns the numbers into shared variables  ⟦limit:product_description.chars.max⟧
    that can sit in any of the three texts. Bullet lists of field names / enum
    values in the prose can follow the schema too (⟦fields:title⟧, ⟦enum:…⟧).
    ============================================================ */

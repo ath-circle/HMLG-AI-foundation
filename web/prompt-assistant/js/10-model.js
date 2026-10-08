@@ -315,7 +315,7 @@ function forkTemplate(src, suffix, keepShared) {
   return copyTemplate(src, { name: mp, marketplace: mp, base: src.base, scopes: src.scopes, calls: src.calls, forkedFrom: src.id, keepShared: !!keepShared });
 }
 
-const BLANK_SCHEMA = '{\n  "type": "object",\n  "properties": {\n    "product_name": { "type": "string" },\n    "romance_copy": { "type": "string" }\n  },\n  "required": ["product_name", "romance_copy"],\n  "additionalProperties": false\n}';
+const BLANK_SCHEMA = '{\n  "type": "object",\n  "properties": {\n    "product_name": { "type": "string" },\n    "product_description": { "type": "string" }\n  },\n  "required": ["product_name", "product_description"],\n  "additionalProperties": false\n}';
 function blankTemplate(o) {
   const base = o.base, nm = dispName(base);
   const T = {

@@ -340,7 +340,7 @@ code-side check of the same rule, keyed by output field name:
 ```json
 {
   "product_name": { "min_words": 13, "max_words": 25 },
-  "romance_copy": { "min_words": 138, "max_words": 188,
+  "product_description": { "min_words": 138, "max_words": 188,
                      "target_min_words": 155, "target_max_words": 165 },
   "feature_bullets": { "exact_items": 5,
                         "item_min_words": 15, "item_max_words": 25,
@@ -803,7 +803,7 @@ select prompt_current('WFAIR_ACCENT_CHAIR_LISTING');
 ### "What's the latest generated copy for this marketplace + model, regardless of template/mapping status?"
 
 ```sql
-select product_name, romance_copy, feature_bullets, generated_at
+select product_name, product_description, feature_bullets, generated_at
 from v_generated_results_latest
 where marketplace_code = 'WFAIR' and model_number = '<model number>';
 ```

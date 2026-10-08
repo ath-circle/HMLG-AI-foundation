@@ -19,7 +19,7 @@ Write-Host "测试条目: $($item.model_number)  ($($item.batch_item_id))" -Fore
 # 模拟一份符合 output_schema 的返回
 $mock = @{
   product_name    = "Lavon Dark Gray Velvet 360-Degree Swivel Accent Chair"
-  romance_copy    = "MOCK romance copy paragraph one.`n`nMOCK paragraph two."
+  product_description = "MOCK romance copy paragraph one.`n`nMOCK paragraph two."
   feature_bullets = @(
     "MOCK bullet 1 - seat height 18.5 in",
     "MOCK bullet 2 - velvet upholstery",
@@ -72,7 +72,7 @@ Write-Host "=== 重跑生成（改一下 mock 值），验证不会覆盖人工�
 # 条目已是 GENERATED，wf2_next_items 不会再返回它；直接再调一次 write_result
 $mock2 = @{
   product_name    = "REGENERATED NAME - SHOULD NOT WIN"
-  romance_copy    = "REGENERATED romance - should replace (no override)"
+  product_description = "REGENERATED romance - should replace (no override)"
   feature_bullets = @("REGEN 1","REGEN 2","REGEN 3","REGEN 4","REGEN 5")
 } | ConvertTo-Json -Depth 6 -Compress
 

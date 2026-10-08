@@ -692,7 +692,7 @@ function validateListingOutput(
 // produce another short one: the model has no anchor for how much more is
 // needed, or where it's safe to add without duplicating what's already
 // there — see docs/SCHEMA.md's validation_config entry for the live
-// example this fixed (a 111-word romance_copy retried into 123, still
+// example this fixed (a 111-word product_description retried into 123, still
 // short, because the first version of this function never showed the
 // model its own previous draft).
 async function targetedRetry(
@@ -1180,7 +1180,7 @@ async function handleProcess(payload: ProcessPayload) {
               // marketplace's parsed result simply won't, so this stays
               // absent (not written as blank) for them.
               ...(parsed?.["item_highlight"] !== undefined ? { "Item Highlight": String(parsed["item_highlight"]) } : {}),
-              "Romance Copy": String(parsed?.["romance_copy"] ?? ""),
+              "Product Description": String(parsed?.["product_description"] ?? parsed?.["romance_copy"] ?? ""),
               "Feature Bullets": Array.isArray(bullets) ? bullets.join("\n") : "",
               "Raw AI Output": raw.slice(0, 100_000),
               // Call 1 (SELECT) response as returned, before parsing. Raw AI
@@ -1300,7 +1300,7 @@ async function handleProcess(payload: ProcessPayload) {
             Status: parsed ? "Needs Review" : "Error",
             "Product Name": String(parsed?.["product_name"] ?? ""),
             ...(parsed?.["item_highlight"] !== undefined ? { "Item Highlight": String(parsed["item_highlight"]) } : {}),
-            "Romance Copy": String(parsed?.["romance_copy"] ?? ""),
+            "Product Description": String(parsed?.["product_description"] ?? parsed?.["romance_copy"] ?? ""),
             "Feature Bullets": Array.isArray(bullets) ? bullets.join("\n") : "",
             "Raw AI Output": raw.slice(0, 100_000),
             "Prompt Used": `${baseCode(item.write_prompt.prompt_code)} v${item.write_prompt.version}`,
@@ -1372,10 +1372,10 @@ async function handleProcess(payload: ProcessPayload) {
 // -------------------------------------------------------------
 // action: process — Website branch
 //
-// No prompt, no OpenAI call. Romance Copy carries the whole page as HTML —
+// No prompt, no OpenAI call. Product Description carries the whole page as HTML —
 // title placeholder, description, then Highlights / Product Dimension /
 // Care Instruction / Buyer disclaimer as their own <ul> sections, matching
-// the live website's own layout (see buildWebsiteRomanceCopy). Product
+// the live website's own layout (see buildWebsiteProductDescription). Product
 // Name and Feature Bullets are left blank; everything lives in that one
 // field now.
 //
@@ -1474,7 +1474,7 @@ function stripWeightCapacity(line: string): string | null {
   return cleaned === "" ? null : cleaned;
 }
 
-function buildWebsiteRomanceCopy(item: WebsiteItemCtx): string {
+function buildWebsiteProductDescription(item: WebsiteItemCtx): string {
   const bullets = Array.isArray(item.features) ? item.features : [];
   const highlightBullets = bullets.map(stripWeightCapacity).filter((b): b is string => b !== null);
   const parts: string[] = [`<p><strong>|| Fremont &amp; Park &ndash;  【Collection】 ||</strong></p>`];
@@ -1554,8 +1554,8 @@ async function handleProcessWebsite(payload: ProcessPayload) {
     handledItemIds.add(item.batch_item_id);
     const ownBullets = Array.isArray(item.features) ? item.features : [];
     const hasContent = (item.long_description ?? "").trim() !== "" || ownBullets.length > 0;
-    const romanceCopy = hasContent ? buildWebsiteRomanceCopy(item) : "";
-    const parsed = hasContent ? { product_name: "", romance_copy: romanceCopy, feature_bullets: [] } : null;
+    const productDescription = hasContent ? buildWebsiteProductDescription(item) : "";
+    const parsed = hasContent ? { product_name: "", product_description: productDescription, feature_bullets: [] } : null;
 
     await rpc("wf2_write_result", {
       p_batch_item_id: item.batch_item_id,
@@ -1572,7 +1572,7 @@ async function handleProcessWebsite(payload: ProcessPayload) {
           Marketplace: marketplace,
           "Created By": createdBy,
           Status: hasContent ? "Needs Review" : "Missing Info",
-          "Romance Copy": romanceCopy,
+          "Product Description": productDescription,
           "Prompt Used": "Website (no AI)",
           "Supabase Item ID": item.batch_item_id,
           ...(hasContent ? {} : { Notes: "No long_description or features on this product to copy from." }),
@@ -1687,7 +1687,7 @@ async function handleSaveReviewed(payload: { marketplace?: string }) {
     created_by: r.fields["Created By"] || null,
     product_name: r.fields["Product Name"] || null,
     item_highlight: r.fields["Item Highlight"] || null,
-    romance_copy: r.fields["Romance Copy"] || null,
+    product_description: r.fields["Product Description"] || null,
     feature_bullets: r.fields["Feature Bullets"] || null,
     status: r.fields["Status"] || null,
     selection_result: r.fields["Selection Result"] || null,
