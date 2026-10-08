@@ -388,61 +388,7 @@
                            "name":  "Batch Code"
                        },
                        {
-                           "type":  "singleSelect",
-                           "options":  {
-                                           "choices":  [
-                                                           {
-                                                               "id":  "selHvb5BaX6zIwwE7",
-                                                               "name":  "Wayfair",
-                                                               "color":  "grayLight2"
-                                                           },
-                                                           {
-                                                               "id":  "selgolO3mo5lGwHke",
-                                                               "name":  "Amazon",
-                                                               "color":  "grayLight2"
-                                                           },
-                                                           {
-                                                               "id":  "selXzo9ZaMXFk94GI",
-                                                               "name":  "Home Depot",
-                                                               "color":  "grayLight2"
-                                                           },
-                                                           {
-                                                               "id":  "selor1OzNjLP1jQyi",
-                                                               "name":  "Overstock",
-                                                               "color":  "grayLight2"
-                                                           },
-                                                           {
-                                                               "id":  "sel44y62CmyL41zgi",
-                                                               "name":  "Wayfair LA",
-                                                               "color":  "grayLight2"
-                                                           },
-                                                           {
-                                                               "id":  "selOHAAIABtgQsSOj",
-                                                               "name":  "Walmart",
-                                                               "color":  "blueLight2"
-                                                           },
-                                                           {
-                                                               "id":  "selgit1KCXd43PpTd",
-                                                               "name":  "Wayfair-xingyuan",
-                                                               "color":  "blueLight2"
-                                                           },
-                                                           {
-                                                               "id":  "selzPl9tPc2B6u45F",
-                                                               "name":  "Website",
-                                                               "color":  "blueLight2"
-                                                           },
-                                                           {
-                                                               "id":  "sel9KDYSP4plPEMs7",
-                                                               "name":  "Wayfair-xingyuanb",
-                                                               "color":  "blueLight2"
-                                                           },
-                                                           {
-                                                               "id":  "sel2XVAV19qb7FRw0",
-                                                               "name":  "Wayfair-test1002",
-                                                               "color":  "blueLight2"
-                                                           }
-                                                       ]
-                                       },
+                           "type":  "singleLineText",
                            "id":  "fldm4qsQH6LLOb0cc",
                            "name":  "Marketplace"
                        },
@@ -652,7 +598,7 @@
                        {
                            "type":  "multilineText",
                            "id":  "fld809vWfQKEWz8M6",
-                           "name":  "Romance Copy"
+                           "name":  "Product Description"
                        },
                        {
                            "type":  "multilineText",
@@ -872,7 +818,7 @@
                                        },
                            "id":  "fldDbxmsA408sOObJ",
                            "name":  "Overstock Description (HTML)",
-                           "description":  "[Formula, view-mapping only] Rebuilds Overstock\u0027s Description cell from Romance Copy + Feature Bullets. Verified against all 15 real Overstock Description samples (not just 2-3): \u003cbr/\u003e\u003cbr/\u003e separator + Buyer disclaimer block + the 2 trailing Care Instruction lines are word-for-word identical in every sample, hardcoded here. Still has [FILL: ...] placeholders for 3 pieces Airtable has no data source for: Collection Name (banner), Product Dimension section, and the Fabric Cleaning Code line — for that last one, the 15 samples only ever used 2 known variants (leather items use S, fabric items use X), spelled out inline so you just pick one instead of writing it from scratch. Only populates for Marketplace = Overstock. Does NOT touch the AI-generated schema."
+                           "description":  "[Formula, view-mapping only] Rebuilds Overstock\u0027s Description cell from Product Description + Feature Bullets. Verified against all 15 real Overstock Description samples (not just 2-3): \u003cbr/\u003e\u003cbr/\u003e separator + Buyer disclaimer block + the 2 trailing Care Instruction lines are word-for-word identical in every sample, hardcoded here. Still has [FILL: ...] placeholders for 3 pieces Airtable has no data source for: Collection Name (banner), Product Dimension section, and the Fabric Cleaning Code line — for that last one, the 15 samples only ever used 2 known variants (leather items use S, fabric items use X), spelled out inline so you just pick one instead of writing it from scratch. Only populates for Marketplace = Overstock. Does NOT touch the AI-generated schema."
                        },
                        {
                            "type":  "createdTime",
