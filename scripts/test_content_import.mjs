@@ -1,5 +1,5 @@
 // node scripts/test_content_import.mjs
-// Parsers of the Content Import tab (web/listing-generator/content-parse.js) on small
+// Parsers of the Content Import tab (web/wholesale-generator/content-parse.js) on small
 // hand-made sheets shaped like the real New Arrival / New Template files, plus checks
 // that the page, module, function and SQL are wired together. Touches nothing.
 import assert from "node:assert/strict";
@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const { parseNewArrival, parseTemplate, monthFromFileName, detectKind, ParseError } =
-  await import(pathToFileURL(path.join(ROOT, "web/listing-generator/content-parse.js")).href);
+  await import(pathToFileURL(path.join(ROOT, "web/wholesale-generator/content-parse.js")).href);
 
 let passed = 0;
 const ok = (cond, name) => { assert.ok(cond, name); passed++; console.log("  ok:", name); };
@@ -109,7 +109,7 @@ eq(detectKind(["Sheet1"]), null, "anything else is not recognised");
 // ---------------------------------------------------------------
 section("Export: New Arrival sheet");
 const { buildNewArrivalAoA, headerRows, readSharedStrings, placeProducts, fillSheetXml, fillTemplate, ExportError } =
-  await import(pathToFileURL(path.join(ROOT, "web/listing-generator/content-export.js")).href);
+  await import(pathToFileURL(path.join(ROOT, "web/wholesale-generator/content-export.js")).href);
 const exData = {
   products: [
     { model: "4222BEG-1", found: true, description: "Dining Chair", unit_price: 99, promo_price: null, setup_size: "24 x 25", collection_copy: "Kubo copy", product_copy: "Chair copy", selling_features: ["Easy – one", "Soft – two"], style: [{ slot: "Style_1", value: "Modern" }, { slot: "Style_2", value: "Transitional" }], color: [{ slot: "Color_1", value: "Beige" }] },
@@ -182,12 +182,16 @@ ok(!/<row r="4"/.test(none) && none.includes('<dimension ref="A1:E3"/>'), "no pr
 // ---------------------------------------------------------------
 section("Wiring");
 const read = (p) => fs.readFileSync(path.join(ROOT, p), "utf8");
-const page = read("web/listing-generator.html");
-ok(/<button class="tab-btn hidden" id="tabContent"/.test(page) && page.includes('id="contentCard"'), "the page has a Content Import tab that starts hidden, and its card");
-ok(/\$\("tabContent"\)\.classList\.toggle\("hidden", !isEditorUp\)/.test(page), "the tab is shown to editors and admins only");
-ok(page.includes("import { initContentImport } from '/listing-generator/content-import.js'") && page.includes("/functions/v1/import-content"), "the page imports the module and points it at import-content");
-ok(/const want = new URLSearchParams\(location\.search\)\.get\("tab"\)/.test(page) && /name === "content" && isEditorUp/.test(page), "?tab=content opens the Content Import tab, and only loads it for an editor / admin");
-ok(read("web/index.html").includes('href="/listing-generator?tab=content"') && /const adminCards = \[[^\]]*"ciCard"/.test(read("web/index.html")), "the home page has a Content Import / Export tile for editors and admins");
+// The Content Import tab belongs to the Wholesale Generator (editor / admin only), not the Listing Generator.
+const page = read("web/wholesale-generator.html");
+ok(/<button class="tab-btn" id="tabContent"/.test(page) && page.includes('id="contentCard"'), "the Wholesale Generator has a Content Import tab and its card");
+ok(/\$\("tabContent"\)\.classList\.toggle\("hidden", !allowed\)/.test(page) && /const allowed = isAdmin \|\| currentRole === "editor"/.test(page), "the tab is shown to editors and admins only (the page itself already refuses everyone else)");
+ok(page.includes("import { initContentImport } from '/wholesale-generator/content-import.js'") && page.includes("/functions/v1/import-content"), "the page imports the module and points it at import-content");
+ok(/const want = new URLSearchParams\(location\.search\)\.get\("tab"\)/.test(page) && /name === "content" && \(isAdmin \|\| currentRole === "editor"\)/.test(page), "?tab=content opens the Content Import tab, and only loads it for an editor / admin");
+ok(page.includes("cdn.sheetjs.com") && page.includes("cdnjs.cloudflare.com/ajax/libs/jszip/"), "the page loads SheetJS and JSZip, which reading and exporting a workbook need");
+const listing = read("web/listing-generator.html"), home = read("web/index.html");
+ok(!/contentImport|tabContent|content-import/.test(listing) && !/ciCard|tab=content/.test(home), "the Listing Generator and the home page carry no Content Import");
+ok(fs.existsSync(path.join(ROOT, "web/wholesale-generator/content-import.js")) && !fs.existsSync(path.join(ROOT, "web/listing-generator/content-import.js")), "the modules live under web/wholesale-generator/");
 const fn = read("supabase/functions/import-content/index.ts");
 ok(/EDITOR_ROLES = \["editor", "admin"\]/.test(fn) && /status\)?\s*:?\s*403|, 403\)/.test(fn), "import-content refuses anyone but editor / admin");
 for (const a of ["stage", "list", "preview", "apply", "discard"]) ok(fn.includes(`action === "${a}"`), `import-content handles "${a}"`);
@@ -202,6 +206,6 @@ ok(/DRAFT:/.test(sql) && /DRAFT:/.test(fn), "a draft batch is refused in SQL and
 const sqlExport = read("sql/96_content_export.sql");
 ok(fn.includes('action === "export"') && fn.includes('rpc("ci_export"') && /function ci_export\(/.test(sqlExport), "import-content's export calls ci_export");
 ok(/stable as \$\$/.test(sqlExport) && /revoke all on function ci_export[^;]*from public, anon, authenticated/.test(sqlExport) && /grant execute on function ci_export[^;]*to service_role/.test(sqlExport), "ci_export is read-only and for service_role only");
-ok(page.includes("cdnjs.cloudflare.com/ajax/libs/jszip/") && read("web/listing-generator/content-import.js").includes("window.JSZip"), "the page loads JSZip, which the template export needs");
+ok(page.includes("cdnjs.cloudflare.com/ajax/libs/jszip/") && read("web/wholesale-generator/content-import.js").includes("window.JSZip"), "the page loads JSZip, which the template export needs");
 
 console.log(`\nContent import: ${passed} passed`);

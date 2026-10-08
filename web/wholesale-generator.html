@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wholesale Generator</title>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;600;700&family=Noto+Sans+SC:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
   :root{
@@ -172,6 +174,7 @@
 
   <div class="tabs hidden" id="tabs">
     <button class="tab-btn active" id="tabGenerate" type="button" data-i18n="wg.tab.generate">Generate</button>
+    <button class="tab-btn" id="tabContent" type="button" data-i18n="wg.tab.content">Content Import</button>
     <button class="tab-btn" id="tabAdmin" type="button" data-i18n="wg.tab.payload">Payload Viewer</button>
   </div>
 
@@ -224,6 +227,8 @@
     <div class="warn hidden" id="warn"></div>
     <div class="foot" id="doneFoot"></div>
   </div>
+
+  <div class="card hidden" id="contentCard"></div>
 
   <div class="card hidden" id="adminCard">
     <div id="syncBox" style="margin-bottom:22px;padding-bottom:20px;border-bottom:1px solid var(--line)">
@@ -287,13 +292,14 @@
 <script type="module">
 import { sb, initPrefs, initAuth, addStrings, t, lang } from '/export-template/shared.js';
 import { initTour } from '/export-template/tour.js';
+import { initContentImport } from '/wholesale-generator/content-import.js';
 
 addStrings({
   zh: {
     'wg.guide': '使用说明',
     'wg.kicker': '文案自动化',
     'wg.title': 'Wholesale 文案生成器',
-    'wg.sub': '粘贴型号，AI 帮你写 website-wholesale 的 listing 文案，结果会写进 Airtable 等你审核。',
+    'wg.sub': '粘贴型号，AI 帮你写 website-wholesale 的 listing 文案，结果会写进 Airtable 等你审核。「内容导入」标签页把每月的 New Arrival 文案和 New Template 属性存进数据库，也能导出成 Excel。',
     'wg.signIn.body': '右上角登录后才能使用 Wholesale Generator——只有 editor 和 admin 账号可以用；admin 还能看到 Payload 查看器。',
     'wg.noAccess': '你的账号不能使用 Wholesale Generator——只有 editor 和 admin 账号可以用。需要的话请找 admin 开通 editor 权限。',
     'wg.resume': '恢复批次',
@@ -342,6 +348,7 @@ addStrings({
     'wg.sync.noRow': 'website-wholesale 还没有 Prompt Manager 记录。',
     'wg.sync.orphans': ' · ⚠ Supabase 里仍在用，但 Airtable 里已没有对应行：',
     'wg.tab.generate': '生成',
+    'wg.tab.content': '内容导入',
     'wg.tab.payload': 'Payload 查看器',
     'wg.batch': '批次',
     'wg.batchHint': '— 选一个最近的',
@@ -380,7 +387,7 @@ addStrings({
     'wg.guide': 'Guide',
     'wg.kicker': 'Listing Automation',
     'wg.title': 'Wholesale Generator',
-    'wg.sub': 'Paste model numbers and the AI writes the website-wholesale listing copy. Results land in Airtable for review.',
+    'wg.sub': 'Paste model numbers and the AI writes the website-wholesale listing copy. Results land in Airtable for review. The Content Import tab saves each month\'s New Arrival copy and New Template attributes into the database, and exports them back to Excel.',
     'wg.signIn.body': 'Sign in at the top right to use the Wholesale Generator — it is for editor and admin accounts; admin also gets the Payload Viewer.',
     'wg.noAccess': "Your account can't use the Wholesale Generator — it is for editor and admin accounts. Ask an admin for editor access.",
     'wg.resume': 'Resume a batch',
@@ -429,6 +436,7 @@ addStrings({
     'wg.sync.noRow': 'No Prompt Manager row for website-wholesale yet.',
     'wg.sync.orphans': ' · ⚠ live but no Airtable row: ',
     'wg.tab.generate': 'Generate',
+    'wg.tab.content': 'Content Import',
     'wg.tab.payload': 'Payload Viewer',
     'wg.batch': 'Batch',
     'wg.batchHint': '— pick a recent one',
@@ -479,6 +487,7 @@ const MARKETPLACE = "website-wholesale";
 const SUPABASE_URL = "https://hblbiephzplhcjiyhugd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_jwoSe50x5Ad1s0KWJWbVuQ_vreiZDis";
 const API = SUPABASE_URL + "/functions/v1/listing-api";
+const CONTENT_API = SUPABASE_URL + "/functions/v1/import-content";
 
 // Shared Airtable view holding the generated rows, opened once a batch finishes.
 const REVIEW_URL = "https://airtable.com/invite/l?inviteId=inv1gY1PI4qDF4ln3&inviteToken=40dfdb7e117e988612a83e96d6ba89442acdbeddcb189bb87f2ed82fba428a90&utm_medium=email&utm_source=product_team&utm_content=transactional-alerts";
@@ -502,6 +511,9 @@ const ui = {
   countN: 0,
   cancelled: false,
 };
+// The Content Import tab (wholesale-generator/content-import.js); set up further down,
+// but repaintLang() runs before that, so the variable has to exist by now.
+let contentImport = null;
 
 function repaintLang() {
   $("resumeBatchCode").placeholder = t("wg.resumePh");
@@ -513,6 +525,7 @@ function repaintLang() {
   paintProgressLine();
   paintCount();
   if (ui.status) render(ui.status);
+  contentImport?.repaint();
 }
 function paintProgressLine() {
   $("progressLine").textContent = (ui.line.prefix || "") + (ui.line.key ? t(ui.line.key, ui.line.vars) : "") + (ui.line.suffix || "");
@@ -534,30 +547,61 @@ initPrefs(() => { repaintLang(); tour?.refresh(); });
 // Points at the real elements; nothing here calls the API or shows demo data.
 // Steps whose target is hidden (the Payload Viewer tab for a non-admin, the
 // whole form when signed out) are skipped by initTour itself.
+// The Generate steps point at the Generate tab; the Content Import steps open their own tab and
+// sometimes show a made-up screen (a read file, a preview). Each step says which one it needs, so
+// going back and forth always lands on the right tab, and a made-up screen is cleared afterwards.
+const viewGenerate = () => { contentImport?.demoOff(); selectTab("generate"); };
+const viewContent = (stage) => () => { selectTab("content"); contentImport?.demo(stage || null); };
+const TOUR_SEC_GENERATE = { zh: "生成文案", en: "Generate copy" };
+const TOUR_SEC_CONTENT = { zh: "内容导入 / 导出", en: "Content Import / Export" };
 var tour = initTour({
   id: "wholesale-generator",
+  onEnd: () => { contentImport?.demoOff(); selectTab("generate"); },
   steps: [
-    { target: "#wgHead",
+    { target: "#wgHead", enter: viewGenerate, section: TOUR_SEC_GENERATE,
       title: { zh: "Wholesale 文案生成器", en: "Wholesale Generator" },
       body: { zh: "<p>贴型号，AI 按 <b>website-wholesale</b> 的提示词写标题、卖点、描述，结果落到 Airtable 供 review。</p>", en: "<p>Paste model numbers and the AI writes the title, bullets and description with the <b>website-wholesale</b> prompt. Results land in Airtable for review.</p>" } },
-    { target: "#auth",
+    { target: "#auth", enter: viewGenerate, section: TOUR_SEC_GENERATE,
       title: { zh: "先登录", en: "Sign in first" },
       body: { zh: "用公司账号邮箱 + 密码登录。生成文案会写入数据，需要登录。", en: "Sign in with your company email and password. Generating copy writes data, so you need to be signed in." } },
-    { target: "#mpChip",
+    { target: "#mpChip", enter: viewGenerate, section: TOUR_SEC_GENERATE,
       title: { zh: "平台是固定的", en: "The marketplace is fixed" },
       body: { zh: "这个页面只做 <b>website-wholesale</b>，不用选平台。其他平台请用 Listing Generator。", en: "This page only does <b>website-wholesale</b> — there is nothing to pick. Use the Listing Generator for other marketplaces." } },
-    { target: "#models",
+    { target: "#models", enter: viewGenerate, section: TOUR_SEC_GENERATE,
       title: { zh: "贴型号", en: "Paste model numbers" },
       body: { zh: "<p><b>一行一个</b>，可以直接从 Excel 整列复制。右上角实时显示识别到几个。</p><p>系统会从产品库取这些型号的资料，再交给 AI 写。</p>", en: "<p><b>One per line</b> — paste a whole Excel column. The counter shows how many were recognised.</p><p>The system pulls each model's product data from the catalog and hands it to the AI.</p>" } },
-    { target: "#go",
+    { target: "#go", enter: viewGenerate, section: TOUR_SEC_GENERATE,
       title: { zh: "点「生成」", en: "Click Generate" },
       body: { zh: "点击后会新建一批任务，逐个型号写文案，并显示进度条。中途想停，点进度卡片右上的<b>取消</b>。失败的型号会标红并写明原因，其余照常生成。", en: "This creates a batch and writes copy model by model, with a progress bar. To stop midway, hit <b>Cancel</b> at the top right of the progress card. A failed model is marked red with the reason; the others carry on." } },
-    { target: "#resumeCard",
+    { target: "#resumeCard", enter: viewGenerate, section: TOUR_SEC_GENERATE,
       title: { zh: "找回一批任务", en: "Resume a batch" },
       body: { zh: "页面刷新或关掉了？输入批次号（Batch Code）就能重新看到那批的进度。", en: "Refreshed or closed the page? Enter the Batch Code to see that batch's progress again." } },
-    { target: "#tabAdmin",
+    { target: "#tabAdmin", enter: viewGenerate, section: TOUR_SEC_GENERATE,
       title: { zh: "Payload 查看器（admin）", en: "Payload Viewer (admin)" },
       body: { zh: "查看每条实际发给 AI 的内容，以及<b>同步提示词</b>：在 Airtable 改完 website-wholesale 的 Prompt 并勾「Publish」后，要点这里的同步才会生效。", en: "See exactly what was sent to the AI per item, and <b>Sync Prompts</b>: after editing the website-wholesale prompt in Airtable and ticking Publish, click Sync here for it to take effect." } },
+
+    // ---- Content Import / Export ----
+    { target: "#tabContent", enter: viewContent(), section: TOUR_SEC_CONTENT,
+      title: { zh: "内容导入：把每月的文案和属性存进库", en: "Content Import: keep each month's copy and attributes" },
+      body: { zh: "<p>把每月的 <b>New Arrival</b>（产品文案、卖点、collection 文案）和 <b>New Template</b>（产品的网站筛选属性和可选值）存进数据库；存好之后，Prompt 的 <code>Fact for AI</code> / <code>Attributes for AI</code> 就能直接用，也可以再导出成 Excel。</p><p>文件先暂存、给你看预览，<b>点 Apply 才会真正写入</b>。</p>", en: "<p>Saves each month's <b>New Arrival</b> (product copy, selling features, collection copy) and <b>New Template</b> (each product's website filter attributes and the allowed options) into the database, so a prompt's <code>Fact for AI</code> / <code>Attributes for AI</code> can use them, and so they can be exported back to Excel.</p><p>A file is first staged and previewed; <b>only Apply writes</b>.</p>" } },
+    { target: "#ciFile", enter: viewContent(), section: TOUR_SEC_CONTENT,
+      title: { zh: "选文件，点 Read file", en: "Choose a file, click Read file" },
+      body: { zh: "选一个 New Arrival 或 New Template 的 .xlsx。页面自己认出是哪一种（New Arrival 要有 <code>new arrival</code> 表；New Template 要有 <code>Casegood</code> / <code>Seating</code> 表），在浏览器里解析，这一步<b>不写任何东西</b>。", en: "Pick a New Arrival or New Template .xlsx. The page works out which one it is (a New Arrival has a <code>new arrival</code> sheet; a New Template has <code>Casegood</code> / <code>Seating</code>) and parses it in your browser — <b>nothing is written</b> at this step." } },
+    { target: "#ciParsed", enter: viewContent("parsed"), demo: true, section: TOUR_SEC_CONTENT,
+      title: { zh: "读到了什么，月份和状态", en: "What was read, the month and the status" },
+      body: { zh: "<p>这里是读到的数量（多少个型号、多少个 collection 块……）和任何提示。</p><p><b>发布月份</b>从文件名猜，可以改。<b>状态</b>：只有文件名里有 <code>approved</code> 才默认「已批准」，其余默认「草稿」——<b>草稿可以预览，但不能直接应用</b>。点「存为暂存批次并预览」。</p>", en: "<p>The counts it read (how many models, how many collection blocks…) and any notes.</p><p>The <b>release month</b> is guessed from the file name and can be changed. <b>Status</b>: only a file name containing <code>approved</code> defaults to Approved, everything else to Draft — <b>a draft can be previewed but not applied directly</b>. Then click Save as staged batch &amp; preview.</p>" } },
+    { target: "#ciPreview", enter: viewContent("preview"), demo: true, section: TOUR_SEC_CONTENT,
+      title: { zh: "预览：会改什么，一目了然", en: "The preview: exactly what would change" },
+      body: { zh: "<p><b>New Arrival</b>：产品文案和现在库里的 <code>long_description</code> 比（一致 / 原来是空 / 只有空格不同 / 会被替换，附例子）、卖点新增或替换多少、collection 文案覆盖多少型号、Collection Name 和产品库不一致的、找不到的型号。</p><p><b>New Template</b>：属性新增 / 一致 / 会替换多少、要新建的属性字段、选项的新增和停用、不在选项里的值。</p>", en: "<p><b>New Arrival</b>: product copy against the current <code>long_description</code> (identical / currently empty / only spacing differs / will be replaced, with examples), how many selling features are new or replaced, how many models the collection copy covers, Collection Names that disagree with the catalog, models not found.</p><p><b>New Template</b>: how many attributes are new / unchanged / replaced, new attribute fields to be created, options added or switched off, values not in their options list.</p>" } },
+    { target: "#ciApply", enter: viewContent("preview"), demo: true, section: TOUR_SEC_CONTENT,
+      title: { zh: "Apply 才写入；最后写入的赢", en: "Apply writes; the last write wins" },
+      body: { zh: "<p>点 <code>Apply</code> 才真正写进产品（草稿显示 <code>Mark approved &amp; apply</code>，会再确认一次）。</p><p><b>最后写入的赢</b>：产品文案和网站目录上传写的是同一列 <code>long_description</code>，谁后写谁生效；被替换掉的每个旧值都记在变更日志里。<code>Discard</code> 丢掉这个暂存批次。</p>", en: "<p>Only <code>Apply</code> writes to the products (a draft shows <code>Mark approved &amp; apply</code> and asks once more).</p><p><b>The last write wins</b>: product copy goes to the same <code>long_description</code> column the catalog upload writes, so whichever ran last stays; every old value that gets replaced is kept in the change log. <code>Discard</code> drops the staged batch.</p>" } },
+    { target: "#ciExport", enter: viewContent(), section: TOUR_SEC_CONTENT,
+      title: { zh: "导出：把库里的内容排回 Excel", en: "Export: lay the database back out as Excel" },
+      body: { zh: "<p>选类型和<b>导出哪些型号</b>（某个批次，按原文件顺序；或自己粘贴一列）。</p><p><b>New Arrival</b>：生成一张新表，列和原文件一样。<b>New Template</b>：先选一份模板文件来填——只替换它 Casegood / Seating 的数据行（第 4 行起），表头、合并单元格、下拉选项、Values 页都原样保留。导出后会写明跳过了哪些型号、哪些值没找到列。</p>", en: "<p>Choose the type and <b>which models</b> (a batch, in the original file's order; or paste a column).</p><p><b>New Arrival</b>: builds a new sheet with the files' own columns. <b>New Template</b>: first pick a template file to fill — only the data rows (row 4 down) of its Casegood / Seating sheets are replaced; the header rows, merged cells, dropdowns and the Values sheet stay as they are. Afterwards it says which models were skipped and which values found no column.</p>" } },
+    { target: "#ciList", enter: viewContent(), section: TOUR_SEC_CONTENT,
+      title: { zh: "最近的批次", en: "Recent batches" },
+      body: { zh: "每次上传都是一个批次：待应用 / 已应用 / 已作废。点 <code>View</code> 可以重新看某个批次的预览或应用结果。<br><br>导览到这里结束，右下角「导览」按钮可以随时重看。", en: "Every upload is a batch: Staged / Applied / Discarded. <code>View</code> reopens a batch's preview or result.<br><br>That's the tour — replay it any time from the Tour button at the bottom right." } },
   ],
 });
 
@@ -598,8 +642,9 @@ async function refreshRole(session) {
   $("noAccessCard").classList.toggle("hidden", !currentRole || allowed);
   if (allowed) showForm(); else hideForm();
   $("tabAdmin").classList.toggle("hidden", !isAdmin);
+  $("tabContent").classList.toggle("hidden", !allowed);
   // A tab that just got hidden (role changed, or someone signed out) can't
-  // stay the active one — fall back to Generate, which every role can see.
+  // stay the active one — fall back to Generate, which every role here can see.
   if (!isAdmin && TAB_BTNS.admin.classList.contains("active")) selectTab("generate");
   roleReady?.(); roleReady = null;
 }
@@ -621,6 +666,11 @@ function call(payload) {
     return data;
   });
 }
+contentImport = initContentImport({
+  root: $("contentCard"),
+  url: CONTENT_API,
+  token: () => currentSession?.access_token || SUPABASE_ANON_KEY,
+});
 repaintLang();
 setProgressLine("wg.starting");
 
@@ -633,21 +683,24 @@ setProgressLine("wg.starting");
 let formRevealed = false;
 function hideForm() {
   formRevealed = false;
-  ["formCard", "resumeCard", "progressCard", "adminCard", "tabs"].forEach((id) => $(id).classList.add("hidden"));
+  ["formCard", "resumeCard", "progressCard", "contentCard", "adminCard", "tabs"].forEach((id) => $(id).classList.add("hidden"));
 }
 function showForm() {
   $("tabs").classList.remove("hidden");
   if (formRevealed) return;
   formRevealed = true;
-  selectTab("generate");
-  $("models").focus();
+  // /wholesale-generator?tab=content opens that tab directly; one the account can't
+  // see is dropped back to Generate by refreshRole().
+  const want = new URLSearchParams(location.search).get("tab");
+  selectTab(want && TAB_BTNS[want] ? want : "generate");
+  if (!want) $("models").focus();
 }
 
 function parseModels(text) {
   return [...new Set(text.split(/[\n,;\t]/).map((s) => s.trim()).filter(Boolean))];
 }
 
-const TAB_BTNS = { generate: $("tabGenerate"), admin: $("tabAdmin") };
+const TAB_BTNS = { generate: $("tabGenerate"), content: $("tabContent"), admin: $("tabAdmin") };
 function selectTab(name) {
   Object.entries(TAB_BTNS).forEach(([k, btn]) => btn.classList.toggle("active", k === name));
   // Resume is only offered when there's no batch to resume TO yet — once one
@@ -656,10 +709,13 @@ function selectTab(name) {
   $("resumeCard").classList.toggle("hidden", name !== "generate" || !!$("batchCode").textContent);
   $("formCard").classList.toggle("hidden", name !== "generate");
   $("progressCard").classList.toggle("hidden", name !== "generate" || !$("batchCode").textContent);
+  $("contentCard").classList.toggle("hidden", name !== "content");
   $("adminCard").classList.toggle("hidden", name !== "admin");
   if (name === "admin" && !$("batchPick").options.length) loadBatches();
+  if (name === "content" && (isAdmin || currentRole === "editor")) contentImport?.load();
 }
 $("tabGenerate").addEventListener("click", () => selectTab("generate"));
+$("tabContent").addEventListener("click", () => selectTab("content"));
 $("tabAdmin").addEventListener("click", () => selectTab("admin"));
 
 // ---------------------------------------------------------------
