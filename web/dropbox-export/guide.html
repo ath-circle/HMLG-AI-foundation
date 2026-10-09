@@ -331,11 +331,11 @@
     <p style="margin:26px 0 14px;font-weight:600;font-size:14.5px" data-zh="为什么要分组：Overstock 的模板是父子结构，一个 family 是一个父项加若干颜色。工具给 family 里的每个成员写一行 Airtable：">Why the grouping matters: Overstock's template has a parent/child structure, where one family is a parent plus its colors. The tool writes one Airtable row per family member:</p>
 
     <div class="compare-wrap"><table class="compare">
-      <thead><tr><th data-zh="字段">Field</th><th data-zh="单品（family 只有 1 个）">Single item (family of 1)</th><th data-zh="多颜色 family">Multi-color family</th></tr></thead>
+      <thead><tr><th data-zh="情况">Case</th><th data-zh="Product Image（和 Product PDF 同一行）">Product Image (same row as Product PDF)</th><th data-zh="Variation Image">Variation Image</th></tr></thead>
       <tbody>
-        <tr><td><code>Product Image 1–20</code></td><td data-zh="完整图册，全部放在这一行">Full gallery, all on this row</td><td data-zh="只写在第一行（anchor）：每个颜色的主图，加一张线稿">First row (anchor) only: each color's main image, plus one line drawing</td></tr>
-        <tr><td><code>Variation Image 1–20</code></td><td data-zh="只放主图（<code>_1</code>）">Main image only (<code>_1</code>)</td><td data-zh="每个颜色一行，放该颜色的完整图册">One row per color, with that color's full gallery</td></tr>
-        <tr><td><code>Product PDF 1</code> / <code>PDF 1 Type</code></td><td data-zh="写在这一行">On this row</td><td data-zh="只写在第一行（anchor）">First row (anchor) only</td></tr>
+        <tr><td data-zh="单品或 master（<code>#2</code> / <code>#3</code>），没有颜色变体（组里只有 1 个）">Single item or master (<code>#2</code> / <code>#3</code>), no color variants (group of 1)</td><td data-zh="完整图册：场景图（BG）、线稿，然后主图、各角度、细节、色板">Full gallery: room scene (BG), line drawing, then main, angles, details, swatch</td><td data-zh="只有 1 张主图">Just 1 main image</td></tr>
+        <tr><td data-zh="有颜色变体（组里有多个）">With color variants (several in the group)</td><td data-zh="只写在第一行：每个颜色的场景图（BG）+ <b>1 张</b>线稿；PDF 也只在第一行">First row only: each color's room scene (BG) + <b>1</b> line drawing; the PDF is first row only too</td><td data-zh="每个颜色一行，各放自己的图册：主图、各角度、细节、色板（没有线稿和场景图）">One row per color, each with its own gallery: main, angles, details, swatch (no line drawing, no room scene)</td></tr>
+        <tr><td data-zh="master 的图册（<code>#2</code> / <code>#3</code>）">A master's (<code>#2</code> / <code>#3</code>) gallery</td><td colspan="2" data-zh="除了它自己的主图、细节、色板，还会带上每个组成件（<code>-1</code>、<code>-2</code>、<code>-3</code>）的主图和各角度图，放在主图后面。">Besides its own main, details and swatch, it includes each component piece's (<code>-1</code>, <code>-2</code>, <code>-3</code>) main and angle shots, right after its main image.</td></tr>
       </tbody>
     </table></div>
 
@@ -355,8 +355,8 @@
       <b>When unsure, split.</b> An extra group only means every row gets its own PDF. Grouping wrongly means every row after the first has no PDF and no Product Image. Set SKUs have only their own PDFs in Dropbox and no photos, so each needs its own group, otherwise only the first one gets a PDF. After a run, check the Images column: a row that should have a PDF but shows 0 usually needs to be split off.
     </div>
 
-    <div class="callout" data-zh="<b>每组的第一行就是 anchor</b>，所以想排在最前面的颜色要写在这个 family 的第一行。背景图（<code>_BG</code>）不会写进任何图片字段。">
-      <b>The first line of each group is the anchor</b>, so put the color you want to lead with on the first line of its family. Background shots (<code>_BG</code>) never go into any image field.
+    <div class="callout" data-zh="<b>每组的第一行就是 anchor</b>，所以想排在最前面的颜色要写在这个 family 的第一行。master 的图册如果是按文件名拼出来的（照片都放在同一个文件夹里，没有 master 子文件夹），结果表会提示一句，请人工看一眼。">
+      <b>The first line of each group is the anchor</b>, so put the color you want to lead with on the first line of its family. If a master's gallery had to be built by file name (all photos sit in one folder, no master subfolder), the results table says so; give it a quick look.
     </div>
   </section>
 

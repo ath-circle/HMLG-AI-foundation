@@ -227,7 +227,7 @@ function renderResults(data) {
       <td class="mono">${esc(r.modelNumber ?? '—')}</td>
       <td>${r.imageCount}</td>
       <td>${r.airtableAction ? `<span class="pill ${r.airtableAction === 'created' ? 'done' : ''}">${t('pg.' + r.airtableAction)}</span>` : '—'}</td>
-      <td class="err">${r.error ? esc(r.error) : ''}</td>
+      <td class="err">${r.error ? esc(r.error) : (r.note ? `<span class="hint">${esc(r.note)}</span>` : '')}</td>
     </tr>`).join('')
   $('results').innerHTML = `
     <p class="hint">${t('pg.done', { n: data.results.length })}</p>
