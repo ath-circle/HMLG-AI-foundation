@@ -938,7 +938,14 @@ async function processOverstockFamily(accessToken: string, groupItems: Item[], p
   const firstLineDrawing = members.map((m) => m.media.lineDrawings[0]).find(Boolean);
   const anchorProductImages = isMultiVariant
     ? [...members.flatMap((m) => (m.media.background ? [m.media.background] : [])), ...(firstLineDrawing ? [firstLineDrawing] : [])]
-    : [...(anchor.media.background ? [anchor.media.background] : []), ...anchor.media.lineDrawings, ...anchor.media.gallery];
+    : [
+      ...(anchor.media.background ? [anchor.media.background] : []),
+      ...anchor.media.lineDrawings,
+      // A master's own front shot of the whole set is its Variation Image; its
+      // Product Image is the room scene, the outlines, then the pieces' shots
+      // (a single item keeps its main shot in both).
+      ...anchor.media.gallery.filter((f) => !(anchor.supplierSku.includes("#") && anchor.media.main && f.path_lower === anchor.media.main.path_lower)),
+    ];
 
   // Assembly PDF: try each member in family order, first one Dropbox
   // actually has an AI_<sku>.pdf for (in practice only the anchor ever
