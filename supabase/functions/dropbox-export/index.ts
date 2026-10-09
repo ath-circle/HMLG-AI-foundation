@@ -22,19 +22,21 @@
 //   - Overstock (handled separately, not via MarketplaceConfig.kind — see
 //     processOverstockFamily()): the real template's Product Image 1-20 /
 //     Variation Image 1-20 / Product PDF 1 columns follow a business rule
-//     the user keeps as four real listing cases (single / master "#2","#3"
-//     x with / without color variants — screenshots in "dropbox -
-//     overstock"). One row per SKU, not one merged row per family:
+//     the user marked correct in two real template files (Ovstk_NewItemSetup_
+//     SETS_202609 - Living Room Sets / Loveseats); see OVERSTOCK_RULES for the
+//     other reference (four live-listing screenshots) and how they differ.
+//     One row per SKU, not one merged row per family:
 //       - gallery of a SKU = Main, Front, Side, Back, Open, Detail, Swatch
-//         (no line drawing, no Background). A master's gallery also takes
-//         each component piece's (-1/-2/-3) Main..Open shots, between its own
-//         main shot and its own detail/swatch.
-//       - No color variants (a one-member group): Product Image = its
-//         Background (room scene), its line drawing(s), then its gallery;
-//         Variation Image = just its main shot; Product PDF 1 on this row.
-//       - Color variants: only the anchor (first) row gets Product Image =
-//         every member's Background in order + ONE line drawing, and the
-//         Product PDF. Every member gets its own gallery as Variation Image.
+//         (no line drawing, no room scene). A master's ("#2"/"#3") gallery
+//         also takes each component piece's (-1/-2/-3) Main..Open shots,
+//         between its own main shot and its own detail/swatch.
+//       - one item: Product Image = its gallery; Variation Image = just its
+//         main shot (a master: the same whole gallery).
+//       - color variants: only the anchor (first) row gets Product Image and
+//         the Product PDF — masters: the anchor's gallery with the other
+//         colors' main shots right after its own; single pieces: each
+//         color's main shot. Every member gets its own gallery as Variation
+//         Image.
 //       - Photos of a SKU are only files named after it, once each; the
 //         copies of other pieces inside a master folder are not its own.
 //     Writes to the separate "Overstock (Product+Variation Pic)" table —
@@ -191,19 +193,48 @@ const OVERSTOCK_GALLERY_ORDER: OverstockRole[] = ["Main", "Front", "Side", "Back
 // (-1/-2/-3): just the product shots, not their detail/swatch/line drawing.
 const OVERSTOCK_COMPONENT_ORDER: OverstockRole[] = ["Main", "Front", "Side", "Back", "Open"];
 
+// Which reference decides the Product Image / Variation Image layout:
+//   "sample"  = the two real Overstock template files the user marked as
+//               correct (Ovstk_NewItemSetup_SETS_202609 Living Room Sets /
+//               Loveseats): no room scene, no line drawing; a master's
+//               Variation Image is its whole gallery.
+//   "folders" = the four live-listing screenshots (room scene + line drawing
+//               in Product Image, a master without variants has just 1
+//               Variation Image).
+// The two disagree on those points; flip this to switch.
+const OVERSTOCK_RULES: "sample" | "folders" = "sample";
+
 // Airtable field name a Dropbox filename's shot-list code maps to, given the
 // resolved Supplier SKU it matched against. Same suffix-stripping approach
 // as the rest of this file (exact/`_`/`-` prefix match against the SKU).
-function classifyOverstockRole(fileName: string, supplierSku: string): OverstockRole | null {
+function collapseDup(s: string): string {
+  return s.replace(/(.)\1+/g, "$1");
+}
+
+// What follows the SKU in a photo's file name ("" for the bare SKU, "61" for
+// "<sku>_61"), or null if the name isn't this SKU's. `fuzzy` (used for a
+// master's own files) also accepts a name whose SKU part only differs by a
+// doubled letter, since real folders have typos like "194SS9728LGY#3_61".
+// Not any looser than that: "#2PW" must not match "#3PW".
+function skuRest(base: string, sku: string, fuzzy = false): string | null {
+  const needle = sku.toLowerCase();
+  const hay = base.toLowerCase();
+  if (hay === needle) return "";
+  if (hay.startsWith(needle + "_") || hay.startsWith(needle + "-")) return base.slice(sku.length + 1);
+  if (fuzzy) {
+    const target = collapseDup(needle);
+    for (let i = hay.indexOf("_"); i >= 0; i = hay.indexOf("_", i + 1)) {
+      if (collapseDup(hay.slice(0, i)) === target) return base.slice(i + 1);
+    }
+  }
+  return null;
+}
+
+function classifyOverstockRole(fileName: string, supplierSku: string, fuzzy = false): OverstockRole | null {
   const ext = extOf(fileName);
   const base = fileName.slice(0, fileName.length - ext.length - 1);
-  const needle = supplierSku.toLowerCase();
-  const hay = base.toLowerCase();
-
-  let rest: string;
-  if (hay === needle) rest = "";
-  else if (hay.startsWith(needle + "_") || hay.startsWith(needle + "-")) rest = base.slice(supplierSku.length + 1);
-  else return null; // matched via parent-folder only, not a coded filename
+  const rest = skuRest(base, supplierSku, fuzzy);
+  if (rest === null) return null; // matched via parent-folder only, not a coded filename
 
   if (!rest) return "Main"; // bare SKU with no suffix at all is the primary/45° shot
 
@@ -224,10 +255,10 @@ type RoleGroups = Partial<Record<OverstockRole, DbxFile[]>>;
 
 // Groups a SKU's matched files by role, in filename-sequence order within
 // each role.
-function groupOverstockImagesByRole(files: DbxFile[], supplierSku: string): RoleGroups {
+function groupOverstockImagesByRole(files: DbxFile[], supplierSku: string, fuzzy = false): RoleGroups {
   const groups: RoleGroups = {};
   for (const file of sortedImages(files)) {
-    const role = classifyOverstockRole(file.name, supplierSku);
+    const role = classifyOverstockRole(file.name, supplierSku, fuzzy);
     if (!role) continue;
     (groups[role] ??= []).push(file);
   }
@@ -271,7 +302,7 @@ function ownImageFiles(files: DbxFile[], sku: string, opts: { allowMasterFolders
   const seen = new Set<string>();
   const out: DbxFile[] = [];
   for (const f of sortedImages(files)) {
-    if (!filenameMatchesSku(f.name, sku)) continue;
+    if (skuRest(f.name.slice(0, f.name.length - extOf(f.name).length - 1), sku, isMaster) === null) continue;
     if (!isMaster && !opts.allowMasterFolders && parentFolderName(f.path_lower).includes("#")) continue;
     const k = f.name.toLowerCase();
     if (seen.has(k)) continue;
@@ -314,8 +345,8 @@ type OverstockMedia = {
 //   lineDrawings = its own; a master with none of its own borrows its pieces'.
 async function buildOverstockMedia(accessToken: string, sku: string, files: DbxFile[]): Promise<OverstockMedia> {
   const own = ownImageFiles(files, sku);
-  const roles = groupOverstockImagesByRole(own, sku);
   const parsed = parseMasterSku(sku);
+  const roles = groupOverstockImagesByRole(own, sku, !!parsed);
 
   let gallery: DbxFile[];
   let pieceLineDrawings: DbxFile[] = [];
@@ -929,24 +960,39 @@ async function processOverstockFamily(accessToken: string, groupItems: Item[], p
   const isMultiVariant = members.length > 1;
   const anchor = members[0];
 
-  // Product Image, per the four real listing cases:
-  //   - with color variants: only the anchor row, and only each member's
-  //     room-scene (Background) shot in family order plus ONE line drawing
-  //     (the first member that has one). The detail shots live in each
-  //     member's Variation Image instead.
-  //   - without: the item's room scene, its line drawing(s), then its whole
-  //     gallery.
-  const firstLineDrawing = members.map((m) => m.media.lineDrawings[0]).find(Boolean);
-  const anchorProductImages = isMultiVariant
-    ? [...members.flatMap((m) => (m.media.background ? [m.media.background] : [])), ...(firstLineDrawing ? [firstLineDrawing] : [])]
-    : [
-      ...(anchor.media.background ? [anchor.media.background] : []),
-      ...anchor.media.lineDrawings,
-      // A master's own front shot of the whole set is its Variation Image; its
-      // Product Image is the room scene, the outlines, then the pieces' shots
-      // (a single item keeps its main shot in both).
-      ...anchor.media.gallery.filter((f) => !(anchor.supplierSku.includes("#") && anchor.media.main && f.path_lower === anchor.media.main.path_lower)),
-    ];
+  // Product Image. Which layout depends on OVERSTOCK_RULES (see there).
+  //   "sample" (the two correct template files):
+  //     - one item: its whole gallery.
+  //     - color variants, masters (#2/#3): the anchor's whole gallery with the
+  //       other members' main shots inserted right after the anchor's own.
+  //     - color variants, single pieces: just each member's main shot.
+  //   "folders" (the four live-listing screenshots):
+  //     - color variants: each member's room scene + ONE line drawing.
+  //     - one item: room scene, line drawing(s), then its gallery (a master
+  //       leaves out its own full-set front shot, which is its Variation Image).
+  const anchorIsMaster = anchor.supplierSku.includes("#");
+  const mainsOf = (ms: typeof members) => ms.flatMap((m) => (m.media.main ? [m.media.main] : []));
+  let anchorProductImages: DbxFile[];
+  if (OVERSTOCK_RULES === "folders") {
+    const firstLineDrawing = members.map((m) => m.media.lineDrawings[0]).find(Boolean);
+    anchorProductImages = isMultiVariant
+      ? [...members.flatMap((m) => (m.media.background ? [m.media.background] : [])), ...(firstLineDrawing ? [firstLineDrawing] : [])]
+      : [
+        ...(anchor.media.background ? [anchor.media.background] : []),
+        ...anchor.media.lineDrawings,
+        ...anchor.media.gallery.filter((f) => !(anchorIsMaster && anchor.media.main && f.path_lower === anchor.media.main.path_lower)),
+      ];
+  } else if (!isMultiVariant) {
+    anchorProductImages = anchor.media.gallery;
+  } else if (anchorIsMaster) {
+    const first = anchor.media.main;
+    const others = mainsOf(members.filter((m) => m !== anchor));
+    anchorProductImages = first
+      ? [first, ...others, ...anchor.media.gallery.filter((f) => f.path_lower !== first.path_lower)]
+      : [...others, ...anchor.media.gallery];
+  } else {
+    anchorProductImages = mainsOf(members);
+  }
 
   // Assembly PDF: try each member in family order, first one Dropbox
   // actually has an AI_<sku>.pdf for (in practice only the anchor ever
@@ -964,8 +1010,11 @@ async function processOverstockFamily(accessToken: string, groupItems: Item[], p
       const productImages = isAnchor ? anchorProductImages.slice(0, 20) : [];
       // Color variants: every member (anchor included) gets its own gallery
       // as its Variation Image. No variants (a one-member "family"): just
-      // its main shot — the whole gallery already went into Product Image.
-      const variationImages = (isMultiVariant ? member.media.gallery : member.media.main ? [member.media.main] : []).slice(0, 20);
+      // its main shot — the whole gallery already went into Product Image —
+      // except that, under the "sample" rules, a master's Variation Image is
+      // its whole gallery too.
+      const wholeGallery = isMultiVariant || (OVERSTOCK_RULES === "sample" && member.supplierSku.includes("#"));
+      const variationImages = (wholeGallery ? member.media.gallery : member.media.main ? [member.media.main] : []).slice(0, 20);
 
       const [productUrls, variationUrls] = await Promise.all([
         mapLimit(productImages, 5, (f) => directLinkFor(accessToken, f.path_lower, "raw")),
