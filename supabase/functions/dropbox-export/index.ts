@@ -867,6 +867,7 @@ type Result = {
   airtableAction: "created" | "updated" | null;
   error: string | null;
   note?: string; // not an error: something worth a human look
+  files?: { product: string[]; variation: string[]; pdf: string | null }; // Overstock: the real Dropbox file names written
 };
 
 // One family (a group of Item, already resolved against product_info_master
@@ -996,6 +997,7 @@ async function processOverstockFamily(accessToken: string, groupItems: Item[], p
         airtableAction: action,
         error: null,
         note: member.media.fromNames ? "Master gallery built by file name (no master folder) / 按文件名拼的图册，请人工看一眼" : undefined,
+        files: { product: productImages.map((f) => f.name), variation: variationImages.map((f) => f.name), pdf: isAnchor && pdf ? pdf.name : null },
       });
     } catch (e) {
       results.push({
