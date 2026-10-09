@@ -260,7 +260,7 @@
       <a href="#results"><span class="n">04</span><span data-zh="看结果">Read the results</span></a>
       <a href="#airtable"><span class="n">05</span><span data-zh="链接写到哪里">Where the links go</span></a>
     </nav>
-    <p class="rail-foot" data-zh="内容按 2026-09-21 的实际系统状态整理。如果网页版或 Airtable 界面有变动，以实际界面为准。">Reflects the system as of 2026-09-21. If the live app or Airtable looks different, trust what's actually there over this page.</p>
+    <p class="rail-foot" data-zh="内容按 2026-10-09 的实际系统状态整理。如果网页版或 Airtable 界面有变动，以实际界面为准。">Reflects the system as of 2026-10-09. If the live app or Airtable looks different, trust what's actually there over this page.</p>
   </aside>
 
   <div class="main">
@@ -297,9 +297,12 @@
       <li><span class="n">2</span><span class="t" data-zh="选<b>平台</b>：Overstock、Amazon、Walmart 或 Boscov。">Pick the <b>marketplace</b>: Overstock, Amazon, Walmart, or Boscov.</span></li>
       <li><span class="n">3</span><span class="t" data-zh="选<b>搜索方式</b>：<code>按 Supplier SKU 搜</code>（默认）或 <code>按内部型号搜</code>。Amazon 没有这个开关，只能按 UPC 搜，见<a href=&quot;#amazon&quot;>第 3 节</a>。">Pick the <b>search method</b>: <code>Search by Supplier SKU</code> (default) or <code>Search by internal model number</code>. Amazon has no toggle and only searches by UPC (<a href="#amazon">Section 3</a>).</span></li>
       <li><span class="n">4</span><span class="t" data-zh="在大框里<b>每行粘一个</b>值，一次可以放很多个。Overstock 要按 family 分组，见<a href=&quot;#overstock&quot;>第 2 节</a>。">Paste <b>one value per line</b> in the big box, as many as you like. Overstock needs the values grouped by family (<a href="#overstock">Section 2</a>).</span></li>
-      <li><span class="n">5</span><span class="t" data-zh="点 <code>查找并写入 Airtable</code>。按钮旁显示「处理中…」，跑完出现结果表，见<a href=&quot;#results&quot;>第 4 节</a>。">Click <code>Search &amp; write to Airtable</code>. The status line shows "Working…" and the results table appears when it's done (<a href="#results">Section 4</a>).</span></li>
+      <li><span class="n">5</span><span class="t" data-zh="点 <code>查找并写入 Airtable</code>。贴得多的话会自动分批处理，按钮旁显示「已完成 X / 总数」和已等待的秒数，跑完出现结果表，见<a href=&quot;#results&quot;>第 4 节</a>。">Click <code>Search &amp; write to Airtable</code>. A long list is processed in batches: the status line shows "X / total" and the seconds waited, and the results table appears when it's done (<a href="#results">Section 4</a>).</span></li>
       <li><span class="n">6</span><span class="t" data-zh="想直接看 Airtable 里的数据，点 <code>查看表格</code>。">To look at the data in Airtable itself, click <code>View table</code>.</span></li>
     </ol>
+    <div class="callout" data-zh="<b>要先登录。</b>点右上角的登录，用公司账号邮箱和密码。没登录就点搜索，页面会提示你先登录。没有账号，找 admin 在 <a href=&quot;/admin&quot;>Accounts 页面</a>建一个。">
+      <b>Sign in first.</b> Use the sign-in at the top right with your company email and password. Searching while signed out asks you to sign in. No account yet: ask an admin to make one on the <a href="/admin">Accounts page</a>.
+    </div>
     <div class="callout" data-zh="<b>Supplier SKU 和内部型号的区别</b>：Supplier SKU 是平台那边用的编号，例如 <code>194S1031BR-1</code>。内部型号是我们自己的，例如 <code>1031BR-1</code>。两种都能搜，但同一批只能用一种，不要混着粘。">
       <b>Supplier SKU vs. internal model number</b>: the Supplier SKU is the marketplace-side code, like <code>194S1031BR-1</code>. The internal model number is ours, like <code>1031BR-1</code>. Either works, but use one kind per batch and don't mix them.
     </div>
@@ -420,6 +423,8 @@
       <li><span class="n">1</span><span class="t" data-zh="<b>图片数</b>：这一行写进 Airtable 的链接数量。Amazon 找到 PDF 是 1，没找到是 0。">The <b>Images</b> count is how many links this row wrote to Airtable. For Amazon it's 1 if the PDF was found and 0 if not.</span></li>
       <li><span class="n">2</span><span class="t" data-zh="<b>Airtable</b> 列：<code>新建</code> 表示表里原来没有这个 SKU，<code>更新</code> 表示原来有，旧链接已被新链接覆盖。同一个 SKU 重复跑不会产生重复行。">The <b>Airtable</b> column says <code>created</code> when the SKU wasn't in the table yet, or <code>updated</code> when it was and the new links replaced the old ones. Re-running a SKU never makes a duplicate row.</span></li>
       <li><span class="n">3</span><span class="t" data-zh="<b>错误</b>列：这一行失败的原因，别的行照常处理。最常见的是找不到 Supplier SKU：内部型号拼错了，或者 Dropbox 里还没有这个产品的文件夹。">The <b>Error</b> column says why a row failed. Other rows carry on. The usual one is "could not find a Supplier SKU": a typo in the model number, or no Dropbox folder for that product yet.</span></li>
+      <li><span class="n">4</span><span class="t" data-zh="<b>灰色小字</b>不是错误，是提示。最常见的是「master 的图册按文件名拼的」：这个 master 的照片都放在同一个文件夹里，没有自己的子文件夹，工具靠文件名拼出图册，请人工看一眼。">A <b>grey small text</b> is a hint, not an error. The usual one is "master gallery built by file name": that master's photos all sit in one folder with no subfolder of its own, so the tool assembled the gallery by file name. Give it a quick look.</span></li>
+      <li><span class="n">5</span><span class="t" data-zh="错误里写 <code>rate-limited</code> 或 <code>HTTP 5xx</code>，是 Dropbox 限流或请求超时（限流是整个公司共用的，别人同时在跑也会影响你）。页面会先自动重试；仍失败就<b>等几分钟</b>，把失败的那几行重新贴一遍，成功的行不用重跑，重跑也不会出现重复行。">An error saying <code>rate-limited</code> or <code>HTTP 5xx</code> means Dropbox is throttling or the request timed out (the limit is shared company-wide, so someone else running it at the same time counts too). The page retries on its own first; if it still fails, <b>wait a few minutes</b> and paste the failed rows again. Rows that succeeded don't need rerunning, and rerunning never makes duplicate rows.</span></li>
     </ol>
   </section>
 
@@ -438,9 +443,9 @@
           <div class="scroll"><table>
             <thead><tr><th></th><th>Supplier SKU</th><th>Internal Model Number</th><th>Product PDF 1</th><th>PDF 1 Type</th><th>Product Image 1</th><th>Product Image 2</th><th>Variation Image 1</th><th>Variation Image 2</th><th>Created Date</th></tr></thead>
             <tbody>
-              <tr><td class="rn">1</td><td>194S9516BLK-1PWH</td><td>9516BLK-1PWH</td><td class="lnk">https://www.dropbox.com/scl/fi/…/AI_194S9516BLK-1PWH.pdf?…&amp;raw=1</td><td>Installation/Assembly Instructions</td><td class="lnk">https://www.dropbox.com/scl/fi/…/194S9516BLK-1PWH_1.jpg?…&amp;raw=1</td><td class="lnk">https://www.dropbox.com/scl/fi/…/194S9516BRW-1PWH_1.jpg?…&amp;raw=1</td><td class="lnk">https://www.dropbox.com/scl/fi/…/194S9516BLK-1PWH_1.jpg?…&amp;raw=1</td><td class="lnk">https://www.dropbox.com/scl/fi/…/194S9516BLK-1PWH_2.jpg?…&amp;raw=1</td><td>2026-09-21</td></tr>
-              <tr><td class="rn">2</td><td>194S9516BRW-1PWH</td><td>9516BRW-1PWH</td><td class="empty"></td><td class="empty"></td><td class="empty"></td><td class="empty"></td><td class="lnk">https://www.dropbox.com/scl/fi/…/194S9516BRW-1PWH_1.jpg?…&amp;raw=1</td><td class="lnk">https://www.dropbox.com/scl/fi/…/194S9516BRW-1PWH_2.jpg?…&amp;raw=1</td><td>2026-09-21</td></tr>
-              <tr><td class="rn">3</td><td>194S9516TPE-1PWH</td><td>9516TPE-1PWH</td><td class="empty"></td><td class="empty"></td><td class="empty"></td><td class="empty"></td><td class="lnk">https://www.dropbox.com/scl/fi/…/194S9516TPE-1PWH_1.jpg?…&amp;raw=1</td><td class="lnk">https://www.dropbox.com/scl/fi/…/194S9516TPE-1PWH_2.jpg?…&amp;raw=1</td><td>2026-09-21</td></tr>
+              <tr><td class="rn">1</td><td>194S9516BLK-1PWH</td><td>9516BLK-1PWH</td><td class="lnk">https://www.dropbox.com/scl/fi/…/AI_194S9516BLK-1PWH.pdf?…&amp;raw=1</td><td>Installation/Assembly Instructions</td><td class="lnk">https://www.dropbox.com/scl/fi/…/194S9516BLK-1PWH_1.jpg?…&amp;raw=1</td><td class="lnk">https://www.dropbox.com/scl/fi/…/194S9516BRW-1PWH_1.jpg?…&amp;raw=1</td><td class="lnk">https://www.dropbox.com/scl/fi/…/194S9516BLK-1PWH_1.jpg?…&amp;raw=1</td><td class="lnk">https://www.dropbox.com/scl/fi/…/194S9516BLK-1PWH_2.jpg?…&amp;raw=1</td><td>2026-10-09</td></tr>
+              <tr><td class="rn">2</td><td>194S9516BRW-1PWH</td><td>9516BRW-1PWH</td><td class="empty"></td><td class="empty"></td><td class="empty"></td><td class="empty"></td><td class="lnk">https://www.dropbox.com/scl/fi/…/194S9516BRW-1PWH_1.jpg?…&amp;raw=1</td><td class="lnk">https://www.dropbox.com/scl/fi/…/194S9516BRW-1PWH_2.jpg?…&amp;raw=1</td><td>2026-10-09</td></tr>
+              <tr><td class="rn">3</td><td>194S9516TPE-1PWH</td><td>9516TPE-1PWH</td><td class="empty"></td><td class="empty"></td><td class="empty"></td><td class="empty"></td><td class="lnk">https://www.dropbox.com/scl/fi/…/194S9516TPE-1PWH_1.jpg?…&amp;raw=1</td><td class="lnk">https://www.dropbox.com/scl/fi/…/194S9516TPE-1PWH_2.jpg?…&amp;raw=1</td><td>2026-10-09</td></tr>
             </tbody>
           </table></div>
         </div>
@@ -468,7 +473,7 @@
           <div class="scroll"><table>
             <thead><tr><th></th><th>Supplier SKU</th><th>Internal Model Number</th><th><span class="hl"><i class="mk">1</i>Assembly Instructions</span></th><th>Created Date</th></tr></thead>
             <tbody>
-              <tr><td class="rn">1</td><td>194840303640</td><td>4208BLK-1</td><td class="lnk">https://www.dropbox.com/scl/fi/…/InstallationManual_194840303640.pdf?…&amp;dl=1</td><td>2026-09-21</td></tr>
+              <tr><td class="rn">1</td><td>194840303640</td><td>4208BLK-1</td><td class="lnk">https://www.dropbox.com/scl/fi/…/InstallationManual_194840303640.pdf?…&amp;dl=1</td><td>2026-10-09</td></tr>
             </tbody>
           </table></div>
         </div>
@@ -500,7 +505,7 @@
   </section>
 
   <hr class="div">
-  <footer data-zh="内容按 2026-09-21 的实际系统状态整理；网页版链接与字段名如有变动，以 Airtable / hmlg-ai-listing.pages.dev 上的实际界面为准。">Reflects the system's actual state as of 2026-09-21; if the web form's URL or field names have changed since, trust what's actually in Airtable / hmlg-ai-listing.pages.dev over this page.</footer>
+  <footer data-zh="内容按 2026-10-09 的实际系统状态整理；网页版链接与字段名如有变动，以 Airtable / hmlg-ai-listing.pages.dev 上的实际界面为准。">Reflects the system's actual state as of 2026-10-09; if the web form's URL or field names have changed since, trust what's actually in Airtable / hmlg-ai-listing.pages.dev over this page.</footer>
 
   </div>
   </div>
