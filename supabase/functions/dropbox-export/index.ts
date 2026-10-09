@@ -14,7 +14,10 @@
 // than a flat list — every marketplace except Overstock just flattens the
 // groups and treats each value as its own row, same as before; Overstock
 // treats each group as one "family" (e.g. the Beige and Grey colorways of
-// the same product) — see processOverstockFamily().
+// the same product) — see processOverstockFamily(). The family split is
+// automatic (autoOverstockFamilies(): same style number + same set marker,
+// only the color code differs); a blank line in the paste only forces a
+// further split.
 // Three different write shapes:
 //   - Walmart/Boscov ("sequentialImages"): images sorted by their trailing
 //     _N and dropped into that marketplace's own numbered fields in order
@@ -887,6 +890,34 @@ async function supabaseUpsertMediaLinks(marketplace: string, supplierSku: string
   if (!r.ok) throw new Error(`Supabase dropbox_media_links upsert ${r.status}: ${(await r.text()).slice(0, 300)}`);
 }
 
+// Overstock families are found automatically: SKUs with the same style number
+// and the same set marker, differing only in the color code, are one family
+// ("194S9745TP#3" + "194S9745BE#3"; "194S4208BLK-1" + "194S4208BUE-1"). The
+// marker is "-<n>" or "#<n>" plus whatever follows ("-1PWH", "#3PW", "#23LRC"),
+// so -1 / -2 / -3 / #2 / #3 and the PW variants are all different families.
+// A SKU that doesn't fit the pattern is a family of its own. Works the same on
+// model numbers ("9745TP#3"). A blank line in the pasted list still forces a
+// split: each pasted block is only ever split further, never merged.
+function overstockFamilyKey(sku: string): string {
+  const up = sku.trim().toUpperCase();
+  const m = up.match(/^([A-Z0-9]*?\d)([A-Z]{1,6})([-#]\d+[A-Z0-9]*)$/);
+  return m ? m[1] + m[3] : "single:" + up;
+}
+function autoOverstockFamilies(groups: string[][]): string[][] {
+  const out: string[][] = [];
+  for (const g of groups) {
+    const byKey = new Map<string, string[]>();
+    for (const v of g) {
+      const k = overstockFamilyKey(v);
+      const list = byKey.get(k) ?? [];
+      list.push(v);
+      byKey.set(k, list);
+    }
+    out.push(...byKey.values());
+  }
+  return out;
+}
+
 // ---------- Request handling ----------
 type Item = { input: string; modelNumber: string | null; supplierSku: string | null };
 type Result = {
@@ -1136,6 +1167,7 @@ async function handle(req: Request): Promise<Response> {
     const values = [...new Set(groups.flat())];
 
     const isOverstock = marketplace === "Overstock";
+    if (isOverstock) groups = autoOverstockFamilies(groups);
     const isAmazon = marketplace === "Amazon";
     const cfg = MARKETPLACE[marketplace];
     if (!isOverstock && !isAmazon && !cfg) throw httpError(400, `Unknown marketplace "${marketplace}". Expected one of: Overstock, Amazon, ${Object.keys(MARKETPLACE).join(", ")}`);

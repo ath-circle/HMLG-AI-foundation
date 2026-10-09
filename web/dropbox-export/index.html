@@ -64,9 +64,9 @@ addStrings({
     'pg.byModelNumber': '按内部型号搜',
     'pg.placeholder.supplierSku': '每行一个 Supplier SKU，例如\n194S1031BR-1\n210A458B-PU',
     'pg.placeholder.modelNumber': '每行一个内部型号，例如\n1031BR-1\n4208BLK-1',
-    'pg.placeholder.overstockSupplierSku': '同一个 family 放一起，空一行分隔下一个 family，例如\n194S9516BLK-1PWH\n194S9516BRW-1PWH\n194S9516TPE-1PWH\n\n194S1031BGY-1',
-    'pg.placeholder.overstockModelNumber': '同一个 family 放一起，空一行分隔下一个 family，例如\n9516BLK-1PWH\n9516BRW-1PWH\n9516TPE-1PWH\n\n1031BGY-1',
-    'pg.familyHintHtml': 'Overstock <strong>必须</strong>按 family 分组：同一个 family（比如同款不同色）放一起，<strong>中间要空一行</strong>再放下一个 family——不空行会被当成同一个 family，结果算错。<br><strong>同款号、不同颜色</strong>才算一个 family；<strong>款号不同</strong>，或 <strong>#2 / #3 / -2 / -3 这类套装</strong>，各自单独一组（只有每组第一行带 PDF 和 Product Image）。',
+    'pg.placeholder.overstockSupplierSku': '每行一个 Supplier SKU，同款不同色会自动归成一个 family，例如\n194S9516BLK-1PWH\n194S9516BRW-1PWH\n194S9516TPE-1PWH\n194S1031BGY-1',
+    'pg.placeholder.overstockModelNumber': '每行一个内部型号，同款不同色会自动归成一个 family，例如\n9516BLK-1PWH\n9516BRW-1PWH\n9516TPE-1PWH\n1031BGY-1',
+    'pg.familyHintHtml': 'Overstock <strong>自动分组</strong>：同款号、同套装标记（<code>-1</code>、<code>#3</code> 等）、只有颜色不同的 SKU 会归成一个 family，不用空行。想强制拆开，就<strong>空一行</strong>。',
     'pg.placeholder.amazonUpc': '每行一个 UPC，例如\n194840303640\n194840333838',
     'pg.amazonUpcLabel': '按 UPC 搜',
     'pg.search': '查找并写入 Airtable',
@@ -88,9 +88,9 @@ addStrings({
     'pg.byModelNumber': 'Search by internal model number',
     'pg.placeholder.supplierSku': 'One Supplier SKU per line, e.g.\n194S1031BR-1\n210A458B-PU',
     'pg.placeholder.modelNumber': 'One internal model number per line, e.g.\n1031BR-1\n4208BLK-1',
-    'pg.placeholder.overstockSupplierSku': 'Group one family together, blank line before the next family, e.g.\n194S9516BLK-1PWH\n194S9516BRW-1PWH\n194S9516TPE-1PWH\n\n194S1031BGY-1',
-    'pg.placeholder.overstockModelNumber': 'Group one family together, blank line before the next family, e.g.\n9516BLK-1PWH\n9516BRW-1PWH\n9516TPE-1PWH\n\n1031BGY-1',
-    'pg.familyHintHtml': "Overstock <strong>must</strong> be grouped by family: put one family's colorways together, with a <strong>blank line between families</strong> — skip the blank line and it gets treated as one family, which gives the wrong result.<br><strong>Same style number, different colors</strong> is one family. A <strong>different style number</strong>, or a <strong>#2 / #3 / -2 / -3 set</strong>, gets its own group (only the first row of each group gets the PDF and Product Image).",
+    'pg.placeholder.overstockSupplierSku': 'One Supplier SKU per line; colorways of one style are grouped into a family automatically, e.g.\n194S9516BLK-1PWH\n194S9516BRW-1PWH\n194S9516TPE-1PWH\n194S1031BGY-1',
+    'pg.placeholder.overstockModelNumber': 'One internal model number per line; colorways of one style are grouped into a family automatically, e.g.\n9516BLK-1PWH\n9516BRW-1PWH\n9516TPE-1PWH\n1031BGY-1',
+    'pg.familyHintHtml': "Overstock <strong>groups automatically</strong>: SKUs with the same style number and set marker (<code>-1</code>, <code>#3</code> …) that differ only in color become one family, no blank lines needed. To force a split, <strong>leave a blank line</strong>.",
     'pg.placeholder.amazonUpc': 'One UPC per line, e.g.\n194840303640\n194840333838',
     'pg.amazonUpcLabel': 'Search by UPC',
     'pg.search': 'Search & write to Airtable',
@@ -197,7 +197,7 @@ var tour = initTour({
       body: { zh: '<p><b>Supplier SKU</b>：供应商货号（默认）。</p><p><b>内部型号</b>：我们自己的型号。</p><p>Amazon 只能按 <b>UPC</b> 搜，所以选 Amazon 时这个开关会隐藏。</p>', en: '<p><b>Supplier SKU</b> — the supplier’s item number (default).</p><p><b>Internal model number</b> — our own model number.</p><p>Amazon can only be searched by <b>UPC</b>, so this switch is hidden for Amazon.</p>' } },
     { target: '#values', enter: () => tourView({ fill: true }), demo: true,
       title: { zh: 'Step 2：贴 SKU', en: 'Step 2: Paste SKUs' },
-      body: { zh: '<p><b>一行一个</b>，可以直接从 Excel 整列复制，一次搜很多个。</p><p><b>Overstock 特别注意：</b>同一个 family（同款不同色）放在一起，<b>不同 family 之间空一行</b>，否则会被当成同一个 family，结果算错。</p><p>同款号、不同颜色才算一个 family；款号不同，或 #2 / #3 / -2 / -3 套装，各自单独一组。</p>', en: '<p><b>One per line</b> — paste a whole Excel column and search many at once.</p><p><b>Overstock:</b> keep one family (same style, different colors) together and put a <b>blank line between families</b>, otherwise they are treated as one family and the result is wrong.</p><p>Same style number with different colors is one family. A different style number, or a #2 / #3 / -2 / -3 set, gets its own group.</p>' } },
+      body: { zh: '<p><b>一行一个</b>，可以直接从 Excel 整列复制，一次搜很多个。</p><p><b>Overstock：</b>同款号、同套装标记、只有颜色不同的 SKU 会<b>自动</b>归成一个 family，不用空行；想强制拆开才空一行。</p>', en: '<p><b>One per line</b> — paste a whole Excel column and search many at once.</p><p><b>Overstock:</b> SKUs with the same style number and set marker that differ only in color are grouped into a family <b>automatically</b>, no blank lines needed. Leave a blank line only to force a split.</p>' } },
     { target: '#search', enter: () => tourView({ fill: true }), demo: true,
       title: { zh: 'Step 3：查找并写入', en: 'Step 3: Search & write' },
       body: { zh: '点击后系统逐个去 Dropbox 找图，并把链接写进 Airtable：表里已有的更新，没有的新建。下一步看看点完后的结果。', en: 'The system checks Dropbox for each entry and writes the links to Airtable — existing rows are updated, missing ones created. Next: the result after you click.' } },
@@ -238,6 +238,27 @@ function renderResults(data) {
       </tr></thead>
       <tbody>${rows}</tbody>
     </table>`
+}
+
+// Same rule as the backend's autoOverstockFamilies(): same style number and
+// set marker, only the color code differs = one family. Done here too so the
+// page never splits a family across two requests.
+function overstockFamilyKey(sku) {
+  const up = sku.trim().toUpperCase()
+  const m = up.match(/^([A-Z0-9]*?\d)([A-Z]{1,6})([-#]\d+[A-Z0-9]*)$/)
+  return m ? m[1] + m[3] : 'single:' + up
+}
+function autoFamilies(groups) {
+  const out = []
+  for (const g of groups) {
+    const byKey = new Map()
+    for (const v of g) {
+      const k = overstockFamilyKey(v)
+      byKey.set(k, [...(byKey.get(k) ?? []), v])
+    }
+    out.push(...byKey.values())
+  }
+  return out
 }
 
 function parseGroups(text) {
@@ -289,7 +310,8 @@ async function runSearch() {
   if (!session) { promptLogin(); return }
   const marketplace = $('marketplace').value
   const searchBy = isAmazon() ? 'upc' : currentSearchBy()
-  const groups = parseGroups($('values').value)
+  const parsed = parseGroups($('values').value)
+  const groups = isOverstock() ? autoFamilies(parsed) : parsed
   if (!groups.length) return
   const total = groups.reduce((n, g) => n + g.length, 0)
   const starts = []

@@ -307,8 +307,8 @@
 
   <!-- ============ 02 ============ -->
   <section class="chapter" id="overstock">
-    <div class="chapter-head"><span class="chapter-num">02</span><h2 data-zh="Overstock：按 family 分组">Overstock: group by family</h2></div>
-    <p class="chapter-sub" data-zh="只有 Overstock 需要这样做。其他平台一行一个就行，空行没有任何作用。">Only Overstock needs this. On every other marketplace one value per line is enough, and blank lines do nothing.</p>
+    <div class="chapter-head"><span class="chapter-num">02</span><h2 data-zh="Overstock：family 自动分组">Overstock: families are grouped automatically</h2></div>
+    <p class="chapter-sub" data-zh="只有 Overstock 要分 family。其他平台一行一个就行。">Only Overstock has families. On every other marketplace one value per line is enough.</p>
 
     <div class="screen-frame">
       <div class="screen-chrome"><i></i><i></i><i></i><span>hmlg-ai-listing.pages.dev/dropbox-export</span></div>
@@ -316,19 +316,33 @@
         <div class="a-row" style="align-items:center">
           <span class="a-select">Overstock &#9662;</span>
         </div>
-        <div class="a-warnbox" data-zh="Overstock <strong>必须</strong>按 family 分组：同一个 family（比如同款不同色）放一起，<strong>中间要空一行</strong>再放下一个 family——不空行会被当成同一个 family，结果算错。<br><strong>同款号、不同颜色</strong>才算一个 family；<strong>款号不同</strong>，或 <strong>#2 / #3 / -2 / -3 这类套装</strong>，各自单独一组（只有每组第一行带 PDF 和 Product Image）。">Overstock <strong>must</strong> be grouped by family: put one family's colorways together, with a <strong>blank line between families</strong> — skip the blank line and it gets treated as one family, which gives the wrong result.<br><strong>Same style number, different colors</strong> is one family. A <strong>different style number</strong>, or a <strong>#2 / #3 / -2 / -3 set</strong>, gets its own group (only the first row of each group gets the PDF and Product Image).</div>
+        <div class="a-warnbox" data-zh="Overstock <strong>自动分组</strong>：同款号、同套装标记（<code>-1</code>、<code>#3</code> 等）、只有颜色不同的 SKU 会归成一个 family，不用空行。想强制拆开，就<strong>空一行</strong>。">Overstock <strong>groups automatically</strong>: SKUs with the same style number and set marker (<code>-1</code>, <code>#3</code> …) that differ only in color become one family, no blank lines needed. To force a split, <strong>leave a blank line</strong>.</div>
         <span class="hl block"><i class="mk">1</i><div class="a-textarea" style="min-height:120px">194S9516BLK-1PWH
 194S9516BRW-1PWH
 194S9516TPE-1PWH
-<span class="a-blank" data-zh="↑ 空一行 ↓">&uarr; blank line &darr;</span>194S1031BGY-1</div></span>
+194S1031BGY-1</div></span>
       </div>
     </div>
 
     <ol class="steps">
-      <li><span class="n">1</span><span class="t" data-zh="上面三行是同一款的三个颜色，属于一个 family。空一行之后的 <code>194S1031BGY-1</code> 是另一个 family。">The top three lines are three colors of one product, so they are one family. <code>194S1031BGY-1</code>, after the blank line, is a second family.</span></li>
+      <li><span class="n">1</span><span class="t" data-zh="上面三行款号相同（<code>194S9516</code>）、套装标记相同（<code>-1PWH</code>）、只有颜色不同，所以自动算一个 family。<code>194S1031BGY-1</code> 款号不同，是另一个 family。">The top three lines share the style number (<code>194S9516</code>) and the set marker (<code>-1PWH</code>) and differ only in color, so they are one family automatically. <code>194S1031BGY-1</code> has a different style number, so it is another family.</span></li>
     </ol>
 
-    <p style="margin:26px 0 14px;font-weight:600;font-size:14.5px" data-zh="为什么要分组：Overstock 的模板是父子结构，一个 family 是一个父项加若干颜色。工具给 family 里的每个成员写一行 Airtable：">Why the grouping matters: Overstock's template has a parent/child structure, where one family is a parent plus its colors. The tool writes one Airtable row per family member:</p>
+    <p style="margin:26px 0 14px;font-weight:600;font-size:14.5px" data-zh="自动分组的规则：款号相同、套装标记相同、只有颜色码不同，才算一个 family。套装标记是 SKU 里的 <code>-1</code>、<code>-2</code>、<code>#2</code>、<code>#3</code>，后面带的 <code>PW</code> 之类也算在内。所以：">How the automatic grouping works: same style number, same set marker, only the color code differs. The set marker is the <code>-1</code>, <code>-2</code>, <code>#2</code>, <code>#3</code> in the SKU, including any <code>PW</code>-style tail. So:</p>
+
+    <div class="compare-wrap"><table class="compare">
+      <thead><tr><th data-zh="一个 family">One family</th><th data-zh="分开的 family">Separate families</th></tr></thead>
+      <tbody>
+        <tr><td><code>194S4208BLK-1</code>、<code>194S4208BUE-1</code>、<code>194S4208CAM-1</code>（同款号、都是 <code>-1</code>）</td><td data-zh="<code>194S9515DGY-2</code> 和 <code>194S9515DGY-3</code>（套装标记不同）">The same colors with a different marker: <code>194S9515DGY-2</code> and <code>194S9515DGY-3</code></td></tr>
+        <tr><td><code>194S9745TP#3</code>、<code>194S9745BE#3</code>（同款号、都是 <code>#3</code>）</td><td data-zh="<code>194S9515DGY#3</code> 和 <code>194S9515DGY#3PW</code>（后缀不同）">Different tails: <code>194S9515DGY#3</code> and <code>194S9515DGY#3PW</code></td></tr>
+        <tr><td><code>8344BLK-1PWHM</code>、<code>8344BRW-1PWHM</code>（内部型号也一样）</td><td data-zh="<code>194S9516…</code> 和 <code>194S1031…</code>（款号不同）">Different style numbers: <code>194S9516…</code> and <code>194S1031…</code></td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout" data-zh="<b>想强制拆开，就空一行。</b>空行只会把一块拆成更多 family，不会把两块合并。SKU 的写法如果不符合上面的规则（比如 <code>194S6067S</code>），它自己是一个 family。">
+      <b>To force a split, leave a blank line.</b> A blank line only splits a block into more families, it never merges two blocks. A SKU that doesn't fit the pattern (like <code>194S6067S</code>) is a family of its own.
+    </div>
+
+    <p style="margin:26px 0 14px;font-weight:600;font-size:14.5px" data-zh="工具给 family 里的每个成员写一行 Airtable：">The tool writes one Airtable row per member of a family:</p>
 
     <div class="compare-wrap"><table class="compare">
       <thead><tr><th data-zh="情况">Case</th><th data-zh="Product Image（和 Product PDF 同一行）">Product Image (same row as Product PDF)</th><th data-zh="Variation Image">Variation Image</th></tr></thead>
@@ -340,22 +354,6 @@
       </tbody>
     </table></div>
     <p class="chapter-sub" style="margin-top:-12px" data-zh="场景图（<code>_BG</code>）和线稿（<code>_7x</code>）不写进这两个字段。">Room-scene (<code>_BG</code>) and line-drawing (<code>_7x</code>) photos are not written to either field.</p>
-
-    <p style="margin:26px 0 14px;font-weight:600;font-size:14.5px" data-zh="怎么判断是不是同一个 family：工具自己不判断，完全看你有没有空行。可以这样分：">How to tell whether two SKUs are one family: the tool doesn't decide, it only looks at your blank lines. Use this:</p>
-
-    <div class="compare-wrap"><table class="compare">
-      <thead><tr><th data-zh="情况">Case</th><th data-zh="怎么放">What to do</th><th data-zh="例子">Example</th></tr></thead>
-      <tbody>
-        <tr><td data-zh="同一个款号，不同颜色，套装后缀相同">Same style number, different colors, same set suffix</td><td data-zh="放一组，中间不空行">One group, no blank line</td><td><code>194S4208BLK-1</code>, <code>194S4208BUE-1</code>, <code>194S4208CAM-1</code>, <code>194S4208GRN-1</code></td></tr>
-        <tr><td data-zh="款号不同">Different style number</td><td data-zh="分开，空一行">Separate groups, blank line between</td><td><code>194S9516BLK-1PWH</code> / <code>194S1031BGY-1</code></td></tr>
-        <tr><td data-zh="只有一个款式">A single product</td><td data-zh="自己一组">Its own group</td><td><code>194S9747BU-1</code></td></tr>
-        <tr><td data-zh="<code>#2</code> / <code>#3</code> / <code>-2</code> / <code>-3</code> 这类套装 SKU">A <code>#2</code> / <code>#3</code> / <code>-2</code> / <code>-3</code> set SKU</td><td data-zh="每个单独一组，空一行">Each in its own group, blank line between</td><td><code>194S9515DGY#2</code> / <code>194S9515DGY-2</code></td></tr>
-      </tbody>
-    </table></div>
-
-    <div class="callout" data-zh="<b>拿不准就分开。</b>多分一组的后果只是每一行都带自己的 PDF。放错到一起的后果是：除了第一行，后面几行没有 PDF 和 Product Image。套装 SKU 在 Dropbox 里只有各自的 PDF，没有照片，所以它们一定要各自一组，否则只有第一行拿到 PDF。跑完看结果表里的「图片数」：本来该有 PDF 的行却是 0，多半就是该分开。">
-      <b>When unsure, split.</b> An extra group only means every row gets its own PDF. Grouping wrongly means every row after the first has no PDF and no Product Image. Set SKUs have only their own PDFs in Dropbox and no photos, so each needs its own group, otherwise only the first one gets a PDF. After a run, check the Images column: a row that should have a PDF but shows 0 usually needs to be split off.
-    </div>
 
     <div class="callout" data-zh="<b>每组的第一行就是 anchor</b>，所以想排在最前面的颜色要写在这个 family 的第一行。master 的图册如果是按文件名拼出来的（照片都放在同一个文件夹里，没有 master 子文件夹），结果表会提示一句，请人工看一眼。">
       <b>The first line of each group is the anchor</b>, so put the color you want to lead with on the first line of its family. If a master's gallery had to be built by file name (all photos sit in one folder, no master subfolder), the results table says so; give it a quick look.
