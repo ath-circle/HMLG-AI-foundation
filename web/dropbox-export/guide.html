@@ -279,7 +279,7 @@
       <div class="screen-chrome"><i></i><i></i><i></i><span>hmlg-ai-listing.pages.dev/dropbox-export</span></div>
       <div class="screen-body app">
         <div class="a-row" style="align-items:center">
-          <span class="hl"><i class="mk">1</i><span class="a-select">Walmart &#9662;</span></span>
+          <span class="hl"><i class="mk">1</i><span class="a-select">Boscov &#9662;</span></span>
           <span class="hl"><i class="mk">2</i><span class="a-seg"><span class="on" data-zh="按 Supplier SKU 搜">Search by Supplier SKU</span><span data-zh="按内部型号搜">Search by internal model number</span></span></span>
         </div>
         <span class="hl block"><i class="mk">3</i><div class="a-textarea" style="min-height:76px">210A458B-PU
@@ -293,7 +293,7 @@
 
     <ol class="steps">
       <li><span class="n">1</span><span class="t" data-zh="用<b>账号登录</b>——页面顶上有个登录框。reviewer、editor、admin 三种账号都能完整使用这个工具，没有区别；没账号找 admin 去<a href=&quot;/admin&quot;>Accounts 页面</a>建一个。">Sign in — there's a login box at the top. Any account role — reviewer, editor, or admin — gets full use of this tool, no difference between them. No account yet — ask an admin to make one on the <a href="/admin">Accounts page</a>.</span></li>
-      <li><span class="n">2</span><span class="t" data-zh="选<b>平台</b>：Overstock、Amazon、Walmart 或 Boscov。">Pick the <b>marketplace</b>: Overstock, Amazon, Walmart, or Boscov.</span></li>
+      <li><span class="n">2</span><span class="t" data-zh="选<b>平台</b>：Overstock、Amazon 或 Boscov。">Pick the <b>marketplace</b>: Overstock, Amazon, or Boscov.</span></li>
       <li><span class="n">3</span><span class="t" data-zh="选<b>搜索方式</b>：<code>按 Supplier SKU 搜</code>（默认）或 <code>按内部型号搜</code>。Amazon 没有这个开关，只能按 UPC 搜，见<a href=&quot;#amazon&quot;>第 3 节</a>。">Pick the <b>search method</b>: <code>Search by Supplier SKU</code> (default) or <code>Search by internal model number</code>. Amazon has no toggle and only searches by UPC (<a href="#amazon">Section 3</a>).</span></li>
       <li><span class="n">4</span><span class="t" data-zh="在大框里<b>每行粘一个</b>值，一次可以放很多个。Overstock 要按 family 分组，见<a href=&quot;#overstock&quot;>第 2 节</a>。">Paste <b>one value per line</b> in the big box, as many as you like. Overstock needs the values grouped by family (<a href="#overstock">Section 2</a>).</span></li>
       <li><span class="n">5</span><span class="t" data-zh="点 <code>查找并保存</code>。贴得多的话会自动分批处理，按钮旁显示「已完成 X / 总数」和已等待的秒数，跑完出现结果表，见<a href=&quot;#results&quot;>第 4 节</a>。">Click <code>Search &amp; save</code>. A long list is processed in batches: the status line shows "X / total" and the seconds waited, and the results table appears when it's done (<a href="#results">Section 4</a>).</span></li>
@@ -473,13 +473,12 @@
       <tbody>
         <tr><td>Overstock</td><td><code>Product Image 1–20</code>, <code>Variation Image 1–20</code>, <code>Product PDF 1</code>, <code>PDF 1 Type</code></td><td><code>raw=1</code></td></tr>
         <tr><td>Amazon</td><td><code>Assembly Instructions</code> <span data-zh="（Supplier SKU 列放的是你输入的 UPC）">(the Supplier SKU column holds the UPC you typed)</span></td><td><code>dl=1</code></td></tr>
-        <tr><td>Walmart</td><td data-zh="Main Image URL、Additional Image URL 1–20、Swatch Image URL，按顺序填">Main Image URL, Additional Image URL 1–20, Swatch Image URL, filled in order</td><td><code>raw=1</code></td></tr>
         <tr><td>Boscov</td><td data-zh="Image 1–20，按顺序填">Image 1–20, filled in order</td><td><code>raw=1</code></td></tr>
       </tbody>
     </table></div>
 
     <ol class="steps">
-      <li><span class="n">1</span><span class="t" data-zh="<code>raw=1</code> 的链接直接指向文件本身，Overstock、Walmart 和 Boscov 的上传模板需要这种。<code>dl=1</code> 的链接一点开就下载，只有 Amazon 用这种。后缀由工具自动加，不用手改。"><code>raw=1</code> links point at the file itself, which the Overstock, Walmart, and Boscov upload templates need. <code>dl=1</code> links start a download when opened, which only Amazon uses. The tool adds the suffix, so don't edit it by hand.</span></li>
+      <li><span class="n">1</span><span class="t" data-zh="<code>raw=1</code> 的链接直接指向文件本身，Overstock 和 Boscov 的上传模板需要这种。<code>dl=1</code> 的链接一点开就下载，只有 Amazon 用这种。后缀由工具自动加，不用手改。"><code>raw=1</code> links point at the file itself, which the Overstock and Boscov upload templates need. <code>dl=1</code> links start a download when opened, which only Amazon uses. The tool adds the suffix, so don't edit it by hand.</span></li>
       <li><span class="n">2</span><span class="t" data-zh="Amazon 的 <code>Internal Model Number</code> 只有在我们的数据库里查得到这个 UPC 时才有值，查不到就留空，不影响链接。">For Amazon, <code>Internal Model Number</code> only has a value when our database knows that UPC; otherwise it stays blank and the link is unaffected.</span></li>
       <li><span class="n">3</span><span class="t" data-zh="每个「平台 + Supplier SKU」只有一行，大小写不同的 SKU 算同一个。重复跑同一个 SKU 会覆盖旧的一行，不会累加，也不会出现重复行。">There is one row per marketplace + Supplier SKU, and SKUs that differ only in letter case count as the same one. Re-running a SKU overwrites its row; it never adds another.</span></li>
     </ol>

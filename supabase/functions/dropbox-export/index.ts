@@ -18,9 +18,9 @@
 // only the color code differs); a blank line in the paste only forces a
 // further split.
 // Three different write shapes:
-//   - Walmart/Boscov ("sequentialImages"): images sorted by their trailing
+//   - Boscov ("sequentialImages"): images sorted by their trailing
 //     _N and dropped into that marketplace's own numbered fields in order
-//     (Walmart's Main/Additional 1-20/Swatch Image URL, Boscov's Image 1-20).
+//     (Boscov's Image 1-20).
 //   - Overstock (handled separately, not via MarketplaceConfig.kind — see
 //     processOverstockFamily()): the real template's Product Image 1-20 /
 //     Variation Image 1-20 / Product PDF 1 columns follow a business rule
@@ -64,7 +64,7 @@
 //                     "194S1031BR-1") — searched as-is.
 //   - modelNumber:   our internal product_info_master.model_number.
 //
-// The Supplier SKU <-> model_number crosswalk for Overstock/Walmart is NOT
+// The Supplier SKU <-> model_number crosswalk for Overstock is NOT
 // product_identifiers — surveyed real Dropbox folder names (600+ for
 // OVSTK, 238 for WMDV) against live product_info_master rows and confirmed
 // both marketplaces glue a per-category prefix directly onto our own
@@ -129,14 +129,9 @@ const DBX_REFRESH_TOKEN = Deno.env.get("DROPBOX_REFRESH_TOKEN")!;
 // marketplace's own real template fields at a time — first image fills the
 // first field, and so on; unused trailing fields are cleared to null so a
 // re-run with fewer images doesn't leave stale links behind. Only used by
-// "sequentialImages" marketplaces (Walmart, Boscov) — Overstock and Amazon
+// "sequentialImages" marketplaces (Boscov) — Overstock and Amazon
 // are both handled entirely separately (see processOverstockFamily() and
 // processAmazonByUpc() below).
-const WALMART_IMAGE_FIELDS = [
-  "Main Image URL",
-  ...Array.from({ length: 20 }, (_, i) => `Additional Image URL ${i + 1}`),
-  "Swatch Image URL",
-];
 // No real Boscov posting template on hand to mirror field names from (unlike
 // the others, which come from actual downloaded .xlsx/.xlsm templates or,
 // for Overstock, its own Dropbox shot-list codes) — user picked plain
@@ -144,7 +139,7 @@ const WALMART_IMAGE_FIELDS = [
 const BOSCOV_IMAGE_FIELDS = Array.from({ length: 20 }, (_, i) => `Image ${i + 1}`);
 
 // linkFormat: these links get copied straight into real marketplace upload
-// templates. Overstock/Walmart/Boscov need "raw=1" (the raw file bytes, no Dropbox
+// templates. Overstock/Boscov need "raw=1" (the raw file bytes, no Dropbox
 // download-page redirect); Amazon needs "dl=1" instead — see
 // directLinkFor().
 type MarketplaceConfig = { kind: "sequentialImages"; dropboxRoot: string; imageFields: string[]; linkFormat: "raw" | "dl" };
@@ -157,7 +152,6 @@ const OVERSTOCK_ROOT = "/Ying/Overstock";
 const AMAZON_AI_ROOT = "/Ying/Amazon/Amazon_AI";
 
 const MARKETPLACE: Record<string, MarketplaceConfig> = {
-  Walmart: { kind: "sequentialImages", dropboxRoot: "/Ying/Walmart", imageFields: WALMART_IMAGE_FIELDS, linkFormat: "raw" },
   // Boscov's Dropbox root sits at the top level (not under /Ying like the
   // others), and pointed at "Pic_New Item Setup_202607" itself rather than
   // its parent would miss any future dated batch folder Boscov adds later —
@@ -757,10 +751,10 @@ async function collectByModelNumber(
 }
 
 // format: "raw" (raw file bytes, no Dropbox download-page redirect — what
-// Overstock/Walmart's real upload templates need) or "dl" (forces a
+// Overstock's real upload templates need) or "dl" (forces a
 // download — what Amazon/Boscov use instead). Per-marketplace, not a global
 // choice — see MarketplaceConfig.linkFormat and the two callers that pass
-// "dl" explicitly (Overstock/Walmart get it via cfg.linkFormat too).
+// "dl" explicitly (Overstock gets it via cfg.linkFormat too).
 // A shared link for a file never changes, and the same file often needs one
 // several times (Product Image and Variation Image both list it). Reuse the
 // answer instead of spending another Dropbox call, which also helps stay

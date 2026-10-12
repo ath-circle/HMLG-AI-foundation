@@ -28,7 +28,7 @@ Web form  ---->  Supabase Edge Function  ---->  OpenAI
 | `supabase/functions/listing-api` | Batch orchestration, LLM calls, writing results to Airtable, plus admin actions (payload viewer, on-demand prompt sync, save_reviewed). All secrets live here. |
 | `supabase/functions/import-catalog` | Writes a parsed Website Export sheet (Catalog / Bundle / Image Link) to Postgres. |
 | `supabase/functions/sync-prompts` | Airtable Prompt Manager → `prompt_versions`. Nothing polls this automatically; it's called by `listing-api`'s Sync Prompts action or directly. |
-| `supabase/functions/dropbox-export` | Dropbox search + `dropbox_media_links` save/list for the Photo Export app (no Airtable since sql/98). Model-number search on Overstock/Walmart guesses the Supplier SKU by trying known per-marketplace prefixes directly against Dropbox (sql/65-67 cover the reverse direction and the marketplaces with no derivable prefix). |
+| `supabase/functions/dropbox-export` | Dropbox search + `dropbox_media_links` save/list for the Photo Export app (no Airtable since sql/98). Model-number search on Overstock guesses the Supplier SKU by trying known per-marketplace prefixes directly against Dropbox (sql/65-67 cover the reverse direction and the marketplaces with no derivable prefix). |
 | Postgres (`sql/`) | Product facts, prompt versions, field mappings, batch state. |
 | Airtable | Reviewing and editing generated copy; editing prompts. |
 

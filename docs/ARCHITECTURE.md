@@ -99,7 +99,7 @@ supabase/
                                   Airtable any more; action "list" reads the
                                   rows back for the page's Saved links table.
                                   Requires a signed-in user. Model-number search
-                                  on Overstock/Walmart tries every known
+                                  on Overstock tries every known
                                   Supplier-SKU prefix for that marketplace
                                   directly against Dropbox rather than a
                                   database crosswalk — see the file's own
@@ -145,7 +145,7 @@ web/
                                 other marketplace just gets size-1 families,
                                 unchanged from pasting one value per line),
                                 pick a marketplace, and it writes media links
-                                into the matching Airtable table — Walmart/
+                                into the matching Supabase table —
                                 Boscov get sequential image fields, Overstock
                                 assembles a real Product Image 1-20/Variation
                                 Image 1-20 sequence per family from a business
@@ -155,7 +155,7 @@ web/
                                 — the UPC IS the Supplier SKU and the Dropbox
                                 filename match) and gets a single assembly-
                                 instructions PDF field. Links come back as
-                                raw=1 for Overstock/Walmart/Boscov, dl=1 for
+                                raw=1 for Overstock/Boscov, dl=1 for
                                 Amazon (MarketplaceConfig.linkFormat).
                                 Reuses export-template's shared.js/tool.css
                                 for auth, i18n, and the
@@ -239,7 +239,7 @@ Partial Raferance/            Source ERP workbooks (~29MB), gitignored,
 | `sync-prompts` | **Nothing polls this automatically.** Called by `listing-api`'s `sync_prompts` action (the Generate tab's "Sync Prompts" button), or directly. | `true` | Reads every Airtable `Prompt Manager` row; a `Publish`-ticked row calls `prompt_publish()`/`prompt_retire()`, everything else gets a read-only mirror refresh (`Live Status`/`Live Info`). |
 | `prompt-assistant` | POST from `web/prompt-assistant/` (signed-in admins only) | `false` (set in `config.toml`; the handler checks the caller) | Everything the Prompt Assistant page needs: `load` (documents + Airtable rows and reference tables), `save` / `delete_doc` (the tool's source in `prompt_assistant_docs`, optimistic `rev` — a stale save comes back as a conflict, never overwrites), `push` (writes one Prompt Manager row: linked fields mapped name → record id, never via typecast; a new Marketplace option only if `AIRTABLE_SCHEMA_TOKEN` is set), `publish` / `retire` (ticks Publish, calls sync-prompts for that marketplace; refuses if another row of it is ticked), `delete_check` / `delete_prompt` (a row can only be deleted when `prompt_active_scopes()` shows nothing live for it — retire first, sql/47). |
 | `import-catalog` | POST from `web/index.html`'s Upload Catalog tab | `false` | Takes the client-parsed Website Export sheets and calls `wf0_import_website_export`/`_bundle`/`_images` in ≤500-row chunks (the `authenticator` role's 8s `statement_timeout` forces the chunking). |
-| `dropbox-export` | POST from `web/dropbox-export/index.html` (signed-in users only) | `true` | For a batch of Supplier SKUs, model numbers, or (Amazon only) UPCs — grouped into "families" by blank lines, only Overstock uses the grouping — finds each one's media under the matching Dropbox root and saves the links into Postgres' `dropbox_media_links` (sql/75, sql/98: one row per marketplace_code + case-insensitive Supplier SKU, media as JSONB, `last_run`/`batch_order` keep the pasted order; written through `dml_upsert()`, which also reports created vs updated). Airtable's "Dropbox Image URL" base is no longer written. The same function's `action: "list"` feeds the page's Saved links table (latest run / all, search, copy in upload-template column order, CSV). Overstock/Walmart model-number search guesses the Supplier SKU by trying that marketplace's known prefixes directly against Dropbox — see the file's header comment for why this isn't a database crosswalk, and for Overstock's Product/Variation Image rule (two reference sets, switch `OVERSTOCK_RULES`; default = the two correct template files: no room scene / line drawing, a master's gallery pulls in its component pieces' shots, a master's Variation Image is its whole gallery). Amazon is UPC-only: no crosswalk, the UPC is both the Supplier SKU and the exact Dropbox filename match (`InstallationManual_<UPC>.pdf`); `wf_lookup_model_numbers_by_upc` (sql/77) is a best-effort reverse lookup just for the Internal Model Number column. |
+| `dropbox-export` | POST from `web/dropbox-export/index.html` (signed-in users only) | `true` | For a batch of Supplier SKUs, model numbers, or (Amazon only) UPCs — grouped into "families" by blank lines, only Overstock uses the grouping — finds each one's media under the matching Dropbox root and saves the links into Postgres' `dropbox_media_links` (sql/75, sql/98: one row per marketplace_code + case-insensitive Supplier SKU, media as JSONB, `last_run`/`batch_order` keep the pasted order; written through `dml_upsert()`, which also reports created vs updated). Airtable's "Dropbox Image URL" base is no longer written. The same function's `action: "list"` feeds the page's Saved links table (latest run / all, search, copy in upload-template column order, CSV). Overstock model-number search guesses the Supplier SKU by trying that marketplace's known prefixes directly against Dropbox — see the file's header comment for why this isn't a database crosswalk, and for Overstock's Product/Variation Image rule (two reference sets, switch `OVERSTOCK_RULES`; default = the two correct template files: no room scene / line drawing, a master's gallery pulls in its component pieces' shots, a master's Variation Image is its whole gallery). Amazon is UPC-only: no crosswalk, the UPC is both the Supplier SKU and the exact Dropbox filename match (`InstallationManual_<UPC>.pdf`); `wf_lookup_model_numbers_by_upc` (sql/77) is a best-effort reverse lookup just for the Internal Model Number column. |
 
 A fourth function, `generate-listing-batch`, existed as an earlier
 orchestrator (predating `listing-api`) and was deleted 2026-09-04 — see §7
