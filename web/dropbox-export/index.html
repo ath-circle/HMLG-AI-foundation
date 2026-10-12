@@ -197,20 +197,39 @@ initAuth(s => { session = s; loadSaved() })
 const TOUR_DEMO_SKUS = '194S1031BR-1\n210A458B-PU\n194S0000XX-1'
 let tourSnap = null
 function tourTakeSnap() {
-  tourSnap = { values: $('values').value, results: $('results').innerHTML, status: $('status').textContent }
+  tourSnap = { values: $('values').value, results: $('results').innerHTML, status: $('status').textContent, saved: $('savedBox').innerHTML }
 }
 function tourRestoreSnap() {
   if (!tourSnap) return
   $('values').value = tourSnap.values
   $('results').innerHTML = tourSnap.results
+  $('savedBox').innerHTML = tourSnap.saved
   setStatus(tourSnap.status)
   tourSnap = null
 }
-function tourView({ fill = false, results = false } = {}) {
+// Sample rows for the Saved links step, drawn with the real renderer; the real
+// table is put back when the tour moves on or ends.
+function tourSavedSample() {
+  const real = savedData
+  const u = (f) => 'https://www.dropbox.com/scl/fi/demo/' + f + '?raw=1'
+  savedData = {
+    scope: 'latest', lastRun: new Date().toISOString(), limit: 500,
+    columns: ['Product Image 1', 'Product Image 2', 'Variation Image 1', 'Product PDF 1'],
+    rows: [
+      { supplier_sku: '194S1031BR-1', internal_model_number: '1031BR-1', media: { 'Product Image 1': u('194S1031BR-1_1.jpg'), 'Product Image 2': u('194S1031BR-1_2.jpg'), 'Variation Image 1': u('194S1031BR-1_1.jpg'), 'Product PDF 1': u('AI_194S1031BR-1.pdf') } },
+      { supplier_sku: '210A458B-PU', internal_model_number: '458B-PU', media: { 'Variation Image 1': u('210A458B-PU_1.jpg') } },
+    ],
+  }
+  renderSaved()
+  savedData = real
+}
+function tourView({ fill = false, results = false, saved = false } = {}) {
   if (!tourSnap) return
   $('values').value = fill && !tourSnap.values.trim() ? TOUR_DEMO_SKUS : tourSnap.values
   $('results').innerHTML = tourSnap.results
+  $('savedBox').innerHTML = tourSnap.saved
   setStatus(tourSnap.status)
+  if (saved) tourSavedSample()
   if (results) {
     renderResults({ results: [
       { input: '194S1031BR-1', supplierSku: '194S1031BR-1', modelNumber: '1031BR-1', imageCount: 6, action: 'created' },
@@ -250,7 +269,7 @@ var tour = initTour({
     { target: '#results tbody tr:last-child', enter: () => tourView({ fill: true, results: true }), demo: true,
       title: { zh: '出错的行', en: 'A row with an error' },
       body: { zh: '<b>图片数是 0，「错误」列有红字</b>，说明这一条在 Dropbox 里没找到（多半是 SKU 写错或图片还没上传）。检查 SKU 后把它单独再搜一次即可，其他行不受影响。如果错误里写 <b>rate-limited</b> 或 <b>HTTP 5xx</b>，是 Dropbox 限流或超时：页面会先自动重试，仍失败就等几分钟再把这几行重新贴一遍。', en: 'An <b>image count of 0 with red text in the Error column</b> means nothing was found in Dropbox for that entry (usually a typo in the SKU or photos not uploaded yet). Fix the SKU and search that one again — the other rows are unaffected. If the error says <b>rate-limited</b> or <b>HTTP 5xx</b>, Dropbox is throttling or timed out: the page retries on its own first, and if it still fails, wait a few minutes and paste those rows again.' } },
-    { target: '#saved', enter: () => tourView({ fill: true, results: true }),
+    { target: '#saved', enter: () => tourView({ fill: true, results: true, saved: true }), demo: true,
       title: { zh: 'Step 4：已保存的链接', en: 'Step 4: Saved links' },
       body: { zh: '<p>每次查找的链接都存在这里，按平台分开。默认显示<b>最近一次</b>导出的所有行，顺序和你粘贴的一致；切到「全部」可以翻历史、按 SKU 或型号搜。</p><p><b>复制链接</b>按该平台上架模板的列顺序复制，可以直接贴进 Excel；<b>复制（带 SKU）</b>前面多两列 Supplier SKU 和内部型号；也可以下载 CSV。</p>', en: '<p>Every search saves its links here, one marketplace at a time. By default it shows every row of the <b>latest run</b>, in the order you pasted; switch to "All" to browse history and search by SKU or model number.</p><p><b>Copy links</b> copies in that marketplace\'s upload-template column order, ready to paste into Excel; <b>Copy with SKU</b> adds Supplier SKU and model number in front; or download a CSV.</p>' } },
     { target: '.topbar a[href$="guide"]', enter: () => tourView(),
