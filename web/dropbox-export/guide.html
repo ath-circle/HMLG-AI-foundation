@@ -212,7 +212,7 @@
   .app .a-topbar .sp{flex:1}
   .app .a-blank{display:block; height:1.7em; background:rgba(194,65,12,.13); border-radius:4px; margin:2px -6px; padding:0 6px; color:#c2410c; font-size:11px}
   .app .a-textarea{white-space:pre-line}
-  /* ---- Airtable grid replica ---- */
+  /* ---- saved-links grid replica ---- */
   .at{background:#fff; color:#1d1f24; border-radius:6px; overflow:hidden; font:12.5px/1.3 -apple-system,"Segoe UI",Roboto,sans-serif; border:1px solid #d9dce1}
   .at .tabs{display:flex; gap:2px; background:#f3f4f6; padding:6px 8px 0; border-bottom:1px solid #d9dce1; overflow-x:auto}
   .at .tabs > span{padding:6px 12px; border-radius:6px 6px 0 0; color:#555b66; white-space:nowrap; font-weight:600}
@@ -258,17 +258,17 @@
       <a href="#overstock"><span class="n">02</span><span data-zh="Overstock：按 family 分组">Overstock: group by family</span></a>
       <a href="#amazon"><span class="n">03</span><span data-zh="Amazon：按 UPC 搜">Amazon: search by UPC</span></a>
       <a href="#results"><span class="n">04</span><span data-zh="看结果">Read the results</span></a>
-      <a href="#airtable"><span class="n">05</span><span data-zh="链接写到哪里">Where the links go</span></a>
+      <a href="#saved"><span class="n">05</span><span data-zh="已保存的链接">Saved links</span></a>
     </nav>
-    <p class="rail-foot" data-zh="内容按 2026-10-09 的实际系统状态整理。如果网页版或 Airtable 界面有变动，以实际界面为准。">Reflects the system as of 2026-10-09. If the live app or Airtable looks different, trust what's actually there over this page.</p>
+    <p class="rail-foot" data-zh="内容按 2026-10-12 的实际系统状态整理。如果网页版界面有变动，以实际界面为准。">Reflects the system as of 2026-10-12. If the live app looks different, trust what's actually there over this page.</p>
   </aside>
 
   <div class="main">
   <div class="page">
 
   <p class="kicker" data-zh="上架自动化">Listing Automation</p>
-  <h1 data-zh="怎么把 Dropbox 里的图片和 PDF 链接批量填进 Airtable">How to fill Airtable with Dropbox photo and PDF links in bulk</h1>
-  <p class="lede" data-zh="粘一列 SKU，工具去 Dropbox 找对应的<b>图片和说明书 PDF</b>，生成分享链接，写进 <b>Airtable</b> 的「Dropbox Image URL」base，同时在 Supabase 留一份。这份指南只讲操作：怎么搜、Overstock 和 Amazon 各自的规矩、结果怎么看。">Paste a list of SKUs. The tool finds the matching <b>photos and assembly PDFs</b> in Dropbox, builds share links, writes them into the <b>Airtable</b> "Dropbox Image URL" base, and keeps a copy in Supabase. This guide covers operation only: how to search, the rules that differ for Overstock and Amazon, and how to read the results.</p>
+  <h1 data-zh="怎么把 Dropbox 里的图片和 PDF 链接批量取出来">How to collect Dropbox photo and PDF links in bulk</h1>
+  <p class="lede" data-zh="粘一列 SKU，工具去 Dropbox 找对应的<b>图片和说明书 PDF</b>，生成分享链接并保存下来，之后可以按平台上架模板的列顺序一键复制。这份指南只讲操作：怎么搜、Overstock 和 Amazon 各自的规矩、结果怎么看、链接存在哪里。">Paste a list of SKUs. The tool finds the matching <b>photos and assembly PDFs</b> in Dropbox, builds share links and saves them, so you can copy them out later in the marketplace upload template's column order. This guide covers operation only: how to search, the rules that differ for Overstock and Amazon, how to read the results, and where the links are kept.</p>
 
   <!-- ============ 01 ============ -->
   <section class="chapter" id="search">
@@ -286,8 +286,7 @@
 210T5606-31
 5714</div></span>
         <div class="a-row" style="margin:16px 0 0">
-          <span class="hl"><i class="mk">4</i><span class="a-btn" data-zh="查找并写入 Airtable">Search &amp; write to Airtable</span></span>
-          <span class="hl"><i class="mk">5</i><span class="a-btn a-ghost" data-zh="查看表格">View table</span></span>
+          <span class="hl"><i class="mk">4</i><span class="a-btn" data-zh="查找并保存">Search &amp; save</span></span>
         </div>
       </div>
     </div>
@@ -297,8 +296,8 @@
       <li><span class="n">2</span><span class="t" data-zh="选<b>平台</b>：Overstock、Amazon、Walmart 或 Boscov。">Pick the <b>marketplace</b>: Overstock, Amazon, Walmart, or Boscov.</span></li>
       <li><span class="n">3</span><span class="t" data-zh="选<b>搜索方式</b>：<code>按 Supplier SKU 搜</code>（默认）或 <code>按内部型号搜</code>。Amazon 没有这个开关，只能按 UPC 搜，见<a href=&quot;#amazon&quot;>第 3 节</a>。">Pick the <b>search method</b>: <code>Search by Supplier SKU</code> (default) or <code>Search by internal model number</code>. Amazon has no toggle and only searches by UPC (<a href="#amazon">Section 3</a>).</span></li>
       <li><span class="n">4</span><span class="t" data-zh="在大框里<b>每行粘一个</b>值，一次可以放很多个。Overstock 要按 family 分组，见<a href=&quot;#overstock&quot;>第 2 节</a>。">Paste <b>one value per line</b> in the big box, as many as you like. Overstock needs the values grouped by family (<a href="#overstock">Section 2</a>).</span></li>
-      <li><span class="n">5</span><span class="t" data-zh="点 <code>查找并写入 Airtable</code>。贴得多的话会自动分批处理，按钮旁显示「已完成 X / 总数」和已等待的秒数，跑完出现结果表，见<a href=&quot;#results&quot;>第 4 节</a>。">Click <code>Search &amp; write to Airtable</code>. A long list is processed in batches: the status line shows "X / total" and the seconds waited, and the results table appears when it's done (<a href="#results">Section 4</a>).</span></li>
-      <li><span class="n">6</span><span class="t" data-zh="想直接看 Airtable 里的数据，点 <code>查看表格</code>。">To look at the data in Airtable itself, click <code>View table</code>.</span></li>
+      <li><span class="n">5</span><span class="t" data-zh="点 <code>查找并保存</code>。贴得多的话会自动分批处理，按钮旁显示「已完成 X / 总数」和已等待的秒数，跑完出现结果表，见<a href=&quot;#results&quot;>第 4 节</a>。">Click <code>Search &amp; save</code>. A long list is processed in batches: the status line shows "X / total" and the seconds waited, and the results table appears when it's done (<a href="#results">Section 4</a>).</span></li>
+      <li><span class="n">6</span><span class="t" data-zh="保存下来的链接在页面最下面的<b>已保存的链接</b>里，可以复制或下载，见<a href=&quot;#saved&quot;>第 5 节</a>。">The saved links are in <b>Saved links</b> at the bottom of the page, where you can copy or download them (<a href="#saved">Section 5</a>).</span></li>
     </ol>
     <div class="callout" data-zh="<b>要先登录。</b>点右上角的登录，用公司账号邮箱和密码。没登录就点搜索，页面会提示你先登录。没有账号，找 admin 在 <a href=&quot;/admin&quot;>Accounts 页面</a>建一个。">
       <b>Sign in first.</b> Use the sign-in at the top right with your company email and password. Searching while signed out asks you to sign in. No account yet: ask an admin to make one on the <a href="/admin">Accounts page</a>.
@@ -345,7 +344,7 @@
       <b>To force a split, leave a blank line.</b> A blank line only splits a block into more families, it never merges two blocks. A SKU that doesn't fit the pattern (like <code>194S6067S</code>) is a family of its own.
     </div>
 
-    <p style="margin:26px 0 14px;font-weight:600;font-size:14.5px" data-zh="工具给 family 里的每个成员写一行 Airtable：">The tool writes one Airtable row per member of a family:</p>
+    <p style="margin:26px 0 14px;font-weight:600;font-size:14.5px" data-zh="工具给 family 里的每个成员保存一行：">The tool saves one row per member of a family:</p>
 
     <div class="compare-wrap"><table class="compare">
       <thead><tr><th data-zh="情况">Case</th><th data-zh="Product Image（和 Product PDF 同一行）">Product Image (same row as Product PDF)</th><th data-zh="Variation Image">Variation Image</th></tr></thead>
@@ -383,10 +382,10 @@
     <ol class="steps">
       <li><span class="n">1</span><span class="t" data-zh="平台选 <code>Amazon</code>。">Set the marketplace to <code>Amazon</code>.</span></li>
       <li><span class="n">2</span><span class="t" data-zh="搜索方式的切换按钮消失，换成一行「按 UPC 搜」的文字。这是唯一的方式。">The search-method toggle disappears and a plain "Search by UPC" label takes its place. It's the only method.</span></li>
-      <li><span class="n">3</span><span class="t" data-zh="每行粘一个 UPC，例如 <code>194840303640</code>。工具去 Dropbox 的 <code>/Ying/Amazon/Amazon_AI</code> 里找名字正好是 <code>InstallationManual_194840303640.pdf</code> 的文件，把链接写进 Airtable 的 <code>Assembly Instructions</code> 字段。">Paste one UPC per line, like <code>194840303640</code>. The tool looks in Dropbox <code>/Ying/Amazon/Amazon_AI</code> for a file named exactly <code>InstallationManual_194840303640.pdf</code> and writes its link into the Airtable <code>Assembly Instructions</code> field.</span></li>
+      <li><span class="n">3</span><span class="t" data-zh="每行粘一个 UPC，例如 <code>194840303640</code>。工具去 Dropbox 的 <code>/Ying/Amazon/Amazon_AI</code> 里找名字正好是 <code>InstallationManual_194840303640.pdf</code> 的文件，把链接保存到 <code>Assembly Instructions</code> 字段。">Paste one UPC per line, like <code>194840303640</code>. The tool looks in Dropbox <code>/Ying/Amazon/Amazon_AI</code> for a file named exactly <code>InstallationManual_194840303640.pdf</code> and saves its link in the <code>Assembly Instructions</code> field.</span></li>
     </ol>
-    <div class="callout" data-zh="<b>文件名要一字不差</b>：只认 <code>InstallationManual_&lt;UPC&gt;.pdf</code>。文件叫别的名字，或者放在别的文件夹，结果表里的图片数就是 0，Airtable 里 <code>Assembly Instructions</code> 保持空白。这一行的 Supplier SKU 列存的就是这个 UPC。">
-      <b>The file name has to match exactly</b>: only <code>InstallationManual_&lt;UPC&gt;.pdf</code> counts. If the file has another name or sits somewhere else, the results table shows 0 images and <code>Assembly Instructions</code> stays empty in Airtable. The Supplier SKU column on that row holds the UPC.
+    <div class="callout" data-zh="<b>文件名要一字不差</b>：只认 <code>InstallationManual_&lt;UPC&gt;.pdf</code>。文件叫别的名字，或者放在别的文件夹，结果表里的图片数就是 0，<code>Assembly Instructions</code> 保持空白。这一行的 Supplier SKU 列存的就是这个 UPC。">
+      <b>The file name has to match exactly</b>: only <code>InstallationManual_&lt;UPC&gt;.pdf</code> counts. If the file has another name or sits somewhere else, the results table shows 0 images and <code>Assembly Instructions</code> stays empty. The Supplier SKU column on that row holds the UPC.
     </div>
   </section>
 
@@ -402,7 +401,7 @@
         <table>
           <thead><tr>
             <th data-zh="输入">Input</th><th>Supplier SKU</th><th data-zh="内部型号">Model #</th>
-            <th data-zh="图片数">Images</th><th>Airtable</th><th data-zh="错误">Error</th>
+            <th data-zh="图片数">Images</th><th data-zh="状态">Status</th><th data-zh="错误">Error</th>
           </tr></thead>
           <tbody>
             <tr><td class="mono">210A458B-PU</td><td class="mono">210A458B-PU</td><td class="mono">458B-PU</td>
@@ -420,8 +419,8 @@
     </div>
 
     <ol class="steps">
-      <li><span class="n">1</span><span class="t" data-zh="<b>图片数</b>：这一行写进 Airtable 的链接数量。Amazon 找到 PDF 是 1，没找到是 0。">The <b>Images</b> count is how many links this row wrote to Airtable. For Amazon it's 1 if the PDF was found and 0 if not.</span></li>
-      <li><span class="n">2</span><span class="t" data-zh="<b>Airtable</b> 列：<code>新建</code> 表示表里原来没有这个 SKU，<code>更新</code> 表示原来有，旧链接已被新链接覆盖。同一个 SKU 重复跑不会产生重复行。">The <b>Airtable</b> column says <code>created</code> when the SKU wasn't in the table yet, or <code>updated</code> when it was and the new links replaced the old ones. Re-running a SKU never makes a duplicate row.</span></li>
+      <li><span class="n">1</span><span class="t" data-zh="<b>图片数</b>：这一行保存的链接数量。Amazon 找到 PDF 是 1，没找到是 0。">The <b>Images</b> count is how many links this row saved. For Amazon it's 1 if the PDF was found and 0 if not.</span></li>
+      <li><span class="n">2</span><span class="t" data-zh="<b>状态</b>列：<code>新建</code> 表示之前没保存过这个 SKU，<code>更新</code> 表示原来有，旧链接已被新链接覆盖。同一个 SKU 重复跑不会产生重复行。">The <b>Status</b> column says <code>created</code> when the SKU hadn't been saved before, or <code>updated</code> when it had and the new links replaced the old ones. Re-running a SKU never makes a duplicate row.</span></li>
       <li><span class="n">3</span><span class="t" data-zh="<b>错误</b>列：这一行失败的原因，别的行照常处理。最常见的是找不到 Supplier SKU：内部型号拼错了，或者 Dropbox 里还没有这个产品的文件夹。">The <b>Error</b> column says why a row failed. Other rows carry on. The usual one is "could not find a Supplier SKU": a typo in the model number, or no Dropbox folder for that product yet.</span></li>
       <li><span class="n">4</span><span class="t" data-zh="<b>灰色小字</b>不是错误，是提示。最常见的是「master 的图册按文件名拼的」：这个 master 的照片都放在同一个文件夹里，没有自己的子文件夹，工具靠文件名拼出图册，请人工看一眼。">A <b>grey small text</b> is a hint, not an error. The usual one is "master gallery built by file name": that master's photos all sit in one folder with no subfolder of its own, so the tool assembled the gallery by file name. Give it a quick look.</span></li>
       <li><span class="n">5</span><span class="t" data-zh="错误里写 <code>rate-limited</code> 或 <code>HTTP 5xx</code>，是 Dropbox 限流或请求超时（限流是整个公司共用的，别人同时在跑也会影响你）。页面会先自动重试；仍失败就<b>等几分钟</b>，把失败的那几行重新贴一遍，成功的行不用重跑，重跑也不会出现重复行。">An error saying <code>rate-limited</code> or <code>HTTP 5xx</code> means Dropbox is throttling or the request timed out (the limit is shared company-wide, so someone else running it at the same time counts too). The page retries on its own first; if it still fails, <b>wait a few minutes</b> and paste the failed rows again. Rows that succeeded don't need rerunning, and rerunning never makes duplicate rows.</span></li>
@@ -429,83 +428,68 @@
   </section>
 
   <!-- ============ 05 ============ -->
-  <section class="chapter" id="airtable">
-    <div class="chapter-head"><span class="chapter-num">05</span><h2 data-zh="链接写到哪里">Where the links go</h2></div>
-    <p class="chapter-sub" data-zh="Airtable 每个平台一张表，Supabase 里所有平台共用一张。">Airtable has one table per marketplace. Supabase has a single table shared by all of them.</p>
-
+  <section class="chapter" id="saved">
+    <div class="chapter-head"><span class="chapter-num">05</span><h2 data-zh="已保存的链接">Saved links</h2></div>
+    <p class="chapter-sub" data-zh="每次搜索的链接都保存在页面下方，按平台分开，可以直接复制进上架模板。">Every search saves its links at the bottom of the same page, one marketplace at a time, ready to copy into the upload template.</p>
 
     <div class="screen-frame">
-      <div class="screen-chrome"><i></i><i></i><i></i><span>airtable.com — Dropbox Image URL</span></div>
+      <div class="screen-chrome"><i></i><i></i><i></i><span>hmlg-ai-listing.pages.dev/dropbox-export</span></div>
       <div class="screen-body app" style="padding:16px">
+        <div class="a-row" style="align-items:center;flex-wrap:wrap">
+          <span class="hl"><i class="mk">1</i><span class="a-seg"><span class="on" data-zh="最近一次">Latest run</span><span data-zh="全部">All</span></span></span>
+          <span class="hl"><i class="mk">2</i><span class="a-select" data-zh="搜 SKU / 内部型号…">Search SKU / model #…</span></span>
+          <span class="hl"><i class="mk">3</i><span class="a-btn a-ghost" data-zh="复制链接">Copy links</span></span>
+          <span class="a-btn a-ghost" data-zh="复制（带 SKU）">Copy with SKU</span>
+          <span class="a-btn a-ghost" data-zh="下载 CSV">Download CSV</span>
+        </div>
+        <div style="color:var(--a-muted);font-size:13px;margin:12px 0 6px" data-zh="最近一次导出 · 3 行，按粘贴顺序">Latest run · 3 rows, in pasted order</div>
         <div class="at">
-          <div class="tabs"><span class="on"><span class="hl"><i class="mk">1</i>Overstock (Product+Variation Pic)</span></span><span>Amazon</span><span>Walmart</span><span>Boscov</span></div>
-          <div class="bar"><span>Grid view</span><span class="hl"><i class="mk">2</i>Filter</span><span>Sort</span></div>
           <div class="scroll"><table>
-            <thead><tr><th></th><th>Supplier SKU</th><th>Internal Model Number</th><th>Product PDF 1</th><th>PDF 1 Type</th><th>Product Image 1</th><th>Product Image 2</th><th>Variation Image 1</th><th>Variation Image 2</th><th>Created Date</th></tr></thead>
+            <thead><tr><th>Supplier SKU</th><th>Model #</th><th>Product Image 1</th><th>Product Image 2</th><th>Variation Image 1</th><th>Variation Image 2</th><th>Product PDF 1</th></tr></thead>
             <tbody>
-              <tr><td class="rn">1</td><td>194S9516BLK-1PWH</td><td>9516BLK-1PWH</td><td class="lnk">https://www.dropbox.com/scl/fi/…/AI_194S9516BLK-1PWH.pdf?…&amp;raw=1</td><td>Installation/Assembly Instructions</td><td class="lnk">https://www.dropbox.com/scl/fi/…/194S9516BLK-1PWH_1.jpg?…&amp;raw=1</td><td class="lnk">https://www.dropbox.com/scl/fi/…/194S9516BRW-1PWH_1.jpg?…&amp;raw=1</td><td class="lnk">https://www.dropbox.com/scl/fi/…/194S9516BLK-1PWH_1.jpg?…&amp;raw=1</td><td class="lnk">https://www.dropbox.com/scl/fi/…/194S9516BLK-1PWH_2.jpg?…&amp;raw=1</td><td>2026-10-09</td></tr>
-              <tr><td class="rn">2</td><td>194S9516BRW-1PWH</td><td>9516BRW-1PWH</td><td class="empty"></td><td class="empty"></td><td class="empty"></td><td class="empty"></td><td class="lnk">https://www.dropbox.com/scl/fi/…/194S9516BRW-1PWH_1.jpg?…&amp;raw=1</td><td class="lnk">https://www.dropbox.com/scl/fi/…/194S9516BRW-1PWH_2.jpg?…&amp;raw=1</td><td>2026-10-09</td></tr>
-              <tr><td class="rn">3</td><td>194S9516TPE-1PWH</td><td>9516TPE-1PWH</td><td class="empty"></td><td class="empty"></td><td class="empty"></td><td class="empty"></td><td class="lnk">https://www.dropbox.com/scl/fi/…/194S9516TPE-1PWH_1.jpg?…&amp;raw=1</td><td class="lnk">https://www.dropbox.com/scl/fi/…/194S9516TPE-1PWH_2.jpg?…&amp;raw=1</td><td>2026-10-09</td></tr>
+              <tr><td>194S9516BLK-1PWH</td><td>9516BLK-1PWH</td><td class="lnk">194S9516BLK-1PWH_1.jpg</td><td class="lnk">194S9516BRW-1PWH_1.jpg</td><td class="lnk">194S9516BLK-1PWH_1.jpg</td><td class="lnk">194S9516BLK-1PWH_2.jpg</td><td class="lnk">AI_194S9516BLK-1PWH.pdf</td></tr>
+              <tr><td>194S9516BRW-1PWH</td><td>9516BRW-1PWH</td><td class="empty"></td><td class="empty"></td><td class="lnk">194S9516BRW-1PWH_1.jpg</td><td class="lnk">194S9516BRW-1PWH_2.jpg</td><td class="empty"></td></tr>
+              <tr><td>194S9516TPE-1PWH</td><td>9516TPE-1PWH</td><td class="empty"></td><td class="empty"></td><td class="lnk">194S9516TPE-1PWH_1.jpg</td><td class="lnk">194S9516TPE-1PWH_2.jpg</td><td class="empty"></td></tr>
             </tbody>
           </table></div>
         </div>
         <div class="legend">
-          <span><i class="mk">3</i><span data-zh="第 1 行是 anchor：PDF 和 Product Image 只写在这里">Row 1 is the anchor: PDF and Product Image live here only</span></span>
-          <span><i class="mk">4</i><span data-zh="其余颜色：只有 Variation Image">Other colors: Variation Image only</span></span>
+          <span><i class="mk">4</i><span data-zh="第 1 行是 anchor：PDF 和 Product Image 只写在这里">Row 1 is the anchor: PDF and Product Image live here only</span></span>
+          <span><i class="mk">5</i><span data-zh="其余颜色：只有 Variation Image">Other colors: Variation Image only</span></span>
         </div>
       </div>
     </div>
 
     <ol class="steps">
-      <li><span class="n">1</span><span class="t" data-zh="每个平台一张表，在 base 顶部的标签里切换。Overstock 的表叫 <code>Overstock (Product+Variation Pic)</code>。">One table per marketplace, switched with the tabs at the top of the base. Overstock's is called <code>Overstock (Product+Variation Pic)</code>.</span></li>
-      <li><span class="n">2</span><span class="t" data-zh="点 <code>Filter</code>，选 <code>Created Date</code>，就能只看某一天跑的那批。">Click <code>Filter</code> and pick <code>Created Date</code> to see only the batch from one day.</span></li>
-      <li><span class="n">3</span><span class="t" data-zh="多颜色 family 的<b>第 1 行</b>（anchor）带着 <code>Product PDF 1</code>、<code>PDF 1 Type</code> 和 <code>Product Image</code>。">The <b>first row</b> (anchor) of a multi-color family carries <code>Product PDF 1</code>, <code>PDF 1 Type</code>, and the <code>Product Image</code> columns.</span></li>
-      <li><span class="n">4</span><span class="t" data-zh="同一个 family 的其他颜色各占一行，只填 <code>Variation Image</code>。">Each other color in the family gets its own row and only fills <code>Variation Image</code>.</span></li>
-    </ol>
-
-    <p style="margin:26px 0 14px;font-weight:600;font-size:14.5px" data-zh="Amazon 那张表只有一个链接字段：">Amazon's table has just one link field:</p>
-
-    <div class="screen-frame">
-      <div class="screen-chrome"><i></i><i></i><i></i><span>airtable.com — Dropbox Image URL</span></div>
-      <div class="screen-body app" style="padding:16px">
-        <div class="at">
-          <div class="tabs"><span>Overstock (Product+Variation Pic)</span><span class="on">Amazon</span><span>Walmart</span><span>Boscov</span></div>
-          <div class="scroll"><table>
-            <thead><tr><th></th><th>Supplier SKU</th><th>Internal Model Number</th><th><span class="hl"><i class="mk">1</i>Assembly Instructions</span></th><th>Created Date</th></tr></thead>
-            <tbody>
-              <tr><td class="rn">1</td><td>194840303640</td><td>4208BLK-1</td><td class="lnk">https://www.dropbox.com/scl/fi/…/InstallationManual_194840303640.pdf?…&amp;dl=1</td><td>2026-10-09</td></tr>
-            </tbody>
-          </table></div>
-        </div>
-      </div>
-    </div>
-    <ol class="steps">
-      <li><span class="n">1</span><span class="t" data-zh="<code>Supplier SKU</code> 列放的是你输入的 UPC，<code>Assembly Instructions</code> 是 PDF 链接，结尾是 <code>dl=1</code>。<code>Internal Model Number</code> 只有在我们的数据库里查得到这个 UPC 时才有值，查不到就留空，不影响链接。">The <code>Supplier SKU</code> column holds the UPC you typed, and <code>Assembly Instructions</code> is the PDF link, ending in <code>dl=1</code>. <code>Internal Model Number</code> only has a value when our database knows that UPC; otherwise it stays blank and the link is unaffected.</span></li>
+      <li><span class="n">1</span><span class="t" data-zh="默认显示<b>最近一次</b>导出的所有行，顺序和你粘贴的一致。切到 <code>全部</code> 可以翻历史，最近导出的在前。">By default it shows every row of the <b>latest run</b>, in the order you pasted. Switch to <code>All</code> to browse history, most recent run first.</span></li>
+      <li><span class="n">2</span><span class="t" data-zh="搜索框按 Supplier SKU 或内部型号过滤，输入一部分就行。">The search box filters by Supplier SKU or model number; part of it is enough.</span></li>
+      <li><span class="n">3</span><span class="t" data-zh="<code>复制链接</code> 只复制链接，按该平台上架模板的列顺序，一行一个 SKU，没有的位置留空，可以直接贴进 Excel。<code>复制（带 SKU）</code> 前面多 Supplier SKU 和内部型号两列。<code>下载 CSV</code> 带表头。屏幕上只显示有链接的列，复制和 CSV 始终是完整的模板列。"><code>Copy links</code> copies only the links, in that marketplace's upload-template column order, one SKU per row with blanks where there is no link, ready to paste into Excel. <code>Copy with SKU</code> puts Supplier SKU and model number in front. <code>Download CSV</code> adds a header row. The screen only shows columns that have a link; copy and CSV always use the full template columns.</span></li>
+      <li><span class="n">4</span><span class="t" data-zh="多颜色 family 的<b>第 1 行</b>（anchor）带着 <code>Product PDF 1</code>、<code>PDF 1 Type</code> 和 <code>Product Image</code> 各列。">The <b>first row</b> (anchor) of a multi-color family carries <code>Product PDF 1</code>, <code>PDF 1 Type</code>, and the <code>Product Image</code> columns.</span></li>
+      <li><span class="n">5</span><span class="t" data-zh="同一个 family 的其他颜色各占一行，只填 <code>Variation Image</code>。">Each other color in the family gets its own row and only fills <code>Variation Image</code>.</span></li>
     </ol>
 
     <div class="compare-wrap"><table class="compare">
-      <thead><tr><th data-zh="平台">Marketplace</th><th data-zh="Airtable 表">Airtable table</th><th data-zh="写入的字段">Fields written</th><th data-zh="链接结尾">Link ends in</th></tr></thead>
+      <thead><tr><th data-zh="平台">Marketplace</th><th data-zh="保存的字段">Fields saved</th><th data-zh="链接结尾">Link ends in</th></tr></thead>
       <tbody>
-        <tr><td>Overstock</td><td>Overstock (Product+Variation Pic)</td><td><code>Product Image 1–20</code>, <code>Variation Image 1–20</code>, <code>Product PDF 1</code>, <code>PDF 1 Type</code></td><td><code>raw=1</code></td></tr>
-        <tr><td>Amazon</td><td>Amazon</td><td><code>Assembly Instructions</code></td><td><code>dl=1</code></td></tr>
-        <tr><td>Walmart</td><td>Walmart</td><td data-zh="按顺序填图片字段">Image fields, filled in order</td><td><code>raw=1</code></td></tr>
-        <tr><td>Boscov</td><td>Boscov</td><td data-zh="按顺序填图片字段">Image fields, filled in order</td><td><code>raw=1</code></td></tr>
+        <tr><td>Overstock</td><td><code>Product Image 1–20</code>, <code>Variation Image 1–20</code>, <code>Product PDF 1</code>, <code>PDF 1 Type</code></td><td><code>raw=1</code></td></tr>
+        <tr><td>Amazon</td><td><code>Assembly Instructions</code> <span data-zh="（Supplier SKU 列放的是你输入的 UPC）">(the Supplier SKU column holds the UPC you typed)</span></td><td><code>dl=1</code></td></tr>
+        <tr><td>Walmart</td><td data-zh="Main Image URL、Additional Image URL 1–20、Swatch Image URL，按顺序填">Main Image URL, Additional Image URL 1–20, Swatch Image URL, filled in order</td><td><code>raw=1</code></td></tr>
+        <tr><td>Boscov</td><td data-zh="Image 1–20，按顺序填">Image 1–20, filled in order</td><td><code>raw=1</code></td></tr>
       </tbody>
     </table></div>
 
     <ol class="steps">
       <li><span class="n">1</span><span class="t" data-zh="<code>raw=1</code> 的链接直接指向文件本身，Overstock、Walmart 和 Boscov 的上传模板需要这种。<code>dl=1</code> 的链接一点开就下载，只有 Amazon 用这种。后缀由工具自动加，不用手改。"><code>raw=1</code> links point at the file itself, which the Overstock, Walmart, and Boscov upload templates need. <code>dl=1</code> links start a download when opened, which only Amazon uses. The tool adds the suffix, so don't edit it by hand.</span></li>
-      <li><span class="n">2</span><span class="t" data-zh="每张表都有 <code>Created Date</code> 字段，Airtable 自动记录创建时间。想只看今天跑的，在 Airtable 里按这个字段做 filter。">Every table has a <code>Created Date</code> field that Airtable fills in automatically. To see only what was run today, filter on it in Airtable.</span></li>
-      <li><span class="n">3</span><span class="t" data-zh="想让 Airtable 里的顺序和你粘贴的顺序一致：先按 <code>Last Run</code> 降序、再按 <code>Batch Order</code> 升序排。重复跑的 SKU 会留在原来的位置，只看创建顺序会对不上，这两个字段每次都会刷新。">To see rows in the order you pasted them, sort by <code>Last Run</code> descending, then <code>Batch Order</code> ascending. A SKU you re-run stays where it was, so creation order alone won't match. Both fields are refreshed on every run.</span></li>
-      <li><span class="n">4</span><span class="t" data-zh="同一批数据也存进 Supabase 的 <code>dropbox_media_links</code> 表，按「平台 + Supplier SKU」区分。重复跑同一个 SKU 会覆盖旧的一行，不会累加。">The same data is also saved to the Supabase table <code>dropbox_media_links</code>, keyed by marketplace + Supplier SKU. Re-running a SKU overwrites its row instead of adding another.</span></li>
+      <li><span class="n">2</span><span class="t" data-zh="Amazon 的 <code>Internal Model Number</code> 只有在我们的数据库里查得到这个 UPC 时才有值，查不到就留空，不影响链接。">For Amazon, <code>Internal Model Number</code> only has a value when our database knows that UPC; otherwise it stays blank and the link is unaffected.</span></li>
+      <li><span class="n">3</span><span class="t" data-zh="每个「平台 + Supplier SKU」只有一行，大小写不同的 SKU 算同一个。重复跑同一个 SKU 会覆盖旧的一行，不会累加，也不会出现重复行。">There is one row per marketplace + Supplier SKU, and SKUs that differ only in letter case count as the same one. Re-running a SKU overwrites its row; it never adds another.</span></li>
     </ol>
-    <div class="callout" data-zh="<b>同一个 SKU 的旧链接会被整体替换。</b>如果你在 Airtable 里手动改过某个图片字段，再跑一次同一个 SKU，你改的内容会被 Dropbox 里当前的文件覆盖。">
-      <b>Old links for a SKU are replaced.</b> If you hand-edited an image field in Airtable and then re-run the same SKU, your edit is overwritten by whatever is in Dropbox now.
+    <div class="callout" data-zh="<b>同一个 SKU 的旧链接会被整体替换，并且这里的链接不能手动修改。</b>想改某个链接，就在 Dropbox 里把文件改好，再把这个 SKU 重新搜一次。">
+      <b>Old links for a SKU are replaced, and the links here can't be edited by hand.</b> To change a link, fix the file in Dropbox and search that SKU again.
     </div>
   </section>
 
   <hr class="div">
-  <footer data-zh="内容按 2026-10-09 的实际系统状态整理；网页版链接与字段名如有变动，以 Airtable / hmlg-ai-listing.pages.dev 上的实际界面为准。">Reflects the system's actual state as of 2026-10-09; if the web form's URL or field names have changed since, trust what's actually in Airtable / hmlg-ai-listing.pages.dev over this page.</footer>
+  <footer data-zh="内容按 2026-10-12 的实际系统状态整理；网页版链接与字段名如有变动，以 hmlg-ai-listing.pages.dev 上的实际界面为准。">Reflects the system's actual state as of 2026-10-12; if the web form's URL or field names have changed since, trust what's actually on hmlg-ai-listing.pages.dev over this page.</footer>
 
   </div>
   </div>

@@ -19,7 +19,7 @@
 
   <div class="main" style="max-width:900px;margin:0 auto">
     <p class="hint" data-i18n="pg.hint">
-      选平台，粘一列 Supplier SKU（或勾选按内部型号搜），一次搜多个，结果直接写进 Airtable「Dropbox Image URL」这个 base 对应的表。
+      选平台，粘一列 Supplier SKU（或勾选按内部型号搜），一次搜多个，链接会保存在下方「已保存的链接」里，可以直接复制进平台的上架模板。
     </p>
     <div id="familyHint" style="display:none;margin:0 0 10px;padding:8px 12px;border-left:3px solid var(--warn);background:color-mix(in srgb,var(--warn) 10%,transparent);border-radius:0 8px 8px 0;font-size:13px;color:var(--ink)"></div>
 
@@ -41,25 +41,40 @@
     <textarea id="values" rows="8" style="width:100%;font:13px ui-monospace,Consolas,monospace;background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:10px"></textarea>
 
     <div class="bar">
-      <button class="btn" id="search" data-i18n="pg.search">查找并写入 Airtable</button>
-      <a class="btn ghost" href="https://airtable.com/appS1dCwmmvBgqDWc" target="_blank" rel="noopener" data-i18n="pg.viewTable">查看表格</a>
+      <button class="btn" id="search" data-i18n="pg.search">查找并保存</button>
       <span id="status" class="hint"></span>
     </div>
 
     <div id="results"></div>
+
+    <div id="saved" style="margin-top:28px">
+      <h2 style="font-size:16px;margin:0 0 8px" data-i18n="pg.saved.title">已保存的链接</h2>
+      <div class="bar" style="flex-wrap:wrap">
+        <div class="seg2" id="scopeOpts" data-active="0">
+          <div class="thumb"></div>
+          <button type="button" class="on" data-value="latest" data-i18n="pg.saved.latest">最近一次</button>
+          <button type="button" data-value="all" data-i18n="pg.saved.all">全部</button>
+        </div>
+        <input id="savedQ" type="search" style="min-width:200px;background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:8px 10px">
+        <button class="btn ghost" id="savedRefresh" data-i18n="pg.saved.refresh">刷新</button>
+        <button class="btn ghost" id="savedCopy" data-i18n="pg.saved.copy">复制链接</button>
+        <button class="btn ghost" id="savedCopySku" data-i18n="pg.saved.copySku">复制（带 SKU）</button>
+        <button class="btn ghost" id="savedCsv" data-i18n="pg.saved.csv">下载 CSV</button>
+      </div>
+      <div id="savedBox"></div>
+    </div>
   </div>
 </div>
 
 <script type="module">
-import { sb, $, esc, initPrefs, initAuth, promptLogin, toast, t, addStrings } from '../export-template/shared.js'
+import { sb, $, esc, initPrefs, initAuth, promptLogin, toast, t, addStrings, copyText, downloadCsv } from '../export-template/shared.js'
 import { initTour } from '../export-template/tour.js'
 
 addStrings({
   zh: {
     'pg.title': 'Dropbox 照片导出',
-    'pg.viewTable': '查看表格',
     'pg.guide': '使用说明',
-    'pg.hint': '选平台和搜索方式，粘一列 Supplier SKU 或内部型号（每行一个），一次搜多个，结果直接写进 Airtable「Dropbox Image URL」这个 base 对应的表。',
+    'pg.hint': '选平台和搜索方式，粘一列 Supplier SKU 或内部型号（每行一个），一次搜多个，链接会保存在下方「已保存的链接」里，可以直接复制进平台的上架模板。',
     'pg.bySku': '按 Supplier SKU 搜',
     'pg.byModelNumber': '按内部型号搜',
     'pg.placeholder.supplierSku': '每行一个 Supplier SKU，例如\n194S1031BR-1\n210A458B-PU',
@@ -69,21 +84,32 @@ addStrings({
     'pg.familyHintHtml': 'Overstock <strong>自动分组</strong>：同款号、同套装标记（<code>-1</code>、<code>#3</code> 等）、只有颜色不同的 SKU 会归成一个 family，不用空行。想强制拆开，就<strong>空一行</strong>。',
     'pg.placeholder.amazonUpc': '每行一个 UPC，例如\n194840303640\n194840333838',
     'pg.amazonUpcLabel': '按 UPC 搜',
-    'pg.search': '查找并写入 Airtable',
+    'pg.search': '查找并保存',
     'pg.searching': '处理中…',
     'pg.progress': '处理中… 已完成 {done} / {total}',
     'pg.waitRetry': 'Dropbox 限流中，{s} 秒后自动重试 {n} 组…',
     'pg.done': '完成 {n} 条',
     'pg.th.input': '输入', 'pg.th.sku': 'Supplier SKU', 'pg.th.model': '内部型号',
-    'pg.th.images': '图片数', 'pg.th.action': 'Airtable', 'pg.th.err': '错误',
+    'pg.th.images': '图片数', 'pg.th.action': '状态', 'pg.th.err': '错误',
     'pg.created': '新建', 'pg.updated': '更新',
     'pg.tourNotFound': 'Dropbox 里没找到这个 SKU 的文件夹',
+    'pg.saved.title': '已保存的链接',
+    'pg.saved.latest': '最近一次', 'pg.saved.all': '全部',
+    'pg.saved.search': '搜 SKU / 内部型号…',
+    'pg.saved.refresh': '刷新', 'pg.saved.copy': '复制链接', 'pg.saved.copySku': '复制（带 SKU）', 'pg.saved.csv': '下载 CSV',
+    'pg.saved.signin': '登录后才能看已保存的链接。',
+    'pg.saved.empty': '这个平台还没有保存过链接。',
+    'pg.saved.none': '没有符合条件的行。',
+    'pg.saved.countLatest': '最近一次导出（{when}）· {n} 行，按粘贴顺序',
+    'pg.saved.countAll': '共 {n} 行，最近导出的在前{more}',
+    'pg.saved.more': '（只显示前 {n} 行，请用搜索缩小范围）',
+    'pg.saved.copied': '已复制 {n} 行，可直接贴进 Excel',
+    'pg.saved.loadFail': '读取已保存的链接失败：',
   },
   en: {
     'pg.title': 'Dropbox Photo Export',
-    'pg.viewTable': 'View table',
     'pg.guide': 'Guide',
-    'pg.hint': 'Pick a marketplace and search method, paste a list of Supplier SKUs or internal model numbers (one per line), search many at once, results are written straight into the "Dropbox Image URL" Airtable base.',
+    'pg.hint': 'Pick a marketplace and search method, paste a list of Supplier SKUs or internal model numbers (one per line), search many at once, the links are saved under "Saved links" below, ready to copy into the marketplace\'s upload template.',
     'pg.bySku': 'Search by Supplier SKU',
     'pg.byModelNumber': 'Search by internal model number',
     'pg.placeholder.supplierSku': 'One Supplier SKU per line, e.g.\n194S1031BR-1\n210A458B-PU',
@@ -93,15 +119,27 @@ addStrings({
     'pg.familyHintHtml': "Overstock <strong>groups automatically</strong>: SKUs with the same style number and set marker (<code>-1</code>, <code>#3</code> …) that differ only in color become one family, no blank lines needed. To force a split, <strong>leave a blank line</strong>.",
     'pg.placeholder.amazonUpc': 'One UPC per line, e.g.\n194840303640\n194840333838',
     'pg.amazonUpcLabel': 'Search by UPC',
-    'pg.search': 'Search & write to Airtable',
+    'pg.search': 'Search & save',
     'pg.searching': 'Working…',
     'pg.progress': 'Working… {done} / {total} done',
     'pg.waitRetry': 'Dropbox is rate-limiting. Retrying {n} group(s) in {s}s…',
     'pg.done': 'Done — {n} items',
     'pg.th.input': 'Input', 'pg.th.sku': 'Supplier SKU', 'pg.th.model': 'Model #',
-    'pg.th.images': 'Images', 'pg.th.action': 'Airtable', 'pg.th.err': 'Error',
+    'pg.th.images': 'Images', 'pg.th.action': 'Status', 'pg.th.err': 'Error',
     'pg.created': 'created', 'pg.updated': 'updated',
     'pg.tourNotFound': 'No folder found in Dropbox for this SKU',
+    'pg.saved.title': 'Saved links',
+    'pg.saved.latest': 'Latest run', 'pg.saved.all': 'All',
+    'pg.saved.search': 'Search SKU / model #…',
+    'pg.saved.refresh': 'Refresh', 'pg.saved.copy': 'Copy links', 'pg.saved.copySku': 'Copy with SKU', 'pg.saved.csv': 'Download CSV',
+    'pg.saved.signin': 'Sign in to see the saved links.',
+    'pg.saved.empty': 'No links saved for this marketplace yet.',
+    'pg.saved.none': 'No rows match.',
+    'pg.saved.countLatest': 'Latest run ({when}) · {n} rows, in pasted order',
+    'pg.saved.countAll': '{n} rows, most recent run first{more}',
+    'pg.saved.more': ' (showing the first {n} — narrow it with the search)',
+    'pg.saved.copied': 'Copied {n} rows — paste straight into Excel',
+    'pg.saved.loadFail': 'Could not load the saved links: ',
   },
 })
 
@@ -127,6 +165,7 @@ function applyPlaceholder() {
     : isOverstock() ? 'overstock' + currentSearchBy()[0].toUpperCase() + currentSearchBy().slice(1)
     : currentSearchBy()
   $('values').placeholder = t('pg.placeholder.' + key)
+  $('savedQ').placeholder = t('pg.saved.search')
   $('familyHint').style.display = isOverstock() ? '' : 'none'
   $('familyHint').innerHTML = t('pg.familyHintHtml')
 }
@@ -140,12 +179,16 @@ Array.from(searchByBox.querySelectorAll('button[data-value]')).forEach((btn, i) 
     applyPlaceholder()
   })
 })
-$('marketplace').addEventListener('change', applyPlaceholder)
+$('marketplace').addEventListener('change', () => { applyPlaceholder(); loadSaved() })
 
 initPrefs(() => { applyPlaceholder(); tour?.refresh() })
 applyPlaceholder()
 let session = null
-initAuth(s => { session = s })
+// Saved-links state lives up here: initAuth may call back before the code below runs.
+let savedData = null
+let savedScope = 'latest'
+let savedSeq = 0
+initAuth(s => { session = s; loadSaved() })
 
 // ---- Guided tour (opt-in popup on first visit; "Tour" button afterwards) ----
 // Steps about what appears AFTER clicking Search use made-up demo data; the
@@ -170,9 +213,9 @@ function tourView({ fill = false, results = false } = {}) {
   setStatus(tourSnap.status)
   if (results) {
     renderResults({ results: [
-      { input: '194S1031BR-1', supplierSku: '194S1031BR-1', modelNumber: '1031BR-1', imageCount: 6, airtableAction: 'created' },
-      { input: '210A458B-PU', supplierSku: '210A458B-PU', modelNumber: '458B-PU', imageCount: 4, airtableAction: 'updated' },
-      { input: '194S0000XX-1', supplierSku: null, modelNumber: null, imageCount: 0, airtableAction: null, error: t('pg.tourNotFound') },
+      { input: '194S1031BR-1', supplierSku: '194S1031BR-1', modelNumber: '1031BR-1', imageCount: 6, action: 'created' },
+      { input: '210A458B-PU', supplierSku: '210A458B-PU', modelNumber: '458B-PU', imageCount: 4, action: 'updated' },
+      { input: '194S0000XX-1', supplierSku: null, modelNumber: null, imageCount: 0, action: null, error: t('pg.tourNotFound') },
     ] })
   }
 }
@@ -184,11 +227,11 @@ var tour = initTour({
   steps: [
     { target: '.main > p.hint', enter: () => tourView(),
       title: { zh: 'Dropbox 照片导出', en: 'Dropbox Photo Export' },
-      body: { zh: '<p>按 SKU 去 Dropbox 里找产品图，把<b>图片链接</b>一次性写进 Airtable「Dropbox Image URL」表，不用一张张手动复制。</p><p>流程：选平台 → 贴 SKU → 点查找 → 看结果。中间会出现<b>示例数据</b>，只是演示，不会真的搜索或写入。</p>',
-              en: '<p>Looks up product photos in Dropbox by SKU and writes the <b>image links</b> into the "Dropbox Image URL" Airtable table in one go — no copying links by hand.</p><p>Flow: pick a marketplace → paste SKUs → search → check the results. Screens after a click use <b>sample data</b> — just a demo, nothing is searched or written.</p>' } },
+      body: { zh: '<p>按 SKU 去 Dropbox 里找产品图，把<b>图片链接</b>一次性保存下来，不用一张张手动复制。</p><p>流程：选平台 → 贴 SKU → 点查找 → 看结果。中间会出现<b>示例数据</b>，只是演示，不会真的搜索或写入。</p>',
+              en: '<p>Looks up product photos in Dropbox by SKU and saves the <b>image links</b> in one go — no copying links by hand.</p><p>Flow: pick a marketplace → paste SKUs → search → check the results. Screens after a click use <b>sample data</b> — just a demo, nothing is searched or written.</p>' } },
     { target: '#auth', enter: () => tourView(),
       title: { zh: '先登录', en: 'Sign in first' },
-      body: { zh: '写入 Airtable 需要登录。用公司账号邮箱 + 密码登录；没登录点查找会提示你先登录。', en: 'Writing to Airtable requires an account. Sign in with your company email and password; searching while signed out will ask you to sign in first.' } },
+      body: { zh: '查找和查看已保存的链接都需要登录。用公司账号邮箱 + 密码登录；没登录点查找会提示你先登录。', en: 'Searching and viewing saved links both need an account. Sign in with your company email and password; searching while signed out will ask you to sign in first.' } },
     { target: '#marketplace', enter: () => tourView(),
       title: { zh: 'Step 1：选平台', en: 'Step 1: Pick a marketplace' },
       body: { zh: '不同平台的图片命名和分组规则不一样，结果会写进对应平台的记录。选错平台，图片就会对不上。', en: "Each marketplace names and groups its photos differently, and results are written to that marketplace's records. Pick the wrong one and the photos won't match." } },
@@ -199,17 +242,17 @@ var tour = initTour({
       title: { zh: 'Step 2：贴 SKU', en: 'Step 2: Paste SKUs' },
       body: { zh: '<p><b>一行一个</b>，可以直接从 Excel 整列复制，一次搜很多个。</p><p><b>Overstock：</b>同款号、同套装标记、只有颜色不同的 SKU 会<b>自动</b>归成一个 family，不用空行；想强制拆开才空一行。</p>', en: '<p><b>One per line</b> — paste a whole Excel column and search many at once.</p><p><b>Overstock:</b> SKUs with the same style number and set marker that differ only in color are grouped into a family <b>automatically</b>, no blank lines needed. Leave a blank line only to force a split.</p>' } },
     { target: '#search', enter: () => tourView({ fill: true }), demo: true,
-      title: { zh: 'Step 3：查找并写入', en: 'Step 3: Search & write' },
-      body: { zh: '点击后系统逐个去 Dropbox 找图，并把链接写进 Airtable：表里已有的更新，没有的新建。贴得多的话会自动分批处理，按钮旁显示「已完成 X / 总数」和已等待的秒数。下一步看看点完后的结果。', en: 'The system checks Dropbox for each entry and writes the links to Airtable — existing rows are updated, missing ones created. A long list is processed in batches, with "X / total" and the seconds waited shown next to the button. Next: the result after you click.' } },
+      title: { zh: 'Step 3：查找并保存', en: 'Step 3: Search & save' },
+      body: { zh: '点击后系统逐个去 Dropbox 找图，并把链接保存下来：之前保存过的更新，没有的新建。贴得多的话会自动分批处理，按钮旁显示「已完成 X / 总数」和已等待的秒数。下一步看看点完后的结果。', en: 'The system checks Dropbox for each entry and saves the links — rows saved before are updated, new ones created. A long list is processed in batches, with "X / total" and the seconds waited shown next to the button. Next: the result after you click.' } },
     { target: '#results table', enter: () => tourView({ fill: true, results: true }), demo: true,
       title: { zh: '结果表', en: 'The results table' },
-      body: { zh: '<p>每个输入一行：对应的 <b>Supplier SKU</b>、<b>内部型号</b>、找到的<b>图片数</b>，以及 Airtable 里是<b>新建</b>还是<b>更新</b>。</p><p>表格上方的小字会写「完成 N 条」。Overstock 同一个 family 的行会排在一起，只有<b>第一行</b>带 PDF 和 Product Image。灰色小字是提示（例如 master 的图册是按文件名拼的），请人工看一眼。</p>', en: '<p>One row per input: its <b>Supplier SKU</b>, <b>model number</b>, the <b>image count</b> found, and whether the Airtable row was <b>created</b> or <b>updated</b>.</p><p>A small line above the table reads "Done — N items". On Overstock the rows of one family sit together, and only the <b>first row</b> carries the PDF and Product Image. Grey small text is a hint (for example a master gallery built by file name): give it a quick look.</p>' } },
+      body: { zh: '<p>每个输入一行：对应的 <b>Supplier SKU</b>、<b>内部型号</b>、找到的<b>图片数</b>，以及这一条是<b>新建</b>还是<b>更新</b>。</p><p>表格上方的小字会写「完成 N 条」。Overstock 同一个 family 的行会排在一起，只有<b>第一行</b>带 PDF 和 Product Image。灰色小字是提示（例如 master 的图册是按文件名拼的），请人工看一眼。</p>', en: '<p>One row per input: its <b>Supplier SKU</b>, <b>model number</b>, the <b>image count</b> found, and whether the row was <b>created</b> or <b>updated</b>.</p><p>A small line above the table reads "Done — N items". On Overstock the rows of one family sit together, and only the <b>first row</b> carries the PDF and Product Image. Grey small text is a hint (for example a master gallery built by file name): give it a quick look.</p>' } },
     { target: '#results tbody tr:last-child', enter: () => tourView({ fill: true, results: true }), demo: true,
       title: { zh: '出错的行', en: 'A row with an error' },
       body: { zh: '<b>图片数是 0，「错误」列有红字</b>，说明这一条在 Dropbox 里没找到（多半是 SKU 写错或图片还没上传）。检查 SKU 后把它单独再搜一次即可，其他行不受影响。如果错误里写 <b>rate-limited</b> 或 <b>HTTP 5xx</b>，是 Dropbox 限流或超时：页面会先自动重试，仍失败就等几分钟再把这几行重新贴一遍。', en: 'An <b>image count of 0 with red text in the Error column</b> means nothing was found in Dropbox for that entry (usually a typo in the SKU or photos not uploaded yet). Fix the SKU and search that one again — the other rows are unaffected. If the error says <b>rate-limited</b> or <b>HTTP 5xx</b>, Dropbox is throttling or timed out: the page retries on its own first, and if it still fails, wait a few minutes and paste those rows again.' } },
-    { target: 'a.btn.ghost[data-i18n="pg.viewTable"]', enter: () => tourView({ fill: true, results: true }),
-      title: { zh: 'Step 4：查看表格', en: 'Step 4: View the table' },
-      body: { zh: '直接打开 Airtable 里的「Dropbox Image URL」表，确认图片链接已经写好，后续 listing 上架会用到它们。', en: 'Opens the "Dropbox Image URL" table in Airtable so you can confirm the links were written — later listing steps use them.' } },
+    { target: '#saved', enter: () => tourView({ fill: true, results: true }),
+      title: { zh: 'Step 4：已保存的链接', en: 'Step 4: Saved links' },
+      body: { zh: '<p>每次查找的链接都存在这里，按平台分开。默认显示<b>最近一次</b>导出的所有行，顺序和你粘贴的一致；切到「全部」可以翻历史、按 SKU 或型号搜。</p><p><b>复制链接</b>按该平台上架模板的列顺序复制，可以直接贴进 Excel；<b>复制（带 SKU）</b>前面多两列 Supplier SKU 和内部型号；也可以下载 CSV。</p>', en: '<p>Every search saves its links here, one marketplace at a time. By default it shows every row of the <b>latest run</b>, in the order you pasted; switch to "All" to browse history and search by SKU or model number.</p><p><b>Copy links</b> copies in that marketplace\'s upload-template column order, ready to paste into Excel; <b>Copy with SKU</b> adds Supplier SKU and model number in front; or download a CSV.</p>' } },
     { target: '.topbar a[href$="guide"]', enter: () => tourView(),
       title: { zh: '还有疑问？', en: 'Still stuck?' },
       body: { zh: '「使用说明」里有更详细的图文步骤和常见问题。随时可以点右下角的「导览」重看这个流程。', en: 'The Guide has fuller illustrated steps and FAQs. You can replay this tour any time from the "Tour" button at the bottom right.' } },
@@ -226,7 +269,7 @@ function renderResults(data) {
       <td class="mono">${esc(r.supplierSku ?? '—')}</td>
       <td class="mono">${esc(r.modelNumber ?? '—')}</td>
       <td>${r.imageCount}</td>
-      <td>${r.airtableAction ? `<span class="pill ${r.airtableAction === 'created' ? 'done' : ''}">${t('pg.' + r.airtableAction)}</span>` : '—'}</td>
+      <td>${r.action ? `<span class="pill ${r.action === 'created' ? 'done' : ''}">${t('pg.' + r.action)}</span>` : '—'}</td>
       <td class="err">${r.error ? esc(r.error) : (r.note ? `<span class="hint">${esc(r.note)}</span>` : '')}</td>
     </tr>`).join('')
   $('results').innerHTML = `
@@ -318,7 +361,7 @@ async function runSearch() {
   groups.reduce((n, g, i) => (starts[i] = n, n + g.length), 0)
   const runAt = new Date().toISOString()
   const byGroup = new Array(groups.length).fill(null)
-  const failRows = (g, msg) => g.map(v => ({ input: v, supplierSku: null, modelNumber: null, imageCount: 0, airtableAction: null, error: msg }))
+  const failRows = (g, msg) => g.map(v => ({ input: v, supplierSku: null, modelNumber: null, imageCount: 0, action: null, error: msg }))
   const doneCount = () => byGroup.reduce((n, r, i) => n + (r && !r.some(x => x.error) ? groups[i].length : 0), 0)
   $('search').disabled = true
   $('results').innerHTML = ''
@@ -366,6 +409,8 @@ async function runSearch() {
     setStatus('')
     renderResults({ results })
     toast(t('pg.done', { n: results.length }))
+    if (savedScope !== 'latest') $('scopeOpts').querySelector('[data-value="latest"]').click()
+    else loadSaved()
   } catch (e) {
     setStatus('')
     $('results').innerHTML = `<p class="err">${esc(e.message ?? String(e))}</p>`
@@ -375,6 +420,89 @@ async function runSearch() {
 }
 
 $('search').onclick = runSearch
+
+// ---- Saved links (reads dropbox_media_links through the function's "list" action) ----
+const fileNameOf = (url) => { try { return decodeURIComponent(url.split('?')[0].split('/').pop()) } catch { return url } }
+
+function renderSaved() {
+  const d = savedData
+  if (!d) return
+  if (!d.rows.length) {
+    $('savedBox').innerHTML = `<p class="hint">${t($('savedQ').value.trim() ? 'pg.saved.none' : 'pg.saved.empty')}</p>`
+    return
+  }
+  // Only show columns that have at least one link on screen; copy/CSV keep the
+  // full template column order.
+  const shown = d.columns.filter(c => d.rows.some(r => r.media?.[c]))
+  const head = d.scope === 'latest'
+    ? t('pg.saved.countLatest', { when: d.lastRun ? new Date(d.lastRun).toLocaleString() : '—', n: d.rows.length })
+    : t('pg.saved.countAll', { n: d.rows.length, more: d.rows.length >= d.limit ? t('pg.saved.more', { n: d.limit }) : '' })
+  const body = d.rows.map(r => `<tr>
+      <td class="mono">${esc(r.supplier_sku)}</td>
+      <td class="mono">${esc(r.internal_model_number ?? '—')}</td>
+      ${shown.map(c => {
+        const u = r.media?.[c]
+        return `<td class="mono" style="white-space:nowrap">${u ? `<a href="${esc(u)}" target="_blank" rel="noopener" title="${esc(u)}">${esc(fileNameOf(u))}</a>` : ''}</td>`
+      }).join('')}
+    </tr>`).join('')
+  $('savedBox').innerHTML = `
+    <p class="hint">${esc(head)}</p>
+    <div style="overflow-x:auto"><table>
+      <thead><tr><th>${t('pg.th.sku')}</th><th>${t('pg.th.model')}</th>${shown.map(c => `<th style="white-space:nowrap">${esc(c)}</th>`).join('')}</tr></thead>
+      <tbody>${body}</tbody>
+    </table></div>`
+}
+
+async function loadSaved() {
+  if (!session) { $('savedBox').innerHTML = `<p class="hint">${t('pg.saved.signin')}</p>`; savedData = null; return }
+  const seq = ++savedSeq
+  const limit = 500
+  $('savedBox').innerHTML = `<p class="hint">${t('loading')}</p>`
+  const { data, error } = await sb.functions.invoke('dropbox-export', {
+    body: { action: 'list', marketplace: $('marketplace').value, scope: savedScope, q: $('savedQ').value.trim(), limit },
+  })
+  if (seq !== savedSeq) return // a newer request superseded this one
+  if (error) {
+    savedData = null
+    $('savedBox').innerHTML = `<p class="err">${esc(t('pg.saved.loadFail') + await describeError(error))}</p>`
+    return
+  }
+  savedData = { ...data, limit }
+  renderSaved()
+}
+
+const scopeBox = $('scopeOpts')
+Array.from(scopeBox.querySelectorAll('button[data-value]')).forEach((btn, i) => {
+  btn.addEventListener('click', () => {
+    if (btn.classList.contains('on')) return
+    scopeBox.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === btn))
+    scopeBox.dataset.active = String(i)
+    savedScope = btn.dataset.value
+    loadSaved()
+  })
+})
+let qTimer = null
+$('savedQ').addEventListener('input', () => { clearTimeout(qTimer); qTimer = setTimeout(loadSaved, 350) })
+$('savedRefresh').onclick = loadSaved
+
+const linkRow = (r, cols) => cols.map(c => r.media?.[c] ?? '')
+async function copySaved(withSku) {
+  if (!savedData?.rows.length) return
+  const lines = savedData.rows.map(r =>
+    [...(withSku ? [r.supplier_sku, r.internal_model_number ?? ''] : []), ...linkRow(r, savedData.columns)].join('\t'))
+  const ok = await copyText(lines.join('\n'))
+  if (ok === true) toast(t('pg.saved.copied', { n: lines.length }))
+}
+$('savedCopy').onclick = () => copySaved(false)
+$('savedCopySku').onclick = () => copySaved(true)
+$('savedCsv').onclick = () => {
+  if (!savedData?.rows.length) return
+  const mp = $('marketplace').value
+  downloadCsv(`dropbox-links-${mp}-${new Date().toISOString().slice(0, 10)}.csv`, [
+    ['Supplier SKU', 'Internal Model Number', ...savedData.columns],
+    ...savedData.rows.map(r => [r.supplier_sku, r.internal_model_number ?? '', ...linkRow(r, savedData.columns)]),
+  ])
+}
 </script>
 </body>
 </html>

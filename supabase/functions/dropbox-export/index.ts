@@ -3,13 +3,12 @@
 //
 // For a batch of items (Supplier SKUs, or internal model_numbers), finds
 // each item's media under the matching Dropbox marketplace root and writes
-// the links straight into the "Dropbox Image URL" Airtable base, AND mirrors
-// the same fields into Supabase's dropbox_media_links table (sql/75) — one
-// row per (marketplace_code, Supplier SKU), media as JSONB keyed by the
-// same field names Airtable got, so Supabase-side processes don't need to
-// round-trip Airtable to read these links. A re-run overwrites that row's
-// media wholesale (see supabaseUpsertMediaLinks()), matching how the
-// Airtable side gets nulled-and-rewritten rather than merged. Input is
+// the links into Supabase's dropbox_media_links table (sql/75, sql/98) — one
+// row per (marketplace_code, Supplier SKU), media as JSONB keyed by each
+// marketplace's own upload-template field names. The web page's results
+// table reads them back through this function's "list" action. A re-run
+// overwrites that row's media wholesale (see saveMediaLinks()), never merges.
+// (Airtable's "Dropbox Image URL" base was the store until sql/98.) Input is
 // groups of values (blank-line-separated in the frontend's textarea) rather
 // than a flat list — every marketplace except Overstock just flattens the
 // groups and treats each value as its own row, same as before; Overstock
@@ -107,11 +106,11 @@
 // expanded one level to collect the images inside.
 //
 // Auth: requires a signed-in Supabase user — verified against
-// /auth/v1/user with the caller's own JWT. Dropbox and Airtable
-// credentials are this function's own secrets and never reach the browser.
+// /auth/v1/user with the caller's own JWT. The Dropbox credentials are this
+// function's own secrets and never reach the browser.
 //
 // Env: DROPBOX_APP_KEY, DROPBOX_APP_SECRET, DROPBOX_REFRESH_TOKEN,
-//      AIRTABLE_API_KEY, SB_URL (or SUPABASE_URL),
+//      SB_URL (or SUPABASE_URL),
 //      SB_ANON_KEY (or SUPABASE_ANON_KEY),
 //      SB_SERVICE_ROLE_KEY (or SUPABASE_SERVICE_ROLE_KEY)
 // =============================================================
@@ -125,11 +124,6 @@ const SB_SERVICE_ROLE_KEY = Deno.env.get("SB_SERVICE_ROLE_KEY") ?? Deno.env.get(
 const DBX_APP_KEY = Deno.env.get("DROPBOX_APP_KEY")!;
 const DBX_APP_SECRET = Deno.env.get("DROPBOX_APP_SECRET")!;
 const DBX_REFRESH_TOKEN = Deno.env.get("DROPBOX_REFRESH_TOKEN")!;
-const AIRTABLE_API_KEY = Deno.env.get("AIRTABLE_API_KEY")!;
-
-// "Dropbox Image URL" Airtable base — dedicated to this tool, distinct
-// from AIRTABLE_BASE_ID (the listing base other functions write to).
-const AIRTABLE_BASE_ID = "appS1dCwmmvBgqDWc";
 
 // Ordered list of Airtable field names to drop found images into, one
 // marketplace's own real template fields at a time — first image fills the
@@ -153,24 +147,22 @@ const BOSCOV_IMAGE_FIELDS = Array.from({ length: 20 }, (_, i) => `Image ${i + 1}
 // templates. Overstock/Walmart/Boscov need "raw=1" (the raw file bytes, no Dropbox
 // download-page redirect); Amazon needs "dl=1" instead — see
 // directLinkFor().
-type MarketplaceConfig = { kind: "sequentialImages"; dropboxRoot: string; airtableTableId: string; imageFields: string[]; linkFormat: "raw" | "dl" };
+type MarketplaceConfig = { kind: "sequentialImages"; dropboxRoot: string; imageFields: string[]; linkFormat: "raw" | "dl" };
 
 // Overstock and Amazon aren't in here — both are handled separately by
 // their own dedicated functions (family-grouped / UPC-only) rather than the
 // generic per-item loop below. OVERSTOCK_ROOT/AMAZON_AI_ROOT are still
 // shared constants for those functions.
 const OVERSTOCK_ROOT = "/Ying/Overstock";
-const OVERSTOCK_FAMILY_TABLE_ID = "tblLb784Bnpu2whGg";
 const AMAZON_AI_ROOT = "/Ying/Amazon/Amazon_AI";
-const AMAZON_TABLE_ID = "tbluWDUSzV24jiyZQ";
 
 const MARKETPLACE: Record<string, MarketplaceConfig> = {
-  Walmart: { kind: "sequentialImages", dropboxRoot: "/Ying/Walmart", airtableTableId: "tblKmar3Ry08tXZMW", imageFields: WALMART_IMAGE_FIELDS, linkFormat: "raw" },
+  Walmart: { kind: "sequentialImages", dropboxRoot: "/Ying/Walmart", imageFields: WALMART_IMAGE_FIELDS, linkFormat: "raw" },
   // Boscov's Dropbox root sits at the top level (not under /Ying like the
   // others), and pointed at "Pic_New Item Setup_202607" itself rather than
   // its parent would miss any future dated batch folder Boscov adds later —
   // rooted one level up so search_v2 covers every batch automatically.
-  Boscov: { kind: "sequentialImages", dropboxRoot: "/Boscov Image", airtableTableId: "tblge2JAD2VObZ3aF", imageFields: BOSCOV_IMAGE_FIELDS, linkFormat: "raw" },
+  Boscov: { kind: "sequentialImages", dropboxRoot: "/Boscov Image", imageFields: BOSCOV_IMAGE_FIELDS, linkFormat: "raw" },
 };
 
 const IMAGE_EXT = new Set(["jpg", "jpeg", "png", "webp", "gif", "tif", "tiff", "bmp"]);
@@ -808,28 +800,11 @@ async function fetchDirectLink(accessToken: string, path: string, format: "raw" 
   return url + (url.includes("?") ? `&${param}` : `?${param}`);
 }
 
-// ---------- Airtable ----------
-function escapeAirtableFormulaValue(v: string): string {
-  return v.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
-}
-
-// Case-insensitive on purpose: Airtable's "=" is case-sensitive, so a value
-// typed with different casing on a later run (e.g. "194s1031br-1" vs
-// "194S1031BR-1") would otherwise silently create a second row instead of
-// updating the existing one.
-async function airtableFindByField(tableId: string, fieldName: string, value: string): Promise<string | null> {
-  const formula = `LOWER({${fieldName}}) = LOWER('${escapeAirtableFormulaValue(value)}')`;
-  const url = `https://api.airtable.com/v0/${AIRTABLE_BASE_ID}/${tableId}?filterByFormula=${encodeURIComponent(formula)}&maxRecords=1`;
-  const r = await fetch(url, { headers: { Authorization: `Bearer ${AIRTABLE_API_KEY}` } });
-  if (!r.ok) throw new Error(`Airtable find ${r.status}: ${(await r.text()).slice(0, 300)}`);
-  const data = await r.json();
-  return data.records?.[0]?.id ?? null;
-}
-
-// One per request. Airtable keeps an updated row in its old position, so
-// "created order" alone doesn't match the pasted order on a re-run. Every
-// row gets "Last Run" (same timestamp for the whole request) and "Batch
-// Order" (1-based position in what was pasted); sort by those two.
+// ---------- Storage: Supabase dropbox_media_links ----------
+// One per request. A re-run of the same SKU keeps its row (so a row doesn't
+// move), so "created order" alone doesn't match the pasted order. Every row
+// gets last_run (same timestamp for the whole request) and batch_order
+// (1-based position in what was pasted); the results table sorts by those two.
 type Run = { at: string; n: number };
 // The frontend splits a long paste into several requests (one request that
 // runs past ~150s gets cut off by Supabase's gateway), so it passes the same
@@ -845,49 +820,37 @@ function stampRun(fields: Record<string, unknown>, run: Run): void {
   fields["Batch Order"] = ++run.n;
 }
 
-async function airtableUpsert(tableId: string, recordId: string | null, fields: Record<string, unknown>): Promise<{ id: string; action: "created" | "updated" }> {
-  const url = recordId
-    ? `https://api.airtable.com/v0/${AIRTABLE_BASE_ID}/${tableId}/${recordId}`
-    : `https://api.airtable.com/v0/${AIRTABLE_BASE_ID}/${tableId}`;
-  const r = await fetch(url, {
-    method: recordId ? "PATCH" : "POST",
-    headers: { Authorization: `Bearer ${AIRTABLE_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ fields }),
-  });
-  if (!r.ok) throw new Error(`Airtable ${recordId ? "update" : "create"} ${r.status}: ${(await r.text()).slice(0, 300)}`);
-  const data = await r.json();
-  return { id: data.id, action: recordId ? "updated" : "created" };
-}
-
-// ---------- Supabase: mirror of what got written to Airtable ----------
-// A re-run of the same (marketplace, Supplier SKU) overwrites `media`
-// wholesale (upsert on the unique constraint) rather than merging or
-// appending — matches how Airtable itself gets nulled-and-rewritten on a
-// re-run, so the two stay in sync instead of Supabase accumulating stale
-// links Airtable already cleared.
-async function supabaseUpsertMediaLinks(marketplace: string, supplierSku: string, modelNumber: string | null, mediaFields: Record<string, unknown>): Promise<void> {
+// Writes one row and says whether it was new or already there. `fields` is the
+// same flat object the old Airtable write took: the key columns, the
+// "Last Run"/"Batch Order" stamp, and every media field (null = cleared, which
+// simply isn't stored). The row's media is replaced wholesale on a re-run —
+// nothing is merged or kept as history, so a re-run with fewer images can't
+// leave stale links behind. SKU match is case-insensitive (dml_upsert, sql/98).
+async function saveMediaLinks(marketplace: string, supplierSku: string, modelNumber: string | null, fields: Record<string, unknown>): Promise<"created" | "updated"> {
   const marketplaceCode = MARKETPLACE_CODE[marketplace] ?? marketplace;
   const media: Record<string, string> = {};
-  for (const [k, v] of Object.entries(mediaFields)) {
+  for (const [k, v] of Object.entries(fields)) {
     if (k === "Supplier SKU" || k === "Internal Model Number" || k === "Last Run" || k === "Batch Order") continue;
-    if (typeof v === "string") media[k] = v; // drop nulls — a cleared field just isn't in the JSONB
+    if (typeof v === "string") media[k] = v;
   }
-  const r = await fetch(`${SB_URL}/rest/v1/dropbox_media_links?on_conflict=marketplace_code,supplier_sku`, {
+  const r = await fetch(`${SB_URL}/rest/v1/rpc/dml_upsert`, {
     method: "POST",
     headers: {
       apikey: SB_SERVICE_ROLE_KEY,
       Authorization: `Bearer ${SB_SERVICE_ROLE_KEY}`,
       "Content-Type": "application/json",
-      Prefer: "resolution=merge-duplicates",
     },
     body: JSON.stringify({
-      marketplace_code: marketplaceCode,
-      supplier_sku: supplierSku,
-      internal_model_number: modelNumber,
-      media,
+      p_marketplace_code: marketplaceCode,
+      p_supplier_sku: supplierSku,
+      p_internal_model_number: modelNumber,
+      p_media: media,
+      p_last_run: fields["Last Run"] ?? null,
+      p_batch_order: fields["Batch Order"] ?? null,
     }),
   });
-  if (!r.ok) throw new Error(`Supabase dropbox_media_links upsert ${r.status}: ${(await r.text()).slice(0, 300)}`);
+  if (!r.ok) throw new Error(`Saving ${supplierSku} failed (${r.status}): ${(await r.text()).slice(0, 300)}`);
+  return (await r.json()) === "created" ? "created" : "updated";
 }
 
 // Overstock families are found automatically: SKUs with the same style number
@@ -925,8 +888,7 @@ type Result = {
   supplierSku: string | null;
   modelNumber: string | null;
   imageCount: number;
-  airtableRecordId: string | null;
-  airtableAction: "created" | "updated" | null;
+  action: "created" | "updated" | null;
   error: string | null;
   note?: string; // not an error: something worth a human look
   files?: { product: string[]; variation: string[]; pdf: string | null }; // Overstock: the real Dropbox file names written
@@ -982,8 +944,7 @@ async function processOverstockFamily(accessToken: string, groupItems: Item[], p
     supplierSku: null,
     modelNumber: item.modelNumber,
     imageCount: 0,
-    airtableRecordId: null,
-    airtableAction: null,
+    action: null,
     error: lookupErrors.get(item.input) ?? "Could not find a Supplier SKU for this item.",
   }));
   if (!members.length) return results;
@@ -1064,17 +1025,14 @@ async function processOverstockFamily(accessToken: string, groupItems: Item[], p
       }
 
       stampRun(fields, run);
-      const existingId = await airtableFindByField(OVERSTOCK_FAMILY_TABLE_ID, "Supplier SKU", member.supplierSku);
-      const { id, action } = await airtableUpsert(OVERSTOCK_FAMILY_TABLE_ID, existingId, fields);
-      await supabaseUpsertMediaLinks("Overstock", member.supplierSku, member.modelNumber, fields);
+      const action = await saveMediaLinks("Overstock", member.supplierSku, member.modelNumber, fields);
 
       results.push({
         input: member.input,
         supplierSku: member.supplierSku,
         modelNumber: member.modelNumber,
         imageCount: productUrls.length + variationUrls.length + (isAnchor && pdfUrl ? 1 : 0),
-        airtableRecordId: id,
-        airtableAction: action,
+        action,
         error: null,
         note: member.media.fromNames ? "Master gallery built by file name (no master folder) / 按文件名拼的图册，请人工看一眼" : undefined,
         files: { product: productImages.map((f) => f.name), variation: variationImages.map((f) => f.name), pdf: isAnchor && pdf ? pdf.name : null },
@@ -1085,8 +1043,7 @@ async function processOverstockFamily(accessToken: string, groupItems: Item[], p
         supplierSku: member.supplierSku,
         modelNumber: member.modelNumber,
         imageCount: 0,
-        airtableRecordId: null,
-        airtableAction: null,
+        action: null,
         error: (e as Error).message ?? String(e),
       });
     }
@@ -1111,17 +1068,14 @@ async function processAmazonByUpc(accessToken: string, upc: string, modelNumber:
     };
 
     stampRun(fields, run);
-    const existingId = await airtableFindByField(AMAZON_TABLE_ID, "Supplier SKU", upc);
-    const { id, action } = await airtableUpsert(AMAZON_TABLE_ID, existingId, fields);
-    await supabaseUpsertMediaLinks("Amazon", upc, modelNumber, fields);
+    const action = await saveMediaLinks("Amazon", upc, modelNumber, fields);
 
     return {
       input: upc,
       supplierSku: upc,
       modelNumber,
       imageCount: pdfUrl ? 1 : 0,
-      airtableRecordId: id,
-      airtableAction: action,
+      action,
       error: null,
     };
   } catch (e) {
@@ -1130,11 +1084,67 @@ async function processAmazonByUpc(accessToken: string, upc: string, modelNumber:
       supplierSku: upc,
       modelNumber,
       imageCount: 0,
-      airtableRecordId: null,
-      airtableAction: null,
+      action: null,
       error: (e as Error).message ?? String(e),
     };
   }
+}
+
+// Column order of a marketplace's results table = the order its upload
+// template wants the links in, so "Copy" pastes straight into it.
+function mediaColumns(marketplace: string): string[] {
+  if (marketplace === "Overstock") {
+    return [
+      ...Array.from({ length: 20 }, (_, i) => `Product Image ${i + 1}`),
+      ...Array.from({ length: 20 }, (_, i) => `Variation Image ${i + 1}`),
+      "Product PDF 1", "PDF 1 Type",
+    ];
+  }
+  if (marketplace === "Amazon") return ["Assembly Instructions"];
+  return MARKETPLACE[marketplace]?.imageFields ?? [];
+}
+
+// The results table: what's stored for one marketplace. "latest" = every row
+// of the most recent export run (in pasted order); "all" = everything, newest
+// run first, optionally narrowed by a SKU/model-number search.
+async function listMediaLinks(body: Record<string, unknown>): Promise<Response> {
+  const marketplace = String(body.marketplace ?? "").trim();
+  if (marketplace !== "Overstock" && marketplace !== "Amazon" && !MARKETPLACE[marketplace]) {
+    throw httpError(400, `Unknown marketplace "${marketplace}".`);
+  }
+  const code = MARKETPLACE_CODE[marketplace] ?? marketplace;
+  const scope = body.scope === "all" ? "all" : "latest";
+  const limit = Math.min(Math.max(Number.isInteger(body.limit) ? (body.limit as number) : 500, 1), 2000);
+  const q = String(body.q ?? "").trim();
+
+  const headers = { apikey: SB_SERVICE_ROLE_KEY, Authorization: `Bearer ${SB_SERVICE_ROLE_KEY}` };
+  const base = `${SB_URL}/rest/v1/dropbox_media_links?marketplace_code=eq.${encodeURIComponent(code)}`;
+  const get = async (qs: string) => {
+    const r = await fetch(`${base}${qs}`, { headers });
+    if (!r.ok) throw new Error(`Reading saved links failed (${r.status}): ${(await r.text()).slice(0, 300)}`);
+    return await r.json();
+  };
+
+  let filter = "";
+  let order = "&order=last_run.desc.nullslast,batch_order.asc.nullslast,supplier_sku.asc";
+  let lastRun: string | null = null;
+  if (scope === "latest") {
+    const top = await get("&select=last_run&last_run=not.is.null&order=last_run.desc&limit=1");
+    lastRun = top[0]?.last_run ?? null;
+    if (!lastRun) return json({ marketplace, scope, columns: mediaColumns(marketplace), rows: [], lastRun: null });
+    filter = `&last_run=eq.${encodeURIComponent(lastRun)}`;
+    order = "&order=batch_order.asc.nullslast,supplier_sku.asc";
+  }
+  if (q) {
+    // PostgREST's own wildcard is *, and , ( ) . break its filter syntax.
+    const safe = q.replace(/[*,()\\]/g, " ").replace(/"/g, "");
+    const pat = `*${safe}*`;
+    filter += `&or=(supplier_sku.ilike.${encodeURIComponent(`"${pat}"`)},internal_model_number.ilike.${encodeURIComponent(`"${pat}"`)})`;
+  }
+  const rows = await get(
+    `&select=supplier_sku,internal_model_number,media,last_run,batch_order,created_at,updated_at${filter}${order}&limit=${limit}`,
+  );
+  return json({ marketplace, scope, columns: mediaColumns(marketplace), rows, lastRun });
 }
 
 async function handle(req: Request): Promise<Response> {
@@ -1145,6 +1155,7 @@ async function handle(req: Request): Promise<Response> {
     await requireSignedIn(req);
 
     const body = await req.json().catch(() => ({}));
+    if (body.action === "list") return await listMediaLinks(body);
     const marketplace = String(body.marketplace ?? "").trim();
     const searchBy = body.searchBy === "modelNumber" ? "modelNumber" : "supplierSku";
 
@@ -1271,8 +1282,7 @@ async function handle(req: Request): Promise<Response> {
             supplierSku: null,
             modelNumber: item.modelNumber,
             imageCount: 0,
-            airtableRecordId: null,
-            airtableAction: null,
+            action: null,
             error: "Could not find a Supplier SKU for this model number (tried known prefixes and the crosswalk table).",
           });
           continue;
@@ -1280,8 +1290,7 @@ async function handle(req: Request): Promise<Response> {
 
         // allFieldNames is every field this marketplace could ever write,
         // nulled out up front so a re-run with fewer/different files clears
-        // stale links instead of leaving them behind (Airtable's PATCH
-        // leaves any field not present in the body untouched).
+        // stale links instead of leaving them behind.
         const slots: { field: string; file: DbxFile }[] = [];
         const allFieldNames = cfg!.imageFields;
         const images = sortedImages(files).slice(0, cfg!.imageFields.length);
@@ -1299,17 +1308,14 @@ async function handle(req: Request): Promise<Response> {
         });
 
         stampRun(fields, run);
-        const existingId = await airtableFindByField(cfg!.airtableTableId, "Supplier SKU", item.supplierSku);
-        const { id, action } = await airtableUpsert(cfg!.airtableTableId, existingId, fields);
-        await supabaseUpsertMediaLinks(marketplace, item.supplierSku, item.modelNumber, fields);
+        const action = await saveMediaLinks(marketplace, item.supplierSku, item.modelNumber, fields);
 
         results.push({
           input: item.input,
           supplierSku: item.supplierSku,
           modelNumber: item.modelNumber,
           imageCount: urls.length,
-          airtableRecordId: id,
-          airtableAction: action,
+          action,
           error: null,
         });
       } catch (e) {
@@ -1318,8 +1324,7 @@ async function handle(req: Request): Promise<Response> {
           supplierSku: item.supplierSku,
           modelNumber: item.modelNumber,
           imageCount: 0,
-          airtableRecordId: null,
-          airtableAction: null,
+          action: null,
           error: (e as Error).message ?? String(e),
         });
       }
