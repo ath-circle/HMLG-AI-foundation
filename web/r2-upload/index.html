@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Photo Upload to R2</title>
+<link rel="stylesheet" href="../export-template/tool.css">
+<style>
+  .drop{border:2px dashed var(--line);border-radius:var(--radius);padding:34px 20px;text-align:center;color:var(--muted);background:var(--panel);transition:border-color .15s,background .15s}
+  .drop.over{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--panel))}
+  .drop b{color:var(--ink)}
+  .tbl{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
+  .tbl th,.tbl td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+  .tbl th{color:var(--muted);font-weight:600;font-size:11.5px}
+  .bad{color:var(--bad)} .ok{color:var(--ok)}
+  .bar2{height:8px;border-radius:5px;background:var(--line);overflow:hidden;margin:8px 0}
+  .bar2 i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+  h3{font-size:14px;margin:22px 0 6px}
+</style>
+</head>
+<body data-title-key="pg.title">
+<div class="page">
+  <div class="topbar">
+    <a class="home-link" href="/" data-i18n="home">&larr; 首页</a>
+    <h1 data-i18n="pg.title">照片上传到 R2</h1>
+    <div class="spacer"></div>
+    <div class="prefs" id="prefs"></div>
+    <div class="auth" id="auth"></div>
+  </div>
+
+  <div class="main" style="max-width:900px;margin:0 auto">
+    <p class="hint" id="hint"></p>
+
+    <div class="drop" id="drop">
+      <p><b data-i18n="pg.drop">把整个文件夹拖到这里</b></p>
+      <p><span data-i18n="pg.or">或者</span> <button class="btn" id="pick" data-i18n="pg.pick">选择文件夹</button></p>
+      <input type="file" id="folderInput" webkitdirectory multiple hidden>
+    </div>
+
+    <div id="summary" style="margin-top:14px"></div>
+    <div id="rejects"></div>
+    <div id="progress"></div>
+
+    <h3 data-i18n="pg.saved.title">已上传的照片</h3>
+    <div class="bar">
+      <input type="text" id="q">
+      <button class="btn" id="refresh" data-i18n="pg.saved.refresh">刷新</button>
+      <button class="btn" id="copyLinks" data-i18n="pg.saved.copy">复制链接</button>
+    </div>
+    <div id="saved"></div>
+  </div>
+</div>
+
+<script type="module">
+import { sb, $, esc, initPrefs, initAuth, toast, t, addStrings, copyText } from '../export-template/shared.js'
+
+const MAX_TOTAL = 7 * 1024 ** 3          // one upload may not exceed 7 GB
+const CHECK_BATCH = 300
+const CONCURRENCY = 5
+
+addStrings({
+  zh: {
+    'pg.title': '照片上传到 R2',
+    'pg.hint': '把整个文件夹（三四层都可以）拖进来。只收 .jpg，且文件夹名或文件名里要有系统里已有的内部型号，例如 <code>大文件夹/任意层/9515/9515_1.jpg</code>。不符合的不会上传，会列出原因。文件在 R2 里的路径和你拖进来的一样，同名会覆盖。一次最多 7 GB。',
+    'pg.drop': '把整个文件夹拖到这里', 'pg.or': '或者', 'pg.pick': '选择文件夹',
+    'pg.saved.title': '已上传的照片', 'pg.saved.search': '搜内部型号…', 'pg.saved.refresh': '刷新', 'pg.saved.copy': '复制链接',
+    'pg.reading': '正在读取文件夹…',
+    'pg.tooBig': '这次选了 {size}，超过一次 7 GB 的上限。请分成几个文件夹分别上传。',
+    'pg.noFiles': '没有找到文件。',
+    'pg.checking': '检查中… {done} / {total}',
+    'pg.sum': '共 {n} 个文件（{size}）：<b class="ok">{ok} 个可以上传</b>，<b class="bad">{bad} 个不符合</b>。',
+    'pg.upload': '上传这 {n} 个文件', 'pg.uploading': '上传中…',
+    'pg.progress': '已上传 {done} / {total}（{size}），失败 {fail}',
+    'pg.finished': '完成：{done} 个已上传并记录，{fail} 个失败。',
+    'pg.retry': '重试失败的 {n} 个',
+    'pg.rejTitle': '不符合、不会上传的文件',
+    'pg.th.path': '路径', 'pg.th.reason': '原因', 'pg.th.model': '内部型号', 'pg.th.size': '大小', 'pg.th.when': '时间',
+    'pg.more': '…还有 {n} 个没显示',
+    'r.ext': '只收 .jpg（这个是 .{d}）',
+    'r.depth': '要放在文件夹里，不能直接放在最外层',
+    'r.path': '路径不合法',
+    'r.toolarge': '文件是空的，或者超过 50 MB',
+    'r.nomodel': '文件夹名和文件名里都没有系统里已有的内部型号',
+    'r.conflict': '文件夹和文件名指向不同的型号（{d}），无法确定',
+    'pg.signin': '请先登录。',
+    'pg.saved.empty': '还没有上传记录。',
+    'pg.saved.copied': '已复制 {n} 个链接',
+    'pg.saved.nourl': '桶还没配置公开地址，暂时没有链接。',
+  },
+  en: {
+    'pg.title': 'Photo Upload to R2',
+    'pg.hint': 'Drop a whole folder (3-4 levels deep is fine). Only .jpg files are accepted, and a folder name or the file name must contain a model number that already exists in the system, e.g. <code>Big folder/any levels/9515/9515_1.jpg</code>. Files that don\'t match are not uploaded and are listed with the reason. The path in R2 is the same as the one you dropped, and a file with the same path is overwritten. Max 7 GB per upload.',
+    'pg.drop': 'Drop a whole folder here', 'pg.or': 'or', 'pg.pick': 'Choose a folder',
+    'pg.saved.title': 'Uploaded photos', 'pg.saved.search': 'Search model #…', 'pg.saved.refresh': 'Refresh', 'pg.saved.copy': 'Copy links',
+    'pg.reading': 'Reading the folder…',
+    'pg.tooBig': 'You selected {size}, over the 7 GB limit for one upload. Split it into several folders.',
+    'pg.noFiles': 'No files found.',
+    'pg.checking': 'Checking… {done} / {total}',
+    'pg.sum': '{n} files ({size}): <b class="ok">{ok} can be uploaded</b>, <b class="bad">{bad} don\'t match</b>.',
+    'pg.upload': 'Upload these {n} files', 'pg.uploading': 'Uploading…',
+    'pg.progress': '{done} / {total} uploaded ({size}), {fail} failed',
+    'pg.finished': 'Done: {done} uploaded and recorded, {fail} failed.',
+    'pg.retry': 'Retry the {n} failed',
+    'pg.rejTitle': 'Files that don\'t match and will not be uploaded',
+    'pg.th.path': 'Path', 'pg.th.reason': 'Reason', 'pg.th.model': 'Model #', 'pg.th.size': 'Size', 'pg.th.when': 'When',
+    'pg.more': '…{n} more not shown',
+    'r.ext': 'Only .jpg is accepted (this one is .{d})',
+    'r.depth': 'Put the file inside a folder, not at the top level',
+    'r.path': 'Invalid path',
+    'r.toolarge': 'The file is empty or over 50 MB',
+    'r.nomodel': 'No folder name or file name matches a model number in the system',
+    'r.conflict': 'The folders and the file name point to different models ({d}), so it\'s ambiguous',
+    'pg.signin': 'Please sign in first.',
+    'pg.saved.empty': 'Nothing uploaded yet.',
+    'pg.saved.copied': 'Copied {n} links',
+    'pg.saved.nourl': 'The bucket has no public address configured yet, so there are no links.',
+  },
+})
+
+const paintStatic = () => { $('hint').innerHTML = t('pg.hint'); $('q').placeholder = t('pg.saved.search') }
+initPrefs(paintStatic)
+initAuth(() => loadSaved())
+paintStatic()
+
+const fmtSize = n => n >= 1024 ** 3 ? (n / 1024 ** 3).toFixed(2) + ' GB' : n >= 1024 ** 2 ? (n / 1024 ** 2).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'
+const sleep = ms => new Promise(r => setTimeout(r, ms))
+const setMsg = (id, html) => { $(id).innerHTML = html }
+
+// ---------- reading a dropped folder ----------
+async function readAllEntries(reader) {
+  const all = []
+  for (;;) {
+    const batch = await new Promise((res, rej) => reader.readEntries(res, rej))
+    if (!batch.length) return all
+    all.push(...batch)
+  }
+}
+async function walk(entry, prefix, out) {
+  if (entry.isFile) {
+    const file = await new Promise((res, rej) => entry.file(res, rej))
+    out.push({ path: prefix + entry.name, file })
+  } else if (entry.isDirectory) {
+    for (const child of await readAllEntries(entry.createReader())) await walk(child, prefix + entry.name + '/', out)
+  }
+}
+
+let FILES = []      // [{ path, file }]
+let CHECKED = []    // check results, same order as FILES
+let busy = false
+
+async function handleFiles(list) {
+  if (busy) return
+  FILES = list.filter(f => !/(^|\/)(\.DS_Store|Thumbs\.db|desktop\.ini)$/i.test(f.path))
+  CHECKED = []
+  setMsg('rejects', ''); setMsg('progress', '')
+  if (!FILES.length) { setMsg('summary', `<p class="hint">${t('pg.noFiles')}</p>`); return }
+  const total = FILES.reduce((s, f) => s + f.file.size, 0)
+  if (total > MAX_TOTAL) { setMsg('summary', `<p class="err">${t('pg.tooBig', { size: fmtSize(total) })}</p>`); FILES = []; return }
+  await runCheck(total)
+}
+
+async function checkBatch(items) {
+  const { data, error } = await sb.functions.invoke('r2-upload', {
+    body: { action: 'check', files: items.map(f => ({ path: f.path, size: f.file.size })) },
+  })
+  if (error) throw new Error(await describe(error))
+  return data.results
+}
+async function describe(error) {
+  try { const j = await error.context.json(); return j.error || error.message } catch { return error.message }
+}
+
+async function runCheck(total) {
+  busy = true
+  try {
+    for (let i = 0; i < FILES.length; i += CHECK_BATCH) {
+      setMsg('summary', `<p class="hint">${t('pg.checking', { done: Math.min(i, FILES.length), total: FILES.length })}</p>`)
+      CHECKED.push(...await checkBatch(FILES.slice(i, i + CHECK_BATCH)))
+    }
+    renderCheck(total)
+  } catch (e) {
+    setMsg('summary', `<p class="err">${esc(e.message)}</p>`)
+    FILES = []; CHECKED = []
+  } finally { busy = false }
+}
+
+function reasonText(r) { return t('r.' + r.code, { d: r.detail ?? '' }) }
+
+function renderCheck(total) {
+  const ok = CHECKED.filter(c => c.ok)
+  const bad = CHECKED.filter(c => !c.ok)
+  setMsg('summary', `<p>${t('pg.sum', { n: FILES.length, size: fmtSize(total), ok: ok.length, bad: bad.length })}</p>` +
+    (ok.length ? `<button class="btn" id="go">${t('pg.upload', { n: ok.length })}</button>` : ''))
+  if ($('go')) $('go').onclick = () => startUpload()
+  if (bad.length) {
+    const shown = bad.slice(0, 300)
+    setMsg('rejects', `<h3>${t('pg.rejTitle')}</h3><table class="tbl"><thead><tr><th>${t('pg.th.path')}</th><th>${t('pg.th.reason')}</th></tr></thead><tbody>` +
+      shown.map(c => `<tr><td class="mono">${esc(c.path)}</td><td class="bad">${esc(reasonText(c.reason))}</td></tr>`).join('') +
+      `</tbody></table>` + (bad.length > shown.length ? `<p class="hint">${t('pg.more', { n: bad.length - shown.length })}</p>` : ''))
+  } else setMsg('rejects', '')
+}
+
+// ---------- upload ----------
+async function putOne(item, c) {
+  let url = c.url
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const r = await fetch(url, { method: 'PUT', body: item.file, headers: { 'Content-Type': 'image/jpeg' } })
+      if (r.ok) return true
+      if (r.status === 403) {                      // link expired (or bad signature): ask for a fresh one
+        const fresh = (await checkBatch([item]))[0]
+        if (!fresh.ok) return false
+        url = fresh.url
+        continue
+      }
+    } catch { /* network hiccup: retry */ }
+    await sleep(800 * (attempt + 1))
+  }
+  return false
+}
+
+async function startUpload(only) {
+  if (busy) return
+  busy = true
+  $('go') && ($('go').disabled = true)
+  const jobs = FILES.map((f, i) => ({ f, c: CHECKED[i] })).filter(j => j.c.ok && (!only || only.has(j.c.key)))
+  const totalBytes = jobs.reduce((s, j) => s + j.f.file.size, 0)
+  let done = 0, fail = 0, bytes = 0
+  const uploaded = [], failed = []
+  const paint = () => setMsg('progress',
+    `<div class="bar2"><i style="width:${totalBytes ? Math.round(bytes / totalBytes * 100) : 0}%"></i></div>` +
+    `<p class="hint">${t('pg.progress', { done, total: jobs.length, size: fmtSize(bytes), fail })}</p>`)
+  paint()
+  const recordNow = async () => {
+    const batch = uploaded.splice(0, uploaded.length)
+    if (!batch.length) return
+    try {
+      const { data, error } = await sb.functions.invoke('r2-upload', { body: { action: 'done', files: batch.map(j => ({ key: j.c.key, model_number: j.c.model_number, size: j.f.file.size })) } })
+      if (error) throw new Error(await describe(error))
+      for (const r of data.results) if (!r.ok) { fail++; failed.push(jobs.find(j => j.c.key === r.key)) }
+    } catch { fail += batch.length; failed.push(...batch) }
+  }
+  let next = 0
+  const worker = async () => {
+    while (next < jobs.length) {
+      const j = jobs[next++]
+      if (await putOne(j.f, j.c)) { done++; bytes += j.f.file.size; uploaded.push(j) } else { fail++; failed.push(j) }
+      if (uploaded.length >= 50) await recordNow()
+      paint()
+    }
+  }
+  await Promise.all(Array.from({ length: CONCURRENCY }, worker))
+  await recordNow()
+  busy = false
+  const okCount = jobs.length - failed.length
+  setMsg('progress', `<p>${t('pg.finished', { done: okCount, fail: failed.length })}</p>` +
+    (failed.length ? `<button class="btn" id="retry">${t('pg.retry', { n: failed.length })}</button><table class="tbl"><tbody>${failed.slice(0, 100).map(j => `<tr><td class="mono bad">${esc(j.c.key)}</td></tr>`).join('')}</tbody></table>` : ''))
+  if ($('retry')) $('retry').onclick = () => startUpload(new Set(failed.map(j => j.c.key)))
+  $('go') && ($('go').disabled = false)
+  loadSaved()
+}
+
+// ---------- drop / pick ----------
+const drop = $('drop')
+drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over') })
+drop.addEventListener('dragleave', () => drop.classList.remove('over'))
+drop.addEventListener('drop', async e => {
+  e.preventDefault(); drop.classList.remove('over')
+  setMsg('summary', `<p class="hint">${t('pg.reading')}</p>`)
+  const entries = [...e.dataTransfer.items].map(i => i.webkitGetAsEntry?.()).filter(Boolean)
+  const out = []
+  for (const en of entries) await walk(en, '', out)
+  await handleFiles(out)
+})
+$('pick').onclick = () => $('folderInput').click()
+$('folderInput').onchange = async e => {
+  setMsg('summary', `<p class="hint">${t('pg.reading')}</p>`)
+  await handleFiles([...e.target.files].map(f => ({ path: f.webkitRelativePath || f.name, file: f })))
+  e.target.value = ''
+}
+
+// ---------- uploaded list ----------
+let ROWS = []
+async function loadSaved() {
+  const { data: s } = await sb.auth.getSession()
+  if (!s.session) { setMsg('saved', `<p class="hint">${t('pg.signin')}</p>`); return }
+  const { data, error } = await sb.functions.invoke('r2-upload', { body: { action: 'list', q: $('q').value.trim(), limit: 300 } })
+  if (error) { setMsg('saved', `<p class="err">${esc(await describe(error))}</p>`); return }
+  ROWS = data.rows
+  if (!ROWS.length) { setMsg('saved', `<p class="hint">${t('pg.saved.empty')}</p>`); return }
+  setMsg('saved', `<table class="tbl"><thead><tr><th>${t('pg.th.model')}</th><th>${t('pg.th.path')}</th><th>${t('pg.th.size')}</th><th>${t('pg.th.when')}</th></tr></thead><tbody>` +
+    ROWS.map(r => `<tr><td class="mono">${esc(r.model_number)}</td><td class="mono">${r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.r2_key)}</a>` : esc(r.r2_key)}</td><td>${fmtSize(r.size_bytes)}</td><td>${esc(new Date(r.uploaded_at).toLocaleString())}</td></tr>`).join('') +
+    `</tbody></table>`)
+}
+$('refresh').onclick = loadSaved
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter') loadSaved() })
+$('copyLinks').onclick = async () => {
+  const urls = ROWS.map(r => r.url).filter(Boolean)
+  if (!urls.length) { toast(t('pg.saved.nourl')); return }
+  await copyText(urls.join('\n')); toast(t('pg.saved.copied', { n: urls.length }))
+}
+</script>
+</body>
+</html>
