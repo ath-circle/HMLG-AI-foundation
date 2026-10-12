@@ -288,6 +288,19 @@ Cloudflare Pages via Wrangler (`.wrangler/` holds its local cache — see
 `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID` in `.env.example`). No build
 step; the file you edit is the file that ships.
 
+**Where the web app lives:** Pages project `hmlg-ai-listing`, served at
+`https://ai.homelegance.work` (custom domain, DNS in the same Cloudflare
+account; CNAME `ai` -> `hmlg-ai-listing.pages.dev`) and still at
+`hmlg-ai-listing.pages.dev`. Nothing in the code or SQL knows the domain
+(Edge Function CORS is `*`, password-reset links use `window.location.origin`),
+but Supabase Auth's **Site URL** and **Redirect URLs** (Dashboard ->
+Authentication -> URL Configuration) must list the domain, otherwise reset /
+invite emails link to the wrong place or are rejected. That setting is not in
+the repo and the project's access token cannot write it (needs
+`project_admin_write`), so it is changed by hand in the dashboard. The
+registrar's email-forwarding MX/SPF records on the apex `homelegance.work`
+are unrelated to the app; leave them alone.
+
 **A prompt content change** (`Call 1 System Prompt`, `Call 1 User
 Template`, `Call 1` Fact/Attribute whitelists, `Call 1 Output Schema`,
 `Call 1 Photo` — and/or `Call 2 System Prompt` / `Call 2 User Template` /
