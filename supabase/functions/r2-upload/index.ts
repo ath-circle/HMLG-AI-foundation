@@ -16,6 +16,11 @@
 //      r2_media_files (sql/100), so a bad report can't create a row for a
 //      file that isn't there.
 //   4. "list": latest rows, optional model-number search, with public URLs.
+//   5. Batches (sql/102): "start" opens a batch for one folder upload (its id is
+//      the batch number) and "done" stamps every recorded row with it; "batches"
+//      lists the latest ones; "export" returns the links grouped per model
+//      number, either for pasted model numbers or for one batch — the page
+//      turns that into a CSV.
 //
 // Path rule: the page picks a marketplace (only "walmart" for now) and the first
 // folder must be exactly that lowercase name ("walmart/…") — nothing else may
@@ -73,7 +78,7 @@ function httpError(status: number, message: string): Error & { status: number } 
 }
 
 // ---------- auth (same rule as dropbox-export: any active account) ----------
-async function requireSignedIn(req: Request): Promise<string> {
+async function requireSignedIn(req: Request): Promise<{ id: string; email: string }> {
   const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
   const userResp = token
     ? await fetch(`${SB_URL}/auth/v1/user`, { headers: { apikey: SB_ANON, Authorization: `Bearer ${token}` } })
@@ -87,7 +92,7 @@ async function requireSignedIn(req: Request): Promise<string> {
   );
   const rows = roleResp.ok ? await roleResp.json().catch(() => []) : [];
   if (!rows?.[0]?.active) throw httpError(403, "Sign in with an active account to use this.");
-  return user.id as string;
+  return { id: user.id as string, email: String(user.email ?? "") };
 }
 
 // ---------- SigV4 presigned URLs for R2 (S3-compatible, path-style) ----------
@@ -222,7 +227,7 @@ async function checkFiles(files: { path: string; size: number }[], root: string)
 }
 
 // ---------- done / list ----------
-async function confirmUploads(userId: string, marketplace: string, root: string, files: { key: string; model_number: string; size: number }[]) {
+async function confirmUploads(userId: string, marketplace: string, root: string, batchId: number | null, files: { key: string; model_number: string; size: number }[]) {
   requireR2Configured();
   const results: { key: string; ok: boolean; error?: string }[] = [];
   const good: Record<string, unknown>[] = [];
@@ -243,7 +248,7 @@ async function confirmUploads(userId: string, marketplace: string, root: string,
         if (!head.ok) { results.push({ key, ok: false, error: `not found in R2 (${head.status})` }); continue; }
         const size = Number(head.headers.get("content-length") ?? NaN);
         good.push({
-          r2_key: key, marketplace, model_number: model, file_name: parts[parts.length - 1], size_bytes: size,
+          r2_key: key, marketplace, batch_id: batchId, model_number: model, file_name: parts[parts.length - 1], size_bytes: size,
           content_type: head.headers.get("content-type") || "image/jpeg", uploaded_by: userId, uploaded_at: new Date().toISOString(),
         });
         results.push({ key, ok: true });
@@ -272,7 +277,7 @@ async function listFiles(body: Record<string, unknown>) {
   const mk = MARKETPLACES[String(body.marketplace ?? "")] ? `&marketplace=eq.${encodeURIComponent(String(body.marketplace))}` : "";
   const filter = (q ? `&model_number=ilike.*${encodeURIComponent(q)}*` : "") + mk;
   const r = await fetch(
-    `${SB_URL}/rest/v1/r2_media_files?select=r2_key,marketplace,model_number,file_name,size_bytes,uploaded_at&order=uploaded_at.desc&limit=${limit}${filter}`,
+    `${SB_URL}/rest/v1/r2_media_files?select=r2_key,marketplace,batch_id,model_number,file_name,size_bytes,uploaded_at&order=uploaded_at.desc&limit=${limit}${filter}`,
     { headers: { apikey: SB_SERVICE_ROLE_KEY, Authorization: `Bearer ${SB_SERVICE_ROLE_KEY}` } },
   );
   if (!r.ok) throw httpError(502, `Reading upload records failed: ${r.status}`);
@@ -280,11 +285,103 @@ async function listFiles(body: Record<string, unknown>) {
   return rows.map((x: Record<string, string>) => ({ ...x, url: R2_PUBLIC_BASE ? `${R2_PUBLIC_BASE}/${encodeKey(x.r2_key)}` : null }));
 }
 
+
+// ---------- batches + export ----------
+const sbHeaders = () => ({ apikey: SB_SERVICE_ROLE_KEY, Authorization: `Bearer ${SB_SERVICE_ROLE_KEY}` });
+const urlFor = (key: string) => `${R2_PUBLIC_BASE}/${encodeKey(key)}`;
+
+async function startBatch(user: { id: string; email: string }, marketplace: string): Promise<number> {
+  const r = await fetch(`${SB_URL}/rest/v1/r2_upload_batches`, {
+    method: "POST",
+    headers: { ...sbHeaders(), "Content-Type": "application/json", Prefer: "return=representation" },
+    body: JSON.stringify({ marketplace, uploaded_by: user.id, uploaded_by_email: user.email }),
+  });
+  if (!r.ok) throw httpError(502, `Creating the batch failed: ${r.status} ${(await r.text()).slice(0, 200)}`);
+  return (await r.json())[0].id as number;
+}
+
+async function recentBatches() {
+  const r = await fetch(`${SB_URL}/rest/v1/rpc/r2_recent_batches`, {
+    method: "POST",
+    headers: { ...sbHeaders(), "Content-Type": "application/json" },
+    body: JSON.stringify({ p_limit: 10 }),
+  });
+  if (!r.ok) throw httpError(502, `Reading batches failed: ${r.status} ${(await r.text()).slice(0, 200)}`);
+  return await r.json();
+}
+
+// PostgREST returns at most 1000 rows per request, so page through.
+async function fetchAllRows(path: string): Promise<Record<string, string>[]> {
+  const out: Record<string, string>[] = [];
+  for (let from = 0; ; from += 1000) {
+    const r = await fetch(`${SB_URL}/rest/v1/${path}`, { headers: { ...sbHeaders(), Range: `${from}-${from + 999}`, "Range-Unit": "items" } });
+    if (!r.ok && r.status !== 206) throw httpError(502, `Reading uploaded photos failed: ${r.status} ${(await r.text()).slice(0, 200)}`);
+    const rows = await r.json();
+    out.push(...rows);
+    if (rows.length < 1000) return out;
+  }
+}
+
+// Links grouped per model number, each group in file-name order (numeric aware:
+// 9515_2 before 9515_10).
+function groupByModel(rows: Record<string, string>[]) {
+  const byModel = new Map<string, { key: string; file_name: string; url: string }[]>();
+  for (const x of rows) {
+    const list = byModel.get(x.model_number) ?? [];
+    list.push({ key: x.r2_key, file_name: x.file_name, url: urlFor(x.r2_key) });
+    byModel.set(x.model_number, list);
+  }
+  const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+  return [...byModel.entries()]
+    .sort((a, b) => collator.compare(a[0], b[0]))
+    .map(([model_number, files]) => ({ model_number, files: files.sort((a, b) => collator.compare(a.file_name, b.file_name)) }));
+}
+
+async function exportLinks(body: Record<string, unknown>) {
+  if (!R2_PUBLIC_BASE) throw httpError(503, "R2_PUBLIC_BASE is not set, so there are no public links to export.");
+  const cols = "r2_key,model_number,file_name";
+  if (body.mode === "batch") {
+    const id = Number(body.batch_id);
+    if (!Number.isInteger(id) || id < 1) throw httpError(400, "batch_id is required.");
+    const rows = await fetchAllRows(`r2_media_files?select=${cols}&batch_id=eq.${id}&order=model_number,file_name`);
+    return { groups: groupByModel(rows), missing: [] as string[] };
+  }
+  if (body.mode === "models") {
+    const mp = String(body.marketplace ?? "");
+    requireMarketplace(mp);
+    const wanted = [...new Set((Array.isArray(body.models) ? body.models : []).map((m: unknown) => String(m ?? "").trim()).filter(Boolean))] as string[];
+    if (!wanted.length) throw httpError(400, "models is required (at least one model number).");
+    if (wanted.length > 2000) throw httpError(400, "At most 2000 model numbers at once.");
+    // Pasted text may differ in case from the stored model number; resolve each to the real one.
+    const resolved = await resolveModelNumbers(wanted);
+    const canon = new Map<string, string>();
+    const missing: string[] = [];
+    for (const w of wanted) {
+      const m = resolved.get(w) ?? resolved.get(w.toUpperCase());
+      if (m) canon.set(w, m); else missing.push(w);
+    }
+    const models = [...new Set(canon.values())];
+    const rows: Record<string, string>[] = [];
+    for (let i = 0; i < models.length; i += 60) {
+      const inList = models.slice(i, i + 60).map((m) => `"${m.replace(/"/g, '\\"')}"`).join(",");
+      rows.push(...await fetchAllRows(`r2_media_files?select=${cols}&marketplace=eq.${encodeURIComponent(mp)}&model_number=in.(${encodeURIComponent(inList)})&order=model_number,file_name`));
+    }
+    const groups = groupByModel(rows);
+    const have = new Set(groups.map((g) => g.model_number));
+    // Keep the order the user pasted; models with no uploaded photos are reported separately.
+    const order = new Map(wanted.map((w, i) => [canon.get(w) ?? "", i]));
+    groups.sort((a, b) => (order.get(a.model_number) ?? 0) - (order.get(b.model_number) ?? 0));
+    for (const w of wanted) { const m = canon.get(w); if (m && !have.has(m)) missing.push(w); }
+    return { groups, missing };
+  }
+  throw httpError(400, 'mode must be "models" or "batch".');
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
   try {
-    const userId = await requireSignedIn(req);
+    const user = await requireSignedIn(req);
     const body = await req.json().catch(() => ({}));
     const files = Array.isArray(body.files) ? body.files : [];
     if (body.action === "check") {
@@ -295,10 +392,14 @@ Deno.serve(async (req: Request) => {
     if (body.action === "done") {
       if (!files.length || files.length > MAX_FILES_PER_CALL) throw httpError(400, `Send 1-${MAX_FILES_PER_CALL} files per call.`);
       const mp = requireMarketplace(body.marketplace);
-      return json({ results: await confirmUploads(userId, String(body.marketplace), mp.root, files) });
+      const batchId = Number.isInteger(body.batch_id) && (body.batch_id as number) > 0 ? (body.batch_id as number) : null;
+      return json({ results: await confirmUploads(user.id, String(body.marketplace), mp.root, batchId, files) });
     }
     if (body.action === "list") return json({ rows: await listFiles(body) });
-    throw httpError(400, 'action must be "check", "done" or "list".');
+    if (body.action === "start") { requireMarketplace(body.marketplace); return json({ batch_id: await startBatch(user, String(body.marketplace)) }); }
+    if (body.action === "batches") return json({ batches: await recentBatches() });
+    if (body.action === "export") return json(await exportLinks(body));
+    throw httpError(400, 'action must be "check", "done", "list", "start", "batches" or "export".');
   } catch (e) {
     const status = (e as { status?: number }).status ?? 500;
     return json({ error: String((e as Error).message ?? e) }, status);

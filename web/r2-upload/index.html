@@ -39,6 +39,12 @@
       <span class="hint" id="rootHint" style="margin:0"></span>
     </div>
 
+    <div class="seg" id="tabs" style="margin:6px 0 14px">
+      <button class="on" data-tab="upload" data-i18n="pg.tab.upload">上传</button>
+      <button data-tab="export" data-i18n="pg.tab.export">导出链接</button>
+    </div>
+
+    <div id="tab-upload">
     <div class="drop" id="drop">
       <p><b data-i18n="pg.drop">把整个文件夹拖到这里</b></p>
       <p><span data-i18n="pg.or">或者</span> <button class="btn" id="pick" data-i18n="pg.pick">选择文件夹</button></p>
@@ -49,18 +55,38 @@
     <div id="rejects"></div>
     <div id="progress"></div>
 
-    <h3 data-i18n="pg.saved.title">已上传的照片</h3>
+    <h3 data-i18n="pg.saved.title">最近上传的照片</h3>
     <div class="bar" id="savedBar">
       <input type="text" id="q">
       <button class="btn" id="refresh" data-i18n="pg.saved.refresh">刷新</button>
       <button class="btn" id="copyLinks" data-i18n="pg.saved.copy">复制链接</button>
     </div>
     <div id="saved"></div>
+    </div>
+
+    <div id="tab-export" hidden>
+      <div class="seg" id="methodSeg" style="margin-bottom:12px">
+        <button class="on" data-m="models" data-i18n="pg.ex.byModels">按型号</button>
+        <button data-m="batch" data-i18n="pg.ex.byBatch">按 batch</button>
+      </div>
+
+      <div id="pane-models">
+        <textarea id="models" rows="7" style="width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font:13px ui-monospace,Consolas,monospace"></textarea>
+        <div class="bar" style="margin-top:8px"><button class="btn" id="exportModels" data-i18n="pg.ex.run">导出链接</button></div>
+      </div>
+
+      <div id="pane-batch" hidden>
+        <div class="bar"><button class="btn" id="refreshBatches" data-i18n="pg.saved.refresh">刷新</button></div>
+        <div id="batches"></div>
+      </div>
+
+      <div id="exportResult" style="margin-top:14px"></div>
+    </div>
   </div>
 </div>
 
 <script type="module">
-import { sb, $, esc, initPrefs, initAuth, toast, t, addStrings, copyText } from '../export-template/shared.js'
+import { sb, $, esc, initPrefs, initAuth, toast, t, addStrings, copyText, downloadCsv } from '../export-template/shared.js'
 import { initTour } from '../export-template/tour.js'
 
 const MAX_TOTAL = 7 * 1024 ** 3          // one upload may not exceed 7 GB
@@ -74,7 +100,7 @@ addStrings({
     'pg.marketplace': '平台', 'pg.rootHint': '最外层文件夹必须叫 {root}（全小写）',
     'r.root': '最外层文件夹必须叫 {d}（全小写），这个不是',
     'pg.drop': '把整个文件夹拖到这里', 'pg.or': '或者', 'pg.pick': '选择文件夹',
-    'pg.saved.title': '已上传的照片', 'pg.saved.search': '搜内部型号…', 'pg.saved.refresh': '刷新', 'pg.saved.copy': '复制链接',
+    'pg.saved.title': '最近上传的照片', 'pg.saved.search': '搜内部型号…', 'pg.saved.refresh': '刷新', 'pg.saved.copy': '复制链接',
     'pg.reading': '正在读取文件夹…',
     'pg.tooBig': '这次选了 {size}，超过一次 7 GB 的上限。请分成几个文件夹分别上传。',
     'pg.noFiles': '没有找到文件。',
@@ -93,6 +119,20 @@ addStrings({
     'r.toolarge': '文件是空的，或者超过 50 MB',
     'r.nomodel': '文件夹名和文件名里都没有系统里已有的内部型号',
     'r.conflict': '文件夹和文件名指向不同的型号（{d}），无法确定',
+    'pg.tab.upload': '上传', 'pg.tab.export': '导出链接',
+    'pg.ex.byModels': '按型号', 'pg.ex.byBatch': '按 batch',
+    'pg.ex.modelsPh': '每行一个内部型号，例如\n9515\n6022-36',
+    'pg.ex.run': '导出链接', 'pg.ex.working': '处理中…',
+    'pg.ex.noModels': '请先粘贴内部型号。',
+    'pg.ex.th.batch': 'Batch', 'pg.ex.th.mp': '平台', 'pg.ex.th.at': '上传时间', 'pg.ex.th.by': '上传人', 'pg.ex.th.models': '型号数',
+    'pg.ex.noBatches': '还没有上传过 batch。',
+    'pg.ex.exportBtn': '导出',
+    'pg.ex.sum': '{m} 个型号，共 {f} 张图。', 'pg.ex.missing': '这 {n} 个型号没有已上传的照片：{list}',
+    'pg.ex.csv': '下载 CSV', 'pg.ex.copy': '复制（可贴进 Excel）', 'pg.ex.copied': '已复制 {n} 行',
+    'pg.ex.th.model': '内部型号', 'pg.ex.th.n': '图片数', 'pg.ex.th.links': '链接',
+    'pg.ex.shown': '页面只显示前 {n} 个型号，CSV 里是全部。',
+    'pg.ex.empty': '没有找到任何已上传的照片。',
+    'pg.th.batch': 'Batch',
     'pg.signin': '请先登录。',
     'pg.saved.empty': '还没有上传记录。',
     'pg.saved.copied': '已复制 {n} 个链接',
@@ -104,7 +144,7 @@ addStrings({
     'pg.marketplace': 'Marketplace', 'pg.rootHint': 'The top-level folder must be named {root} (all lowercase)',
     'r.root': 'The top-level folder must be named {d} (all lowercase), this one is not',
     'pg.drop': 'Drop a whole folder here', 'pg.or': 'or', 'pg.pick': 'Choose a folder',
-    'pg.saved.title': 'Uploaded photos', 'pg.saved.search': 'Search model #…', 'pg.saved.refresh': 'Refresh', 'pg.saved.copy': 'Copy links',
+    'pg.saved.title': 'Last uploaded photos', 'pg.saved.search': 'Search model #…', 'pg.saved.refresh': 'Refresh', 'pg.saved.copy': 'Copy links',
     'pg.reading': 'Reading the folder…',
     'pg.tooBig': 'You selected {size}, over the 7 GB limit for one upload. Split it into several folders.',
     'pg.noFiles': 'No files found.',
@@ -123,6 +163,20 @@ addStrings({
     'r.toolarge': 'The file is empty or over 50 MB',
     'r.nomodel': 'No folder name or file name matches a model number in the system',
     'r.conflict': 'The folders and the file name point to different models ({d}), so it\'s ambiguous',
+    'pg.tab.upload': 'Upload', 'pg.tab.export': 'Export URLs',
+    'pg.ex.byModels': 'By model numbers', 'pg.ex.byBatch': 'By batch',
+    'pg.ex.modelsPh': 'One internal model number per line, e.g.\n9515\n6022-36',
+    'pg.ex.run': 'Export links', 'pg.ex.working': 'Working…',
+    'pg.ex.noModels': 'Paste some model numbers first.',
+    'pg.ex.th.batch': 'Batch', 'pg.ex.th.mp': 'Marketplace', 'pg.ex.th.at': 'Uploaded at', 'pg.ex.th.by': 'Uploaded by', 'pg.ex.th.models': 'Models',
+    'pg.ex.noBatches': 'No batches uploaded yet.',
+    'pg.ex.exportBtn': 'Export',
+    'pg.ex.sum': '{m} model numbers, {f} images.', 'pg.ex.missing': '{n} model numbers have no uploaded photos: {list}',
+    'pg.ex.csv': 'Download CSV', 'pg.ex.copy': 'Copy (paste into Excel)', 'pg.ex.copied': 'Copied {n} rows',
+    'pg.ex.th.model': 'Model #', 'pg.ex.th.n': 'Images', 'pg.ex.th.links': 'Links',
+    'pg.ex.shown': 'The page shows the first {n} model numbers; the CSV has all of them.',
+    'pg.ex.empty': 'No uploaded photos found.',
+    'pg.th.batch': 'Batch',
     'pg.signin': 'Please sign in first.',
     'pg.saved.empty': 'Nothing uploaded yet.',
     'pg.saved.copied': 'Copied {n} links',
@@ -130,9 +184,9 @@ addStrings({
   },
 })
 
-const paintStatic = () => { $('hint').innerHTML = t('pg.hint'); $('q').placeholder = t('pg.saved.search'); $('rootHint').textContent = t('pg.rootHint', { root: $('marketplace').value }) }
+const paintStatic = () => { $('hint').innerHTML = t('pg.hint'); $('q').placeholder = t('pg.saved.search'); $('models').placeholder = t('pg.ex.modelsPh'); $('rootHint').textContent = t('pg.rootHint', { root: $('marketplace').value }) }
 initPrefs(paintStatic)
-initAuth(() => loadSaved())
+initAuth(() => { loadSaved(); if (TAB === 'export') loadBatches() })
 paintStatic()
 
 const fmtSize = n => n >= 1024 ** 3 ? (n / 1024 ** 3).toFixed(2) + ' GB' : n >= 1024 ** 2 ? (n / 1024 ** 2).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'
@@ -161,9 +215,13 @@ let FILES = []      // [{ path, file }]
 let CHECKED = []    // check results, same order as FILES
 let busy = false
 let MP = ''          // marketplace the current check/upload belongs to
+let BATCH_ID = null  // batch of the current upload (kept for retries)
+let TAB = 'upload'
+let METHOD = 'models'
 
 async function handleFiles(list) {
   if (busy) return
+  BATCH_ID = null
   FILES = list.filter(f => !/(^|\/)(\.DS_Store|Thumbs\.db|desktop\.ini)$/i.test(f.path))
   CHECKED = []
   setMsg('rejects', ''); setMsg('progress', '')
@@ -238,6 +296,11 @@ async function startUpload(only) {
   if (busy) return
   busy = true
   $('go') && ($('go').disabled = true)
+  if (!BATCH_ID) {
+    const { data, error } = await sb.functions.invoke('r2-upload', { body: { action: 'start', marketplace: MP } })
+    if (error) { setMsg('progress', `<p class="err">${esc(await describe(error))}</p>`); busy = false; $('go') && ($('go').disabled = false); return }
+    BATCH_ID = data.batch_id
+  }
   const jobs = FILES.map((f, i) => ({ f, c: CHECKED[i] })).filter(j => j.c.ok && (!only || only.has(j.c.key)))
   const totalBytes = jobs.reduce((s, j) => s + j.f.file.size, 0)
   let done = 0, fail = 0, bytes = 0
@@ -250,7 +313,7 @@ async function startUpload(only) {
     const batch = uploaded.splice(0, uploaded.length)
     if (!batch.length) return
     try {
-      const { data, error } = await sb.functions.invoke('r2-upload', { body: { action: 'done', marketplace: MP, files: batch.map(j => ({ key: j.c.key, model_number: j.c.model_number, size: j.f.file.size })) } })
+      const { data, error } = await sb.functions.invoke('r2-upload', { body: { action: 'done', marketplace: MP, batch_id: BATCH_ID, files: batch.map(j => ({ key: j.c.key, model_number: j.c.model_number, size: j.f.file.size })) } })
       if (error) throw new Error(await describe(error))
       for (const r of data.results) if (!r.ok) { fail++; failed.push(jobs.find(j => j.c.key === r.key)) }
     } catch { fail += batch.length; failed.push(...batch) }
@@ -299,15 +362,15 @@ let ROWS = []
 async function loadSaved() {
   const { data: s } = await sb.auth.getSession()
   if (!s.session) { setMsg('saved', `<p class="hint">${t('pg.signin')}</p>`); return }
-  const { data, error } = await sb.functions.invoke('r2-upload', { body: { action: 'list', marketplace: $('marketplace').value, q: $('q').value.trim(), limit: 300 } })
+  const { data, error } = await sb.functions.invoke('r2-upload', { body: { action: 'list', marketplace: $('marketplace').value, q: $('q').value.trim(), limit: 50 } })
   if (error) { setMsg('saved', `<p class="err">${esc(await describe(error))}</p>`); return }
   ROWS = data.rows
   if (!ROWS.length) { setMsg('saved', `<p class="hint">${t('pg.saved.empty')}</p>`); return }
-  setMsg('saved', `<table class="tbl"><thead><tr><th>${t('pg.th.model')}</th><th>${t('pg.th.path')}</th><th>${t('pg.th.size')}</th><th>${t('pg.th.when')}</th></tr></thead><tbody>` +
-    ROWS.map(r => `<tr><td class="mono">${esc(r.model_number)}</td><td class="mono">${r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.r2_key)}</a>` : esc(r.r2_key)}</td><td>${fmtSize(r.size_bytes)}</td><td>${esc(new Date(r.uploaded_at).toLocaleString())}</td></tr>`).join('') +
+  setMsg('saved', `<table class="tbl"><thead><tr><th>${t('pg.th.batch')}</th><th>${t('pg.th.model')}</th><th>${t('pg.th.path')}</th><th>${t('pg.th.size')}</th><th>${t('pg.th.when')}</th></tr></thead><tbody>` +
+    ROWS.map(r => `<tr><td>${r.batch_id ? '#' + r.batch_id : ''}</td><td class="mono">${esc(r.model_number)}</td><td class="mono">${r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.r2_key)}</a>` : esc(r.r2_key)}</td><td>${fmtSize(r.size_bytes)}</td><td>${esc(new Date(r.uploaded_at).toLocaleString())}</td></tr>`).join('') +
     `</tbody></table>`)
 }
-$('marketplace').onchange = () => { if (busy) { $('marketplace').value = MP; return } FILES = []; CHECKED = []; setMsg('summary', ''); setMsg('rejects', ''); setMsg('progress', ''); paintStatic(); loadSaved() }
+$('marketplace').onchange = () => { if (busy) { $('marketplace').value = MP; return } BATCH_ID = null; FILES = []; CHECKED = []; setMsg('summary', ''); setMsg('rejects', ''); setMsg('progress', ''); paintStatic(); loadSaved() }
 $('refresh').onclick = loadSaved
 $('q').addEventListener('keydown', e => { if (e.key === 'Enter') loadSaved() })
 $('copyLinks').onclick = async () => {
@@ -315,6 +378,73 @@ $('copyLinks').onclick = async () => {
   if (!urls.length) { toast(t('pg.saved.nourl')); return }
   await copyText(urls.join('\n')); toast(t('pg.saved.copied', { n: urls.length }))
 }
+
+// ---------- tabs ----------
+function showTab(name) {
+  TAB = name
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === name))
+  $('tab-upload').hidden = name !== 'upload'
+  $('tab-export').hidden = name !== 'export'
+  $('rootHint').hidden = name !== 'upload'
+  if (name === 'export' && METHOD === 'batch') loadBatches()
+}
+function showMethod(m) {
+  METHOD = m
+  document.querySelectorAll('#methodSeg button').forEach(b => b.classList.toggle('on', b.dataset.m === m))
+  $('pane-models').hidden = m !== 'models'
+  $('pane-batch').hidden = m !== 'batch'
+  setMsg('exportResult', '')
+  if (m === 'batch') loadBatches()
+}
+document.querySelectorAll('#tabs button').forEach(b => { b.onclick = () => showTab(b.dataset.tab) })
+document.querySelectorAll('#methodSeg button').forEach(b => { b.onclick = () => showMethod(b.dataset.m) })
+
+// ---------- export URLs ----------
+let EX = null   // { rows, filename } of the last export, for CSV / copy
+async function loadBatches() {
+  const { data: s } = await sb.auth.getSession()
+  if (!s.session) { setMsg('batches', `<p class="hint">${t('pg.signin')}</p>`); return }
+  const { data, error } = await sb.functions.invoke('r2-upload', { body: { action: 'batches' } })
+  if (error) { setMsg('batches', `<p class="err">${esc(await describe(error))}</p>`); return }
+  if (!data.batches.length) { setMsg('batches', `<p class="hint">${t('pg.ex.noBatches')}</p>`); return }
+  setMsg('batches', `<table class="tbl"><thead><tr><th>${t('pg.ex.th.batch')}</th><th>${t('pg.ex.th.mp')}</th><th>${t('pg.ex.th.at')}</th><th>${t('pg.ex.th.by')}</th><th>${t('pg.ex.th.models')}</th><th></th></tr></thead><tbody>` +
+    data.batches.map(b => `<tr><td>#${b.id}</td><td>${esc(b.marketplace)}</td><td>${esc(new Date(b.created_at).toLocaleString())}</td><td>${esc(b.uploaded_by_email ?? '')}</td><td>${b.model_count}</td><td><button class="btn" data-batch="${b.id}" data-mp="${esc(b.marketplace)}">${t('pg.ex.exportBtn')}</button></td></tr>`).join('') +
+    `</tbody></table>`)
+  $('batches').querySelectorAll('[data-batch]').forEach(btn => {
+    btn.onclick = () => runExport({ mode: 'batch', batch_id: Number(btn.dataset.batch) }, `r2-batch-${btn.dataset.batch}-${btn.dataset.mp}.csv`)
+  })
+}
+
+async function runExport(body, filename) {
+  setMsg('exportResult', `<p class="hint">${t('pg.ex.working')}</p>`)
+  const { data, error } = await sb.functions.invoke('r2-upload', { body })
+  if (error) { setMsg('exportResult', `<p class="err">${esc(await describe(error))}</p>`); return }
+  const groups = data.groups, missing = data.missing ?? []
+  const width = Math.max(0, ...groups.map(g => g.files.length))
+  const rows = [['Model Number', ...Array.from({ length: width }, (_, i) => `Image ${i + 1}`)], ...groups.map(g => [g.model_number, ...g.files.map(f => f.url)])]
+  EX = { rows, filename, groups }
+  const files = groups.reduce((n, g) => n + g.files.length, 0)
+  if (!groups.length) { setMsg('exportResult', `<p class="hint">${t('pg.ex.empty')}</p>` + (missing.length ? `<p class="bad">${t('pg.ex.missing', { n: missing.length, list: esc(missing.join(', ')) })}</p>` : '')); return }
+  const SHOW = 200
+  setMsg('exportResult',
+    `<p>${t('pg.ex.sum', { m: groups.length, f: files })}</p>` +
+    (missing.length ? `<p class="bad">${t('pg.ex.missing', { n: missing.length, list: esc(missing.join(', ')) })}</p>` : '') +
+    `<div class="bar"><button class="btn" id="exCsv">${t('pg.ex.csv')}</button><button class="btn" id="exCopy">${t('pg.ex.copy')}</button></div>` +
+    `<table class="tbl"><thead><tr><th>${t('pg.ex.th.model')}</th><th>${t('pg.ex.th.n')}</th><th>${t('pg.ex.th.links')}</th></tr></thead><tbody>` +
+    groups.slice(0, SHOW).map(g => `<tr><td class="mono">${esc(g.model_number)}</td><td>${g.files.length}</td><td class="mono" style="word-break:break-all">${g.files.map(f => `<a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.file_name)}</a>`).join(' · ')}</td></tr>`).join('') +
+    `</tbody></table>` + (groups.length > SHOW ? `<p class="hint">${t('pg.ex.shown', { n: SHOW })}</p>` : ''))
+  $('exCsv').onclick = () => downloadCsv(EX.filename, EX.rows)
+  $('exCopy').onclick = async () => { await copyText(EX.rows.map(r => r.join('\t')).join('\n')); toast(t('pg.ex.copied', { n: EX.rows.length - 1 })) }
+}
+
+$('exportModels').onclick = () => {
+  const models = $('models').value.split(/\r?\n/).map(x => x.trim()).filter(Boolean)
+  if (!models.length) { toast(t('pg.ex.noModels')); return }
+  const mp = $('marketplace').value
+  runExport({ mode: 'models', marketplace: mp, models }, `r2-links-${mp}-${new Date().toISOString().slice(0, 10)}.csv`)
+}
+$('refreshBatches').onclick = loadBatches
+
 
 initTour({
   id: 'r2-upload',
@@ -328,12 +458,24 @@ initTour({
     { target: '#marketplace',
       title: { zh: '选平台', en: 'Pick the marketplace' },
       body: { zh: '<p>现在只有 Walmart。</p><p>最外层文件夹必须叫平台的<b>小写名</b>（<code>walmart</code>），这样不会有人在根目录另建文件夹。</p>', en: '<p>For now only Walmart.</p><p>The top-level folder must be the marketplace name in <b>lowercase</b> (<code>walmart</code>), so nobody creates new folders at the root.</p>' } },
-    { target: '#drop',
+    { target: '#tabs',
+      title: { zh: '两个 tab', en: 'Two tabs' },
+      body: { zh: '<p><b>上传</b>：把文件夹传到 R2。</p><p><b>导出链接</b>：把已经传好的照片链接导成 CSV。</p>', en: '<p><b>Upload</b>: send a folder to R2.</p><p><b>Export URLs</b>: turn the photos already uploaded into a CSV of links.</p>' } },
+    { target: '#drop', enter: () => showTab('upload'),
       title: { zh: '拖入文件夹', en: 'Drop the folder' },
       body: { zh: '<p>把整个文件夹拖进来，三四层都可以，也可以点<b>选择文件夹</b>。一次最多 <b>7 GB</b>。</p><p>只收 .jpg，且文件夹名或文件名里要有系统里已有的内部型号，不符合的不会上传，会列出原因。</p>', en: '<p>Drop the whole folder, 3-4 levels deep is fine, or click <b>Choose a folder</b>. Up to <b>7 GB</b> at once.</p><p>Only .jpg files, and a folder name or the file name must hold a model number that exists in the system. Files that do not match are not uploaded and are listed with the reason.</p>' } },
     { target: '#savedBar',
-      title: { zh: '已上传的照片', en: 'Uploaded photos' },
-      body: { zh: '<p>传完的照片会列在下面，带内部型号和路径。点路径打开图片；<b>复制链接</b>复制当前列表所有图片的公开链接。</p>', en: '<p>Finished uploads are listed below with their model number and path. Click a path to open the image; <b>Copy links</b> copies the public link of every image in the list.</p>' } },
+      title: { zh: '最近上传的照片', en: 'Last uploaded photos' },
+      body: { zh: '<p>最近传的 50 张列在下面，带 batch 编号、内部型号和路径。点路径打开图片；<b>复制链接</b>复制当前列表所有图片的公开链接。</p>', en: '<p>The latest 50 uploads are listed below with batch number, model number and path. Click a path to open the image; <b>Copy links</b> copies the public link of every image in the list.</p>' } },
+    { target: '#methodSeg', enter: () => { showTab('export'); showMethod('models') },
+      title: { zh: '导出链接的两种方法', en: 'Two ways to export' },
+      body: { zh: '<p><b>按型号</b>：粘一列内部型号，导出这些型号已上传照片的链接。</p><p><b>按 batch</b>：选最近 10 次上传中的一次，导出那一次传的所有照片的链接。</p>', en: '<p><b>By model numbers</b>: paste internal model numbers and get the links of their uploaded photos.</p><p><b>By batch</b>: pick one of the last 10 uploads and get the links of everything in it.</p>' } },
+    { target: '#models', enter: () => { showTab('export'); showMethod('models') },
+      title: { zh: '按型号', en: 'By model numbers' },
+      body: { zh: '<p>每行一个内部型号，用上面选的平台。点<b>导出链接</b>后可以<b>下载 CSV</b>，每个型号一行，图片链接按文件名顺序排在后面的列里。</p><p>没有已上传照片的型号会单独列出来。</p>', en: '<p>One internal model number per line, for the marketplace picked above. After <b>Export links</b> you can <b>Download CSV</b>: one row per model number, image links in file-name order across the columns.</p><p>Model numbers without uploaded photos are listed separately.</p>' } },
+    { target: '#pane-batch', enter: () => { showTab('export'); showMethod('batch') },
+      title: { zh: '按 batch', en: 'By batch' },
+      body: { zh: '<p>每次点上传算一个 batch，列出最近 10 个：编号、平台、上传时间、上传人、型号数量。点<b>导出</b>得到那一次的链接和 CSV。</p>', en: '<p>Each click on upload is one batch. The last 10 are listed with number, marketplace, upload time, uploader and model count. Click <b>Export</b> for that upload\'s links and CSV.</p>' } },
   ],
 })
 </script>

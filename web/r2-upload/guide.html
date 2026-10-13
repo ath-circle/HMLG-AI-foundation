@@ -257,6 +257,7 @@
       <a href="#upload" class="active"><span class="n">01</span><span data-zh="上传一个文件夹">Upload a folder</span></a>
       <a href="#rules"><span class="n">02</span><span data-zh="文件夹和文件名的规则">Folder and file name rules</span></a>
       <a href="#after"><span class="n">03</span><span data-zh="上传之后">After the upload</span></a>
+      <a href="#export"><span class="n">04</span><span data-zh="导出链接">Export URLs</span></a>
     </nav>
     <p class="rail-foot" data-zh="内容按 2026-10-13 的实际系统状态整理。如果网页版界面有变动，以实际界面为准。">Reflects the system as of 2026-10-13. If the live app looks different, trust what is actually on screen.</p>
   </aside>
@@ -266,7 +267,7 @@
 
   <p class="kicker" data-zh="上架自动化">Listing Automation</p>
   <h1 data-zh="怎么把产品照片整个文件夹传到 R2">How to upload a whole folder of product photos to R2</h1>
-  <p class="lede" data-zh="选平台，把文件夹拖进页面。工具先检查每张照片的路径，通过的直接传到 R2，并记下它属于哪个内部型号。图片不经过我们的服务器，所以几个 GB 的文件夹也能传。">Pick a marketplace and drop a folder on the page. The tool checks every photo's path first, uploads the ones that pass straight to R2, and records which internal model number each belongs to. The images never pass through our server, so a folder of several GB is fine.</p>
+  <p class="lede" data-zh="页面有两个 tab：<b>上传</b>把文件夹传到 R2，<b>导出链接</b>把已经传好的照片链接导成 CSV。上传时工具先检查每张照片的路径，通过的直接传到 R2，并记下它属于哪个内部型号。图片不经过我们的服务器，所以几个 GB 的文件夹也能传。">The page has two tabs: <b>Upload</b> sends a folder to R2, and <b>Export URLs</b> turns the photos already uploaded into a CSV of links. On upload the tool checks every photo's path first, uploads the ones that pass straight to R2, and records which internal model number each belongs to. The images never pass through our server, so a folder of several GB is fine.</p>
 
   <section class="chapter" id="upload">
     <div class="chapter-head"><span class="chapter-num">01</span><h2 data-zh="上传一个文件夹">Upload a folder</h2></div>
@@ -319,13 +320,35 @@
     <div class="chapter-head"><span class="chapter-num">03</span><h2 data-zh="上传之后">After the upload</h2></div>
     <ol class="steps">
       <li><span class="n">1</span><span class="t" data-zh="页面写「完成：N 个已上传并记录」就是都好了。每个文件在 R2 里确认存在、大小一致后，才会写进记录。">"Done: N uploaded and recorded" means it all worked. A file is only recorded after R2 confirms it exists with the same size.</span></li>
-      <li><span class="n">2</span><span class="t" data-zh="页面下面的<b>已上传的照片</b>列出最近上传的，带内部型号、路径、大小和时间。点路径可以打开图片，<code>搜内部型号…</code> 可以筛选。">Under the page, <b>Uploaded photos</b> lists the latest uploads with the model number, path, size and time. Click a path to open the image; <code>Search model #…</code> filters the list.</span></li>
+      <li><span class="n">2</span><span class="t" data-zh="页面下面的<b>最近上传的照片</b>列出最近传的 50 张，带 batch 编号、内部型号、路径、大小和时间。点路径可以打开图片，<code>搜内部型号…</code> 可以筛选。每次点上传算一个 batch，编号在导出时用得到。">Under the page, <b>Last uploaded photos</b> lists the latest 50 uploads with batch number, model number, path, size and time. Click a path to open the image; <code>Search model #…</code> filters the list. Each click on upload is one batch, and its number is what you use when exporting.</span></li>
       <li><span class="n">3</span><span class="t" data-zh="<code>复制链接</code> 把当前列表里所有图片的公开链接复制成一列，可以直接贴进表格。">Click <code>Copy links</code> to copy the public link of every image in the current list as one column, ready to paste into a spreadsheet.</span></li>
       <li><span class="n">4</span><span class="t" data-zh="有文件失败时，点 <code>重试失败的 N 个</code>。上传地址 1 小时有效，传得慢时页面会自动换新的。">If files fail, click <code>Retry the N failed</code>. Upload links last one hour; if a slow upload outlives one, the page requests a fresh link on its own.</span></li>
     </ol>
   </section>
 
-    <hr class="div">
+    <section class="chapter" id="export">
+    <div class="chapter-head"><span class="chapter-num">04</span><h2 data-zh="导出链接">Export URLs</h2></div>
+    <p class="chapter-sub" data-zh="切到<b>导出链接</b> tab。有两种方法，结果都可以直接下载成 CSV。">Switch to the <b>Export URLs</b> tab. There are two methods, and both end in a CSV you can download.</p>
+    <ol class="steps">
+      <li><span class="n">1</span><span class="t" data-zh="<b>按型号</b>：每行粘一个内部型号，用页面上方选的平台，点 <code>导出链接</code>。大小写不用管。">
+        <b>By model numbers</b>: paste one internal model number per line, for the marketplace picked at the top, and click <code>Export links</code>. Letter case doesn't matter.</span></li>
+      <li><span class="n">2</span><span class="t" data-zh="<b>按 batch</b>：列出最近 10 个 batch，每个有编号、平台、上传时间、上传人和型号数量。点某一行的 <code>导出</code>，得到那一次上传的所有照片链接。">
+        <b>By batch</b>: the last 10 batches are listed with number, marketplace, upload time, uploader and model count. Click <code>Export</code> on a row to get the links of everything in that upload.</span></li>
+      <li><span class="n">3</span><span class="t" data-zh="结果表上方写着几个型号、几张图。点 <code>下载 CSV</code> 存成文件，或点 <code>复制（可贴进 Excel）</code> 直接贴进表格。">
+        The line above the table says how many model numbers and images there are. Click <code>Download CSV</code> to save a file, or <code>Copy (paste into Excel)</code> to paste straight into a sheet.</span></li>
+      <li><span class="n">4</span><span class="t" data-zh="按型号导出时，没有已上传照片的型号会用红字单独列出，不会出现在 CSV 里。">
+        When exporting by model number, any model number with no uploaded photos is listed in red and is not in the CSV.</span></li>
+    </ol>
+    <div class="compare-wrap"><table class="compare">
+      <thead><tr><th>Model Number</th><th>Image 1</th><th>Image 2</th><th>…</th></tr></thead>
+      <tbody><tr><td><code>9515</code></td><td><code>https://images…/9515_1.jpg</code></td><td><code>https://images…/9515_2.jpg</code></td><td>…</td></tr></tbody>
+    </table></div>
+    <div class="callout" data-zh="<b>CSV 的样子：</b>每个型号一行，图片链接按文件名顺序排在后面的列里，数字按大小排（<code>_2</code> 在 <code>_10</code> 前面）。图片最多的那个型号决定一共有几列。">
+      <b>What the CSV looks like:</b> one row per model number, image links across the columns in file-name order, with numbers sorted by value (<code>_2</code> before <code>_10</code>). The model number with the most images decides how many columns there are.
+    </div>
+  </section>
+
+  <hr class="div">
   <footer data-zh="内容按 2026-10-13 的实际系统状态整理；如有变动，以 ai.homelegance.work 上的实际界面为准。">Reflects the system as of 2026-10-13; if anything differs, trust the live app at ai.homelegance.work.</footer>
 
   </div>
