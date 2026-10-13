@@ -267,7 +267,7 @@
 
   <p class="kicker" data-zh="上架自动化">Listing Automation</p>
   <h1 data-zh="怎么把产品照片整个文件夹传到 Cloud">How to upload a whole folder of product photos to the cloud</h1>
-  <p class="lede" data-zh="页面有两个 tab：<b>上传</b>把文件夹传到 R2，<b>导出链接</b>把已经传好的照片链接导成 CSV。上传时工具先检查每张照片的路径，通过的直接传到 R2，并记下它属于哪个内部型号。图片不经过我们的服务器，所以几个 GB 的文件夹也能传。">The page has two tabs: <b>Upload</b> sends a folder to R2, and <b>Export URLs</b> turns the photos already uploaded into a CSV of links. On upload the tool checks every photo's path first, uploads the ones that pass straight to R2, and records which internal model number each belongs to. The images never pass through our server, so a folder of several GB is fine.</p>
+  <p class="lede" data-zh="页面有两个 tab：<b>上传</b>把文件夹传到 Cloud，<b>导出链接</b>把已经传好的照片链接导成 CSV。上传时工具先检查每张照片的路径，通过的直接传到 Cloud，并记下它属于哪个内部型号。图片不经过我们的服务器，所以几个 GB 的文件夹也能传。">The page has two tabs: <b>Upload</b> sends a folder to the cloud, and <b>Export URLs</b> turns the photos already uploaded into a CSV of links. On upload the tool checks every photo's path first, uploads the ones that pass straight to the cloud, and records which internal model number each belongs to. The images never pass through our server, so a folder of several GB is fine.</p>
 
   <section class="chapter" id="upload">
     <div class="chapter-head"><span class="chapter-num">01</span><h2 data-zh="上传一个文件夹">Upload a folder</h2></div>
@@ -310,15 +310,15 @@
         <tr><td></td><td data-zh="<code>walmart/9515_1.jpg</code>：图片直接放在最外层，没有型号文件夹"><code>walmart/9515_1.jpg</code>: the image sits straight in the top-level folder, no model-number folder</td></tr>
       </tbody>
     </table></div>
-    <div class="callout" data-zh="<b>R2 和数据库里的路径和你拖进来的一样。</b>同一路径再传一次，会直接<b>覆盖</b>旧文件，不会出现两份。">
-      <b>The path in R2 and the database is the same as the one you dropped.</b> Uploading the same path again <b>overwrites</b> the old file; you never get two copies.
+    <div class="callout" data-zh="<b>Cloud 和数据库里的路径和你拖进来的一样。</b>同一路径再传一次，会直接<b>覆盖</b>旧文件，不会出现两份。">
+      <b>The path in the cloud and the database is the same as the one you dropped.</b> Uploading the same path again <b>overwrites</b> the old file; you never get two copies.
     </div>
   </section>
 
   <section class="chapter" id="after">
     <div class="chapter-head"><span class="chapter-num">03</span><h2 data-zh="上传之后">After the upload</h2></div>
     <ol class="steps">
-      <li><span class="n">1</span><span class="t" data-zh="页面写「完成：N 个已上传并记录」就是都好了。每个文件在 R2 里确认存在、大小一致后，才会写进记录。">"Done: N uploaded and recorded" means it all worked. A file is only recorded after R2 confirms it exists with the same size.</span></li>
+      <li><span class="n">1</span><span class="t" data-zh="页面写「完成：N 个已上传并记录」就是都好了。每个文件在 Cloud 里确认存在、大小一致后，才会写进记录。">"Done: N uploaded and recorded" means it all worked. A file is only recorded after the cloud confirms it exists with the same size.</span></li>
       <li><span class="n">2</span><span class="t" data-zh="页面下面的<b>最近上传的照片</b>只显示<b>最新一个 batch</b>：上面一行写着 batch 编号、平台、上传时间、上传人和数量，下面列出这次传的图片（最多显示 200 张）。每次点上传算一个 batch，要看以前的或者全部，去<b>导出链接</b> tab。">Under the page, <b>Last uploaded photos</b> shows only the <b>newest batch</b>: a line with its batch number, marketplace, upload time, uploader and counts, then the images from that upload (up to 200 shown). Each click on upload is one batch; for older ones, or all of it, use the <b>Export URLs</b> tab.</span></li>
       <li><span class="n">3</span><span class="t" data-zh="<code>复制链接</code> 把当前列表里所有图片的公开链接复制成一列，可以直接贴进表格。">Click <code>Copy links</code> to copy the public link of every image in the current list as one column, ready to paste into a spreadsheet.</span></li>
       <li><span class="n">4</span><span class="t" data-zh="有文件失败时，点 <code>重试失败的 N 个</code>。上传地址 1 小时有效，传得慢时页面会自动换新的。">If files fail, click <code>Retry the N failed</code>. Upload links last one hour; if a slow upload outlives one, the page requests a fresh link on its own.</span></li>
