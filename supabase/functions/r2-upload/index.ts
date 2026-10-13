@@ -4,8 +4,8 @@
 // The browser never sends file bytes through this function. Flow:
 //   1. "check": the page sends the relative path + size of every file in the
 //      dropped folder (3-4 levels deep). Each path is validated here — it must
-//      be a .jpg/.jpeg, and a folder name or the file's own name must be a
-//      model_number that exists in product_info_master — and every file that
+//      be a .jpg/.jpeg inside a folder named after an existing
+//      model_number (see "Path rule" below) — and every file that
 //      passes gets a presigned PUT URL (1 hour). Failing files come back with
 //      a reason and are NOT uploaded.
 //   2. The browser PUTs each file to its URL, directly to R2. The object key is
@@ -24,11 +24,10 @@
 //
 // Path rule: the page picks a marketplace (only "walmart" for now) and the first
 // folder must be exactly that lowercase name ("walmart/…") — nothing else may
-// sit at the bucket's root. It is never matched against model numbers; middle folders = anything; the model number is the deepest
-// folder name that is a model_number, or the one the file name starts with
-// ("9515_1.jpg", "9515-A_front.jpg" -> candidates "9515_1", "9515", ...).
-// If the folders and the file name point to different model numbers the file
-// is rejected as ambiguous.
+// sit at the bucket's root. Folders in between are anything. The folder that
+// DIRECTLY contains the image must be a model_number that exists in
+// product_info_master ("walmart/9717/9717DBR-1SW/210S9717DBR-1SW_1.jpg" ->
+// 9717DBR-1SW); the file name itself is not checked against model numbers.
 //
 // Access: any active account (reviewer/editor/admin), same as dropbox-export.
 // Secrets (Supabase Edge Function secrets): R2_ACCOUNT_ID, R2_ACCESS_KEY_ID,
@@ -141,7 +140,7 @@ function requireR2Configured() {
 }
 
 // ---------- path rules ----------
-type Reject = { code: "ext" | "depth" | "path" | "toolarge" | "nomodel" | "conflict" | "root"; detail?: string };
+type Reject = { code: "ext" | "depth" | "path" | "toolarge" | "nomodel" | "root"; detail?: string };
 
 function cleanPath(raw: string): string[] | null {
   const parts = String(raw ?? "").replace(/\\/g, "/").split("/").map((s) => s.trim()).filter(Boolean);
@@ -152,24 +151,9 @@ function cleanPath(raw: string): string[] | null {
   return parts;
 }
 
-function stemOf(name: string): string {
-  const i = name.lastIndexOf(".");
-  return i > 0 ? name.slice(0, i) : name;
-}
 function extOf(name: string): string {
   const i = name.lastIndexOf(".");
   return i > 0 ? name.slice(i + 1).toLowerCase() : "";
-}
-
-// Candidates a file name could mean as a model number, most specific first:
-// the whole stem, the stem without its last "_xxx", the part before the first "_".
-function fileCandidates(stem: string): string[] {
-  const out = [stem];
-  const last = stem.lastIndexOf("_");
-  if (last > 0) out.push(stem.slice(0, last));
-  const first = stem.indexOf("_");
-  if (first > 0) out.push(stem.slice(0, first));
-  return [...new Set(out)];
 }
 
 async function resolveModelNumbers(candidates: string[]): Promise<Map<string, string>> {
@@ -191,7 +175,7 @@ type CheckedFile = { path: string; ok: boolean; key?: string; model_number?: str
 
 async function checkFiles(files: { path: string; size: number }[], root: string): Promise<CheckedFile[]> {
   requireR2Configured();
-  type Pending = { path: string; parts: string[]; folderCands: string[]; fileCands: string[] };
+  type Pending = { path: string; parts: string[]; parent: string };
   const out: (CheckedFile | Pending)[] = files.map((f) => {
     const parts = cleanPath(f.path);
     if (!parts) return { path: f.path, ok: false, reason: { code: "path" } as Reject };
@@ -200,26 +184,20 @@ async function checkFiles(files: { path: string; size: number }[], root: string)
     if (parts.length < 2) return { path: f.path, ok: false, reason: { code: "depth" } };
     if (parts[0] !== root) return { path: f.path, ok: false, reason: { code: "root", detail: root } };
     if (!(f.size > 0) || f.size > MAX_FILE_BYTES) return { path: f.path, ok: false, reason: { code: "toolarge" } };
-    // parts[0] is the marketplace root; folders between it and the file are matched deepest-first.
-    const folderCands = parts.slice(1, -1).reverse();
-    return { path: f.path, parts, folderCands, fileCands: fileCandidates(stemOf(name)) };
+    // The image's own folder must be a model number; a file straight under the
+    // marketplace root has no such folder.
+    if (parts.length < 3) return { path: f.path, ok: false, reason: { code: "nomodel" } };
+    return { path: f.path, parts, parent: parts[parts.length - 2] };
   });
 
-  const toResolve = out.flatMap((o) => ("parts" in o ? [...o.folderCands, ...o.fileCands] : []));
-  const found = await resolveModelNumbers(toResolve);
+  const found = await resolveModelNumbers(out.flatMap((o) => ("parts" in o ? [o.parent] : [])));
   const hit = (c: string) => found.get(c) ?? found.get(c.toUpperCase());
 
   const results: CheckedFile[] = [];
   for (const o of out) {
     if (!("parts" in o)) { results.push(o); continue; }
-    const fromFolder = o.folderCands.map(hit).find(Boolean);
-    const fromFile = o.fileCands.map(hit).find(Boolean);
-    if (fromFolder && fromFile && fromFolder !== fromFile) {
-      results.push({ path: o.path, ok: false, reason: { code: "conflict", detail: `${fromFolder} / ${fromFile}` } });
-      continue;
-    }
-    const model = fromFile ?? fromFolder;
-    if (!model) { results.push({ path: o.path, ok: false, reason: { code: "nomodel" } }); continue; }
+    const model = hit(o.parent);
+    if (!model) { results.push({ path: o.path, ok: false, reason: { code: "nomodel", detail: o.parent } }); continue; }
     const key = o.parts.join("/");
     results.push({ path: o.path, ok: true, key, model_number: model, url: await presign("PUT", key) });
   }
@@ -231,7 +209,8 @@ async function confirmUploads(userId: string, marketplace: string, root: string,
   requireR2Configured();
   const results: { key: string; ok: boolean; error?: string }[] = [];
   const good: Record<string, unknown>[] = [];
-  const models = await resolveModelNumbers(files.map((f) => String(f.model_number ?? "")));
+  const parentOf = (k: string) => { const ps = cleanPath(k); return ps && ps.length >= 3 ? ps[ps.length - 2] : ""; };
+  const models = await resolveModelNumbers(files.flatMap((f) => [String(f.model_number ?? ""), parentOf(String(f.key ?? ""))]).filter(Boolean));
   let next = 0;
   await Promise.all(Array.from({ length: 5 }, async () => {
     while (next < files.length) {
@@ -239,7 +218,8 @@ async function confirmUploads(userId: string, marketplace: string, root: string,
       const key = String(f.key ?? "");
       const parts = cleanPath(key);
       const model = models.get(String(f.model_number ?? ""));
-      if (!parts || parts.join("/") !== key || parts[0] !== root || !model || !IMAGE_EXT.has(extOf(parts[parts.length - 1]))) {
+      const parentModel = models.get(parentOf(key)) ?? models.get(parentOf(key).toUpperCase());
+      if (!parts || parts.join("/") !== key || parts[0] !== root || !model || parentModel !== model || !IMAGE_EXT.has(extOf(parts[parts.length - 1]))) {
         results.push({ key, ok: false, error: "invalid key or model number" });
         continue;
       }

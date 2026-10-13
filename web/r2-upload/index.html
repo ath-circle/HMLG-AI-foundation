@@ -16,6 +16,10 @@
   .bar2{height:8px;border-radius:5px;background:var(--line);overflow:hidden;margin:8px 0}
   .bar2 i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
   h3{font-size:14px;margin:22px 0 6px}
+  .rules{margin:6px 0 14px;padding-left:20px;font-size:13px;line-height:1.55}
+  .rules li{margin:3px 0}
+  .rules b{color:var(--ink)}
+  .rules code{font-size:12px}
 </style>
 </head>
 <body data-title-key="pg.title">
@@ -30,11 +34,11 @@
   </div>
 
   <div class="main" style="max-width:900px;margin:0 auto">
-    <p class="hint" id="hint"></p>
+    <ul class="hint rules" id="hint"></ul>
 
     <div class="bar">
       <label><span data-i18n="pg.marketplace">平台</span>
-        <select id="marketplace"><option value="walmart">Walmart</option></select>
+        <select id="marketplace"><option value="" data-i18n="pg.mpSelect">— 请选择 —</option><option value="walmart">walmart</option></select>
       </label>
       <span class="hint" id="rootHint" style="margin:0"></span>
     </div>
@@ -55,12 +59,7 @@
     <div id="rejects"></div>
     <div id="progress"></div>
 
-    <h3 data-i18n="pg.saved.title">最近上传的照片</h3>
-    <div class="bar" id="savedBar">
-      <input type="text" id="q">
-      <button class="btn" id="refresh" data-i18n="pg.saved.refresh">刷新</button>
-      <button class="btn" id="copyLinks" data-i18n="pg.saved.copy">复制链接</button>
-    </div>
+    <h3 id="savedTitle" data-i18n="pg.saved.title">最近上传的照片</h3>
     <div id="saved"></div>
     </div>
 
@@ -96,7 +95,7 @@ const CONCURRENCY = 5
 addStrings({
   zh: {
     'pg.title': '照片上传到 R2', 'pg.guide': '使用说明',
-    'pg.hint': '先选平台，再把整个文件夹（三四层都可以）拖进来。最外层文件夹必须叫平台的小写名（目前只有 <code>walmart</code>），不要在根目录另建文件夹。只收 .jpg，且文件夹名或文件名里要有系统里已有的内部型号，例如 <code>walmart/任意层/9515/9515_1.jpg</code>。不符合的不会上传，会列出原因。文件在 R2 里的路径和你拖进来的一样，同名会覆盖。一次最多 7 GB。',
+    'pg.hint': '<li><b>先选平台</b>，再把<b>整个文件夹</b>拖进来（三四层都可以）。</li><li><b>最外层文件夹</b>必须叫平台的<b>小写名</b>（目前只有 <code>walmart</code>）。</li><li>只收 <b>.jpg</b>。</li><li><b>直接放图片的那个文件夹</b>必须是系统里<b>已有的内部型号</b>，例如 <code>walmart/9717/9717DBR-1SW/210S9717DBR-1SW_1.jpg</code>。</li><li>不符合的文件<b>不会上传</b>，会列出原因。</li><li>R2 和数据库里的路径<b>和你拖进来的一样</b>，同一路径再传会<b>覆盖</b>。</li><li>一次最多 <b>7 GB</b>。</li>',
     'pg.marketplace': '平台', 'pg.rootHint': '最外层文件夹必须叫 {root}（全小写）',
     'r.root': '最外层文件夹必须叫 {d}（全小写），这个不是',
     'pg.drop': '把整个文件夹拖到这里', 'pg.or': '或者', 'pg.pick': '选择文件夹',
@@ -117,8 +116,7 @@ addStrings({
     'r.depth': '要放在文件夹里，不能直接放在最外层',
     'r.path': '路径不合法',
     'r.toolarge': '文件是空的，或者超过 50 MB',
-    'r.nomodel': '文件夹名和文件名里都没有系统里已有的内部型号',
-    'r.conflict': '文件夹和文件名指向不同的型号（{d}），无法确定',
+    'r.nomodel': '放图片的文件夹（{d}）不是系统里已有的内部型号',
     'pg.tab.upload': '上传', 'pg.tab.export': '导出链接',
     'pg.ex.byModels': '按型号', 'pg.ex.byBatch': '按 batch',
     'pg.ex.modelsPh': '每行一个内部型号，例如\n9515\n6022-36',
@@ -133,6 +131,7 @@ addStrings({
     'pg.ex.shown': '页面只显示前 {n} 个型号，CSV 里是全部。',
     'pg.ex.empty': '没有找到任何已上传的照片。',
     'pg.th.batch': 'Batch',
+    'pg.mpSelect': '— 请选择 —', 'pg.pickMp': '请先选平台。', 'pg.ex.pickMp': '请先选平台。',
     'pg.signin': '请先登录。',
     'pg.saved.empty': '还没有上传记录。',
     'pg.saved.copied': '已复制 {n} 个链接',
@@ -140,7 +139,7 @@ addStrings({
   },
   en: {
     'pg.title': 'Photo Upload to R2', 'pg.guide': 'Guide',
-    'pg.hint': 'Pick the marketplace, then drop a whole folder (3-4 levels deep is fine). The top-level folder must be named after the marketplace in lowercase (only <code>walmart</code> for now), so no new folders at the root. Only .jpg files are accepted, and a folder name or the file name must contain a model number that already exists in the system, e.g. <code>walmart/any levels/9515/9515_1.jpg</code>. Files that don\'t match are not uploaded and are listed with the reason. The path in R2 is the same as the one you dropped, and a file with the same path is overwritten. Max 7 GB per upload.',
+    'pg.hint': '<li><b>Pick the marketplace</b>, then drop a <b>whole folder</b> (3-4 levels deep is fine).</li><li>The <b>top-level folder</b> must be the marketplace name in <b>lowercase</b> (only <code>walmart</code> for now).</li><li>Only <b>.jpg</b> files are accepted.</li><li>The <b>folder that holds the images</b> must be a <b>model number that already exists in the system</b>, e.g. <code>walmart/9717/9717DBR-1SW/210S9717DBR-1SW_1.jpg</code>.</li><li>Files that do not match are <b>not uploaded</b> and are listed with the reason.</li><li>The path in R2 and the database is <b>the same as the one you dropped</b>; a file with the same path is <b>overwritten</b>.</li><li><b>Max 7 GB</b> per upload.</li>',
     'pg.marketplace': 'Marketplace', 'pg.rootHint': 'The top-level folder must be named {root} (all lowercase)',
     'r.root': 'The top-level folder must be named {d} (all lowercase), this one is not',
     'pg.drop': 'Drop a whole folder here', 'pg.or': 'or', 'pg.pick': 'Choose a folder',
@@ -161,8 +160,7 @@ addStrings({
     'r.depth': 'Put the file inside a folder, not at the top level',
     'r.path': 'Invalid path',
     'r.toolarge': 'The file is empty or over 50 MB',
-    'r.nomodel': 'No folder name or file name matches a model number in the system',
-    'r.conflict': 'The folders and the file name point to different models ({d}), so it\'s ambiguous',
+    'r.nomodel': 'The folder that holds the image ({d}) is not a model number in the system',
     'pg.tab.upload': 'Upload', 'pg.tab.export': 'Export URLs',
     'pg.ex.byModels': 'By model numbers', 'pg.ex.byBatch': 'By batch',
     'pg.ex.modelsPh': 'One internal model number per line, e.g.\n9515\n6022-36',
@@ -177,6 +175,7 @@ addStrings({
     'pg.ex.shown': 'The page shows the first {n} model numbers; the CSV has all of them.',
     'pg.ex.empty': 'No uploaded photos found.',
     'pg.th.batch': 'Batch',
+    'pg.mpSelect': '— select —', 'pg.pickMp': 'Pick a marketplace first.', 'pg.ex.pickMp': 'Pick a marketplace first.',
     'pg.signin': 'Please sign in first.',
     'pg.saved.empty': 'Nothing uploaded yet.',
     'pg.saved.copied': 'Copied {n} links',
@@ -184,7 +183,7 @@ addStrings({
   },
 })
 
-const paintStatic = () => { $('hint').innerHTML = t('pg.hint'); $('q').placeholder = t('pg.saved.search'); $('models').placeholder = t('pg.ex.modelsPh'); $('rootHint').textContent = t('pg.rootHint', { root: $('marketplace').value }) }
+const paintStatic = () => { $('hint').innerHTML = t('pg.hint'); $('models').placeholder = t('pg.ex.modelsPh'); $('rootHint').textContent = $('marketplace').value ? t('pg.rootHint', { root: $('marketplace').value }) : '' }
 initPrefs(paintStatic)
 initAuth(() => { loadSaved(); if (TAB === 'export') loadBatches() })
 paintStatic()
@@ -257,7 +256,7 @@ async function runCheck(total) {
   } finally { busy = false }
 }
 
-function reasonText(r) { return t('r.' + r.code, { d: r.detail ?? '' }) }
+function reasonText(r) { return t('r.' + r.code, { d: r.detail ?? '-' }) }
 
 function renderCheck(total) {
   const ok = CHECKED.filter(c => c.ok)
@@ -344,13 +343,14 @@ drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add(
 drop.addEventListener('dragleave', () => drop.classList.remove('over'))
 drop.addEventListener('drop', async e => {
   e.preventDefault(); drop.classList.remove('over')
+  if (!$('marketplace').value) { setMsg('summary', `<p class="err">${t('pg.pickMp')}</p>`); return }
   setMsg('summary', `<p class="hint">${t('pg.reading')}</p>`)
   const entries = [...e.dataTransfer.items].map(i => i.webkitGetAsEntry?.()).filter(Boolean)
   const out = []
   for (const en of entries) await walk(en, '', out)
   await handleFiles(out)
 })
-$('pick').onclick = () => $('folderInput').click()
+$('pick').onclick = () => { if (!$('marketplace').value) { setMsg('summary', `<p class="err">${t('pg.pickMp')}</p>`); return } $('folderInput').click() }
 $('folderInput').onchange = async e => {
   setMsg('summary', `<p class="hint">${t('pg.reading')}</p>`)
   await handleFiles([...e.target.files].map(f => ({ path: f.webkitRelativePath || f.name, file: f })))
@@ -362,7 +362,7 @@ let ROWS = []
 async function loadSaved() {
   const { data: s } = await sb.auth.getSession()
   if (!s.session) { setMsg('saved', `<p class="hint">${t('pg.signin')}</p>`); return }
-  const { data, error } = await sb.functions.invoke('r2-upload', { body: { action: 'list', marketplace: $('marketplace').value, q: $('q').value.trim(), limit: 50 } })
+  const { data, error } = await sb.functions.invoke('r2-upload', { body: { action: 'list', marketplace: $('marketplace').value, limit: 50 } })
   if (error) { setMsg('saved', `<p class="err">${esc(await describe(error))}</p>`); return }
   ROWS = data.rows
   if (!ROWS.length) { setMsg('saved', `<p class="hint">${t('pg.saved.empty')}</p>`); return }
@@ -371,13 +371,6 @@ async function loadSaved() {
     `</tbody></table>`)
 }
 $('marketplace').onchange = () => { if (busy) { $('marketplace').value = MP; return } BATCH_ID = null; FILES = []; CHECKED = []; setMsg('summary', ''); setMsg('rejects', ''); setMsg('progress', ''); paintStatic(); loadSaved() }
-$('refresh').onclick = loadSaved
-$('q').addEventListener('keydown', e => { if (e.key === 'Enter') loadSaved() })
-$('copyLinks').onclick = async () => {
-  const urls = ROWS.map(r => r.url).filter(Boolean)
-  if (!urls.length) { toast(t('pg.saved.nourl')); return }
-  await copyText(urls.join('\n')); toast(t('pg.saved.copied', { n: urls.length }))
-}
 
 // ---------- tabs ----------
 function showTab(name) {
@@ -441,6 +434,7 @@ $('exportModels').onclick = () => {
   const models = $('models').value.split(/\r?\n/).map(x => x.trim()).filter(Boolean)
   if (!models.length) { toast(t('pg.ex.noModels')); return }
   const mp = $('marketplace').value
+  if (!mp) { toast(t('pg.ex.pickMp')); return }
   runExport({ mode: 'models', marketplace: mp, models }, `r2-links-${mp}-${new Date().toISOString().slice(0, 10)}.csv`)
 }
 $('refreshBatches').onclick = loadBatches
@@ -457,16 +451,16 @@ initTour({
       body: { zh: '检查和上传都需要登录，用公司账号邮箱和密码。所有有效账号都可以用。', en: 'Checking and uploading need a company account. Every active account can use it.' } },
     { target: '#marketplace',
       title: { zh: '选平台', en: 'Pick the marketplace' },
-      body: { zh: '<p>现在只有 Walmart。</p><p>最外层文件夹必须叫平台的<b>小写名</b>（<code>walmart</code>），这样不会有人在根目录另建文件夹。</p>', en: '<p>For now only Walmart.</p><p>The top-level folder must be the marketplace name in <b>lowercase</b> (<code>walmart</code>), so nobody creates new folders at the root.</p>' } },
+      body: { zh: '<p>先选平台，没有默认值（现在只有 <code>walmart</code>）。</p><p>最外层文件夹必须叫平台的<b>小写名</b>，这样不会有人在根目录另建文件夹。</p>', en: '<p>Pick one first; there is no default (for now only <code>walmart</code>).</p><p>The top-level folder must be the marketplace name in <b>lowercase</b>, so nobody creates new folders at the root.</p>' } },
     { target: '#tabs',
       title: { zh: '两个 tab', en: 'Two tabs' },
       body: { zh: '<p><b>上传</b>：把文件夹传到 R2。</p><p><b>导出链接</b>：把已经传好的照片链接导成 CSV。</p>', en: '<p><b>Upload</b>: send a folder to R2.</p><p><b>Export URLs</b>: turn the photos already uploaded into a CSV of links.</p>' } },
     { target: '#drop', enter: () => showTab('upload'),
       title: { zh: '拖入文件夹', en: 'Drop the folder' },
-      body: { zh: '<p>把整个文件夹拖进来，三四层都可以，也可以点<b>选择文件夹</b>。一次最多 <b>7 GB</b>。</p><p>只收 .jpg，且文件夹名或文件名里要有系统里已有的内部型号，不符合的不会上传，会列出原因。</p>', en: '<p>Drop the whole folder, 3-4 levels deep is fine, or click <b>Choose a folder</b>. Up to <b>7 GB</b> at once.</p><p>Only .jpg files, and a folder name or the file name must hold a model number that exists in the system. Files that do not match are not uploaded and are listed with the reason.</p>' } },
-    { target: '#savedBar',
+      body: { zh: '<p>把整个文件夹拖进来，三四层都可以，也可以点<b>选择文件夹</b>。一次最多 <b>7 GB</b>。</p><p>只收 .jpg，且<b>直接放图片的那个文件夹</b>必须是系统里已有的内部型号，不符合的不会上传，会列出原因。</p>', en: '<p>Drop the whole folder, 3-4 levels deep is fine, or click <b>Choose a folder</b>. Up to <b>7 GB</b> at once.</p><p>Only .jpg files, and the <b>folder that directly holds the images</b> must be a model number that exists in the system. Files that do not match are not uploaded and are listed with the reason.</p>' } },
+    { target: '#savedTitle',
       title: { zh: '最近上传的照片', en: 'Last uploaded photos' },
-      body: { zh: '<p>最近传的 50 张列在下面，带 batch 编号、内部型号和路径。点路径打开图片；<b>复制链接</b>复制当前列表所有图片的公开链接。</p>', en: '<p>The latest 50 uploads are listed below with batch number, model number and path. Click a path to open the image; <b>Copy links</b> copies the public link of every image in the list.</p>' } },
+      body: { zh: '<p>最近传的 50 张列在下面，带 batch 编号、内部型号和路径。点路径可以打开图片。</p>', en: '<p>The latest 50 uploads are listed below with batch number, model number and path. Click a path to open the image.</p>' } },
     { target: '#methodSeg', enter: () => { showTab('export'); showMethod('models') },
       title: { zh: '导出链接的两种方法', en: 'Two ways to export' },
       body: { zh: '<p><b>按型号</b>：粘一列内部型号，导出这些型号已上传照片的链接。</p><p><b>按 batch</b>：选最近 10 次上传中的一次，导出那一次传的所有照片的链接。</p>', en: '<p><b>By model numbers</b>: paste internal model numbers and get the links of their uploaded photos.</p><p><b>By batch</b>: pick one of the last 10 uploads and get the links of everything in it.</p>' } },

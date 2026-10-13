@@ -255,7 +255,7 @@
     <a class="rail-back" href="/r2-upload"><span>&larr;</span><span data-zh="返回照片上传">Back to Photo Upload</span></a>
     <nav>
       <a href="#upload" class="active"><span class="n">01</span><span data-zh="上传一个文件夹">Upload a folder</span></a>
-      <a href="#rules"><span class="n">02</span><span data-zh="文件夹和文件名的规则">Folder and file name rules</span></a>
+      <a href="#rules"><span class="n">02</span><span data-zh="文件夹的规则">Folder rules</span></a>
       <a href="#after"><span class="n">03</span><span data-zh="上传之后">After the upload</span></a>
       <a href="#export"><span class="n">04</span><span data-zh="导出链接">Export URLs</span></a>
     </nav>
@@ -275,14 +275,14 @@
       <div class="screen-chrome"><i></i><i></i><i></i><span>ai.homelegance.work/r2-upload</span></div>
       <div class="screen-body app">
         <div class="a-row" style="align-items:center">
-          <span class="hl"><i class="mk">1</i><span class="a-select">Walmart &#9662;</span></span>
+          <span class="hl"><i class="mk">1</i><span class="a-select">walmart &#9662;</span></span>
         </div>
         <span class="hl block"><i class="mk">2</i><div class="a-textarea" style="min-height:70px;text-align:center" data-zh="把整个文件夹拖到这里　或　选择文件夹">Drop a whole folder here &nbsp; or &nbsp; Choose a folder</div></span>
         <p style="margin:14px 0 0 12px;font-size:13px"><span class="hl"><i class="mk">3</i>12 files (86 MB): <b>11 can be uploaded</b>, <b>1 don't match</b>.</span> &nbsp; <span class="hl"><i class="mk">4</i><span class="a-select">Upload these 11 files</span></span></p>
       </div>
     </div>
     <ol class="steps">
-      <li><span class="n">1</span><span class="t" data-zh="选<b>平台</b>。现在只有 Walmart。">Pick the <b>marketplace</b>. For now that is only Walmart.</span></li>
+      <li><span class="n">1</span><span class="t" data-zh="从下拉里选<b>平台</b>。默认是空的，必须先选；现在只有 <code>walmart</code>。">Pick the <b>marketplace</b> from the dropdown. Nothing is selected by default, so you have to choose; for now there is only <code>walmart</code>.</span></li>
       <li><span class="n">2</span><span class="t" data-zh="把<b>整个文件夹</b>拖进虚线框，或点 <code>选择文件夹</code>。三四层嵌套都可以。一次最多 <b>7 GB</b>，超过就整批不收，请拆成几个文件夹。">Drag the <b>whole folder</b> into the dashed box, or click <code>Choose a folder</code>. Three or four levels of nesting are fine. One upload takes at most <b>7 GB</b>; above that nothing is accepted, so split it into several folders.</span></li>
       <li><span class="n">3</span><span class="t" data-zh="工具先检查全部文件，告诉你多少个可以传、多少个不符合。不符合的列在下面，每个都写了原因，<b>这些不会上传</b>。">The tool checks every file and tells you how many can be uploaded and how many don't match. The ones that don't match are listed below with a reason each, and <b>they are not uploaded</b>.</span></li>
       <li><span class="n">4</span><span class="t" data-zh="点 <code>上传这 N 个文件</code>。页面会显示进度条和已传数量，传的时候别关页面。有失败的会出现 <code>重试失败的 N 个</code>。">Click <code>Upload these N files</code>. A progress bar and the count show while it runs; keep the page open. If some fail, a <code>Retry the N failed</code> button appears.</span></li>
@@ -293,26 +293,25 @@
   </section>
 
   <section class="chapter" id="rules">
-    <div class="chapter-head"><span class="chapter-num">02</span><h2 data-zh="文件夹和文件名的规则">Folder and file name rules</h2></div>
-    <p class="chapter-sub" data-zh="每个文件要同时满足下面四条，缺一条就不会上传。">Every file must meet all four rules. Miss one and it isn't uploaded.</p>
+    <div class="chapter-head"><span class="chapter-num">02</span><h2 data-zh="文件夹的规则">Folder rules</h2></div>
+    <p class="chapter-sub" data-zh="每个文件要同时满足下面三条，缺一条就不会上传。">Every file must meet all three rules. Miss one and it isn't uploaded.</p>
     <ol class="steps">
       <li><span class="n">1</span><span class="t" data-zh="<b>最外层文件夹</b>必须叫平台的小写名，现在是 <code>walmart</code>。这样大家不会在桶的根目录各建各的文件夹。">The <b>top-level folder</b> must be the marketplace's name in lowercase, which for now is <code>walmart</code>. That keeps everyone from creating their own folders at the bucket's root.</span></li>
       <li><span class="n">2</span><span class="t" data-zh="只收 <b>.jpg</b>（<code>.jpeg</code> 也行）。其他格式，包括 PDF，现在会被拒绝。">Only <b>.jpg</b> files (<code>.jpeg</code> works too). Other formats, PDFs included, are rejected for now.</span></li>
-      <li><span class="n">3</span><span class="t" data-zh="路径里要能找到<b>系统里已有的内部型号</b>：某一层文件夹名就是型号，或者文件名以型号开头。型号不存在的会被拒绝。">The path must contain a model number <b>that already exists in the system</b>: a folder name is the model number, or the file name starts with it. A model number that doesn't exist is rejected.</span></li>
-      <li><span class="n">4</span><span class="t" data-zh="文件夹和文件名里的型号<b>不能互相矛盾</b>。文件夹是 <code>9515</code>、文件名却以 <code>9516</code> 开头，会被拒绝，因为无法确定是哪个。">The model numbers in the folders and the file name <b>must not disagree</b>. A folder named <code>9515</code> with a file name starting <code>9516</code> is rejected, because it's unclear which one is meant.</span></li>
+      <li><span class="n">3</span><span class="t" data-zh="<b>直接放图片的那个文件夹</b>必须是系统里<b>已有的内部型号</b>。中间的文件夹随便，文件名也随便。">The <b>folder that directly holds the images</b> must be <b>an internal model number that already exists in the system</b>. The folders in between can be anything, and so can the file names.</span></li>
     </ol>
 
     <div class="compare-wrap"><table class="compare">
       <thead><tr><th data-zh="会上传">Uploaded</th><th data-zh="会被拒绝">Rejected</th></tr></thead>
       <tbody>
-        <tr><td><code>walmart/batch1/9515/9515_1.jpg</code></td><td data-zh="<code>Walmart/…</code> 或 <code>photos/…</code>：最外层文件夹不对"><code>Walmart/…</code> or <code>photos/…</code>: wrong top-level folder</td></tr>
-        <tr><td><code>walmart/2026/oct/6022-36/front.jpg</code></td><td data-zh="<code>walmart/9515/9515_1.png</code>：不是 .jpg"><code>walmart/9515/9515_1.png</code>: not a .jpg</td></tr>
-        <tr><td><code>walmart/9515_1.jpg</code></td><td data-zh="<code>walmart/abc/xyz.jpg</code>：找不到系统里的型号"><code>walmart/abc/xyz.jpg</code>: no model number from the system</td></tr>
-        <tr><td><code>walmart/x/9515/9515_2.jpg</code></td><td data-zh="<code>walmart/9515/9516_1.jpg</code>：文件夹和文件名型号矛盾"><code>walmart/9515/9516_1.jpg</code>: folder and file name disagree</td></tr>
+        <tr><td><code>walmart/9717/9717DBR-1SW/210S9717DBR-1SW_1.jpg</code></td><td data-zh="<code>Walmart/…</code> 或 <code>photos/…</code>：最外层文件夹不对"><code>Walmart/…</code> or <code>photos/…</code>: wrong top-level folder</td></tr>
+        <tr><td><code>walmart/2026/oct/6022-36/front.jpg</code></td><td data-zh="<code>walmart/6022-36/front.png</code>：不是 .jpg"><code>walmart/6022-36/front.png</code>: not a .jpg</td></tr>
+        <tr><td><code>walmart/batch1/9515/anything_1.jpg</code></td><td data-zh="<code>walmart/9717/210S9717DBR-1SW_1.jpg</code>：放图片的文件夹是 <code>9717</code>，不是型号"><code>walmart/9717/210S9717DBR-1SW_1.jpg</code>: the folder holding the image is <code>9717</code>, not a model number</td></tr>
+        <tr><td></td><td data-zh="<code>walmart/9515_1.jpg</code>：图片直接放在最外层，没有型号文件夹"><code>walmart/9515_1.jpg</code>: the image sits straight in the top-level folder, no model-number folder</td></tr>
       </tbody>
     </table></div>
-    <div class="callout" data-zh="<b>R2 里的路径和你拖进来的一样。</b>同一路径再传一次，会直接<b>覆盖</b>旧文件，不会出现两份。">
-      <b>The path in R2 is the same as the one you dropped.</b> Uploading the same path again <b>overwrites</b> the old file; you never get two copies.
+    <div class="callout" data-zh="<b>R2 和数据库里的路径和你拖进来的一样。</b>同一路径再传一次，会直接<b>覆盖</b>旧文件，不会出现两份。">
+      <b>The path in R2 and the database is the same as the one you dropped.</b> Uploading the same path again <b>overwrites</b> the old file; you never get two copies.
     </div>
   </section>
 
@@ -320,7 +319,7 @@
     <div class="chapter-head"><span class="chapter-num">03</span><h2 data-zh="上传之后">After the upload</h2></div>
     <ol class="steps">
       <li><span class="n">1</span><span class="t" data-zh="页面写「完成：N 个已上传并记录」就是都好了。每个文件在 R2 里确认存在、大小一致后，才会写进记录。">"Done: N uploaded and recorded" means it all worked. A file is only recorded after R2 confirms it exists with the same size.</span></li>
-      <li><span class="n">2</span><span class="t" data-zh="页面下面的<b>最近上传的照片</b>列出最近传的 50 张，带 batch 编号、内部型号、路径、大小和时间。点路径可以打开图片，<code>搜内部型号…</code> 可以筛选。每次点上传算一个 batch，编号在导出时用得到。">Under the page, <b>Last uploaded photos</b> lists the latest 50 uploads with batch number, model number, path, size and time. Click a path to open the image; <code>Search model #…</code> filters the list. Each click on upload is one batch, and its number is what you use when exporting.</span></li>
+      <li><span class="n">2</span><span class="t" data-zh="页面下面的<b>最近上传的照片</b>列出最近传的 50 张，带 batch 编号、内部型号、路径、大小和时间。点路径可以打开图片。每次点上传算一个 batch，编号在导出时用得到。">Under the page, <b>Last uploaded photos</b> lists the latest 50 uploads with batch number, model number, path, size and time. Click a path to open the image. Each click on upload is one batch, and its number is what you use when exporting.</span></li>
       <li><span class="n">3</span><span class="t" data-zh="<code>复制链接</code> 把当前列表里所有图片的公开链接复制成一列，可以直接贴进表格。">Click <code>Copy links</code> to copy the public link of every image in the current list as one column, ready to paste into a spreadsheet.</span></li>
       <li><span class="n">4</span><span class="t" data-zh="有文件失败时，点 <code>重试失败的 N 个</code>。上传地址 1 小时有效，传得慢时页面会自动换新的。">If files fail, click <code>Retry the N failed</code>. Upload links last one hour; if a slow upload outlives one, the page requests a fresh link on its own.</span></li>
     </ol>
