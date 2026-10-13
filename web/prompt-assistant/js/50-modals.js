@@ -56,7 +56,7 @@ function scopeListHTML(m) {
 
 /* ---------- whitelist picker ---------- */
 function wlListHTML(m) {
-  const all = m.kind === 'facts' ? DATA.facts : DATA.attrs;
+  const all = m.kind === 'facts' ? DATA.facts : m.kind === 'req' ? byId(m.tid).c1.facts : DATA.attrs;   // a required fact must be one the prompt receives
   const q = m.q.trim().toLowerCase();
   return all.filter(n => !q || n.includes(q)).map(n => {
     const on = m.sel.includes(n);
@@ -516,10 +516,12 @@ const MODALS = {
   },
 
   wl(m) {
-    const name = m.kind === 'facts' ? 'Fact for AI' : 'Attributes for AI';
+    const name = m.kind === 'facts' ? 'Fact for AI' : m.kind === 'req' ? 'Required Any Of' : 'Attributes for AI';
     return {
       title: tr('选择 ' + name, 'Choose ' + name), plain: name,
-      body: `<div class="mnote">${tr('这是真实的字段清单（来自 Airtable 的 ' + (m.kind === 'facts' ? 'Fact Fields' : 'Attribute Fields') + ' 表），不用手打字段名。', 'This is the real field list (from the Airtable ' + (m.kind === 'facts' ? 'Fact Fields' : 'Attribute Fields') + ' table); no need to type field names by hand.')}</div>
+      body: `<div class="mnote">${m.kind === 'req'
+        ? tr('只能从这个 prompt 的 Fact for AI 白名单里选。一个产品里，这里选的至少有一项有值才会调用 AI，否则标成 Missing Info、不调用。一项都不选 = 按整个白名单算。', 'You can only pick from the Fact for AI whitelist of this prompt. A product needs at least one of the Facts picked here to have a value for the AI to be called; otherwise it is marked Missing Info and the AI is not called. Pick none = the whole whitelist counts.')
+        : tr('这是真实的字段清单（来自 Airtable 的 ' + (m.kind === 'facts' ? 'Fact Fields' : 'Attribute Fields') + ' 表），不用手打字段名。', 'This is the real field list (from the Airtable ' + (m.kind === 'facts' ? 'Fact Fields' : 'Attribute Fields') + ' table); no need to type field names by hand.')}</div>
         <div class="searchbox">${ic('search')}<input class="inp" data-in="wl-q" data-autofocus placeholder="${tr('搜索字段名…', 'Search field names…')}" value="${esc(m.q)}"></div>
         <div class="slist" id="wl-list">${wlListHTML(m)}</div>`,
       foot: `<button class="btn" data-act="modal-close">${tr('取消', 'Cancel')}</button><button class="btn primary" data-act="wl-apply">${tr('应用（', 'Apply (')}<span id="wl-n">${m.sel.length}</span>${tr('）', ')')}</button>`,

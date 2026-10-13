@@ -313,10 +313,12 @@ ACT['calls'] = el => {
 };
 ACT['wl-open'] = el => {
   const T = cur(), kind = el.dataset.kind;
-  openModal({ type: 'wl', tid: T.id, kind, sel: (kind === 'facts' ? T.c1.facts : T.c1.attrs).slice(), q: '' });
+  openModal({ type: 'wl', tid: T.id, kind, sel: whitelistOf(T, kind).slice(), q: '' });
 };
+// the three lists on the whitelist panel: Fact for AI, Attributes for AI, Required Any Of
+const whitelistOf = (T, kind) => (kind === 'facts' ? T.c1.facts : kind === 'req' ? T.c1.reqAny : T.c1.attrs);
 ACT['wl-remove'] = el => {
-  const T = cur(), l = el.dataset.kind === 'facts' ? T.c1.facts : T.c1.attrs;
+  const T = cur(), l = whitelistOf(T, el.dataset.kind);
   const i = l.indexOf(el.dataset.name);
   if (i >= 0) l.splice(i, 1);
   renderMain(); renderSideSoft();
@@ -645,9 +647,9 @@ ACT['check-fix'] = el => {
     if (!l.includes(fx.name)) l.push(fx.name);
     renderAll(); toast(tr('已把 ' + fx.name + ' 加进白名单', 'Added ' + fx.name + ' to the whitelist'));
   } else if (fx.act === 'wl-drop') {
-    const l = fx.kind === 'facts' ? T.c1.facts : T.c1.attrs;
+    const l = whitelistOf(T, fx.kind);
     fx.names.forEach(n => { const i = l.indexOf(n); if (i >= 0) l.splice(i, 1); });
-    renderAll(); toast(tr('已从白名单移除 ' + fx.names.length + ' 个', 'Removed ' + fx.names.length + ' from the whitelist'));
+    renderAll(); toast(fx.kind === 'req' ? tr('已从 Required Any Of 移除 ' + fx.names.length + ' 个', 'Removed ' + fx.names.length + ' from Required Any Of') : tr('已从白名单移除 ' + fx.names.length + ' 个', 'Removed ' + fx.names.length + ' from the whitelist'));
   } else if (fx.act === 'sync-fields') {
     const fs2 = fieldSync(T, fx.stage);
     const pick = x => x.cell.id === fx.cellId;
@@ -694,7 +696,9 @@ ACT['scope-apply'] = () => {
 
 ACT['wl-apply'] = () => {
   const m = S.modal, T = byId(m.tid);
-  if (m.kind === 'facts') T.c1.facts = m.sel.slice(); else T.c1.attrs = m.sel.slice();
+  if (m.kind === 'facts') T.c1.facts = m.sel.slice();
+  else if (m.kind === 'req') T.c1.reqAny = T.c1.facts.filter(n => m.sel.includes(n));   // in the order of the whitelist
+  else T.c1.attrs = m.sel.slice();
   S.modal = null;
   renderAll();
 };

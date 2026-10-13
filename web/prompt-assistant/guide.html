@@ -446,7 +446,7 @@
 
     <p>列出所有可能出错的地方，按严重程度分三级，每条带「定位」，能自动修的带修复按钮：</p>
     <table class="t">
-      <tr><td><b>错误</b>（拦住推送）</td><td>System Prompt 是空的 · User Template 用了不在 Fact 白名单里的 <code>{slot}</code> · Call 2 的 User Template 里没有 <code>{content_plan}</code> · Schema 或 Validation 不是合法 JSON · 共享块找不到 · 长度变量没定义 · Scope 和同 marketplace 里别的行重叠</td></tr>
+      <tr><td><b>错误</b>（拦住推送）</td><td>System Prompt 是空的 · User Template 用了不在 Fact 白名单里的 <code>{slot}</code> · Call 2 的 User Template 里没有 <code>{content_plan}</code> · Schema 或 Validation 不是合法 JSON · 共享块找不到 · 长度变量没定义 · Required Any Of 里一项都不在 Fact 白名单里（AI 一次也不会调用） · Scope 和同 marketplace 里别的行重叠</td></tr>
       <tr><td><b>警告</b></td><td><code>{{ }}</code> 没人填 · 白名单里有、模板没用 · 长度三处写得不一样 · 字段在 System Prompt 里没有对应的格子 · Validation 里代码不认的键 · Call 2 提到了 Call 1 没有的字段 · 其它变量没定义</td></tr>
       <tr><td><b>提示</b></td><td>System Prompt 里有 <code>{x}</code> 原样发出 · 还有写死的数字可以联动 · Airtable 里还没有这个 Marketplace 选项</td></tr>
     </table>
@@ -775,7 +775,7 @@
 
     <p>Everything that could be wrong, in three levels of severity; each has “Go to it”, and a fix button where it can be fixed automatically:</p>
     <table class="t">
-      <tr><td><b>Errors</b> (block the push)</td><td>The System Prompt is empty · the User Template uses a <code>{slot}</code> that is not in the Fact whitelist · the Call 2 User Template has no <code>{content_plan}</code> · the Schema or Validation is not valid JSON · a shared block is not found · a length variable is not defined · the Scope overlaps with another row of the same marketplace</td></tr>
+      <tr><td><b>Errors</b> (block the push)</td><td>The System Prompt is empty · the User Template uses a <code>{slot}</code> that is not in the Fact whitelist · the Call 2 User Template has no <code>{content_plan}</code> · the Schema or Validation is not valid JSON · a shared block is not found · a length variable is not defined · none of the Required Any Of Facts is on the Fact whitelist (the AI would never be called) · the Scope overlaps with another row of the same marketplace</td></tr>
       <tr><td><b>Warnings</b></td><td>A <code>{{ }}</code> nobody fills · in the whitelist but not used by the template · lengths written differently in the three places · a field with no cell in the System Prompt · a Validation key the code does not recognise · Call 2 mentions a field Call 1 does not have · any other undefined variable</td></tr>
       <tr><td><b>Notes</b></td><td>A <code>{x}</code> in the System Prompt that goes out as it is · hard-coded numbers that could be linked · the Marketplace option does not exist in Airtable yet</td></tr>
     </table>

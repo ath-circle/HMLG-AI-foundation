@@ -12,13 +12,14 @@
 //   test_block_apply.mjs    applying a shared block to everyone in its group / marketplace
 //   test_enum_edit.mjs      adding / renaming / removing the values of an enum field
 //   test_i18n.mjs           中文 / English: the whole page drawn in English has no Chinese left in it
+//   test_required_any_of.mjs  Required Any Of: the picker, the whitelist order, push, undo, the check
 //   test_tour.mjs           admin only (the page, boot.js, the home tile), the guided tour, the guide page
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), "prompt-assistant");
-const files = ["test_api.mjs", "test_client.mjs", "test_limits.mjs", "test_refactor.mjs", "test_checks.mjs", "test_blocks_fields.mjs", "test_tour.mjs", "test_undo.mjs", "test_schema_block.mjs", "test_block_apply.mjs", "test_enum_edit.mjs", "test_i18n.mjs", "test_validation_keys.mjs", "test_block_limits.mjs"];
+const files = ["test_api.mjs", "test_client.mjs", "test_limits.mjs", "test_refactor.mjs", "test_checks.mjs", "test_blocks_fields.mjs", "test_tour.mjs", "test_undo.mjs", "test_schema_block.mjs", "test_block_apply.mjs", "test_enum_edit.mjs", "test_i18n.mjs", "test_validation_keys.mjs", "test_block_limits.mjs", "test_required_any_of.mjs"];
 let failed = 0;
 for (const f of files) {
   const r = spawnSync(process.execPath, ["--disable-warning=ExperimentalWarning", path.join(dir, f)], { encoding: "utf8" });

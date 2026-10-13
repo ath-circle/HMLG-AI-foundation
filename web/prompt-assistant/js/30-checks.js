@@ -133,6 +133,16 @@ function runChecks(T) {
       tr('它们不会被发给模型。', 'They are not sent to the model.'), { stage: 'c1', section: 'wl' }, { act: 'wl-drop', label: tr('从白名单移除', 'Remove from whitelist'), kind: 'attrs', names: si.unusedAttrs });
   }
 
+  // Required Any Of: a Fact the prompt does not receive can never have a value
+  const reqMiss = T.c1.reqAny.filter(n => !T.c1.facts.includes(n));
+  if (reqMiss.length) {
+    const every = reqMiss.length === T.c1.reqAny.length;
+    add(every ? 'error' : 'warn', 'req-miss', tr('Required Any Of 里的 ' + reqMiss.join('、') + ' 不在 Fact 白名单里', 'Required Any Of lists ' + reqMiss.join(', ') + ', which ' + (reqMiss.length === 1 ? 'is' : 'are') + ' not in the Fact whitelist'),
+      every ? tr('这里一项都拿不到值，每个产品都会被当成信息不足（Missing Info），AI 一次也不会调用。', 'None of them can ever have a value, so every product would count as missing information and the AI would never be called.')
+        : tr('它们永远没有值，等于没写；要求至少一项有值时只剩其余的在起作用。', 'They can never have a value, so they count for nothing; only the others decide whether the AI is called.'),
+      { stage: 'c1', section: 'wl' }, { act: 'wl-drop', label: tr('从 Required Any Of 移除', 'Remove from Required Any Of'), kind: 'req', names: reqMiss });
+  }
+
   // one call vs two
   if (two) {
     const c2slots = new Set(slotsIn(asm(T, T.c2.user, 'c2')));

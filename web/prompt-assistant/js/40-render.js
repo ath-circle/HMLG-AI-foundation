@@ -361,8 +361,11 @@ function wlSection(T) {
       <div class="wl-c">${T.c1.facts.map(n => chip('facts', n)).join('')}<button class="btn xs" data-act="wl-open" data-kind="facts">${ic('plus')}${tr('添加', 'Add')}</button></div></div>
     <div class="wl-row"><div class="wl-l">Attributes for AI <small>${T.c1.attrs.length} / ${DATA.attrs.length}</small></div>
       <div class="wl-c">${T.c1.attrs.map(n => chip('attrs', n)).join('')}<button class="btn xs" data-act="wl-open" data-kind="attrs">${ic('plus')}${tr('添加', 'Add')}</button></div></div>
-    <div class="wl-row"><div class="wl-l">Required Any Of</div>
-      <div class="wl-c">${T.c1.reqAny.length ? T.c1.reqAny.map(n => `<span class="wl"><i class="dot ok"></i>${esc(n)}</span>`).join('') : '<span class="mut">' + tr('留空 = 白名单里任意一个有值，就调用 AI（默认）', 'Empty = call the AI if any one whitelisted item has a value (default)') + '</span>'}</div></div>
+    <div class="wl-row"><div class="wl-l">Required Any Of <small>${T.c1.reqAny.length ? T.c1.reqAny.length + ' / ' + T.c1.facts.length : ''}</small></div>
+      <div class="wl-c">${T.c1.reqAny.map(n => {
+        const ok = T.c1.facts.includes(n);
+        return `<span class="wl ${ok ? 'used' : 'unused'}" title="${ok ? tr('至少要有其中一项有值，才会调用 AI', 'At least one of these must have a value for the AI to be called') : tr('不在 Fact for AI 白名单里：它永远拿不到值', 'Not in the Fact for AI whitelist: it can never have a value')}"><i class="dot ${ok ? 'ok' : 'drift'}"></i>${esc(n)}<button class="x" data-act="wl-remove" data-kind="req" data-name="${esc(n)}" aria-label="${tr('移除 ', 'Remove ')}${esc(n)}">${ic('x')}</button></span>`;
+      }).join('')}${T.c1.reqAny.length ? '' : '<span class="mut">' + tr('留空 = 发布时按整个 Fact 白名单算：其中任意一个有值，就调用 AI', 'Empty = at publish this means the whole Fact whitelist: the AI is called if any one of them has a value') + '</span>'}<button class="btn xs" data-act="wl-open" data-kind="req">${ic(T.c1.reqAny.length ? 'pencil' : 'plus')}${T.c1.reqAny.length ? tr('编辑', 'Edit') : tr('添加', 'Add')}</button></div></div>
     <div class="legend"><span><i class="dot ok"></i>${tr('模板里用到了', 'used in the template')}</span><span><i class="dot dirty"></i>${tr('白名单里有、模板里没用 → 不会发给模型', 'in the whitelist but not used in the template → not sent to the model')}</span></div>`;
   return secWrap('c1.wl', tr('Facts 与 Attributes 白名单', 'Facts and Attributes whitelist'), tr(T.c1.facts.length + ' 个 Fact · ' + T.c1.attrs.length + ' 个 Attribute', T.c1.facts.length + ' ' + plural(T.c1.facts.length, 'Fact', 'Facts') + ' · ' + T.c1.attrs.length + ' ' + plural(T.c1.attrs.length, 'Attribute', 'Attributes')), body, '');
 }
