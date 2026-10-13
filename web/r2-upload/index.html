@@ -417,7 +417,7 @@ async function loadBatches() {
 
 async function runExport(body, filename) {
   setMsg('exportResult', `<p class="hint">${t('pg.ex.working')}</p>`)
-  const { data, error } = await sb.functions.invoke('r2-upload', { body })
+  const { data, error } = await sb.functions.invoke('r2-upload', { body: { action: 'export', ...body } })
   if (error) { setMsg('exportResult', `<p class="err">${esc(await describe(error))}</p>`); return }
   const groups = data.groups, missing = data.missing ?? []
   const width = Math.max(0, ...groups.map(g => g.files.length))
