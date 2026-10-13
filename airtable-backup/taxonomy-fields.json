@@ -1,919 +1,919 @@
 [
     {
-        "id":  "rec3dLYDrV8dIq8vc",
-        "createdTime":  "2026-08-28T08:02:21.000Z",
+        "id":  "rec1UzOjnzAaZPJKd",
+        "createdTime":  "2026-10-13T06:51:40.000Z",
         "fields":  {
-                       "Item Type":  "Dressers",
                        "Level":  "Item Type",
-                       "Scope":  "Bedroom | Dressers",
-                       "Category":  "Bedroom",
-                       "Products":  135
-                   }
-    },
-    {
-        "id":  "rec3yQ9rfjUTSQ4Nn",
-        "createdTime":  "2026-08-28T08:02:21.000Z",
-        "fields":  {
-                       "Item Type":  "Chests",
-                       "Level":  "Item Type",
-                       "Scope":  "Bedroom | Chests",
-                       "Category":  "Bedroom",
-                       "Products":  135
-                   }
-    },
-    {
-        "id":  "rec4S2vVxDhjxM2ZT",
-        "createdTime":  "2026-09-30T07:02:06.000Z",
-        "fields":  {
-                       "Item Type":  "Youth Bedroom Set",
-                       "Level":  "Item Type",
-                       "Scope":  "Youth | Youth Bedroom Set",
-                       "Category":  "Youth",
-                       "Products":  153,
                        "Prompt Manager":  [
-                                              "reckRuVYJuxZuMGtB"
-                                          ]
+                                              "recL4FrcvIdunkwqT"
+                                          ],
+                       "Products":  411,
+                       "Category":  "Dining",
+                       "Item Type":  "Dining Sets",
+                       "Scope":  "Dining | Dining Sets"
                    }
     },
     {
-        "id":  "rec4qAzEaA4hpunY8",
-        "createdTime":  "2026-08-28T08:02:25.000Z",
+        "id":  "rec27ZPE9qR6XXnxt",
+        "createdTime":  "2026-10-13T06:51:37.000Z",
         "fields":  {
-                       "Item Type":  "Youth Night Stands",
                        "Level":  "Item Type",
-                       "Scope":  "Youth | Youth Night Stands",
+                       "Products":  21,
                        "Category":  "Youth",
-                       "Products":  25
+                       "Item Type":  "Youth Chest Of Drawers",
+                       "Scope":  "Youth | Youth Chest Of Drawers"
                    }
     },
     {
-        "id":  "rec4tlTpLFgoqhf9W",
-        "createdTime":  "2026-08-28T08:02:21.000Z",
+        "id":  "rec3UdExcEwQwg0uO",
+        "createdTime":  "2026-10-13T06:51:42.000Z",
         "fields":  {
-                       "Item Type":  "Wall Mirrors",
                        "Level":  "Item Type",
-                       "Scope":  "Accent | Wall Mirrors",
-                       "Category":  "Accent",
-                       "Products":  1
+                       "Products":  16,
+                       "Category":  "Occasional",
+                       "Item Type":  "Sofa Tables",
+                       "Scope":  "Occasional | Sofa Tables"
                    }
     },
     {
-        "id":  "rec5KG3WR4MZayAz1",
-        "createdTime":  "2026-08-28T08:02:21.000Z",
+        "id":  "rec4X3uuO4t2WzOR5",
+        "createdTime":  "2026-10-13T06:51:41.000Z",
         "fields":  {
-                       "Item Type":  "Dresser Mirrors",
                        "Level":  "Item Type",
-                       "Scope":  "Bedroom | Dresser Mirrors",
+                       "Products":  60,
                        "Category":  "Bedroom",
-                       "Products":  187
+                       "Item Type":  "Beds",
+                       "Scope":  "Bedroom | Beds"
                    }
     },
     {
-        "id":  "rec5Pm8qhRUITFmH0",
-        "createdTime":  "2026-08-28T08:02:23.000Z",
-        "fields":  {
-                       "Item Type":  "Bookcases \u0026 Shelves",
-                       "Level":  "Item Type",
-                       "Scope":  "Media | Bookcases \u0026 Shelves",
-                       "Category":  "Media",
-                       "Products":  1
-                   }
-    },
-    {
-        "id":  "rec5zwcXMEqdvSKMs",
-        "createdTime":  "2026-08-28T08:02:25.000Z",
-        "fields":  {
-                       "Item Type":  "Daybeds \u0026 Trundle Beds",
-                       "Level":  "Item Type",
-                       "Scope":  "Youth | Daybeds \u0026 Trundle Beds",
-                       "Category":  "Youth",
-                       "Products":  24
-                   }
-    },
-    {
-        "id":  "rec76mdBZoacOU1ct",
-        "createdTime":  "2026-08-28T08:02:22.000Z",
-        "fields":  {
-                       "Item Type":  "Counter \u0026 Bar Height Stools",
-                       "Level":  "Item Type",
-                       "Scope":  "Dining | Counter \u0026 Bar Height Stools",
-                       "Category":  "Dining",
-                       "Products":  62
-                   }
-    },
-    {
-        "id":  "rec7ozzBDFUCx0HFa",
-        "createdTime":  "2026-08-28T08:02:21.000Z",
-        "fields":  {
-                       "Item Type":  "Ottomans \u0026 Benches",
-                       "Level":  "Item Type",
-                       "Scope":  "Accent | Ottomans \u0026 Benches",
-                       "Category":  "Accent",
-                       "Products":  22
-                   }
-    },
-    {
-        "id":  "rec81bp3Y39GtnsZV",
-        "createdTime":  "2026-08-28T08:02:22.000Z",
-        "fields":  {
-                       "Item Type":  "China Cabinets \u0026 China Hutches",
-                       "Level":  "Item Type",
-                       "Scope":  "Dining | China Cabinets \u0026 China Hutches",
-                       "Category":  "Dining",
-                       "Products":  4
-                   }
-    },
-    {
-        "id":  "rec8deamyuLYHufUd",
-        "createdTime":  "2026-08-28T08:02:25.000Z",
-        "fields":  {
-                       "Item Type":  "Ottomans \u0026 Benches",
-                       "Level":  "Item Type",
-                       "Scope":  "Seating | Ottomans \u0026 Benches",
-                       "Category":  "Seating",
-                       "Products":  42
-                   }
-    },
-    {
-        "id":  "rec8uZYKt2rtP2wod",
-        "createdTime":  "2026-08-28T08:02:23.000Z",
-        "fields":  {
-                       "Item Type":  "Table Lamps",
-                       "Level":  "Item Type",
-                       "Scope":  "Lighting | Table Lamps",
-                       "Category":  "Lighting",
-                       "Products":  5
-                   }
-    },
-    {
-        "id":  "rec9vZs8VpWbMJAeW",
-        "createdTime":  "2026-08-28T08:02:24.000Z",
-        "fields":  {
-                       "Item Type":  "Desk Chairs",
-                       "Level":  "Item Type",
-                       "Scope":  "Office | Desk Chairs",
-                       "Category":  "Office",
-                       "Products":  1
-                   }
-    },
-    {
-        "id":  "recCGZJnfTwWzycA2",
-        "createdTime":  "2026-08-28T08:02:21.000Z",
-        "fields":  {
-                       "Item Type":  "Media Chests",
-                       "Level":  "Item Type",
-                       "Scope":  "Bedroom | Media Chests",
-                       "Category":  "Bedroom",
-                       "Products":  1
-                   }
-    },
-    {
-        "id":  "recDOrzToq0buvXXr",
-        "createdTime":  "2026-08-28T08:02:22.000Z",
-        "fields":  {
-                       "Item Type":  "Dining Room Chairs",
-                       "Level":  "Item Type",
-                       "Scope":  "Dining | Dining Room Chairs",
-                       "Category":  "Dining",
-                       "Products":  162
-                   }
-    },
-    {
-        "id":  "recDXzrdBd2lC98sL",
-        "createdTime":  "2026-08-28T08:02:25.000Z",
-        "fields":  {
-                       "Item Type":  "Youth Dressers",
-                       "Level":  "Item Type",
-                       "Scope":  "Youth | Youth Dressers",
-                       "Category":  "Youth",
-                       "Products":  24
-                   }
-    },
-    {
-        "id":  "recDcDehnk4VlTr67",
-        "createdTime":  "2026-08-28T08:02:21.000Z",
-        "fields":  {
-                       "Item Type":  "Coat Racks",
-                       "Level":  "Item Type",
-                       "Scope":  "Accent | Coat Racks",
-                       "Category":  "Accent",
-                       "Products":  6
-                   }
-    },
-    {
-        "id":  "recFXLbXFmRnlZWT3",
-        "createdTime":  "2026-08-28T08:02:21.000Z",
+        "id":  "rec4nadBc6de4U4vV",
+        "createdTime":  "2026-10-13T06:51:35.000Z",
         "fields":  {
                        "Level":  "Category",
-                       "Scope":  "Accent",
+                       "Products":  33,
                        "Category":  "Accent",
-                       "Products":  33
+                       "Scope":  "Accent"
                    }
     },
     {
-        "id":  "recFxYuHjq3NX40jg",
-        "createdTime":  "2026-08-28T08:02:23.000Z",
+        "id":  "rec4zPPawhwgqtiMa",
+        "createdTime":  "2026-10-13T06:51:41.000Z",
         "fields":  {
-                       "Item Type":  "TV Stands",
                        "Level":  "Item Type",
-                       "Scope":  "Media | TV Stands",
-                       "Category":  "Media",
-                       "Products":  6
+                       "Products":  19,
+                       "Category":  "Office",
+                       "Item Type":  "Bookcases \u0026 Shelves",
+                       "Scope":  "Office | Bookcases \u0026 Shelves"
                    }
     },
     {
-        "id":  "recFyo8RdxnIPpWmm",
-        "createdTime":  "2026-08-28T08:02:25.000Z",
+        "id":  "rec59dXh97vSKB4JM",
+        "createdTime":  "2026-10-13T06:51:41.000Z",
         "fields":  {
-                       "Item Type":  "Lift Chairs",
                        "Level":  "Item Type",
-                       "Scope":  "Seating | Lift Chairs",
+                       "Products":  235,
                        "Category":  "Seating",
-                       "Products":  16
+                       "Item Type":  "Accent Chairs",
+                       "Scope":  "Seating | Accent Chairs"
                    }
     },
     {
-        "id":  "recGu8v8aLlRbpARp",
-        "createdTime":  "2026-08-28T08:02:22.000Z",
+        "id":  "rec5IuqIcPmO6HMzR",
+        "createdTime":  "2026-10-13T06:51:38.000Z",
         "fields":  {
-                       "Item Type":  "Counter \u0026 Bar Height Chairs",
                        "Level":  "Item Type",
-                       "Scope":  "Dining | Counter \u0026 Bar Height Chairs",
+                       "Products":  54,
                        "Category":  "Dining",
-                       "Products":  72
+                       "Item Type":  "Servers \u0026 Buffets",
+                       "Scope":  "Dining | Servers \u0026 Buffets"
                    }
     },
     {
-        "id":  "recHUpdFE9EqNJkW6",
-        "createdTime":  "2026-08-28T08:02:25.000Z",
+        "id":  "rec7DPILeXyg8lIcD",
+        "createdTime":  "2026-10-13T06:51:37.000Z",
         "fields":  {
-                       "Item Type":  "Sectionals",
                        "Level":  "Item Type",
-                       "Scope":  "Seating | Sectionals",
-                       "Category":  "Seating",
-                       "Products":  332
+                       "Products":  1,
+                       "Category":  "Outdoor",
+                       "Item Type":  "Outdoor Sectionals",
+                       "Scope":  "Outdoor | Outdoor Sectionals"
                    }
     },
     {
-        "id":  "recIcrUtsAFbAJNzr",
-        "createdTime":  "2026-08-28T08:02:24.000Z",
+        "id":  "rec8ETOKfrNDPZu4F",
+        "createdTime":  "2026-10-13T06:51:38.000Z",
         "fields":  {
-                       "Item Type":  "Desks",
                        "Level":  "Item Type",
-                       "Scope":  "Office | Desks",
-                       "Category":  "Office",
-                       "Products":  20
+                       "Products":  2,
+                       "Category":  "Outdoor",
+                       "Item Type":  "Outdoor Chaises",
+                       "Scope":  "Outdoor | Outdoor Chaises"
                    }
     },
     {
-        "id":  "recJ6YVehxJ6ylJ9X",
-        "createdTime":  "2026-09-30T07:02:06.000Z",
+        "id":  "rec8RmOVUUtOJDYOj",
+        "createdTime":  "2026-10-13T06:51:36.000Z",
         "fields":  {
-                       "Item Type":  "Office Set",
                        "Level":  "Item Type",
-                       "Scope":  "Office | Office Set",
-                       "Category":  "Office",
                        "Products":  6,
-                       "Prompt Manager":  [
-                                              "reckRuVYJuxZuMGtB"
-                                          ]
+                       "Category":  "Youth",
+                       "Item Type":  "Desks",
+                       "Scope":  "Youth | Desks"
                    }
     },
     {
-        "id":  "recJRZ2FJD2zUK8fS",
-        "createdTime":  "2026-08-28T08:46:17.000Z",
+        "id":  "rec8V5TMVHyafOfvn",
+        "createdTime":  "2026-10-13T06:51:41.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Products":  28,
+                       "Category":  "Youth",
+                       "Item Type":  "Youth Dresser Mirrors",
+                       "Scope":  "Youth | Youth Dresser Mirrors"
+                   }
+    },
+    {
+        "id":  "rec99xMD6vt0fsiQ6",
+        "createdTime":  "2026-10-13T06:51:33.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Prompt Manager":  [
+                                              "recL4FrcvIdunkwqT"
+                                          ],
+                       "Products":  153,
+                       "Category":  "Youth",
+                       "Item Type":  "Youth Bedroom Set",
+                       "Scope":  "Youth | Youth Bedroom Set"
+                   }
+    },
+    {
+        "id":  "rec9E3IS0NO5Vlaey",
+        "createdTime":  "2026-10-13T06:51:33.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Products":  135,
+                       "Category":  "Bedroom",
+                       "Item Type":  "Dressers",
+                       "Scope":  "Bedroom | Dressers"
+                   }
+    },
+    {
+        "id":  "rec9T07CyDZdJkN0L",
+        "createdTime":  "2026-10-13T06:51:36.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Products":  16,
+                       "Category":  "Seating",
+                       "Item Type":  "Lift Chairs",
+                       "Scope":  "Seating | Lift Chairs"
+                   }
+    },
+    {
+        "id":  "recAgpuKqDUKLUbRM",
+        "createdTime":  "2026-10-13T06:51:42.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Products":  152,
+                       "Category":  "Bedroom",
+                       "Item Type":  "Night Stands",
+                       "Scope":  "Bedroom | Night Stands"
+                   }
+    },
+    {
+        "id":  "recB3jdfGA0t7BGT2",
+        "createdTime":  "2026-10-13T06:51:36.000Z",
         "fields":  {
                        "Level":  "All",
-                       "Scope":  "ALL — every category (fallback)",
+                       "Prompt Manager":  [
+                                              "recpDB2dSlCQlfEVX",
+                                              "recpVmbQfWRWXszed",
+                                              "recjKVSRJaw1jC6Z1",
+                                              "recheHEPU7GIp2yWM",
+                                              "recibOwlNIlQzwaiC",
+                                              "recsOCekbMH4o5eTp"
+                                          ],
                        "Products":  5711,
-                       "Prompt Manager":  [
-                                              "recuN2Xnb6lBAdLg5",
-                                              "recTO3c8JKAxyZodG",
-                                              "rec7xX6Q6TT02McJ8",
-                                              "recXqRTXJgvGXWXbu",
-                                              "recUilF5DFQZqzjRh",
-                                              "recWNqwzW5RYvXzwl"
-                                          ]
+                       "Scope":  "ALL — every category (fallback)"
                    }
     },
     {
-        "id":  "recKAFA8v09BVQlkl",
-        "createdTime":  "2026-08-28T08:02:23.000Z",
+        "id":  "recCufF10Qzti17bW",
+        "createdTime":  "2026-10-13T06:51:36.000Z",
         "fields":  {
-                       "Level":  "Category",
-                       "Scope":  "Mattress",
-                       "Category":  "Mattress",
-                       "Products":  70
-                   }
-    },
-    {
-        "id":  "recKdwr4QtTnD8HAG",
-        "createdTime":  "2026-08-28T08:02:22.000Z",
-        "fields":  {
+                       "Level":  "Item Type",
+                       "Products":  29,
+                       "Category":  "Dining",
                        "Item Type":  "Counter \u0026 Bar Height Tables",
-                       "Level":  "Item Type",
-                       "Scope":  "Dining | Counter \u0026 Bar Height Tables",
-                       "Category":  "Dining",
-                       "Products":  29
+                       "Scope":  "Dining | Counter \u0026 Bar Height Tables"
                    }
     },
     {
-        "id":  "recPlYcXwqGnWHeEI",
-        "createdTime":  "2026-08-28T08:02:26.000Z",
+        "id":  "recCyU4DjDwkoXKR9",
+        "createdTime":  "2026-10-13T06:51:38.000Z",
         "fields":  {
                        "Level":  "Category",
-                       "Scope":  "Youth",
-                       "Category":  "Youth",
-                       "Products":  549
+                       "Products":  56,
+                       "Category":  "Office",
+                       "Scope":  "Office"
                    }
     },
     {
-        "id":  "recQ5e7Tp7b43TBkE",
-        "createdTime":  "2026-08-28T08:02:25.000Z",
+        "id":  "recEvzNKE4UNX5Z6g",
+        "createdTime":  "2026-10-13T06:51:36.000Z",
         "fields":  {
-                       "Item Type":  "Desks",
                        "Level":  "Item Type",
-                       "Scope":  "Youth | Desks",
-                       "Category":  "Youth",
-                       "Products":  6
+                       "Prompt Manager":  [
+                                              "recL4FrcvIdunkwqT"
+                                          ],
+                       "Products":  6,
+                       "Category":  "Office",
+                       "Item Type":  "Office Set",
+                       "Scope":  "Office | Office Set"
                    }
     },
     {
-        "id":  "recRRDAPGM474ZpoR",
-        "createdTime":  "2026-08-28T08:02:22.000Z",
+        "id":  "recFuQOXxynjIl32v",
+        "createdTime":  "2026-10-13T06:51:36.000Z",
         "fields":  {
-                       "Item Type":  "Stools \u0026 Benches",
                        "Level":  "Item Type",
-                       "Scope":  "Bedroom | Stools \u0026 Benches",
+                       "Products":  72,
+                       "Category":  "Dining",
+                       "Item Type":  "Counter \u0026 Bar Height Chairs",
+                       "Scope":  "Dining | Counter \u0026 Bar Height Chairs"
+                   }
+    },
+    {
+        "id":  "recH4Yr21NnFV75XV",
+        "createdTime":  "2026-10-13T06:51:40.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Products":  2,
+                       "Category":  "Accent",
+                       "Item Type":  "Accent Cabinets",
+                       "Scope":  "Accent | Accent Cabinets"
+                   }
+    },
+    {
+        "id":  "recIg4aWWaKXzuhk8",
+        "createdTime":  "2026-10-13T06:51:33.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Products":  187,
                        "Category":  "Bedroom",
-                       "Products":  12
+                       "Item Type":  "Dresser Mirrors",
+                       "Scope":  "Bedroom | Dresser Mirrors"
                    }
     },
     {
-        "id":  "recUNkvwyaj0GgvYD",
-        "createdTime":  "2026-08-28T08:02:25.000Z",
+        "id":  "recIvmu44qACWTREB",
+        "createdTime":  "2026-10-13T06:51:40.000Z",
         "fields":  {
-                       "Item Type":  "Futons \u0026 Click-Clacks",
                        "Level":  "Item Type",
-                       "Scope":  "Seating | Futons \u0026 Click-Clacks",
-                       "Category":  "Seating",
-                       "Products":  10
-                   }
-    },
-    {
-        "id":  "recV1tIcggB0WATNU",
-        "createdTime":  "2026-08-28T08:02:24.000Z",
-        "fields":  {
-                       "Item Type":  "File Cabinets",
-                       "Level":  "Item Type",
-                       "Scope":  "Office | File Cabinets",
-                       "Category":  "Office",
-                       "Products":  2
-                   }
-    },
-    {
-        "id":  "recV7mu30GE1ICZGJ",
-        "createdTime":  "2026-08-28T08:02:24.000Z",
-        "fields":  {
-                       "Item Type":  "Outdoor Sectionals",
-                       "Level":  "Item Type",
-                       "Scope":  "Outdoor | Outdoor Sectionals",
-                       "Category":  "Outdoor",
-                       "Products":  1
-                   }
-    },
-    {
-        "id":  "recVNVLrDHBGqkIi9",
-        "createdTime":  "2026-08-28T08:02:25.000Z",
-        "fields":  {
-                       "Item Type":  "Desk Chairs",
-                       "Level":  "Item Type",
-                       "Scope":  "Youth | Desk Chairs",
-                       "Category":  "Youth",
-                       "Products":  3
-                   }
-    },
-    {
-        "id":  "recVZBP2VHdKQ1HX8",
-        "createdTime":  "2026-08-28T08:02:25.000Z",
-        "fields":  {
-                       "Item Type":  "Youth Armoires",
-                       "Level":  "Item Type",
-                       "Scope":  "Youth | Youth Armoires",
-                       "Category":  "Youth",
-                       "Products":  1
-                   }
-    },
-    {
-        "id":  "recWjV9Yi0SntBHbq",
-        "createdTime":  "2026-08-28T08:02:25.000Z",
-        "fields":  {
-                       "Item Type":  "Youth Chest Of Drawers",
-                       "Level":  "Item Type",
-                       "Scope":  "Youth | Youth Chest Of Drawers",
-                       "Category":  "Youth",
-                       "Products":  21
-                   }
-    },
-    {
-        "id":  "recXIpzvwvsgFwrey",
-        "createdTime":  "2026-08-28T08:02:25.000Z",
-        "fields":  {
-                       "Item Type":  "Sofas",
-                       "Level":  "Item Type",
-                       "Scope":  "Seating | Sofas",
-                       "Category":  "Seating",
-                       "Products":  192
-                   }
-    },
-    {
-        "id":  "recXVnYWPQC9tKOFS",
-        "createdTime":  "2026-08-28T08:02:24.000Z",
-        "fields":  {
-                       "Level":  "Category",
-                       "Scope":  "Outdoor",
-                       "Category":  "Outdoor",
-                       "Products":  3
-                   }
-    },
-    {
-        "id":  "recYH1biQEi2HnAPN",
-        "createdTime":  "2026-08-28T08:02:23.000Z",
-        "fields":  {
-                       "Item Type":  "Mattresses",
-                       "Level":  "Item Type",
-                       "Scope":  "Mattress | Mattresses",
-                       "Category":  "Mattress",
-                       "Products":  42
-                   }
-    },
-    {
-        "id":  "recYaqnIStLJ3rtSq",
-        "createdTime":  "2026-08-28T08:02:24.000Z",
-        "fields":  {
-                       "Item Type":  "Outdoor Chaises",
-                       "Level":  "Item Type",
-                       "Scope":  "Outdoor | Outdoor Chaises",
-                       "Category":  "Outdoor",
-                       "Products":  2
-                   }
-    },
-    {
-        "id":  "recZURt5wcvhN7C26",
-        "createdTime":  "2026-09-30T07:02:57.000Z",
-        "fields":  {
-                       "Item Type":  "Headboards",
-                       "Level":  "Item Type",
-                       "Scope":  "Youth | Headboards",
-                       "Category":  "Youth",
-                       "Products":  1
-                   }
-    },
-    {
-        "id":  "reca4qYV591QPQdLR",
-        "createdTime":  "2026-08-28T08:02:24.000Z",
-        "fields":  {
-                       "Item Type":  "Chairs",
-                       "Level":  "Item Type",
-                       "Scope":  "Seating | Chairs",
-                       "Category":  "Seating",
-                       "Products":  169
-                   }
-    },
-    {
-        "id":  "recac5Oqie5HeY6PN",
-        "createdTime":  "2026-08-28T08:02:25.000Z",
-        "fields":  {
-                       "Item Type":  "Chaises",
-                       "Level":  "Item Type",
-                       "Scope":  "Seating | Chaises",
-                       "Category":  "Seating",
-                       "Products":  8
-                   }
-    },
-    {
-        "id":  "recagUYAip82AITHi",
-        "createdTime":  "2026-08-28T08:02:23.000Z",
-        "fields":  {
-                       "Item Type":  "End \u0026 Side Tables",
-                       "Level":  "Item Type",
-                       "Scope":  "Occasional | End \u0026 Side Tables",
-                       "Category":  "Occasional",
-                       "Products":  50
-                   }
-    },
-    {
-        "id":  "reccs3gcPYw9eDZxm",
-        "createdTime":  "2026-08-28T08:02:25.000Z",
-        "fields":  {
-                       "Item Type":  "Recliners",
-                       "Level":  "Item Type",
-                       "Scope":  "Seating | Recliners",
-                       "Category":  "Seating",
-                       "Products":  350
-                   }
-    },
-    {
-        "id":  "recdx07KHB9IbB4Ti",
-        "createdTime":  "2026-08-28T08:02:23.000Z",
-        "fields":  {
-                       "Item Type":  "Servers \u0026 Buffets",
-                       "Level":  "Item Type",
-                       "Scope":  "Dining | Servers \u0026 Buffets",
+                       "Products":  1,
                        "Category":  "Dining",
-                       "Products":  54
+                       "Item Type":  "Bar Furniture",
+                       "Scope":  "Dining | Bar Furniture"
                    }
     },
     {
-        "id":  "recdyd7QSu0ZViKhE",
-        "createdTime":  "2026-08-28T08:02:23.000Z",
+        "id":  "recKe1jOC6gEa722Y",
+        "createdTime":  "2026-10-13T06:51:40.000Z",
         "fields":  {
-                       "Item Type":  "Cocktail Tables",
                        "Level":  "Item Type",
-                       "Scope":  "Occasional | Cocktail Tables",
-                       "Category":  "Occasional",
-                       "Products":  35
-                   }
-    },
-    {
-        "id":  "recfrvqXx0r1BoyaW",
-        "createdTime":  "2026-08-28T08:02:24.000Z",
-        "fields":  {
-                       "Level":  "Category",
-                       "Scope":  "Office",
-                       "Category":  "Office",
-                       "Products":  56
-                   }
-    },
-    {
-        "id":  "recftWrQDhCIEqGGb",
-        "createdTime":  "2026-08-28T08:02:23.000Z",
-        "fields":  {
-                       "Level":  "Category",
-                       "Scope":  "Occasional",
-                       "Category":  "Occasional",
-                       "Products":  116
-                   }
-    },
-    {
-        "id":  "recg8pHr8cyDv7Kuj",
-        "createdTime":  "2026-08-28T08:02:23.000Z",
-        "fields":  {
-                       "Level":  "Category",
-                       "Scope":  "Lighting",
-                       "Category":  "Lighting",
-                       "Products":  9
-                   }
-    },
-    {
-        "id":  "recgc84Zo0j326jeN",
-        "createdTime":  "2026-08-28T08:02:23.000Z",
-        "fields":  {
-                       "Item Type":  "Occasional Sets",
-                       "Level":  "Item Type",
-                       "Scope":  "Occasional | Occasional Sets",
-                       "Category":  "Occasional",
                        "Products":  10,
-                       "Prompt Manager":  [
-                                              "reckRuVYJuxZuMGtB"
-                                          ]
+                       "Category":  "Mattress",
+                       "Item Type":  "Bed Frames",
+                       "Scope":  "Mattress | Bed Frames"
                    }
     },
     {
-        "id":  "recgf32C4n7P3Xlsv",
-        "createdTime":  "2026-08-28T08:02:23.000Z",
+        "id":  "recL4oo4uQAWY4Rey",
+        "createdTime":  "2026-10-13T06:51:33.000Z",
         "fields":  {
-                       "Item Type":  "Dining Sets",
                        "Level":  "Item Type",
-                       "Scope":  "Dining | Dining Sets",
-                       "Category":  "Dining",
-                       "Products":  411,
-                       "Prompt Manager":  [
-                                              "reckRuVYJuxZuMGtB"
-                                          ]
+                       "Products":  22,
+                       "Category":  "Accent",
+                       "Item Type":  "Ottomans \u0026 Benches",
+                       "Scope":  "Accent | Ottomans \u0026 Benches"
                    }
     },
     {
-        "id":  "recgrJZatQs9brAlL",
-        "createdTime":  "2026-09-02T01:30:36.000Z",
+        "id":  "recMCgOpLND4m7siw",
+        "createdTime":  "2026-10-13T06:51:36.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Products":  332,
+                       "Category":  "Seating",
+                       "Item Type":  "Sectionals",
+                       "Scope":  "Seating | Sectionals"
+                   }
+    },
+    {
+        "id":  "recMSCbNEpHFNUXqs",
+        "createdTime":  "2026-10-13T06:51:37.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Products":  42,
+                       "Category":  "Mattress",
+                       "Item Type":  "Mattresses",
+                       "Scope":  "Mattress | Mattresses"
+                   }
+    },
+    {
+        "id":  "recMaa5Ns2198RmdM",
+        "createdTime":  "2026-10-13T06:51:36.000Z",
+        "fields":  {
+                       "Level":  "Category",
+                       "Products":  549,
+                       "Category":  "Youth",
+                       "Scope":  "Youth"
+                   }
+    },
+    {
+        "id":  "recMmouHYWl7r9sfe",
+        "createdTime":  "2026-10-13T06:51:41.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Products":  92,
+                       "Category":  "Dining",
+                       "Item Type":  "Dining Room Tables",
+                       "Scope":  "Dining | Dining Room Tables"
+                   }
+    },
+    {
+        "id":  "recN7JCPUQLW2V6ko",
+        "createdTime":  "2026-10-13T06:51:35.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Products":  6,
+                       "Category":  "Accent",
+                       "Item Type":  "Coat Racks",
+                       "Scope":  "Accent | Coat Racks"
+                   }
+    },
+    {
+        "id":  "recNCOMlc4bI7ZSDF",
+        "createdTime":  "2026-10-13T06:51:40.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Products":  11,
+                       "Category":  "Mattress",
+                       "Item Type":  "Display Cubes",
+                       "Scope":  "Mattress | Display Cubes"
+                   }
+    },
+    {
+        "id":  "recQ4jY3Va35J7wPJ",
+        "createdTime":  "2026-10-13T06:51:33.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Products":  1,
+                       "Category":  "Accent",
+                       "Item Type":  "Wall Mirrors",
+                       "Scope":  "Accent | Wall Mirrors"
+                   }
+    },
+    {
+        "id":  "recQ5vCdhaxDHWgxX",
+        "createdTime":  "2026-10-13T06:51:37.000Z",
+        "fields":  {
+                       "Level":  "Category",
+                       "Products":  3,
+                       "Category":  "Outdoor",
+                       "Scope":  "Outdoor"
+                   }
+    },
+    {
+        "id":  "recRN5gouE8ViXWwX",
+        "createdTime":  "2026-10-13T06:51:37.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Products":  2,
+                       "Category":  "Office",
+                       "Item Type":  "File Cabinets",
+                       "Scope":  "Office | File Cabinets"
+                   }
+    },
+    {
+        "id":  "recRkFe49rVZa4zB9",
+        "createdTime":  "2026-10-13T06:51:33.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Products":  1,
+                       "Category":  "Media",
+                       "Item Type":  "Bookcases \u0026 Shelves",
+                       "Scope":  "Media | Bookcases \u0026 Shelves"
+                   }
+    },
+    {
+        "id":  "recSMIjp7Vu0TbP3I",
+        "createdTime":  "2026-10-13T06:51:36.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Products":  20,
+                       "Category":  "Office",
+                       "Item Type":  "Desks",
+                       "Scope":  "Office | Desks"
+                   }
+    },
+    {
+        "id":  "recSieGIbyyUHMpCl",
+        "createdTime":  "2026-10-13T06:51:33.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Products":  25,
+                       "Category":  "Youth",
+                       "Item Type":  "Youth Night Stands",
+                       "Scope":  "Youth | Youth Night Stands"
+                   }
+    },
+    {
+        "id":  "recTKQcSlHRpscYd8",
+        "createdTime":  "2026-10-13T06:51:40.000Z",
         "fields":  {
                        "Scope":  "REMOVE — retire this prompt (no new version)"
                    }
     },
     {
-        "id":  "rechDm65MtL3zrZkt",
-        "createdTime":  "2026-09-30T07:02:06.000Z",
+        "id":  "recVazQ1Xwe1iJScC",
+        "createdTime":  "2026-10-13T06:51:42.000Z",
         "fields":  {
-                       "Item Type":  "Bedroom Set",
                        "Level":  "Item Type",
-                       "Scope":  "Bedroom | Bedroom Set",
-                       "Category":  "Bedroom",
-                       "Products":  351,
-                       "Prompt Manager":  [
-                                              "reckRuVYJuxZuMGtB"
-                                          ]
-                   }
-    },
-    {
-        "id":  "rechJHf5plMi5zDzo",
-        "createdTime":  "2026-09-30T07:02:57.000Z",
-        "fields":  {
-                       "Item Type":  "Office Sets",
-                       "Level":  "Item Type",
-                       "Scope":  "Office | Office Sets",
-                       "Category":  "Office",
-                       "Products":  1,
-                       "Prompt Manager":  [
-                                              "reckRuVYJuxZuMGtB"
-                                          ]
-                   }
-    },
-    {
-        "id":  "recj1otacpQDtT0wz",
-        "createdTime":  "2026-09-30T07:02:57.000Z",
-        "fields":  {
-                       "Item Type":  "Accent Cabinets",
-                       "Level":  "Item Type",
-                       "Scope":  "Accent | Accent Cabinets",
-                       "Category":  "Accent",
-                       "Products":  2
-                   }
-    },
-    {
-        "id":  "recjD5Y2TsSxgSNt8",
-        "createdTime":  "2026-08-28T08:02:22.000Z",
-        "fields":  {
-                       "Item Type":  "Bar Furniture",
-                       "Level":  "Item Type",
-                       "Scope":  "Dining | Bar Furniture",
-                       "Category":  "Dining",
-                       "Products":  1
-                   }
-    },
-    {
-        "id":  "reck05IR66lweRH1T",
-        "createdTime":  "2026-08-28T08:02:23.000Z",
-        "fields":  {
-                       "Item Type":  "Display Cubes",
-                       "Level":  "Item Type",
-                       "Scope":  "Mattress | Display Cubes",
-                       "Category":  "Mattress",
-                       "Products":  11
-                   }
-    },
-    {
-        "id":  "reck2KKeidHCFKWtQ",
-        "createdTime":  "2026-08-28T08:02:23.000Z",
-        "fields":  {
-                       "Item Type":  "Bed Frames",
-                       "Level":  "Item Type",
-                       "Scope":  "Mattress | Bed Frames",
-                       "Category":  "Mattress",
-                       "Products":  10
-                   }
-    },
-    {
-        "id":  "reck4p2VpS72JHzaz",
-        "createdTime":  "2026-08-28T08:02:21.000Z",
-        "fields":  {
-                       "Item Type":  "Beds",
-                       "Level":  "Item Type",
-                       "Scope":  "Bedroom | Beds",
-                       "Category":  "Bedroom",
-                       "Products":  60
-                   }
-    },
-    {
-        "id":  "reckHFVdnzsP8UPeb",
-        "createdTime":  "2026-09-30T07:02:06.000Z",
-        "fields":  {
-                       "Item Type":  "Living Room Set",
-                       "Level":  "Item Type",
-                       "Scope":  "Seating | Living Room Set",
-                       "Category":  "Seating",
-                       "Products":  720,
-                       "Prompt Manager":  [
-                                              "reckRuVYJuxZuMGtB"
-                                          ]
-                   }
-    },
-    {
-        "id":  "recljxBSeudRpSTLL",
-        "createdTime":  "2026-08-28T08:02:23.000Z",
-        "fields":  {
-                       "Item Type":  "Dining Room Tables",
-                       "Level":  "Item Type",
-                       "Scope":  "Dining | Dining Room Tables",
-                       "Category":  "Dining",
-                       "Products":  92
-                   }
-    },
-    {
-        "id":  "recmWwbYxZlNZANVj",
-        "createdTime":  "2026-08-28T08:02:25.000Z",
-        "fields":  {
-                       "Level":  "Category",
-                       "Scope":  "Seating",
-                       "Category":  "Seating",
-                       "Products":  2305
-                   }
-    },
-    {
-        "id":  "recmYrTZINsRf1zcl",
-        "createdTime":  "2026-08-28T08:02:24.000Z",
-        "fields":  {
-                       "Item Type":  "Bookcases \u0026 Shelves",
-                       "Level":  "Item Type",
-                       "Scope":  "Office | Bookcases \u0026 Shelves",
-                       "Category":  "Office",
-                       "Products":  19
-                   }
-    },
-    {
-        "id":  "recn83uFP0pxxe3ar",
-        "createdTime":  "2026-08-28T08:02:23.000Z",
-        "fields":  {
-                       "Level":  "Category",
-                       "Scope":  "Dining",
-                       "Category":  "Dining",
-                       "Products":  965
-                   }
-    },
-    {
-        "id":  "recoQZ7fJOJlWghH7",
-        "createdTime":  "2026-08-28T08:02:25.000Z",
-        "fields":  {
-                       "Item Type":  "Youth Dresser Mirrors",
-                       "Level":  "Item Type",
-                       "Scope":  "Youth | Youth Dresser Mirrors",
+                       "Products":  15,
                        "Category":  "Youth",
-                       "Products":  28
-                   }
-    },
-    {
-        "id":  "recpjpPeVKCkVEkPY",
-        "createdTime":  "2026-08-28T08:02:23.000Z",
-        "fields":  {
-                       "Item Type":  "Dining Tables",
-                       "Level":  "Item Type",
-                       "Scope":  "Dining | Dining Tables",
-                       "Category":  "Dining",
-                       "Products":  1
-                   }
-    },
-    {
-        "id":  "rect6vkAjiDQLc4NC",
-        "createdTime":  "2026-08-28T08:02:24.000Z",
-        "fields":  {
-                       "Item Type":  "Accent Chairs",
-                       "Level":  "Item Type",
-                       "Scope":  "Seating | Accent Chairs",
-                       "Category":  "Seating",
-                       "Products":  235
-                   }
-    },
-    {
-        "id":  "rectTbq47N49LOtaW",
-        "createdTime":  "2026-08-28T08:02:22.000Z",
-        "fields":  {
-                       "Item Type":  "Counter \u0026 Bar Height Benches",
-                       "Level":  "Item Type",
-                       "Scope":  "Dining | Counter \u0026 Bar Height Benches",
-                       "Category":  "Dining",
-                       "Products":  5
-                   }
-    },
-    {
-        "id":  "recu04G5ty6Jyvhgy",
-        "createdTime":  "2026-08-28T08:02:22.000Z",
-        "fields":  {
-                       "Item Type":  "Dining Benches",
-                       "Level":  "Item Type",
-                       "Scope":  "Dining | Dining Benches",
-                       "Category":  "Dining",
-                       "Products":  29
-                   }
-    },
-    {
-        "id":  "recuEWxrvdYArGDnc",
-        "createdTime":  "2026-08-28T08:02:25.000Z",
-        "fields":  {
                        "Item Type":  "Bunk \u0026 Loft Beds",
-                       "Level":  "Item Type",
-                       "Scope":  "Youth | Bunk \u0026 Loft Beds",
-                       "Category":  "Youth",
-                       "Products":  15
+                       "Scope":  "Youth | Bunk \u0026 Loft Beds"
                    }
     },
     {
-        "id":  "recuJqBQaKvSvKBXh",
-        "createdTime":  "2026-08-28T08:02:25.000Z",
+        "id":  "recWzKV1x0EdKzycm",
+        "createdTime":  "2026-10-13T06:51:35.000Z",
         "fields":  {
-                       "Item Type":  "Love Seats",
                        "Level":  "Item Type",
-                       "Scope":  "Seating | Love Seats",
-                       "Category":  "Seating",
-                       "Products":  192
+                       "Products":  162,
+                       "Category":  "Dining",
+                       "Item Type":  "Dining Room Chairs",
+                       "Scope":  "Dining | Dining Room Chairs"
                    }
     },
     {
-        "id":  "recuX9coH1tNQbdrQ",
-        "createdTime":  "2026-08-28T08:02:21.000Z",
+        "id":  "recY9ZsyDwz51IehV",
+        "createdTime":  "2026-10-13T06:51:40.000Z",
         "fields":  {
-                       "Item Type":  "Night Stands",
                        "Level":  "Item Type",
-                       "Scope":  "Bedroom | Night Stands",
-                       "Category":  "Bedroom",
-                       "Products":  152
-                   }
-    },
-    {
-        "id":  "recvIuc4QcaonkQf3",
-        "createdTime":  "2026-08-28T08:02:23.000Z",
-        "fields":  {
-                       "Item Type":  "Pillows",
-                       "Level":  "Item Type",
-                       "Scope":  "Mattress | Pillows",
-                       "Category":  "Mattress",
-                       "Products":  2
-                   }
-    },
-    {
-        "id":  "recw4j7asTw4maMQ2",
-        "createdTime":  "2026-08-28T08:02:23.000Z",
-        "fields":  {
-                       "Item Type":  "Sofa Tables",
-                       "Level":  "Item Type",
-                       "Scope":  "Occasional | Sofa Tables",
-                       "Category":  "Occasional",
-                       "Products":  16
-                   }
-    },
-    {
-        "id":  "recwFZlVa8sYFzE6o",
-        "createdTime":  "2026-09-30T07:02:57.000Z",
-        "fields":  {
-                       "Item Type":  "Floor Lamps",
-                       "Level":  "Item Type",
-                       "Scope":  "Lighting | Floor Lamps",
-                       "Category":  "Lighting",
-                       "Products":  1
-                   }
-    },
-    {
-        "id":  "recwSLdD57Cw8yXem",
-        "createdTime":  "2026-09-30T07:02:06.000Z",
-        "fields":  {
-                       "Item Type":  "Mattress Set",
-                       "Level":  "Item Type",
-                       "Scope":  "Mattress | Mattress Set",
-                       "Category":  "Mattress",
-                       "Products":  2,
                        "Prompt Manager":  [
-                                              "reckRuVYJuxZuMGtB"
-                                          ]
+                                              "recL4FrcvIdunkwqT"
+                                          ],
+                       "Products":  10,
+                       "Category":  "Occasional",
+                       "Item Type":  "Occasional Sets",
+                       "Scope":  "Occasional | Occasional Sets"
                    }
     },
     {
-        "id":  "recwlO9uFTMVUxHat",
-        "createdTime":  "2026-08-28T08:02:23.000Z",
+        "id":  "recYBJIjfmw5aXG5W",
+        "createdTime":  "2026-10-13T06:51:37.000Z",
         "fields":  {
-                       "Level":  "Category",
-                       "Scope":  "Media",
-                       "Category":  "Media",
-                       "Products":  10
-                   }
-    },
-    {
-        "id":  "recySGPNOY5WYC6v6",
-        "createdTime":  "2026-08-28T08:02:25.000Z",
-        "fields":  {
-                       "Item Type":  "Youth Media Chests",
                        "Level":  "Item Type",
-                       "Scope":  "Youth | Youth Media Chests",
-                       "Category":  "Youth",
-                       "Products":  2
+                       "Products":  192,
+                       "Category":  "Seating",
+                       "Item Type":  "Sofas",
+                       "Scope":  "Seating | Sofas"
                    }
     },
     {
-        "id":  "recyxezeSBomZocC8",
-        "createdTime":  "2026-08-28T08:02:22.000Z",
+        "id":  "recZUUT226mdLdCNR",
+        "createdTime":  "2026-10-13T06:51:42.000Z",
         "fields":  {
-                       "Level":  "Category",
-                       "Scope":  "Bedroom",
+                       "Level":  "Item Type",
+                       "Products":  192,
+                       "Category":  "Seating",
+                       "Item Type":  "Love Seats",
+                       "Scope":  "Seating | Love Seats"
+                   }
+    },
+    {
+        "id":  "recZz779GGumA5zT9",
+        "createdTime":  "2026-10-13T06:51:35.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Products":  1,
                        "Category":  "Bedroom",
-                       "Products":  1554
+                       "Item Type":  "Media Chests",
+                       "Scope":  "Bedroom | Media Chests"
                    }
     },
     {
-        "id":  "recz4AL4CorKrTnCT",
-        "createdTime":  "2026-08-28T08:02:25.000Z",
+        "id":  "reca8qCQdzRmhinbr",
+        "createdTime":  "2026-10-13T06:51:42.000Z",
         "fields":  {
-                       "Item Type":  "Beds",
                        "Level":  "Item Type",
-                       "Scope":  "Youth | Beds",
+                       "Products":  29,
+                       "Category":  "Dining",
+                       "Item Type":  "Dining Benches",
+                       "Scope":  "Dining | Dining Benches"
+                   }
+    },
+    {
+        "id":  "recc3P2o7yRZpkPjS",
+        "createdTime":  "2026-10-13T06:51:38.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Products":  8,
+                       "Category":  "Seating",
+                       "Item Type":  "Chaises",
+                       "Scope":  "Seating | Chaises"
+                   }
+    },
+    {
+        "id":  "reccA2aKxlQRqloEA",
+        "createdTime":  "2026-10-13T06:51:33.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Products":  24,
                        "Category":  "Youth",
-                       "Products":  47
+                       "Item Type":  "Daybeds \u0026 Trundle Beds",
+                       "Scope":  "Youth | Daybeds \u0026 Trundle Beds"
+                   }
+    },
+    {
+        "id":  "reccBZGfXX4eZzT3n",
+        "createdTime":  "2026-10-13T06:51:41.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Prompt Manager":  [
+                                              "recL4FrcvIdunkwqT"
+                                          ],
+                       "Products":  720,
+                       "Category":  "Seating",
+                       "Item Type":  "Living Room Set",
+                       "Scope":  "Seating | Living Room Set"
+                   }
+    },
+    {
+        "id":  "reccFCfBIBGmMCr9z",
+        "createdTime":  "2026-10-13T06:51:35.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Products":  42,
+                       "Category":  "Seating",
+                       "Item Type":  "Ottomans \u0026 Benches",
+                       "Scope":  "Seating | Ottomans \u0026 Benches"
+                   }
+    },
+    {
+        "id":  "reccuMaTt8GdaMTxs",
+        "createdTime":  "2026-10-13T06:51:43.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Products":  47,
+                       "Category":  "Youth",
+                       "Item Type":  "Beds",
+                       "Scope":  "Youth | Beds"
+                   }
+    },
+    {
+        "id":  "receMKdPpzQvtUb4C",
+        "createdTime":  "2026-10-13T06:51:42.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Products":  1,
+                       "Category":  "Lighting",
+                       "Item Type":  "Floor Lamps",
+                       "Scope":  "Lighting | Floor Lamps"
+                   }
+    },
+    {
+        "id":  "recevFT6Te755TMpx",
+        "createdTime":  "2026-10-13T06:51:41.000Z",
+        "fields":  {
+                       "Level":  "Category",
+                       "Products":  2305,
+                       "Category":  "Seating",
+                       "Scope":  "Seating"
+                   }
+    },
+    {
+        "id":  "recgJdkeKyzlht47o",
+        "createdTime":  "2026-10-13T06:51:35.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Products":  1,
+                       "Category":  "Office",
+                       "Item Type":  "Desk Chairs",
+                       "Scope":  "Office | Desk Chairs"
+                   }
+    },
+    {
+        "id":  "rechEdbCUDDr1qgMS",
+        "createdTime":  "2026-10-13T06:51:37.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Products":  10,
+                       "Category":  "Seating",
+                       "Item Type":  "Futons \u0026 Click-Clacks",
+                       "Scope":  "Seating | Futons \u0026 Click-Clacks"
+                   }
+    },
+    {
+        "id":  "rechfubmmV6ZO2zL3",
+        "createdTime":  "2026-10-13T06:51:35.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Products":  5,
+                       "Category":  "Lighting",
+                       "Item Type":  "Table Lamps",
+                       "Scope":  "Lighting | Table Lamps"
+                   }
+    },
+    {
+        "id":  "reciEEmUvnCqHeQYy",
+        "createdTime":  "2026-10-13T06:51:41.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Products":  1,
+                       "Category":  "Dining",
+                       "Item Type":  "Dining Tables",
+                       "Scope":  "Dining | Dining Tables"
+                   }
+    },
+    {
+        "id":  "recjHuxr1j057vKFD",
+        "createdTime":  "2026-10-13T06:51:37.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Products":  12,
+                       "Category":  "Bedroom",
+                       "Item Type":  "Stools \u0026 Benches",
+                       "Scope":  "Bedroom | Stools \u0026 Benches"
+                   }
+    },
+    {
+        "id":  "recjhOynfBS4TrklG",
+        "createdTime":  "2026-10-13T06:51:38.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Products":  1,
+                       "Category":  "Youth",
+                       "Item Type":  "Headboards",
+                       "Scope":  "Youth | Headboards"
+                   }
+    },
+    {
+        "id":  "reckwAlt1HX1jdNtU",
+        "createdTime":  "2026-10-13T06:51:37.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Products":  1,
+                       "Category":  "Youth",
+                       "Item Type":  "Youth Armoires",
+                       "Scope":  "Youth | Youth Armoires"
+                   }
+    },
+    {
+        "id":  "reckxvp9ye75DzHm2",
+        "createdTime":  "2026-10-13T06:51:38.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Products":  50,
+                       "Category":  "Occasional",
+                       "Item Type":  "End \u0026 Side Tables",
+                       "Scope":  "Occasional | End \u0026 Side Tables"
+                   }
+    },
+    {
+        "id":  "recl4CGhLNAMzng9R",
+        "createdTime":  "2026-10-13T06:51:42.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Products":  2,
+                       "Category":  "Mattress",
+                       "Item Type":  "Pillows",
+                       "Scope":  "Mattress | Pillows"
+                   }
+    },
+    {
+        "id":  "reclYE8lR8fubLMqH",
+        "createdTime":  "2026-10-13T06:51:40.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Prompt Manager":  [
+                                              "recL4FrcvIdunkwqT"
+                                          ],
+                       "Products":  1,
+                       "Category":  "Office",
+                       "Item Type":  "Office Sets",
+                       "Scope":  "Office | Office Sets"
+                   }
+    },
+    {
+        "id":  "recm4cgmLo7TwdTqp",
+        "createdTime":  "2026-10-13T06:51:40.000Z",
+        "fields":  {
+                       "Level":  "Category",
+                       "Products":  9,
+                       "Category":  "Lighting",
+                       "Scope":  "Lighting"
+                   }
+    },
+    {
+        "id":  "reco82kj2SnOAnB2J",
+        "createdTime":  "2026-10-13T06:51:43.000Z",
+        "fields":  {
+                       "Level":  "Category",
+                       "Products":  1554,
+                       "Category":  "Bedroom",
+                       "Scope":  "Bedroom"
+                   }
+    },
+    {
+        "id":  "recoMSYJsmH7MBUmD",
+        "createdTime":  "2026-10-13T06:51:42.000Z",
+        "fields":  {
+                       "Level":  "Category",
+                       "Products":  10,
+                       "Category":  "Media",
+                       "Scope":  "Media"
+                   }
+    },
+    {
+        "id":  "recp8f2yxbb0c9j1D",
+        "createdTime":  "2026-10-13T06:51:35.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Products":  4,
+                       "Category":  "Dining",
+                       "Item Type":  "China Cabinets \u0026 China Hutches",
+                       "Scope":  "Dining | China Cabinets \u0026 China Hutches"
+                   }
+    },
+    {
+        "id":  "recpL0Jn7mm6O6PvW",
+        "createdTime":  "2026-10-13T06:51:40.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Prompt Manager":  [
+                                              "recL4FrcvIdunkwqT"
+                                          ],
+                       "Products":  351,
+                       "Category":  "Bedroom",
+                       "Item Type":  "Bedroom Set",
+                       "Scope":  "Bedroom | Bedroom Set"
+                   }
+    },
+    {
+        "id":  "recqUdDcs9bdQgeGG",
+        "createdTime":  "2026-10-13T06:51:35.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Products":  6,
+                       "Category":  "Media",
+                       "Item Type":  "TV Stands",
+                       "Scope":  "Media | TV Stands"
+                   }
+    },
+    {
+        "id":  "recrlBENL7QIDrJwB",
+        "createdTime":  "2026-10-13T06:51:37.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Products":  3,
+                       "Category":  "Youth",
+                       "Item Type":  "Desk Chairs",
+                       "Scope":  "Youth | Desk Chairs"
+                   }
+    },
+    {
+        "id":  "recsocxllDSwYwSUp",
+        "createdTime":  "2026-10-13T06:51:38.000Z",
+        "fields":  {
+                       "Level":  "Category",
+                       "Products":  116,
+                       "Category":  "Occasional",
+                       "Scope":  "Occasional"
+                   }
+    },
+    {
+        "id":  "recsw6wOwq1tJ8yKQ",
+        "createdTime":  "2026-10-13T06:51:41.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Products":  5,
+                       "Category":  "Dining",
+                       "Item Type":  "Counter \u0026 Bar Height Benches",
+                       "Scope":  "Dining | Counter \u0026 Bar Height Benches"
+                   }
+    },
+    {
+        "id":  "rectSdJcSsNJCyZY7",
+        "createdTime":  "2026-10-13T06:51:42.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Prompt Manager":  [
+                                              "recL4FrcvIdunkwqT"
+                                          ],
+                       "Products":  2,
+                       "Category":  "Mattress",
+                       "Item Type":  "Mattress Set",
+                       "Scope":  "Mattress | Mattress Set"
+                   }
+    },
+    {
+        "id":  "rectdgHmPXwTrZI72",
+        "createdTime":  "2026-10-13T06:51:42.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Products":  2,
+                       "Category":  "Youth",
+                       "Item Type":  "Youth Media Chests",
+                       "Scope":  "Youth | Youth Media Chests"
+                   }
+    },
+    {
+        "id":  "recu48Ag5pJpvdL6i",
+        "createdTime":  "2026-10-13T06:51:35.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Products":  24,
+                       "Category":  "Youth",
+                       "Item Type":  "Youth Dressers",
+                       "Scope":  "Youth | Youth Dressers"
+                   }
+    },
+    {
+        "id":  "recuVpQomV1HUk5Uo",
+        "createdTime":  "2026-10-13T06:51:36.000Z",
+        "fields":  {
+                       "Level":  "Category",
+                       "Products":  70,
+                       "Category":  "Mattress",
+                       "Scope":  "Mattress"
+                   }
+    },
+    {
+        "id":  "recuXg5gmGIwc8Zl1",
+        "createdTime":  "2026-10-13T06:51:33.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Products":  62,
+                       "Category":  "Dining",
+                       "Item Type":  "Counter \u0026 Bar Height Stools",
+                       "Scope":  "Dining | Counter \u0026 Bar Height Stools"
+                   }
+    },
+    {
+        "id":  "recugIKDb7VOaw6Qm",
+        "createdTime":  "2026-10-13T06:51:38.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Products":  35,
+                       "Category":  "Occasional",
+                       "Item Type":  "Cocktail Tables",
+                       "Scope":  "Occasional | Cocktail Tables"
+                   }
+    },
+    {
+        "id":  "recuoJXiEnhCfggxA",
+        "createdTime":  "2026-10-13T06:51:38.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Products":  169,
+                       "Category":  "Seating",
+                       "Item Type":  "Chairs",
+                       "Scope":  "Seating | Chairs"
+                   }
+    },
+    {
+        "id":  "recv2rGETpIrE0Atg",
+        "createdTime":  "2026-10-13T06:51:38.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Products":  350,
+                       "Category":  "Seating",
+                       "Item Type":  "Recliners",
+                       "Scope":  "Seating | Recliners"
+                   }
+    },
+    {
+        "id":  "recvaoKnBfDQPPZ1O",
+        "createdTime":  "2026-10-13T06:51:33.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Products":  135,
+                       "Category":  "Bedroom",
+                       "Item Type":  "Chests",
+                       "Scope":  "Bedroom | Chests"
+                   }
+    },
+    {
+        "id":  "recyeWBAsnOHh1LBn",
+        "createdTime":  "2026-10-13T06:51:41.000Z",
+        "fields":  {
+                       "Level":  "Category",
+                       "Products":  965,
+                       "Category":  "Dining",
+                       "Scope":  "Dining"
                    }
     }
 ]
