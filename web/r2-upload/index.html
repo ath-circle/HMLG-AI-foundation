@@ -124,7 +124,8 @@ addStrings({
     'pg.ex.noModels': '请先粘贴内部型号。',
     'pg.ex.th.batch': 'Batch', 'pg.ex.th.mp': '平台', 'pg.ex.th.at': '上传时间', 'pg.ex.th.by': '上传人', 'pg.ex.th.models': '型号数',
     'pg.ex.noBatches': '还没有上传过 batch。',
-    'pg.ex.exportBtn': '导出',
+    'pg.ex.exportBtn': '导出 CSV',
+    'pg.ex.downloaded': '已下载 {file}：{m} 个型号，{f} 张图。',
     'pg.ex.sum': '{m} 个型号，共 {f} 张图。', 'pg.ex.missing': '这 {n} 个型号没有已上传的照片：{list}',
     'pg.ex.csv': '下载 CSV', 'pg.ex.copy': '复制（可贴进 Excel）', 'pg.ex.copied': '已复制 {n} 行',
     'pg.ex.th.model': '内部型号', 'pg.ex.th.n': '图片数', 'pg.ex.th.links': '链接',
@@ -170,7 +171,8 @@ addStrings({
     'pg.ex.noModels': 'Paste some model numbers first.',
     'pg.ex.th.batch': 'Batch', 'pg.ex.th.mp': 'Marketplace', 'pg.ex.th.at': 'Uploaded at', 'pg.ex.th.by': 'Uploaded by', 'pg.ex.th.models': 'Models',
     'pg.ex.noBatches': 'No batches uploaded yet.',
-    'pg.ex.exportBtn': 'Export',
+    'pg.ex.exportBtn': 'Export CSV',
+    'pg.ex.downloaded': 'Downloaded {file}: {m} model numbers, {f} images.',
     'pg.ex.sum': '{m} model numbers, {f} images.', 'pg.ex.missing': '{n} model numbers have no uploaded photos: {list}',
     'pg.ex.csv': 'Download CSV', 'pg.ex.copy': 'Copy (paste into Excel)', 'pg.ex.copied': 'Copied {n} rows',
     'pg.ex.th.model': 'Model #', 'pg.ex.th.n': 'Images', 'pg.ex.th.links': 'Links',
@@ -410,11 +412,11 @@ async function loadBatches() {
     data.batches.map(b => `<tr><td>#${b.id}</td><td>${esc(b.marketplace)}</td><td>${esc(new Date(b.created_at).toLocaleString())}</td><td>${esc(b.uploaded_by_email ?? '')}</td><td>${b.model_count}</td><td><button class="btn" data-batch="${b.id}" data-mp="${esc(b.marketplace)}">${t('pg.ex.exportBtn')}</button></td></tr>`).join('') +
     `</tbody></table>`)
   $('batches').querySelectorAll('[data-batch]').forEach(btn => {
-    btn.onclick = () => runExport({ mode: 'batch', batch_id: Number(btn.dataset.batch) }, `r2-batch-${btn.dataset.batch}-${btn.dataset.mp}.csv`)
+    btn.onclick = () => runExport({ mode: 'batch', batch_id: Number(btn.dataset.batch) }, `r2-batch-${btn.dataset.batch}-${btn.dataset.mp}.csv`, true)
   })
 }
 
-async function runExport(body, filename) {
+async function runExport(body, filename, direct = false) {
   setMsg('exportResult', `<p class="hint">${t('pg.ex.working')}</p>`)
   const { data, error } = await sb.functions.invoke('r2-upload', { body: { action: 'export', ...body } })
   if (error) { setMsg('exportResult', `<p class="err">${esc(await describe(error))}</p>`); return }
@@ -423,6 +425,12 @@ async function runExport(body, filename) {
   const rows = [['Model Number', ...Array.from({ length: width }, (_, i) => `Image ${i + 1}`)], ...groups.map(g => [g.model_number, ...g.files.map(f => f.url)])]
   EX = { rows, filename, groups }
   const files = groups.reduce((n, g) => n + g.files.length, 0)
+  if (direct) {                       // by batch: straight to a CSV download, no preview
+    if (!groups.length) { setMsg('exportResult', `<p class="hint">${t('pg.ex.empty')}</p>`); return }
+    downloadCsv(filename, rows)
+    setMsg('exportResult', `<p class="hint">${t('pg.ex.downloaded', { file: esc(filename), m: groups.length, f: files })}</p>`)
+    return
+  }
   if (!groups.length) { setMsg('exportResult', `<p class="hint">${t('pg.ex.empty')}</p>` + (missing.length ? `<p class="bad">${t('pg.ex.missing', { n: missing.length, list: esc(missing.join(', ')) })}</p>` : '')); return }
   const SHOW = 200
   setMsg('exportResult',
@@ -475,7 +483,7 @@ initTour({
       body: { zh: '<p>每行一个内部型号，用上面选的平台。点<b>导出链接</b>后可以<b>下载 CSV</b>，每个型号一行，图片链接按文件名顺序排在后面的列里。</p><p>没有已上传照片的型号会单独列出来。</p>', en: '<p>One internal model number per line, for the marketplace picked above. After <b>Export links</b> you can <b>Download CSV</b>: one row per model number, image links in file-name order across the columns.</p><p>Model numbers without uploaded photos are listed separately.</p>' } },
     { target: '#pane-batch', enter: () => { showTab('export'); showMethod('batch') },
       title: { zh: '按 batch', en: 'By batch' },
-      body: { zh: '<p>每次点上传算一个 batch，列出最近 10 个：编号、平台、上传时间、上传人、型号数量。点<b>导出</b>得到那一次的链接和 CSV。</p>', en: '<p>Each click on upload is one batch. The last 10 are listed with number, marketplace, upload time, uploader and model count. Click <b>Export</b> for that upload\'s links and CSV.</p>' } },
+      body: { zh: '<p>每次点上传算一个 batch，列出最近 10 个：编号、平台、上传时间、上传人、型号数量。点 <b>导出 CSV</b> 直接下载那一次的链接。</p>', en: '<p>Each click on upload is one batch. The last 10 are listed with number, marketplace, upload time, uploader and model count. Click <b>Export CSV</b> to download that upload\'s links right away.</p>' } },
   ],
 })
 </script>
