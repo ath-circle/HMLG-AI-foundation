@@ -15,7 +15,7 @@
 //      presigned HEAD against R2 (exists, same size) and written to
 //      r2_media_files (sql/100), so a bad report can't create a row for a
 //      file that isn't there.
-//   4. "list": latest rows, optional model-number search, with public URLs.
+//   4. "list": the newest batch and its files (first 200), with public URLs.
 //   5. Batches (sql/102): "start" opens a batch for one folder upload (its id is
 //      the batch number) and "done" stamps every recorded row with it; "batches"
 //      lists the latest ones; "export" returns the links grouped per model
@@ -251,18 +251,20 @@ async function confirmUploads(userId: string, marketplace: string, root: string,
   return results;
 }
 
-async function listFiles(body: Record<string, unknown>) {
-  const limit = Math.min(Math.max(Number.isInteger(body.limit) ? (body.limit as number) : 200, 1), 1000);
-  const q = String(body.q ?? "").trim().replace(/[*,()]/g, "");
-  const mk = MARKETPLACES[String(body.marketplace ?? "")] ? `&marketplace=eq.${encodeURIComponent(String(body.marketplace))}` : "";
-  const filter = (q ? `&model_number=ilike.*${encodeURIComponent(q)}*` : "") + mk;
+// The newest batch (one folder upload) and its files, for the "Last uploaded
+// photos" list on the Upload tab. The page shows at most MAX_LIST_ROWS of them;
+// the batch's totals say how many there really are.
+const MAX_LIST_ROWS = 200;
+async function listFiles() {
+  const [batch] = await recentBatches().then((b: Record<string, unknown>[]) => b.slice(0, 1));
+  if (!batch) return { batch: null, rows: [] };
   const r = await fetch(
-    `${SB_URL}/rest/v1/r2_media_files?select=r2_key,marketplace,batch_id,model_number,file_name,size_bytes,uploaded_at&order=uploaded_at.desc&limit=${limit}${filter}`,
+    `${SB_URL}/rest/v1/r2_media_files?select=r2_key,marketplace,batch_id,model_number,file_name,size_bytes,uploaded_at&batch_id=eq.${batch.id}&order=model_number,file_name&limit=${MAX_LIST_ROWS}`,
     { headers: { apikey: SB_SERVICE_ROLE_KEY, Authorization: `Bearer ${SB_SERVICE_ROLE_KEY}` } },
   );
   if (!r.ok) throw httpError(502, `Reading upload records failed: ${r.status}`);
   const rows = await r.json();
-  return rows.map((x: Record<string, string>) => ({ ...x, url: R2_PUBLIC_BASE ? `${R2_PUBLIC_BASE}/${encodeKey(x.r2_key)}` : null }));
+  return { batch, rows: rows.map((x: Record<string, string>) => ({ ...x, url: R2_PUBLIC_BASE ? `${R2_PUBLIC_BASE}/${encodeKey(x.r2_key)}` : null })) };
 }
 
 
@@ -375,7 +377,7 @@ Deno.serve(async (req: Request) => {
       const batchId = Number.isInteger(body.batch_id) && (body.batch_id as number) > 0 ? (body.batch_id as number) : null;
       return json({ results: await confirmUploads(user.id, String(body.marketplace), mp.root, batchId, files) });
     }
-    if (body.action === "list") return json({ rows: await listFiles(body) });
+    if (body.action === "list") return json(await listFiles());
     if (body.action === "start") { requireMarketplace(body.marketplace); return json({ batch_id: await startBatch(user, String(body.marketplace)) }); }
     if (body.action === "batches") return json({ batches: await recentBatches() });
     if (body.action === "export") return json(await exportLinks(body));
