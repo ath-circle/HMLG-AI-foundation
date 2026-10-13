@@ -1732,7 +1732,7 @@ async function handleDiag() {
     out.whoami = r.ok ? await r.json() : { status: r.status, body: await r.text() };
   } catch (e) { out.whoami = String(e); }
 
-  // Which bases can it reach? If "AEO copy" is absent, the token is not the
+  // Which bases can it reach? If "Listing Content" is absent, the token is not the
   // one that was granted access, whatever the Airtable UI shows.
   try {
     const r = await fetch("https://api.airtable.com/v0/meta/bases", {

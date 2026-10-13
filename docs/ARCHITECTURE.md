@@ -16,7 +16,7 @@ not from the design docs, which have drifted from reality before (see
 | Database | **PostgreSQL**, hosted by Supabase | All business logic that must not depend on client code lives here as `plpgsql` functions (`sql/*.sql`), called over Postgres RPC. |
 | Serverless compute | **Supabase Edge Functions** — Deno runtime, TypeScript, no framework | Just `Deno.serve(...)` per function. No Express, no router library, no npm dependencies — everything is `fetch()` and the Deno standard library. |
 | Frontend | **Vanilla HTML/CSS/JS**, no build step, no framework | `web/index.html` (the form) and `web/guide.html` (a static walkthrough page) are single files each — open them and read top to bottom, there's no bundler output to untangle. [SheetJS](https://sheetjs.com) is pulled from a CDN client-side to parse the uploaded Website Export `.xlsx` in-browser before it's sent to `import-catalog`. |
-| Low-code / review layer | **Airtable** | Base name "AEO copy". Two jobs: (1) `Prompt Manager` table is the editing surface for prompt config, synced into Supabase by `sync-prompts`; (2) `Batches`/`Generation Items` are where a human reviews and edits AI output after `listing-api` writes it there. |
+| Low-code / review layer | **Airtable** | Base name "Listing Content". Two jobs: (1) `Prompt Manager` table is the editing surface for prompt config, synced into Supabase by `sync-prompts`; (2) `Batches`/`Generation Items` are where a human reviews and edits AI output after `listing-api` writes it there. |
 | AI | **OpenAI Chat Completions API** | Structured Outputs (`response_format: json_schema`, `strict: true`) so a malformed response is a hard API error, not silent type drift. Vision input added 2026-09-03; as of 2026-09-08 it's fetched/shrunk server-side and sent inline (not a bare URL), Call 1 (SELECT) only, first attempt only — see `docs/SCHEMA.md`'s `product_assets` section. Every OpenAI call has an explicit fetch timeout (`OPENAI_FETCH_TIMEOUT_MS`) since a stalled call with none used to be able to silently kill the whole self-chaining batch — see `docs/SCHEMA.md`'s Known Drift entry on `max_completion_tokens` for a related, easy-to-confuse-with-a-timeout failure mode. |
 | Ops / scripting | **PowerShell** (`scripts/*.ps1`) | Windows-native, talks to Supabase over its **Management API** directly (`scripts/lib_supabase.ps1`), not the CLI or a Postgres client library — that's a deliberate choice, see §5. |
 | Deployment tooling | **Supabase CLI** for Edge Functions, **Supabase Management API** for SQL, **Wrangler / Cloudflare Pages** for the web form | Three different mechanisms for three different artifact types — see §5, this trips people up. |
@@ -34,7 +34,7 @@ Node with no dependencies — see the Prompt Assistant entries below.)
 
 ```
                           ┌─────────────────────────┐
-                          │   Airtable "AEO copy"    │
+                          │ Airtable: Listing Content│
                           │  Prompt Manager (edit)   │
                           └────────────┬─────────────┘
                                        │ Publish ticked
@@ -394,7 +394,7 @@ just the index so you know they exist:
   (`supabase functions delete generate-listing-batch`, source removed from
   `supabase/functions/`). The repo also had `airtable-automation-script.js`
   at the root — real setup instructions for an Airtable Automation named
-  **"Start Generation"** (Base "AEO copy" → Automations, triggered when a
+  **"Start Generation"** (Base "Listing Content" → Automations, triggered when a
   `Batches` row's `Status` becomes `Generating`) whose script called this
   function by URL. That's confirmation an automation matching that
   description may genuinely still exist and be turned on. **If so, it now

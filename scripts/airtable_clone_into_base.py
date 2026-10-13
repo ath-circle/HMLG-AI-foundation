@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""airtable_clone_into_base.py - rebuild the AEO copy base's structure and
+"""airtable_clone_into_base.py - rebuild the Listing Content base's structure and
 reference content inside an EXISTING (empty) Airtable base, from the git
 backup in airtable-backup/.
 
