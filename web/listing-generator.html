@@ -242,8 +242,7 @@
     <textarea id="models" placeholder="1003DGY-1&#10;1003GRN-1&#10;1003DTL-1" spellcheck="false"></textarea>
 
     <div style="margin-top:16px">
-      <button id="go"></button>
-      <a href="https://airtable.com/invite/l?inviteId=inv1gY1PI4qDF4ln3&inviteToken=40dfdb7e117e988612a83e96d6ba89442acdbeddcb189bb87f2ed82fba428a90&utm_medium=email&utm_source=product_team&utm_content=transactional-alerts" target="_blank" rel="noopener" class="btn-link" data-i18n="lg.viewTable" style="margin-left:8px;background:var(--panel);color:var(--ink);border:1px solid var(--line);font-size:14px;padding:10px 18px">View Table &#8599;</a>
+      <button id="go"></button>
     </div>
     <div id="formErr" class="err hidden" style="margin-top:14px"></div>
   </div>
@@ -903,7 +902,6 @@ const API = SUPABASE_URL + "/functions/v1/listing-api";
 const IMPORT_API = SUPABASE_URL + "/functions/v1/import-catalog";
 
 // Shared Airtable view holding the generated rows, opened once a batch finishes.
-const REVIEW_URL = "https://airtable.com/invite/l?inviteId=inv1gY1PI4qDF4ln3&inviteToken=40dfdb7e117e988612a83e96d6ba89442acdbeddcb189bb87f2ed82fba428a90&utm_medium=email&utm_source=product_team&utm_content=transactional-alerts";
 
 // Every poll is one Edge Function invocation. A 3 minute batch costs ~36
 // calls at this interval; the work itself still costs far more than the
@@ -1205,9 +1203,6 @@ var tour = initTour({
     { target: "#doneFoot", enter: () => { tourView("generate", { models: true }); tourMockProgress(true); }, demo: true, section: TOUR_SEC_GENERATE,
       title: { zh: "去 Airtable 审核", en: "Review in Airtable" },
       body: { zh: "生成的文案都在 Airtable 表里。逐条检查、修改，确认无误再进入后续上架流程。", en: "All generated copy lives in the Airtable table. Check and edit each listing before it moves on to publishing." } },
-    { target: 'a.btn-link[data-i18n="lg.viewTable"]', enter: () => tourView("generate", { models: true }), section: TOUR_SEC_GENERATE,
-      title: { zh: "随时查看表格", en: "Open the table any time" },
-      body: { zh: "不用等生成，也可以随时点这里直接打开 Airtable 结果表。", en: "You don't have to wait for a run — open the Airtable results table any time from here." } },
     { target: "#resumeCard", enter: () => tourView("generate", { models: true }), section: TOUR_SEC_GENERATE,
       title: { zh: "找回一批任务", en: "Resume a batch" },
       body: { zh: "页面刷新或关掉了？输入批次号（Batch Code）就能重新看到那批的进度。", en: "Refreshed or closed the page? Enter the Batch Code to see that batch's progress again." } },
@@ -1508,8 +1503,6 @@ function render(st) {
   if (st.pending === 0) {
     if (!ui.cancelled) setProgressTitle("lg.complete");
     $("doneFoot").innerHTML =
-      '<a class="btn-link" href="' + REVIEW_URL + '" target="_blank" rel="noopener">' +
-      t("lg.openAirtable") + "</a>" +
       '<div style="margin-top:12px">' + t("lg.doneNote") + "</div>";
     return true;
   }
@@ -1785,8 +1778,7 @@ function renderMulti() {
       : t("lg.starting");
     const cancelBtn = !done && !m.cancelled
       ? `<button type="button" class="mb-cancel" data-cancel="${i}"${m.cancelling ? " disabled" : ""}>${t(m.cancelling ? "lg.cancelling" : "lg.cancel")}</button>` : "";
-    const link = done || m.cancelled
-      ? `<a class="btn-link" href="${REVIEW_URL}" target="_blank" rel="noopener">${t("lg.openAirtable")}</a>` : "";
+    const link = "";
     return `<div class="mb"><div class="mb-head"><span><strong>${esc(m.mp)}</strong> ` +
       `<span class="hint mono">${esc(m.batchCode)}</span></span>${cancelBtn}</div>` +
       `<div class="bar"><i style="width:${pct}%"></i></div><div class="hint">${esc(line)}</div>` +
