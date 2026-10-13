@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Photo Upload to R2</title>
+<title>Photo Upload to Cloud</title>
 <link rel="stylesheet" href="../export-template/tool.css">
 <style>
   .drop{border:2px dashed var(--line);border-radius:var(--radius);padding:34px 20px;text-align:center;color:var(--muted);background:var(--panel);transition:border-color .15s,background .15s}
@@ -26,7 +26,7 @@
 <div class="page">
   <div class="topbar">
     <a class="home-link" href="/" data-i18n="home">&larr; 首页</a>
-    <h1 data-i18n="pg.title">照片上传到 R2</h1>
+    <h1 data-i18n="pg.title">照片上传到 Cloud</h1>
     <div class="spacer"></div>
     <a class="btn" href="/r2-upload/guide" style="text-decoration:none" data-i18n="pg.guide">使用说明</a>
     <div class="prefs" id="prefs"></div>
@@ -94,7 +94,7 @@ const CONCURRENCY = 5
 
 addStrings({
   zh: {
-    'pg.title': '照片上传到 R2', 'pg.guide': '使用说明',
+    'pg.title': '照片上传到 Cloud', 'pg.guide': '使用说明',
     'pg.hint': '<li><b>先选平台</b>，再把<b>整个文件夹</b>拖进来（三四层都可以）。</li><li><b>最外层文件夹</b>必须叫平台的<b>小写名</b>（目前只有 <code>walmart</code>）。</li><li>只收 <b>.jpg</b>。</li><li><b>直接放图片的那个文件夹</b>必须是系统里<b>已有的内部型号</b>，例如 <code>walmart/9717/9717DBR-1SW/210S9717DBR-1SW_1.jpg</code>。</li><li>不符合的文件<b>不会上传</b>，会列出原因。</li><li>R2 和数据库里的路径<b>和你拖进来的一样</b>，同一路径再传会<b>覆盖</b>。</li><li>一次最多 <b>7 GB</b>。</li>',
     'pg.marketplace': '平台', 'pg.rootHint': '最外层文件夹必须叫 {root}（全小写）',
     'r.root': '最外层文件夹必须叫 {d}（全小写），这个不是',
@@ -140,7 +140,7 @@ addStrings({
     'pg.saved.nourl': '桶还没配置公开地址，暂时没有链接。',
   },
   en: {
-    'pg.title': 'Photo Upload to R2', 'pg.guide': 'Guide',
+    'pg.title': 'Photo Upload to Cloud', 'pg.guide': 'Guide',
     'pg.hint': '<li><b>Pick the marketplace</b>, then drop a <b>whole folder</b> (3-4 levels deep is fine).</li><li>The <b>top-level folder</b> must be the marketplace name in <b>lowercase</b> (only <code>walmart</code> for now).</li><li>Only <b>.jpg</b> files are accepted.</li><li>The <b>folder that holds the images</b> must be a <b>model number that already exists in the system</b>, e.g. <code>walmart/9717/9717DBR-1SW/210S9717DBR-1SW_1.jpg</code>.</li><li>Files that do not match are <b>not uploaded</b> and are listed with the reason.</li><li>The path in R2 and the database is <b>the same as the one you dropped</b>; a file with the same path is <b>overwritten</b>.</li><li><b>Max 7 GB</b> per upload.</li>',
     'pg.marketplace': 'Marketplace', 'pg.rootHint': 'The top-level folder must be named {root} (all lowercase)',
     'r.root': 'The top-level folder must be named {d} (all lowercase), this one is not',
@@ -450,7 +450,7 @@ initTour({
   id: 'r2-upload',
   steps: [
     { target: '#hint',
-      title: { zh: '照片上传到 R2', en: 'Photo Upload to R2' },
+      title: { zh: '照片上传到 Cloud', en: 'Photo Upload to Cloud' },
       body: { zh: '<p>把整个产品照片文件夹传到 R2，图片直接从你的浏览器传过去，几个 GB 也可以。</p><p>流程：选平台 → 拖入文件夹 → 看检查结果 → 点上传。</p>', en: '<p>Uploads a whole folder of product photos to R2. The images go straight from your browser, so several GB is fine.</p><p>Flow: pick a marketplace → drop the folder → read the check → click upload.</p>' } },
     { target: '#auth',
       title: { zh: '先登录', en: 'Sign in first' },
