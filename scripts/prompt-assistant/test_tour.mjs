@@ -185,7 +185,7 @@ function pageDoc(X) {
   T.section("home page: the Prompt Assistant tile");
   const html = read("web/index.html").replace(/\r\n/g, "\n");   // Git checks files out with CRLF on Windows; the slice below looks for "\n}\n"
   T.ok(/<a class="app-card hidden" id="paCard" href="\/prompt-assistant\/">/.test(html), "the tile is in the markup but hidden until an admin is confirmed");
-  T.ok(/<div class="app-card disabled hidden" id="wgCard" aria-disabled="true">/.test(html) && !/href="\/wholesale-generator"/.test(html), "the Wholesale Generator tile is hidden the same way (editors and admins only), and for now is an In progress tile with no link");
+  T.ok(/<a class="app-card hidden" id="wgCard" href="\/wholesale-generator">/.test(html) && !/home\.wip/.test(html), "the Wholesale Generator tile is hidden the same way (editors and admins only) and is a real link now, no In progress badge");
   const from = html.indexOf("const adminCards");
   const to = html.indexOf("\n}\n", html.indexOf("async function refreshAdminTools")) + 2;
   T.ok(from > 0 && to > from, "found the tile logic in index.html");
