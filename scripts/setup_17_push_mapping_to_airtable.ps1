@@ -1,4 +1,12 @@
 ﻿# =============================================================
+# 【已停用 2026-10-13】不要再运行。
+# 这个脚本写入的三张表（Category Mapping / Taxonomy Categories /
+# Taxonomy Item Types）在 Airtable 里已经不存在了——旧 base "AEO copy"
+# 和新 base "Listing Content" 里都没有，所以现在跑会直接报找不到表。
+# 保留只是为了留个记录：当年这套分类映射是怎么推到 Airtable 的。
+# =============================================================
+#
+# =============================================================
 # setup_17_push_mapping_to_airtable.ps1
 # 把 category_crosswalk + 未映射的 raw 值一起推到 Airtable 的 Category Mapping。
 #
