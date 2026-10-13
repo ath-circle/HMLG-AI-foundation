@@ -25,6 +25,7 @@
 
     <div class="bar" style="align-items:flex-start">
       <select id="marketplace">
+        <option value="" disabled selected data-i18n="pg.pickMarketplace">选择平台…</option>
         <option value="Overstock">Overstock</option>
         <option value="Amazon">Amazon</option>
         <option value="Boscov">Boscov</option>
@@ -83,6 +84,9 @@ addStrings({
     'pg.familyHintHtml': 'Overstock <strong>自动分组</strong>：同款号、同套装标记（<code>-1</code>、<code>#3</code> 等）、只有颜色不同的 SKU 会归成一个 family，不用空行。想强制拆开，就<strong>空一行</strong>。',
     'pg.placeholder.amazonUpc': '每行一个 UPC，例如\n194840303640\n194840333838',
     'pg.amazonUpcLabel': '按 UPC 搜',
+    'pg.pickMarketplace': '选择平台…',
+    'pg.needMarketplace': '请先选择平台。',
+    'pg.saved.pick': '选择平台后显示已保存的链接。',
     'pg.search': '查找并保存',
     'pg.searching': '处理中…',
     'pg.progress': '处理中… 已完成 {done} / {total}',
@@ -118,6 +122,9 @@ addStrings({
     'pg.familyHintHtml': "Overstock <strong>groups automatically</strong>: SKUs with the same style number and set marker (<code>-1</code>, <code>#3</code> …) that differ only in color become one family, no blank lines needed. To force a split, <strong>leave a blank line</strong>.",
     'pg.placeholder.amazonUpc': 'One UPC per line, e.g.\n194840303640\n194840333838',
     'pg.amazonUpcLabel': 'Search by UPC',
+    'pg.pickMarketplace': 'Select a marketplace…',
+    'pg.needMarketplace': 'Select a marketplace first.',
+    'pg.saved.pick': 'Select a marketplace to see its saved links.',
     'pg.search': 'Search & save',
     'pg.searching': 'Working…',
     'pg.progress': 'Working… {done} / {total} done',
@@ -370,6 +377,7 @@ async function describeError(error) {
 async function runSearch() {
   if (!session) { promptLogin(); return }
   const marketplace = $('marketplace').value
+  if (!marketplace) { setStatus(t('pg.needMarketplace')); $('marketplace').focus(); return }
   const searchBy = isAmazon() ? 'upc' : currentSearchBy()
   const parsed = parseGroups($('values').value)
   const groups = isOverstock() ? autoFamilies(parsed) : parsed
@@ -473,6 +481,7 @@ function renderSaved() {
 
 async function loadSaved() {
   if (!session) { $('savedBox').innerHTML = `<p class="hint">${t('pg.saved.signin')}</p>`; savedData = null; return }
+  if (!$('marketplace').value) { $('savedBox').innerHTML = `<p class="hint">${t('pg.saved.pick')}</p>`; savedData = null; return }
   const seq = ++savedSeq
   const limit = 500
   $('savedBox').innerHTML = `<p class="hint">${t('loading')}</p>`
