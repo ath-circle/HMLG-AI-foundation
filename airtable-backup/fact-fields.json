@@ -45,8 +45,7 @@
                                                        "recpVmbQfWRWXszed",
                                                        "recjKVSRJaw1jC6Z1",
                                                        "recheHEPU7GIp2yWM",
-                                                       "recibOwlNIlQzwaiC",
-                                                       "recsOCekbMH4o5eTp"
+                                                       "recibOwlNIlQzwaiC"
                                                    ],
                        "Field Name":  "long_description"
                    }
@@ -61,8 +60,7 @@
                                                    "recjKVSRJaw1jC6Z1",
                                                    "recheHEPU7GIp2yWM",
                                                    "recibOwlNIlQzwaiC",
-                                                   "recL4FrcvIdunkwqT",
-                                                   "recsOCekbMH4o5eTp"
+                                                   "recL4FrcvIdunkwqT"
                                                ],
                        "Field Name":  "setup_size_raw"
                    }
@@ -114,8 +112,7 @@
                                                    "recibOwlNIlQzwaiC",
                                                    "recheHEPU7GIp2yWM",
                                                    "recL4FrcvIdunkwqT",
-                                                   "recpDB2dSlCQlfEVX",
-                                                   "recsOCekbMH4o5eTp"
+                                                   "recpDB2dSlCQlfEVX"
                                                ],
                        "Field Name":  "product_type"
                    }
@@ -151,8 +148,7 @@
                                                    "recibOwlNIlQzwaiC",
                                                    "recheHEPU7GIp2yWM",
                                                    "recL4FrcvIdunkwqT",
-                                                   "recpDB2dSlCQlfEVX",
-                                                   "recsOCekbMH4o5eTp"
+                                                   "recpDB2dSlCQlfEVX"
                                                ],
                        "Field Name":  "marketplace_collection_name"
                    }
@@ -163,7 +159,8 @@
         "fields":  {
                        "Used in Fact for AI":  [
                                                    "recibOwlNIlQzwaiC",
-                                                   "recL4FrcvIdunkwqT"
+                                                   "recL4FrcvIdunkwqT",
+                                                   "recsOCekbMH4o5eTp"
                                                ],
                        "Field Name":  "fabric_color"
                    }
