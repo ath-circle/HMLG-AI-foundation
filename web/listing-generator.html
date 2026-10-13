@@ -211,6 +211,7 @@
       <div id="mpCol">
         <label for="mp" data-i18n="lg.marketplace">Marketplace</label>
         <select id="mp">
+          <option value="" selected data-i18n="lg.coll.modalChoose">— choose —</option>
           <option>Wayfair</option>
           <option>Amazon</option>
           <option>Home Depot</option>
@@ -375,6 +376,7 @@
       <div>
         <label for="collMarketplace" data-i18n="lg.coll.marketplace">Marketplace</label>
         <select id="collMarketplace">
+          <option value="" selected data-i18n="lg.coll.modalChoose">— choose —</option>
           <option>Wayfair</option>
           <option>Amazon</option>
           <option>Home Depot</option>
@@ -536,6 +538,7 @@ addStrings({
     'lg.stopped': '已停止。已生成的内容保留在下面的表格里。',
     'lg.cancelFail': '取消失败：',
     'lg.err.otherMp': '请输入自定义平台名称。',
+    'lg.err.pickMp': '请先选择平台。',
     'lg.err.noModels': '请至少输入一个型号。',
     'lg.err.resumeEmpty': '请先粘贴 Batch Code。',
     'lg.err.resumeNone': '最近 200 个批次里没有代码为“{code}”的批次。',
@@ -734,6 +737,7 @@ addStrings({
     'lg.stopped': 'Stopped. Items already generated were kept — see the table below.',
     'lg.cancelFail': 'Could not cancel: ',
     'lg.err.otherMp': 'Enter the custom marketplace name.',
+    'lg.err.pickMp': 'Choose a marketplace first.',
     'lg.err.noModels': 'Enter at least one model number.',
     'lg.err.resumeEmpty': 'Paste a Batch Code first.',
     'lg.err.resumeNone': 'No batch found with code "{code}" in the last 200 batches.',
@@ -1030,7 +1034,7 @@ const tourL = (zh, en) => (lang() === "zh" ? zh : en);
 
 function tourMockResolved() {
   collResolved = {
-    marketplace: $("collMarketplace").value, marketplace_id: "demo",
+    marketplace: $("collMarketplace").value || "Wayfair", marketplace_id: "demo",
     collections: [
       { collection_name: "LAUREL", existing: null },
       { collection_name: "HARPER", existing: { id: "demo", final_name: "Willow", status: "CONFIRMED" } },
@@ -1069,7 +1073,7 @@ function tourMockMap() {
 }
 function tourMockUploadResults() {
   setCollMode("upload");
-  const mp = $("collMarketplace").value;
+  const mp = $("collMarketplace").value || "Wayfair";
   collRows = [
     { collection_name: "LAUREL", marketplace: mp, marketplace_id: "demo", id: null, generated_name: "Aspen", final_name: "Aspen", status: "PENDING" },
     { collection_name: "HARPER", marketplace: mp, marketplace_id: "demo", id: null, generated_name: "Hazel", final_name: "Hazel", status: "PENDING", previous_name: "Willow" },
@@ -1657,9 +1661,10 @@ $("go").addEventListener("click", async () => {
   }
 
   if (!marketplace) {
-    $("formErr").textContent = t("lg.err.otherMp");
+    const noPick = $("mp").value === "";
+    $("formErr").textContent = t(noPick ? "lg.err.pickMp" : "lg.err.otherMp");
     $("formErr").classList.remove("hidden");
-    $("mpOther").focus();
+    (noPick ? $("mp") : $("mpOther")).focus();
     return;
   }
 
@@ -1707,7 +1712,7 @@ $("go").addEventListener("click", async () => {
 // checklist in the Payload Viewer tab.
 // ---------------------------------------------------------------
 function mpChecklistHtml() {
-  return '<label class="chk"><input type="checkbox" data-all="1"> <span data-i18n="lg.multi.all">Select all</span></label>' + [...$("mp").options].map((o) =>
+  return '<label class="chk"><input type="checkbox" data-all="1"> <span data-i18n="lg.multi.all">Select all</span></label>' + [...$("mp").options].filter((o) => o.value !== "").map((o) =>
     `<label class="chk"><input type="checkbox" value="${esc(o.value || o.textContent)}"> <span${o.value === "__other__" ? ' data-i18n="lg.other"' : ""}>${esc(o.textContent)}</span></label>`
   ).join("");
 }
@@ -2240,6 +2245,11 @@ $("lookupCollections").addEventListener("click", async () => {
   $("collResolveResult").classList.add("hidden");
   $("collResultsWrap").classList.add("hidden");
   $("collConfirmResult").classList.add("hidden");
+  if (!$("collMarketplace").value) {
+    $("collErr").textContent = t("lg.err.pickMp");
+    $("collErr").classList.remove("hidden");
+    return;
+  }
   const models = parseModels($("collModels").value);
   if (!models.length) {
     $("collErr").textContent = t("lg.err.noModels");
@@ -2419,7 +2429,7 @@ $("confirmCollNames").addEventListener("click", () => {
   collPendingMps = [...new Set(collRows.filter((r) => ids.has(r.id)).map((r) => r.marketplace))];
   $("collModalSummary").textContent = t("lg.coll.modalSummary", { n: items.length, mp: collPendingMps.join(", ") });
   const sel = $("collModalMarketplace");
-  sel.innerHTML = `<option value="">${esc(t("lg.coll.modalChoose"))}</option>` + $("collMarketplace").innerHTML;
+  sel.innerHTML = `<option value="">${esc(t("lg.coll.modalChoose"))}</option>` + [...$("collMarketplace").options].filter((o) => o.value !== "").map((o) => o.outerHTML).join("");
   sel.value = "";
   $("collModalWarn").classList.add("hidden");
   $("collModalSave").disabled = true;
@@ -2562,6 +2572,7 @@ $("collMapGo").addEventListener("click", async () => {
   const m = collMapItems();
   if (!m || !m.items.length) return collFail(t("lg.coll.uploadNone"));
   const marketplace = $("collMarketplace").value;
+  if (!marketplace) return collFail(t("lg.err.pickMp"));
   $("collMapGo").disabled = true;
   $("collMapGo").textContent = t("lg.coll.staging");
   try {
