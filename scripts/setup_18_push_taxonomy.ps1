@@ -14,8 +14,8 @@
 . "$PSScriptRoot\lib_supabase.ps1"
 $envMap = Get-SbEnv
 $AT_KEY = $envMap['AIRTABLE_PAT']
-$BASE   = "app22cYroH3sMU0e7"
-$TBL    = "tblSPlmguMuf86EHa"  # "Taxonomy Fields (view only)" - by ID, not name: the table was
+$BASE   = "appMOLYk1wSEpox1n"
+$TBL    = "tblGVQDlNrOY72evt"  # "Taxonomy Fields (view only)" - by ID, not name: the table was
                                 # renamed from "Taxonomy" after this script was written, which
                                 # silently 404'd every run since (Airtable resolves a path
                                 # segment by name OR id; the old name stopped matching anything)

@@ -59,9 +59,9 @@ export class FakeWorld {
     this.tables = backup.schema.map((t) => ({ meta: clone(t), records: [], auto: 0 }));
     const put = (name, recs) => { const t = this.tables.find((x) => x.meta.name === name); t.records = clone(recs); };
     put("Prompt Manager", backup.pm);
-    this.tables.find((x) => x.meta.id === "tblSPlmguMuf86EHa").records = clone(backup.tax);
-    this.tables.find((x) => x.meta.id === "tblHX9i8TwnZniS7n").records = clone(backup.facts);
-    this.tables.find((x) => x.meta.id === "tbl42Byx18eheyC0N").records = clone(backup.attrs);
+    this.tables.find((x) => x.meta.id === "tblGVQDlNrOY72evt").records = clone(backup.tax);
+    this.tables.find((x) => x.meta.id === "tblDgRj7l4FfFh31G").records = clone(backup.facts);
+    this.tables.find((x) => x.meta.id === "tblA5TS4WcnDQZsi1").records = clone(backup.attrs);
     const pm = this.table("Prompt Manager");
     pm.auto = Math.max(0, ...pm.records.map((r) => Number(r.fields["Prompt Code"] ?? 0)));
     this.nextRec = 1000;
@@ -239,7 +239,7 @@ export class FakeWorld {
   #syncPrompts(headers, body) {
     if ((headers.authorization ?? "") !== "Bearer sb-service") return resp({ error: "bad key" }, 401);
     const pm = this.table("Prompt Manager");
-    const tax = this.table("tblSPlmguMuf86EHa");
+    const tax = this.table("tblGVQDlNrOY72evt");
     const report = [];
     for (const rec of pm.records) {
       const f = rec.fields;

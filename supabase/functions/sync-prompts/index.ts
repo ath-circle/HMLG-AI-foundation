@@ -72,10 +72,10 @@ const SB_KEY =
 // name as a literal string match — a renamed table 404s as
 // INVALID_PERMISSIONS_OR_MODEL_NOT_FOUND, indistinguishable from an actual
 // permission problem. IDs don't change on rename.
-const T_PROMPTS = "tblGj0WbHiRVzbIkl";          // Prompt Manager
-const T_TAXONOMY = "tblSPlmguMuf86EHa";         // Taxonomy Fields
-const T_FACT_FIELDS = "tblHX9i8TwnZniS7n";      // Fact Fields
-const T_ATTRIBUTE_FIELDS = "tbl42Byx18eheyC0N"; // Attribute Fields
+const T_PROMPTS = "tbl4mFSMBApAyUI5x";          // Prompt Manager
+const T_TAXONOMY = "tblGVQDlNrOY72evt";         // Taxonomy Fields
+const T_FACT_FIELDS = "tblDgRj7l4FfFh31G";      // Fact Fields
+const T_ATTRIBUTE_FIELDS = "tblA5TS4WcnDQZsi1"; // Attribute Fields
 
 // Linking this Taxonomy row as Scope and ticking Publish retires the prompt
 // instead of publishing a new version - see sql/47_prompt_retire.sql.

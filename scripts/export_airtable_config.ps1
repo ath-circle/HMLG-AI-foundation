@@ -43,7 +43,7 @@
 # IMPORTANT caveat this script cannot paper over: recreating the base
 # from scratch gives every table and field a NEW id. This project's own
 # code (supabase/functions/*/index.ts) hardcodes the CURRENT ids (base
-# app22cYroH3sMU0e7, table ids like tblGj0WbHiRVzbIkl, field ids like
+# app22cYroH3sMU0e7, table ids like tbl4mFSMBApAyUI5x, field ids like
 # fldR88m663I8SIvk6, ...). After a real rebuild, grep the codebase for
 # "fld"/"tbl"/"app22cYroH3sMU0e7" and update every one to the new id -
 # this snapshot tells you what each field is *for*, not what its new id
@@ -52,7 +52,7 @@
 . "$PSScriptRoot\lib_supabase.ps1"
 $envMap = Get-SbEnv
 $AT_KEY = $envMap['AIRTABLE_PAT']
-$BASE   = "app22cYroH3sMU0e7"
+$BASE   = "appMOLYk1wSEpox1n"
 $OUT    = "$PSScriptRoot\..\airtable-backup"
 New-Item -ItemType Directory -Force -Path $OUT | Out-Null
 
@@ -89,13 +89,13 @@ function Dump-Table($tableId, $fileName) {
 
 Write-Host ""
 Write-Host "=== Prompt Manager (full content - the actual configuration) ===" -ForegroundColor Cyan
-Dump-Table "tblGj0WbHiRVzbIkl" "prompt-manager.json"
+Dump-Table "tbl4mFSMBApAyUI5x" "prompt-manager.json"
 
 Write-Host ""
 Write-Host "=== Reference/picker tables ===" -ForegroundColor Cyan
-Dump-Table "tblSPlmguMuf86EHa" "taxonomy-fields.json"
-Dump-Table "tblHX9i8TwnZniS7n" "fact-fields.json"
-Dump-Table "tbl42Byx18eheyC0N" "attribute-fields.json"
+Dump-Table "tblGVQDlNrOY72evt" "taxonomy-fields.json"
+Dump-Table "tblDgRj7l4FfFh31G" "fact-fields.json"
+Dump-Table "tblA5TS4WcnDQZsi1" "attribute-fields.json"
 
 Write-Host ""
 Write-Host "Done. Commit airtable-backup/ to git." -ForegroundColor Green

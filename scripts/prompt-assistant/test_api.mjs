@@ -30,12 +30,12 @@ function fieldsOf(world, rec, over = {}) {
   const f = rec.fields;
   return {
     "Prompt Name": f["Prompt Name"], "Marketplace": f["Marketplace"],
-    "Scope": (f["Scope"] ?? []).map((id) => name("tblSPlmguMuf86EHa", id)["Scope"]),
+    "Scope": (f["Scope"] ?? []).map((id) => name("tblGVQDlNrOY72evt", id)["Scope"]),
     "Call 1 System Prompt": f["Call 1 System Prompt"] ?? "", "Call 1 Optimization Preferences": f["Call 1 Optimization Preferences"] ?? "",
     "Call 1 User Template": f["Call 1 User Template"] ?? "", "Call 1 Output Schema": f["Call 1 Output Schema"] ?? "",
-    "Call 1 Fact for AI": (f["Call 1 Fact for AI"] ?? []).map((id) => name("tblHX9i8TwnZniS7n", id)["Field Name"]),
-    "Call 1 Attributes for AI": (f["Call 1 Attributes for AI"] ?? []).map((id) => name("tbl42Byx18eheyC0N", id)["Field Name"]),
-    "Call 1 Required Any Of": (f["Call 1 Required Any Of"] ?? []).map((id) => name("tblHX9i8TwnZniS7n", id)["Field Name"]),
+    "Call 1 Fact for AI": (f["Call 1 Fact for AI"] ?? []).map((id) => name("tblDgRj7l4FfFh31G", id)["Field Name"]),
+    "Call 1 Attributes for AI": (f["Call 1 Attributes for AI"] ?? []).map((id) => name("tblA5TS4WcnDQZsi1", id)["Field Name"]),
+    "Call 1 Required Any Of": (f["Call 1 Required Any Of"] ?? []).map((id) => name("tblDgRj7l4FfFh31G", id)["Field Name"]),
     "Call 1 Photo": f["Call 1 Photo"] ?? "", "Call 1 Model": f["Call 1 Model"] ?? "",
     "Call 2 System Prompt": f["Call 2 System Prompt"] ?? "", "Call 2 User Template": f["Call 2 User Template"] ?? "",
     "Call 2 Output Schema": f["Call 2 Output Schema"] ?? "", "Call 2 Validation Rules": f["Call 2 Validation Rules"] ?? "", "Call 2 Model": f["Call 2 Model"] ?? "",

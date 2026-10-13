@@ -15,10 +15,10 @@
 // Table ids, not names: the reference tables get a " (view only)" suffix
 // appended now and then, and a renamed table 404s like a permission error.
 // Same constants as sync-prompts.
-export const T_PROMPTS = "tblGj0WbHiRVzbIkl";          // Prompt Manager
-export const T_TAXONOMY = "tblSPlmguMuf86EHa";         // Taxonomy Fields
-export const T_FACT_FIELDS = "tblHX9i8TwnZniS7n";      // Fact Fields
-export const T_ATTRIBUTE_FIELDS = "tbl42Byx18eheyC0N"; // Attribute Fields
+export const T_PROMPTS = "tbl4mFSMBApAyUI5x";          // Prompt Manager
+export const T_TAXONOMY = "tblGVQDlNrOY72evt";         // Taxonomy Fields
+export const T_FACT_FIELDS = "tblDgRj7l4FfFh31G";      // Fact Fields
+export const T_ATTRIBUTE_FIELDS = "tblA5TS4WcnDQZsi1"; // Attribute Fields
 // listing-api addresses these two by name
 export const T_ITEMS = "Generation Items";
 export const T_BATCHES = "Batches";
