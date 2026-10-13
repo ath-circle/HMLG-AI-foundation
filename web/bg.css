@@ -12,8 +12,14 @@ html{--veil:88%}   /* element selector on purpose: a page's own html{--veil:..} 
 }
 :root[data-theme="dark"]{--bg-img:url(/images/bg-dark.webp)}
 html{background:var(--bg)}
+/* The veil is part of the fixed layer (not the body's background): a page
+   shorter than the window would otherwise leave an unveiled strip of photo
+   below its body. */
 html::before{
   content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
-  background:var(--bg-img) center / cover no-repeat;
+  --veil-color:color-mix(in srgb, var(--bg) var(--veil), transparent);
+  background:
+    linear-gradient(var(--veil-color), var(--veil-color)),
+    var(--bg-img) center / cover no-repeat;
 }
-body{background:color-mix(in srgb, var(--bg) var(--veil), transparent) !important}
+body{background:transparent !important}
