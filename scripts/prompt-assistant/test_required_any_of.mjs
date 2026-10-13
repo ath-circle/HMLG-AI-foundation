@@ -81,7 +81,9 @@ const reqCheck = () => X.runChecks(P).items.filter((i) => i.id === "req-miss");
   const html = X.wlSection(P);
   T.ok(/data-act="wl-open" data-kind="req"/.test(html) && /data-act="wl-remove" data-kind="req" data-name="long_description"/.test(html), "the row has an Edit button and an x on each chip");
   P.c1.reqAny = [];
-  T.ok(/data-act="wl-open" data-kind="req"/.test(X.wlSection(P)), "and an Add button when it is empty");
+  const empty = X.wlSection(P);
+  T.ok(/data-act="wl-open" data-kind="req"/.test(empty), "and an Add button when it is empty");
+  T.ok(/没有要求|no requirement/.test(empty), "empty reads as 'no requirement' (the AI is called for every product)");
 }
 
 process.exitCode = T.done() ? 1 : 0;

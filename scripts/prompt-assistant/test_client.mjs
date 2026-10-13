@@ -167,7 +167,8 @@ async function push(X, t, { publish = false, confirm = "", ack = false, giBt } =
   T.eq(m.phase, "done", "push + publish ok");
   T.eq(world.table("Prompt Manager").records.length, n0 + 1, "a new row was created");
   T.ok(Number.isInteger(fork2.code) && fork2.airtableId && /^rec/.test(fork2.airtableId), "the prompt got its Prompt Code #" + fork2.code + " and Airtable id");
-  T.ok(["Prompt Manager", "Generation Items", "Batches"].every((t) => world.table(t).meta.fields.find((f) => f.name === "Marketplace").options.choices.some((c) => c.name === "Wayfair-zz9")), "the option exists in all three tables");
+  T.ok(["Prompt Manager", "Generation Items"].every((t) => world.table(t).meta.fields.find((f) => f.name === "Marketplace").options.choices.some((c) => c.name === "Wayfair-zz9")), "the option exists in both tables");
+  T.ok(!world.table("Batches").meta.fields.find((f) => f.name === "Marketplace").options.choices.some((c) => c.name === "Wayfair-zz9"), "and Batches is left alone");
   T.eq([world.table("Generation Items").records.length, world.table("Batches").records.length], [0, 0], "the throwaway records are gone");
   T.ok(fork2.live && fork2.live.c2 > 0, "published: live versions " + JSON.stringify(fork2.live));
   T.ok(X.S.opts.pm.has("Wayfair-zz9") && X.S.opts.gi.has("Wayfair-zz9"), "the page's option lists are updated");

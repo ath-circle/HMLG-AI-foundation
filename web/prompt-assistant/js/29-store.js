@@ -209,7 +209,7 @@ function loadWorkspace(boot) {
   setData(buildData(boot));
   S.me = boot.me || null;
   S.caps = boot.capabilities || { createOptions: false };
-  S.opts = { pm: new Set(DATA.options.pm), gi: new Set(DATA.options.gi), bt: new Set(DATA.options.bt) };
+  S.opts = { pm: new Set(DATA.options.pm), gi: new Set(DATA.options.gi) };
   S.tpls = []; S.at = {}; S.blocks = []; S.groups = []; histClear();
   S.sb = { docs: {}, base: {}, auto: true, saving: false, last: null, err: '', conflictNote: '' };
   for (const d of boot.docs || []) {
@@ -240,7 +240,7 @@ function loadWorkspace(boot) {
 function applyAirtable(boot) {
   const lkOld = DATA.lk;
   setData(buildData(boot));
-  S.opts = { pm: new Set(DATA.options.pm), gi: new Set(DATA.options.gi), bt: new Set(DATA.options.bt) };
+  S.opts = { pm: new Set(DATA.options.pm), gi: new Set(DATA.options.gi) };
   const byRecord = new Map(DATA.rows.map(r => [r.id, r]));
   const known = new Set();
   let vanished = 0;

@@ -85,7 +85,7 @@ function fieldsOf(world, rec, over = {}) {
   T.eq(a.attrs.length, backup.attrs.length, "attribute fields");
   T.ok(a.taxonomy.some((t) => t.scope === RETIRE), "the REMOVE (retire) taxonomy row is included");
   T.eq(a.options.pm, backup.schema.find((t) => t.name === "Prompt Manager").fields.find((f) => f.name === "Marketplace").options.choices.map((c) => c.name), "Marketplace options of Prompt Manager");
-  T.ok(a.options.gi.length > 0 && a.options.bt.length > 0 && a.options.c1model.length > 0 && a.options.photo.length === 3, "other option lists");
+  T.ok(a.options.gi.length > 0 && a.options.bt === undefined && a.options.c1model.length > 0 && a.options.photo.length === 3, "other option lists (Batches is not one of them)");
   T.ok(r.body.marketplaces.includes("Wayfair") && r.body.marketplaces.includes("Home Depot"), "production marketplaces listed");
   T.eq(r.body.capabilities.createOptions, false, "no schema token -> options cannot be created");
   world.pageSize = 3;
@@ -187,14 +187,14 @@ function fieldsOf(world, rec, over = {}) {
   T.ok(Number.isInteger(r.body.record.fields["Prompt Code"]), "Airtable assigned a Prompt Code: " + r.body.record.fields["Prompt Code"]);
   T.ok(s.world.table("Prompt Manager").meta.fields.find((f) => f.name === "Marketplace").options.choices.some((c) => c.name === "Wayfair-zz1"), "the Marketplace option now exists in Prompt Manager");
   T.eq(r.body.optionsCreated, [{ table: "Prompt Manager", value: "Wayfair-zz1" }], "reported as created");
-  T.eq(r.body.missingOptions.map((m) => m.table), ["Generation Items", "Batches"], "Generation Items / Batches still lack it (not requested)");
+  T.eq(r.body.missingOptions.map((m) => m.table), ["Generation Items"], "Generation Items still lacks it (not requested); Batches is not checked");
   const auth = s.world.calls.filter((c) => c.method === "POST" && c.url.includes("Prompt%20Manager") ).map((c) => c.headers.authorization);
   T.ok(!s.world.calls.some((c) => c.method === "POST" && c.headers.authorization === "Bearer at-main" && c.body?.typecast), "the main token never sends typecast");
-  r = await s.call("push", { recordId: r.body.record.id, fields: f2, createOptions: ["gi", "bt"] });
+  r = await s.call("push", { recordId: r.body.record.id, fields: f2, createOptions: ["gi", "bt"] });   // "bt" is ignored: Batches is not touched
   T.eq(r.status, 200, "second push (update) with createOptions");
   T.eq(r.body.missingOptions, [], "no options missing any more");
   T.ok(s.world.table("Generation Items").meta.fields.find((f) => f.name === "Marketplace").options.choices.some((c) => c.name === "Wayfair-zz1"), "option created in Generation Items");
-  T.ok(s.world.table("Batches").meta.fields.find((f) => f.name === "Marketplace").options.choices.some((c) => c.name === "Wayfair-zz1"), "option created in Batches");
+  T.ok(!s.world.table("Batches").meta.fields.find((f) => f.name === "Marketplace").options.choices.some((c) => c.name === "Wayfair-zz1"), "nothing is created in Batches");
   T.eq([s.world.table("Generation Items").records.length, s.world.table("Batches").records.length], [0, 0], "the throwaway records were deleted again");
   // creation refused by Airtable: reported as a warning, push still succeeded
   const s2 = setup({ AIRTABLE_SCHEMA_TOKEN: "at-schema" });

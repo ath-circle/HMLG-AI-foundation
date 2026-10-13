@@ -243,7 +243,7 @@ function pushState(T, m) {
   const newRow = !T.airtableId || T.orphan;      // the row does not exist in Airtable (yet): pushing creates it
   const keys = snap && !newRow ? changedKeys(mine, snap) : AT_FIELDS.filter(k => String(mine[k]).trim());
   const r = runChecks(T);
-  const miss = missingOptions(T);                // which of pm / gi / bt do not have this marketplace yet
+  const miss = missingOptions(T);                // which of pm / gi do not have this marketplace yet
   const prod = isProd(T.marketplace);
   const drift = !!(snap && !newRow && T.last && changedKeys(snap, T.last).length);
   const sbBad = sbBlockers(T);
@@ -520,7 +520,7 @@ const MODALS = {
     return {
       title: tr('选择 ' + name, 'Choose ' + name), plain: name,
       body: `<div class="mnote">${m.kind === 'req'
-        ? tr('只能从这个 prompt 的 Fact for AI 白名单里选。一个产品里，这里选的至少有一项有值才会调用 AI，否则标成 Missing Info、不调用。一项都不选 = 按整个白名单算。', 'You can only pick from the Fact for AI whitelist of this prompt. A product needs at least one of the Facts picked here to have a value for the AI to be called; otherwise it is marked Missing Info and the AI is not called. Pick none = the whole whitelist counts.')
+        ? tr('只能从这个 prompt 的 Fact for AI 白名单里选。选了的话，产品里至少要有其中一项有值才会调用 AI，否则标成 Missing Info、不调用。一项都不选 = 没有要求，每个产品都会调用。', 'You can only pick from the Fact for AI whitelist of this prompt. If you pick any, a product needs at least one of them to have a value for the AI to be called; otherwise it is marked Missing Info and the AI is not called. Pick none = no requirement: the AI is called for every product.')
         : tr('这是真实的字段清单（来自 Airtable 的 ' + (m.kind === 'facts' ? 'Fact Fields' : 'Attribute Fields') + ' 表），不用手打字段名。', 'This is the real field list (from the Airtable ' + (m.kind === 'facts' ? 'Fact Fields' : 'Attribute Fields') + ' table); no need to type field names by hand.')}</div>
         <div class="searchbox">${ic('search')}<input class="inp" data-in="wl-q" data-autofocus placeholder="${tr('搜索字段名…', 'Search field names…')}" value="${esc(m.q)}"></div>
         <div class="slist" id="wl-list">${wlListHTML(m)}</div>`,
@@ -559,7 +559,7 @@ const MODALS = {
           <label class="chk"><input type="checkbox" data-ch="fork-keep" ${m.keepShared ? 'checked' : ''}>${tr('测试副本继续共享这些块', 'The test copy keeps sharing these blocks')}</label>
           <div class="mut sm">${m.keepShared ? tr('继续共享：在测试里改共享块，生产和别的 prompt 也会一起变 —— 做不了「只在测试里试」。', 'Keep sharing: editing a shared block in the test changes production and the other prompts too — you cannot “try it in the test only”.') : tr('默认：测试副本里它们变成各自的本地文字。改测试不会影响生产；做好后用「合回生产」搬回去，那时才会改到共享块。', 'Default: in the test copy they become local text. Editing the test does not affect production; when done, “Merge back to production” moves it back, and only then are the shared blocks changed.')}</div></div>` : ''}
         <div class="willdo"><div class="wd"><span class="ok">${ic('check')}</span><div>${tr('复制 ' + n + ' 个格子和全部设置（白名单、Schema、长度变量、模型）', 'Copy ' + n + ' ' + plural(n, 'cell', 'cells') + ' and all settings (whitelist, Schema, length variables, model)')}</div></div>
-          <div class="wd"><span class="add">${ic('plus')}</span><div>${tr('Airtable：在 Prompt Manager、Generation Items、Batches 三张表里新增 Marketplace 选项「', 'Airtable: add the Marketplace option “')}<span id="fork-mp">${esc(mp)}</span>${tr('」', '” in the Prompt Manager, Generation Items and Batches tables')}</div></div>
+          <div class="wd"><span class="add">${ic('plus')}</span><div>${tr('Airtable：在 Prompt Manager、Generation Items 两张表里新增 Marketplace 选项「', 'Airtable: add the Marketplace option “')}<span id="fork-mp">${esc(mp)}</span>${tr('」', '” in the Prompt Manager and Generation Items tables')}</div></div>
           <div class="wd"><span class="add">${ic('plus')}</span><div>${tr('Supabase：登记这个 marketplace（Publish 时自动完成）', 'Supabase: register this marketplace (done automatically on Publish)')}</div></div>
           <div class="wd"><span class="ok">${ic('check')}</span><div>${tr('测试时：在 Listing Generator 里选「Other…」，输入这个名字就能用测试 prompt 生成', 'To test: in the Listing Generator pick “Other…” and type this name to generate with the test prompt')}</div></div></div>`,
       foot: `<button class="btn" data-act="modal-close">${tr('取消', 'Cancel')}</button><button class="btn primary" id="fork-go" data-act="fork-go" ${prob ? 'disabled' : ''}>${tr('创建测试模板', 'Create the test prompt')}</button>`,
@@ -623,7 +623,7 @@ const MODALS = {
     }
     const p = pushState(T, m);
     const can = S.caps.createOptions;
-    const rows = ['pm', 'gi', 'bt'].map(k => {
+    const rows = ['pm', 'gi'].map(k => {
       const has = S.opts[k].has(T.marketplace);
       const note = has ? '<span class="okt">✓ ' + tr('已有选项', 'option exists') + '</span>'
         : !can ? '<span class="badt">✗ ' + tr('还没有，要先在 Airtable 里手动加', 'missing; add it by hand in Airtable first') + '</span>'
@@ -639,9 +639,9 @@ const MODALS = {
         <div>${p.newRow ? tr('在 Airtable Prompt Manager <b>新建一行</b>（Prompt Code 由 Airtable 自动分配）', 'Create <b>a new row</b> in the Airtable Prompt Manager (Airtable assigns the Prompt Code)') : tr('更新 Airtable Prompt Manager 的 <b>#' + T.code + '</b> 行 — <b>' + p.keys.length + '</b> 个字段有改动', 'Update row <b>#' + T.code + '</b> of the Airtable Prompt Manager — <b>' + p.keys.length + '</b> ' + plural(p.keys.length, 'field', 'fields') + ' changed')}</div>
         <div class="chiprow tight">${p.keys.length ? p.keys.map(k => `<span class="badge">${esc(k)}</span>`).join('') : '<span class="mut">' + tr('没有字段变化 —— 仍可以重新推送 / Publish。', 'No field changed — you can still push / Publish again.') + '</span>'}</div>
         <div class="mut sm">${tr('工具里的变量会先展开成最终文字再写进 Airtable，Airtable 里看到的是普通文本。Live Status / Live Info 这些由 sync-prompts 写的字段不会被碰。', 'Variables in the tool are expanded into the final text before they are written to Airtable, so Airtable shows plain text. Fields written by sync-prompts, such as Live Status / Live Info, are not touched.')}</div></div>
-      <div class="pblock"><div class="pb-h">${ic('list')}${tr('Marketplace 选项（Airtable 的 3 张表）', 'Marketplace option (the 3 Airtable tables)')}</div>${rows}
-        ${p.miss.length && !can ? `<div class="mut sm">${tr('Airtable 的 API 不能给下拉字段加选项，现在的 token 也没有「创建选项」的权限。到 Airtable 里手动加一次（任意一格输入新值，选 Create）。', 'The Airtable API cannot add options to a dropdown field, and the current token has no permission to create options. Add it by hand in Airtable once (type the new value into any cell and choose Create).')}${p.miss.includes('pm') ? tr('<b>Prompt Manager 里缺选项时不能推送。</b>', ' <b>A push is not possible while the option is missing in the Prompt Manager.</b>') : tr('Generation Items / Batches 里缺的只影响之后用这个名字开 batch。', ' A missing option in Generation Items / Batches only affects starting a batch with this name later.')}</div>` : ''}
-        ${p.miss.some(k => k !== 'pm') && can ? `<label class="chk"><input type="checkbox" data-ch="push-gibt" ${m.giBt ? 'checked' : ''}>${tr('也在 Generation Items / Batches 里创建（那里的选项只能靠写一条记录来建：会临时新建再立刻删掉）', 'Also create it in Generation Items / Batches (options there can only be made by writing a record: one is created and deleted straight away)')}</label>` : ''}</div>
+      <div class="pblock"><div class="pb-h">${ic('list')}${tr('Marketplace 选项（Airtable 的 2 张表）', 'Marketplace option (the 2 Airtable tables)')}</div>${rows}
+        ${p.miss.length && !can ? `<div class="mut sm">${tr('Airtable 的 API 不能给下拉字段加选项，现在的 token 也没有「创建选项」的权限。到 Airtable 里手动加一次（任意一格输入新值，选 Create）。', 'The Airtable API cannot add options to a dropdown field, and the current token has no permission to create options. Add it by hand in Airtable once (type the new value into any cell and choose Create).')}${p.miss.includes('pm') ? tr('<b>Prompt Manager 里缺选项时不能推送。</b>', ' <b>A push is not possible while the option is missing in the Prompt Manager.</b>') : tr('Generation Items 里缺的只影响之后用这个名字开 batch。', ' A missing option in Generation Items only affects starting a batch with this name later.')}</div>` : ''}
+        ${p.miss.some(k => k !== 'pm') && can ? `<label class="chk"><input type="checkbox" data-ch="push-gibt" ${m.giBt ? 'checked' : ''}>${tr('也在 Generation Items 里创建（那里的选项只能靠写一条记录来建：会临时新建再立刻删掉）', 'Also create it in Generation Items (options there can only be made by writing a record: one is created and deleted straight away)')}</label>` : ''}</div>
       <div class="pblock"><div class="pb-h">${ic('check')}${tr('检查', 'Checks')}</div>
         ${errs.length ? errs.map(e => `<div class="lint error compact"><span class="lint-i">${ic('err')}</span><div class="lint-b"><div class="lint-t">${esc(e.title)}</div></div></div>`).join('') + '<div class="badt">' + tr('有错误，先修好再推送。', 'There are errors; fix them before pushing.') + '</div>' : `<div><span class="okt">${tr('0 个错误', '0 errors')}</span>${nWarn ? ` · <span class="badt2">${tr(nWarn + ' 个警告（不阻止推送）', nWarn + ' ' + plural(nWarn, 'warning', 'warnings') + ' (do not block the push)')}</span>` : ''}</div>`}</div>
       <div class="pblock${p.sbBad.length ? ' warnb' : ''}"><div class="pb-h">${ic('db')}${tr('源（Supabase）', 'Source (Supabase)')}</div>

@@ -34,7 +34,7 @@
 import { Airtable, AirtableError, choicesOf } from "./airtable.ts";
 import type { FetchFn, MetaTable } from "./airtable.ts";
 import {
-  RETIRE_MARKER, T_ATTRIBUTE_FIELDS, T_BATCHES, T_FACT_FIELDS, T_ITEMS, T_PROMPTS, T_TAXONOMY,
+  RETIRE_MARKER, T_ATTRIBUTE_FIELDS, T_FACT_FIELDS, T_ITEMS, T_PROMPTS, T_TAXONOMY,
   bareCode, blockedField, buildPromptWrite, compactRecord, isDocKind, nameMap, summarizeLive,
 } from "./fields.ts";
 import type { AirtableRecord, Lookups } from "./fields.ts";
@@ -150,7 +150,6 @@ function choiceSets(tables: MetaTable[]) {
   return {
     pm: choicesOf(tables, pm, "Marketplace"),
     gi: choicesOf(tables, { name: T_ITEMS }, "Marketplace"),
-    bt: choicesOf(tables, { name: T_BATCHES }, "Marketplace"),
     c1model: choicesOf(tables, pm, "Call 1 Model"),
     c2model: choicesOf(tables, pm, "Call 2 Model"),
     photo: choicesOf(tables, pm, "Call 1 Photo"),
@@ -285,15 +284,16 @@ async function actionPush(d: Deps, p: any) {
     throw writeError(e);
   }
 
-  // Generation Items / Batches also need the option before a batch can start for
-  // this marketplace (listing-api checks). The only way to create a select
+  // Generation Items also needs the option before a batch can start for
+  // this marketplace (listing-api checks). (Batches is not checked: its
+  // Marketplace column is plain text.) The only way to create a select
   // option is to write a record that uses it, so: write a throwaway record and
   // delete it. Opt-in, and only with the schema token.
   const mp = String(w.fields["Marketplace"]);
   const wanted: string[] = Array.isArray(p.createOptions) ? p.createOptions : [];
   const o = choiceSets(tables);
   const missing: { table: string; value: string }[] = [];
-  for (const [key, table, have] of [["gi", T_ITEMS, o.gi], ["bt", T_BATCHES, o.bt]] as [string, string, string[]][]) {
+  for (const [key, table, have] of [["gi", T_ITEMS, o.gi]] as [string, string, string[]][]) {
     if (have.includes(mp)) continue;
     if (!wanted.includes(key) || !schemaToken) { missing.push({ table, value: mp }); continue; }
     const sat = at.withToken(schemaToken);

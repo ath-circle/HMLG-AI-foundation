@@ -414,36 +414,31 @@ the first time an old code gets republished after the switch. Nothing to
 do manually for any marketplace still on the legacy path; it self-heals on
 its next publish.
 
-**`prompt_publish()`** — blank `Required Any Of` / `User Template` get
-real defaults now (`sql/46_prompt_publish_defaults.sql`), not "block
-everything" / "no facts reach the model": blank `User Template`
-auto-builds one `Existing <field>:\n{field}` paragraph per whitelisted
-fact. Passing an actually-empty array still gets these defaults, since
-empty and "not provided" are the same thing coming from Airtable's linked-
-record fields (see the Airtable-side note below).
+**`prompt_publish()`** — a blank `User Template` gets a real default
+(`sql/46_prompt_publish_defaults.sql`): it auto-builds one
+`Existing <field>:\n{field}` paragraph per whitelisted fact. Passing an
+actually-empty array counts as blank, since empty and "not provided" are the
+same thing coming from Airtable's linked-record fields.
 
-Blank `Required Any Of` mirrors `Fact Whitelist` **union** `Attribute
-Whitelist` (`sql/48_required_any_of_includes_attributes.sql`) — call the
-AI if at least one whitelisted fact *or* attribute is present. It started
-out mirroring `Fact Whitelist` alone, but `Required Any Of`'s Airtable
-link target is `Fact Fields` only, so there was structurally no way to
-require an attribute — a prompt whose only real signal was a measured
-attribute (e.g. "Seat Height") could never satisfy it and sat in Missing
-Info forever. Leave the field empty; this default is what every prompt
-actually wants unless you're deliberately narrowing which fact must be
-present to fire.
+**`Required Any Of`** (`sql/103_required_any_of_optional.sql`) is optional:
 
-`sql/48` had been sitting in the repo unapplied for a while — the live
-database was still running `sql/46`'s function body (blank defaulting to
-`Fact Whitelist` alone), so every prompt with an attribute whitelisted but
-no facts present was silently never calling the AI, with nothing in
-Airtable showing that anything was wrong. Reconciled 2026-09-03 by
-re-running `sql/48` directly against the live database; all four
-marketplace prompts republished afterward so their stored
-`required_any_of` actually reflects the union. If you edit `prompt_publish()`
-again, re-run this file's own logic against a real prompt afterward and
-check `input_schema.required_any_of` in `prompt_versions` — the function
-existing in `sql/*.sql` is not proof it's the version actually running.
+- **empty** — no requirement; every item is sent to the AI. It is stored as
+  `{}` in `input_schema.required_any_of`.
+- **filled** — at least one of the listed Facts must have a value for the item,
+  otherwise the item is skipped (`has_required_facts` is false, "Missing
+  Info"). It can only list Facts (its Airtable link target is `Fact Fields`).
+
+Before `sql/103` a blank list was silently replaced at publish by the whole
+Fact + Attribute whitelist (`sql/46`, `sql/48`), because `bool_or` over an
+empty list is NULL and the generator reads NULL as "missing information", so
+an empty list used to mean "nothing ever passes". `wf2_next_items` now
+returns TRUE for an empty list (`coalesce(bool_or(...), true)`), and
+`prompt_publish` leaves a blank list blank. Versions published earlier keep
+the list they were stored with until they are published again. If you edit
+`prompt_publish()` or `wf2_next_items()` again, check
+`input_schema.required_any_of` in `prompt_versions` after a real publish —
+the function existing in `sql/*.sql` is not proof it's the version actually
+running.
 
 **User Template rendering (`listing-api`'s `renderTemplate()`, not SQL)** —
 `prompt_publish()` only validates that a template's `{slot}`s are legal; the

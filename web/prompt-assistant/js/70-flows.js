@@ -214,7 +214,7 @@ CH['push-gibt'] = el => { S.modal.giBt = el.checked; renderModal(); };
 function applyPushResult(T, res) {
   const row = rowFromRecord(res.record, DATA.lk);
   if (row) { attachRow(T, row); T.last = clone(S.at[T.id]); }
-  const key = { 'Prompt Manager': 'pm', 'Generation Items': 'gi', 'Batches': 'bt' };
+  const key = { 'Prompt Manager': 'pm', 'Generation Items': 'gi' };
   for (const o of res.optionsCreated || []) if (key[o.table]) S.opts[key[o.table]].add(o.value);
 }
 
@@ -246,7 +246,7 @@ async function runPush() {
         if (bad.length) throw new Error(tr('源在 Supabase 上有冲突：', 'The source conflicts in Supabase: ') + bad.map(d => d.label).join(tr('、', ', ')));
         if (sbPending(sbScan()).some(d => d.key === 'prompt:' + T.id)) throw new Error(tr('源没能保存到 Supabase', 'The source could not be saved to Supabase') + (S.sb.err ? tr('：', ': ') + S.sb.err : ''));
       } else if (s.id === 'write') {
-        const res = await API.call('push', { recordId: p.newRow ? null : T.airtableId, fields: pushFields(T), createOptions: m.giBt ? ['gi', 'bt'] : [] });
+        const res = await API.call('push', { recordId: p.newRow ? null : T.airtableId, fields: pushFields(T), createOptions: m.giBt ? ['gi'] : [] });
         applyPushResult(T, res);
         result.warnings.push(...(res.warnings || []));
         result.missing = res.missingOptions || [];
