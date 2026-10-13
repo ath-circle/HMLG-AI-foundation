@@ -17,8 +17,9 @@
 //      file that isn't there.
 //   4. "list": latest rows, optional model-number search, with public URLs.
 //
-// Path rule: first folder = the "big folder" (any name, never matched against
-// model numbers); middle folders = anything; the model number is the deepest
+// Path rule: the page picks a marketplace (only "walmart" for now) and the first
+// folder must be exactly that lowercase name ("walmart/…") — nothing else may
+// sit at the bucket's root. It is never matched against model numbers; middle folders = anything; the model number is the deepest
 // folder name that is a model_number, or the one the file name starts with
 // ("9515_1.jpg", "9515-A_front.jpg" -> candidates "9515_1", "9515", ...).
 // If the folders and the file name point to different model numbers the file
@@ -39,6 +40,18 @@ const R2_ACCESS_KEY_ID = Deno.env.get("R2_ACCESS_KEY_ID") ?? "";
 const R2_SECRET_ACCESS_KEY = Deno.env.get("R2_SECRET_ACCESS_KEY") ?? "";
 const R2_BUCKET = Deno.env.get("R2_BUCKET") ?? "";
 const R2_PUBLIC_BASE = (Deno.env.get("R2_PUBLIC_BASE") ?? "").replace(/\/+$/, "");
+
+// Marketplaces that can be chosen on the page. The first folder of every
+// uploaded path must be exactly the marketplace's lowercase id, so nobody
+// scatters new folders across the bucket's root.
+const MARKETPLACES: Record<string, { root: string }> = {
+  walmart: { root: "walmart" },
+};
+function requireMarketplace(v: unknown): { root: string } {
+  const m = MARKETPLACES[String(v ?? "")];
+  if (!m) throw httpError(400, `Pick a marketplace: ${Object.keys(MARKETPLACES).join(", ")}.`);
+  return m;
+}
 
 const MAX_FILES_PER_CALL = 300;
 const MAX_FILE_BYTES = 50 * 1024 * 1024; // photos are ~10 MB; this only catches mistakes
@@ -123,7 +136,7 @@ function requireR2Configured() {
 }
 
 // ---------- path rules ----------
-type Reject = { code: "ext" | "depth" | "path" | "toolarge" | "nomodel" | "conflict"; detail?: string };
+type Reject = { code: "ext" | "depth" | "path" | "toolarge" | "nomodel" | "conflict" | "root"; detail?: string };
 
 function cleanPath(raw: string): string[] | null {
   const parts = String(raw ?? "").replace(/\\/g, "/").split("/").map((s) => s.trim()).filter(Boolean);
@@ -171,7 +184,7 @@ async function resolveModelNumbers(candidates: string[]): Promise<Map<string, st
 
 type CheckedFile = { path: string; ok: boolean; key?: string; model_number?: string; url?: string; reason?: Reject };
 
-async function checkFiles(files: { path: string; size: number }[]): Promise<CheckedFile[]> {
+async function checkFiles(files: { path: string; size: number }[], root: string): Promise<CheckedFile[]> {
   requireR2Configured();
   type Pending = { path: string; parts: string[]; folderCands: string[]; fileCands: string[] };
   const out: (CheckedFile | Pending)[] = files.map((f) => {
@@ -180,8 +193,9 @@ async function checkFiles(files: { path: string; size: number }[]): Promise<Chec
     const name = parts[parts.length - 1];
     if (!IMAGE_EXT.has(extOf(name))) return { path: f.path, ok: false, reason: { code: "ext", detail: extOf(name) || name } };
     if (parts.length < 2) return { path: f.path, ok: false, reason: { code: "depth" } };
+    if (parts[0] !== root) return { path: f.path, ok: false, reason: { code: "root", detail: root } };
     if (!(f.size > 0) || f.size > MAX_FILE_BYTES) return { path: f.path, ok: false, reason: { code: "toolarge" } };
-    // parts[0] is the big folder; folders between it and the file are matched deepest-first.
+    // parts[0] is the marketplace root; folders between it and the file are matched deepest-first.
     const folderCands = parts.slice(1, -1).reverse();
     return { path: f.path, parts, folderCands, fileCands: fileCandidates(stemOf(name)) };
   });
@@ -208,7 +222,7 @@ async function checkFiles(files: { path: string; size: number }[]): Promise<Chec
 }
 
 // ---------- done / list ----------
-async function confirmUploads(userId: string, files: { key: string; model_number: string; size: number }[]) {
+async function confirmUploads(userId: string, marketplace: string, root: string, files: { key: string; model_number: string; size: number }[]) {
   requireR2Configured();
   const results: { key: string; ok: boolean; error?: string }[] = [];
   const good: Record<string, unknown>[] = [];
@@ -220,7 +234,7 @@ async function confirmUploads(userId: string, files: { key: string; model_number
       const key = String(f.key ?? "");
       const parts = cleanPath(key);
       const model = models.get(String(f.model_number ?? ""));
-      if (!parts || parts.join("/") !== key || !model || !IMAGE_EXT.has(extOf(parts[parts.length - 1]))) {
+      if (!parts || parts.join("/") !== key || parts[0] !== root || !model || !IMAGE_EXT.has(extOf(parts[parts.length - 1]))) {
         results.push({ key, ok: false, error: "invalid key or model number" });
         continue;
       }
@@ -229,7 +243,7 @@ async function confirmUploads(userId: string, files: { key: string; model_number
         if (!head.ok) { results.push({ key, ok: false, error: `not found in R2 (${head.status})` }); continue; }
         const size = Number(head.headers.get("content-length") ?? NaN);
         good.push({
-          r2_key: key, model_number: model, file_name: parts[parts.length - 1], size_bytes: size,
+          r2_key: key, marketplace, model_number: model, file_name: parts[parts.length - 1], size_bytes: size,
           content_type: head.headers.get("content-type") || "image/jpeg", uploaded_by: userId, uploaded_at: new Date().toISOString(),
         });
         results.push({ key, ok: true });
@@ -255,9 +269,10 @@ async function confirmUploads(userId: string, files: { key: string; model_number
 async function listFiles(body: Record<string, unknown>) {
   const limit = Math.min(Math.max(Number.isInteger(body.limit) ? (body.limit as number) : 200, 1), 1000);
   const q = String(body.q ?? "").trim().replace(/[*,()]/g, "");
-  const filter = q ? `&model_number=ilike.*${encodeURIComponent(q)}*` : "";
+  const mk = MARKETPLACES[String(body.marketplace ?? "")] ? `&marketplace=eq.${encodeURIComponent(String(body.marketplace))}` : "";
+  const filter = (q ? `&model_number=ilike.*${encodeURIComponent(q)}*` : "") + mk;
   const r = await fetch(
-    `${SB_URL}/rest/v1/r2_media_files?select=r2_key,model_number,file_name,size_bytes,uploaded_at&order=uploaded_at.desc&limit=${limit}${filter}`,
+    `${SB_URL}/rest/v1/r2_media_files?select=r2_key,marketplace,model_number,file_name,size_bytes,uploaded_at&order=uploaded_at.desc&limit=${limit}${filter}`,
     { headers: { apikey: SB_SERVICE_ROLE_KEY, Authorization: `Bearer ${SB_SERVICE_ROLE_KEY}` } },
   );
   if (!r.ok) throw httpError(502, `Reading upload records failed: ${r.status}`);
@@ -274,11 +289,13 @@ Deno.serve(async (req: Request) => {
     const files = Array.isArray(body.files) ? body.files : [];
     if (body.action === "check") {
       if (!files.length || files.length > MAX_FILES_PER_CALL) throw httpError(400, `Send 1-${MAX_FILES_PER_CALL} files per call.`);
-      return json({ results: await checkFiles(files.map((f: Record<string, unknown>) => ({ path: String(f.path ?? ""), size: Number(f.size) }))) });
+      const mp = requireMarketplace(body.marketplace);
+      return json({ results: await checkFiles(files.map((f: Record<string, unknown>) => ({ path: String(f.path ?? ""), size: Number(f.size) })), mp.root) });
     }
     if (body.action === "done") {
       if (!files.length || files.length > MAX_FILES_PER_CALL) throw httpError(400, `Send 1-${MAX_FILES_PER_CALL} files per call.`);
-      return json({ results: await confirmUploads(userId, files) });
+      const mp = requireMarketplace(body.marketplace);
+      return json({ results: await confirmUploads(userId, String(body.marketplace), mp.root, files) });
     }
     if (body.action === "list") return json({ rows: await listFiles(body) });
     throw httpError(400, 'action must be "check", "done" or "list".');

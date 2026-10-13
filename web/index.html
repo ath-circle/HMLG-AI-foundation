@@ -170,15 +170,23 @@
       </span>
       <span class="arrow">&rarr;</span>
     </a>
-    <div class="app-card disabled" aria-disabled="true">
+    <a class="app-card" href="/r2-upload/">
       <span class="num">04</span>
+      <span class="body">
+        <h2 data-i18n="home.r2.title">Photo Upload to R2</h2>
+        <p data-i18n="home.r2.desc">Drop a whole folder of product photos; each one is checked against the model numbers in the system, then uploaded straight to R2.</p>
+      </span>
+      <span class="arrow">&rarr;</span>
+    </a>
+    <div class="app-card disabled" aria-disabled="true">
+      <span class="num">05</span>
       <span class="body">
         <h2><span data-i18n="home.et.title">Export Template</span><span class="badge" data-i18n="home.soon">Coming soon</span></h2>
         <p data-i18n="home.et.desc">Save reviewed Airtable records into Supabase for reuse in a marketplace's official export template.</p>
       </span>
     </div>
     <a class="app-card hidden" id="paCard" href="/prompt-assistant/">
-      <span class="num">05</span>
+      <span class="num">06</span>
       <span class="body">
         <h2><span data-i18n="home.pa.title">Prompt Assistant</span><span class="badge" data-i18n="home.pa.badge">admin</span></h2>
         <p data-i18n="home.pa.desc">Build a prompt out of cells, shared blocks and variables, check it, and push it to Airtable's Prompt Manager.</p>
@@ -201,6 +209,8 @@ addStrings({
     'home.lg.desc': '粘贴型号、选一个平台，AI 帮你写好 listing 文案，结果会写进 Airtable 等你审核。',
     'home.wg.title': 'Wholesale 文案生成器',
     'home.wg.desc': '粘贴型号，AI 帮你写 website-wholesale 的 listing 文案，结果会写进 Airtable 等你审核。',
+    'home.r2.title': '照片上传到 R2',
+    'home.r2.desc': '把整个产品照片文件夹拖进来，逐张检查路径里的内部型号，通过的直接传到 R2。',
     'home.dx.title': 'Dropbox 照片导出',
     'home.dx.desc': '输入型号，按顺序拿到它的 Dropbox 照片链接，直接复制进平台的上架模板。',
     'home.et.title': '导出模板',
@@ -227,6 +237,8 @@ addStrings({
     'home.lg.desc': 'Paste model numbers, pick a marketplace, and the AI writes the listing copy. Results land in Airtable for review.',
     'home.wg.title': 'Wholesale Generator',
     'home.wg.desc': 'Paste model numbers and the AI writes the website-wholesale listing copy. Results land in Airtable for review.',
+    'home.r2.title': 'Photo Upload to R2',
+    'home.r2.desc': 'Drop a whole folder of product photos; each one is checked against the model numbers in the system, then uploaded straight to R2.',
     'home.dx.title': 'Dropbox Photo Export',
     'home.dx.desc': "Look up a model number, get its Dropbox photo links in order, copy them straight into the marketplace's upload template.",
     'home.et.title': 'Export Template',
