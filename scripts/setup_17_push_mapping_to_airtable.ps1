@@ -9,7 +9,7 @@
 $envMap = Get-SbEnv
 
 $AT_KEY  = $envMap['AIRTABLE_PAT']
-$BASE    = "app22cYroH3sMU0e7"
+$BASE    = "appMOLYk1wSEpox1n"
 $T_MAP   = "Category%20Mapping"
 $T_CAT   = "Taxonomy%20Categories"
 $T_ITEM  = "Taxonomy%20Item%20Types"
