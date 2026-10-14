@@ -143,6 +143,7 @@ addStrings({
     'pg.mpSelect': '— 请选择 —', 'pg.pickMp': '请先选平台。', 'pg.ex.pickMp': '请先选平台。',
     'pg.tpl': '下载模板文件夹',
     'pg.tpl.readme': '上传模板（{mp}）\n\n把示例名字换成真实的内部型号，放进你的文件，再把整个 {mp} 文件夹拖到上传页。\n\n{mp}/ai/{型号}.pdf                      装配说明，一个型号一个\n{mp}/videos/{型号}.mp4                  视频，一个型号一个\n{mp}/{主型号}/{型号}/{型号}_1.jpg       图片，放图片的文件夹名就是型号\n\n模板里的文件都是空的示例。空文件会被拒绝，不要原样上传。示例名 0000AA-… 会被直接拒绝，没改名就传不上去。\n',
+    'pg.noResponse': '服务器 {s} 秒没有回应，请刷新页面重试；如果一直这样，把这条信息发给我。',
     'pg.signin': '请先登录。',
     'pg.saved.empty': '还没有上传记录。',
     'pg.saved.batchLine': '<b>Batch #{id}</b> · {mp} · {at} · {by} · {m} 个型号，{f} 个文件',
@@ -193,6 +194,7 @@ addStrings({
     'pg.mpSelect': '— select —', 'pg.pickMp': 'Pick a marketplace first.', 'pg.ex.pickMp': 'Pick a marketplace first.',
     'pg.tpl': 'Download template folder',
     'pg.tpl.readme': 'Upload template ({mp})\n\nReplace the example names with your real model numbers, put your files in, then drop the whole {mp} folder on the upload page.\n\n{mp}/ai/{model number}.pdf                          assembly instruction, one per model\n{mp}/videos/{model number}.mp4                      video, one per model\n{mp}/{master model}/{model number}/{model number}_1.jpg   photos; the folder holding them is the model number\n\nThe files in this template are empty examples. Empty files are rejected, so do not upload them as they are. The example names (0000AA-…) are refused outright, so nothing left unrenamed gets uploaded.\n',
+    'pg.noResponse': 'No response from the server after {s}s. Refresh the page and try again; if it keeps happening, send this message to the developer.',
     'pg.signin': 'Please sign in first.',
     'pg.saved.empty': 'Nothing uploaded yet.',
     'pg.saved.batchLine': '<b>Batch #{id}</b> · {mp} · {at} · {by} · {m} model numbers, {f} files',
@@ -250,11 +252,19 @@ async function handleFiles(list) {
 }
 
 async function checkBatch(items) {
-  const { data, error } = await sb.functions.invoke('r2-upload', {
-    body: { action: 'check', marketplace: $('marketplace').value, files: items.map(f => ({ path: f.path, size: f.file.size })) },
-  })
-  if (error) throw new Error(await describe(error))
-  return data.results
+  const body = { action: 'check', marketplace: $('marketplace').value, files: items.map(f => ({ path: f.path, size: f.file.size })) }
+  let res = await fnCall(body)
+  if (res.error?.timeout) res = await fnCall(body)      // one automatic retry
+  if (res.error) throw new Error(await describe(res.error))
+  return res.data.results
+}
+// supabase-js has no timeout of its own: a request that never answers would leave
+// the page on "Checking 0 / N" forever. Give up after ms and say so.
+function fnCall(body, ms = 60000) {
+  return Promise.race([
+    sb.functions.invoke('r2-upload', { body }),
+    new Promise(res => setTimeout(() => res({ data: null, error: { message: t('pg.noResponse', { s: ms / 1000 }), timeout: true } }), ms)),
+  ])
 }
 async function describe(error) {
   try { const j = await error.context.json(); return j.error || error.message } catch { return error.message }
@@ -265,8 +275,11 @@ async function runCheck(total) {
   MP = $('marketplace').value
   try {
     for (let i = 0; i < FILES.length; i += CHECK_BATCH) {
-      setMsg('summary', `<p class="hint">${t('pg.checking', { done: Math.min(i, FILES.length), total: FILES.length })}</p>`)
-      CHECKED.push(...await checkBatch(FILES.slice(i, i + CHECK_BATCH)))
+      const t0 = Date.now()
+      const paintWait = () => setMsg('summary', `<p class="hint">${t('pg.checking', { done: Math.min(i, FILES.length), total: FILES.length })} (${Math.round((Date.now() - t0) / 1000)}s)</p>`)
+      paintWait()
+      const tick = setInterval(paintWait, 1000)
+      try { CHECKED.push(...await checkBatch(FILES.slice(i, i + CHECK_BATCH))) } finally { clearInterval(tick) }
     }
     renderCheck(total)
   } catch (e) {
@@ -318,7 +331,7 @@ async function startUpload(only) {
   busy = true
   $('go') && ($('go').disabled = true)
   if (!BATCH_ID) {
-    const { data, error } = await sb.functions.invoke('r2-upload', { body: { action: 'start', marketplace: MP } })
+    const { data, error } = await fnCall({ action: 'start', marketplace: MP })
     if (error) { setMsg('progress', `<p class="err">${esc(await describe(error))}</p>`); busy = false; $('go') && ($('go').disabled = false); return }
     BATCH_ID = data.batch_id
   }
@@ -334,7 +347,7 @@ async function startUpload(only) {
     const batch = uploaded.splice(0, uploaded.length)
     if (!batch.length) return
     try {
-      const { data, error } = await sb.functions.invoke('r2-upload', { body: { action: 'done', marketplace: MP, batch_id: BATCH_ID, files: batch.map(j => ({ key: j.c.key, model_number: j.c.model_number, size: j.f.file.size })) } })
+      const { data, error } = await fnCall({ action: 'done', marketplace: MP, batch_id: BATCH_ID, files: batch.map(j => ({ key: j.c.key, model_number: j.c.model_number, size: j.f.file.size })) })
       if (error) throw new Error(await describe(error))
       for (const r of data.results) if (!r.ok) { fail++; failed.push(jobs.find(j => j.c.key === r.key)) }
     } catch { fail += batch.length; failed.push(...batch) }
@@ -432,7 +445,7 @@ let ROWS = []
 async function loadSaved() {
   const { data: s } = await sb.auth.getSession()
   if (!s.session) { setMsg('saved', `<p class="hint">${t('pg.signin')}</p>`); return }
-  const { data, error } = await sb.functions.invoke('r2-upload', { body: { action: 'list' } })
+  const { data, error } = await fnCall({ action: 'list' })
   if (error) { setMsg('saved', `<p class="err">${esc(await describe(error))}</p>`); return }
   ROWS = data.rows
   const b = data.batch
@@ -469,7 +482,7 @@ let EX = null   // { rows, filename } of the last export, for CSV / copy
 async function loadBatches() {
   const { data: s } = await sb.auth.getSession()
   if (!s.session) { setMsg('batches', `<p class="hint">${t('pg.signin')}</p>`); return }
-  const { data, error } = await sb.functions.invoke('r2-upload', { body: { action: 'batches' } })
+  const { data, error } = await fnCall({ action: 'batches' })
   if (error) { setMsg('batches', `<p class="err">${esc(await describe(error))}</p>`); return }
   if (!data.batches.length) { setMsg('batches', `<p class="hint">${t('pg.ex.noBatches')}</p>`); return }
   setMsg('batches', `<table class="tbl"><thead><tr><th>${t('pg.ex.th.batch')}</th><th>${t('pg.ex.th.mp')}</th><th>${t('pg.ex.th.at')}</th><th>${t('pg.ex.th.by')}</th><th>${t('pg.ex.th.models')}</th><th></th></tr></thead><tbody>` +
@@ -482,7 +495,7 @@ async function loadBatches() {
 
 async function runExport(body, filename, direct = false) {
   setMsg('exportResult', `<p class="hint">${t('pg.ex.working')}</p>`)
-  const { data, error } = await sb.functions.invoke('r2-upload', { body: { action: 'export', ...body } })
+  const { data, error } = await fnCall({ action: 'export', ...body }, 120000)
   if (error) { setMsg('exportResult', `<p class="err">${esc(await describe(error))}</p>`); return }
   const groups = data.groups, missing = data.missing ?? []
   const of = (g, kind) => g.files.filter(f => f.kind === kind)
