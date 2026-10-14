@@ -207,6 +207,7 @@
 
     <div style="margin-top:16px">
       <button id="go"></button>
+      <a href="https://airtable.com/invite/l?inviteId=inv51KQuN2Dmqs6mA&inviteToken=ef65d5fccda179fb86a64500e4f00d9156d73141068b3b0d7f85b36bd46928b9&utm_medium=email&utm_source=product_team&utm_content=transactional-alerts" target="_blank" rel="noopener" class="btn-link" data-i18n="wg.viewTable" style="margin-left:8px;background:var(--panel);color:var(--ink);border:1px solid var(--line);font-size:14px;padding:10px 18px">View Table &#8599;</a>
     </div>
     <div id="formErr" class="err hidden" style="margin-top:14px"></div>
   </div>
@@ -493,6 +494,7 @@ const API = SUPABASE_URL + "/functions/v1/listing-api";
 const CONTENT_API = SUPABASE_URL + "/functions/v1/import-content";
 
 // Shared Airtable view holding the generated rows, opened once a batch finishes.
+const REVIEW_URL = "https://airtable.com/invite/l?inviteId=inv51KQuN2Dmqs6mA&inviteToken=ef65d5fccda179fb86a64500e4f00d9156d73141068b3b0d7f85b36bd46928b9&utm_medium=email&utm_source=product_team&utm_content=transactional-alerts";
 
 // Every poll is one Edge Function invocation.
 const POLL_MS = 5000;
@@ -848,6 +850,8 @@ function render(st) {
   if (st.pending === 0) {
     if (!ui.cancelled) setProgressTitle("wg.complete");
     $("doneFoot").innerHTML =
+      '<a class="btn-link" href="' + REVIEW_URL + '" target="_blank" rel="noopener">' +
+      t("wg.openAirtable") + "</a>" +
       '<div style="margin-top:12px">' + t("wg.doneNote") + "</div>";
     return true;
   }
