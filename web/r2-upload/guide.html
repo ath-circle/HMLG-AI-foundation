@@ -300,21 +300,22 @@
     <div class="chapter-head"><span class="chapter-num">02</span><h2 data-zh="文件夹的规则">Folder rules</h2></div>
     <p class="chapter-sub" data-zh="每个文件要同时满足下面三条，缺一条就不会上传。">Every file must meet all three rules. Miss one and it isn't uploaded.</p>
     <ol class="steps">
-      <li><span class="n">1</span><span class="t" data-zh="<b>最外层文件夹</b>必须叫平台的小写名，现在是 <code>walmart</code>。这样大家不会在桶的根目录各建各的文件夹。">The <b>top-level folder</b> must be the marketplace's name in lowercase, which for now is <code>walmart</code>. That keeps everyone from creating their own folders at the bucket's root.</span></li>
-      <li><span class="n">2</span><span class="t" data-zh="只收 <b>.jpg</b>（<code>.jpeg</code> 也行）。其他格式，包括 PDF，现在会被拒绝。">Only <b>.jpg</b> files (<code>.jpeg</code> works too). Other formats, PDFs included, are rejected for now.</span></li>
-      <li><span class="n">3</span><span class="t" data-zh="<b>直接放图片的那个文件夹</b>必须是系统里<b>已有的内部型号</b>。中间的文件夹随便，文件名也随便。">The <b>folder that directly holds the images</b> must be <b>an internal model number that already exists in the system</b>. The folders in between can be anything, and so can the file names.</span></li>
+      <li><span class="n">1</span><span class="t" data-zh="<b>最外层文件夹</b>必须是平台的小写名，例如 <code>walmart</code>。这样大家不会在桶的根目录各建各的文件夹。">The <b>top-level folder</b> must be the marketplace's name in lowercase, for example <code>walmart</code>. That keeps everyone from creating their own folders at the bucket's root.</span></li>
+      <li><span class="n">2</span><span class="t" data-zh="可以传三种文件：<b>.jpg</b>（图片，<code>.jpeg</code> 也行）、<b>.pdf</b>（装配说明）、<b>.mp4</b>（视频）。其他格式会被拒绝。">Three kinds of file are accepted: <b>.jpg</b> (images; <code>.jpeg</code> works too), <b>.pdf</b> (assembly instruction) and <b>.mp4</b> (video). Anything else is rejected.</span></li>
+      <li><span class="n">3</span><span class="t" data-zh="工具靠<b>内部型号</b>知道文件属于谁，型号必须是系统里已有的。<b>.jpg</b> 看<b>文件夹名</b>：直接放图片的那个文件夹就是型号。<b>.pdf 和 .mp4</b> 看<b>文件名</b>：去掉后缀就是型号。中间的文件夹随便。">The tool knows whose file it is from the <b>internal model number</b>, which must already exist in the system. For a <b>.jpg</b> it is the <b>folder name</b>: the folder that directly holds the image. For a <b>.pdf or .mp4</b> it is the <b>file name</b>, without the extension. The folders in between can be anything.</span></li>
     </ol>
+    <p class="chapter-sub" data-zh="一个型号通常只有一个视频和一个装配说明，所以建议每种放在自己的文件夹里，文件名就是型号，例如 <code>walmart/videos/5909S.mp4</code> 和 <code>walmart/ai/5909S.pdf</code>。">A model usually has just one video and one assembly instruction, so put each kind in its own folder and name the file after the model number, for example <code>walmart/videos/5909S.mp4</code> and <code>walmart/ai/5909S.pdf</code>.</p>
 
     <div class="compare-wrap"><table class="compare">
       <thead><tr><th data-zh="会上传">Uploaded</th><th data-zh="会被拒绝">Rejected</th></tr></thead>
       <tbody>
         <tr><td><code>walmart/9717/9717DBR-1SW/210S9717DBR-1SW_1.jpg</code></td><td data-zh="<code>Walmart/…</code> 或 <code>photos/…</code>：最外层文件夹不对"><code>Walmart/…</code> or <code>photos/…</code>: wrong top-level folder</td></tr>
-        <tr><td><code>walmart/2026/oct/6022-36/front.jpg</code></td><td data-zh="<code>walmart/6022-36/front.png</code>：不是 .jpg"><code>walmart/6022-36/front.png</code>: not a .jpg</td></tr>
-        <tr><td><code>walmart/batch1/9515/anything_1.jpg</code></td><td data-zh="<code>walmart/9717/210S9717DBR-1SW_1.jpg</code>：放图片的文件夹是 <code>9717</code>，不是型号"><code>walmart/9717/210S9717DBR-1SW_1.jpg</code>: the folder holding the image is <code>9717</code>, not a model number</td></tr>
-        <tr><td></td><td data-zh="<code>walmart/9515_1.jpg</code>：图片直接放在最外层，没有型号文件夹"><code>walmart/9515_1.jpg</code>: the image sits straight in the top-level folder, no model-number folder</td></tr>
+        <tr><td><code>walmart/videos/5909S.mp4</code></td><td data-zh="<code>walmart/videos/5909S.mov</code>：不是 .jpg / .pdf / .mp4"><code>walmart/videos/5909S.mov</code>: not a .jpg, .pdf or .mp4</td></tr>
+        <tr><td><code>walmart/ai/5909S.pdf</code></td><td data-zh="<code>walmart/ai/manual_final.pdf</code>：文件名不是型号"><code>walmart/ai/manual_final.pdf</code>: the file name is not a model number</td></tr>
+        <tr><td><code>walmart/batch1/6022-36/front.jpg</code></td><td data-zh="<code>walmart/9717/210S9717DBR-1SW_1.jpg</code>：放图片的文件夹是 <code>9717</code>，不是型号"><code>walmart/9717/210S9717DBR-1SW_1.jpg</code>: the folder holding the image is <code>9717</code>, not a model number</td></tr>
       </tbody>
     </table></div>
-    <div class="callout" data-zh="<b>Cloud 和数据库里的路径和你拖进来的一样。</b>同一路径再传一次，会直接<b>覆盖</b>旧文件，不会出现两份。">
+    <div class="callout" data-zh="<b>云端和数据库里的路径和你拖进来的一样。</b>同一路径再传一次，会直接<b>覆盖</b>旧文件，不会出现两份。">
       <b>The path in the cloud and the database is the same as the one you dropped.</b> Uploading the same path again <b>overwrites</b> the old file; you never get two copies.
     </div>
   </section>
@@ -343,11 +344,11 @@
         When exporting by model number, any model number with no uploaded photos is listed in red and is not in the CSV.</span></li>
     </ol>
     <div class="compare-wrap"><table class="compare">
-      <thead><tr><th>Model Number</th><th>Image 1</th><th>Image 2</th><th>…</th></tr></thead>
-      <tbody><tr><td><code>9515</code></td><td><code>https://images…/9515_1.jpg</code></td><td><code>https://images…/9515_2.jpg</code></td><td>…</td></tr></tbody>
+      <thead><tr><th>Model Number</th><th>Image 1</th><th>Image 2</th><th>…</th><th>Video</th><th>Assembly Instruction</th></tr></thead>
+      <tbody><tr><td><code>9515</code></td><td><code>https://images…/9515_1.jpg</code></td><td><code>https://images…/9515_2.jpg</code></td><td>…</td><td><code>https://images…/9515.mp4</code></td><td><code>https://images…/9515.pdf</code></td></tr></tbody>
     </table></div>
-    <div class="callout" data-zh="<b>CSV 的样子：</b>每个型号一行，图片链接按文件名顺序排在后面的列里，数字按大小排（<code>_2</code> 在 <code>_10</code> 前面）。图片最多的那个型号决定一共有几列。">
-      <b>What the CSV looks like:</b> one row per model number, image links across the columns in file-name order, with numbers sorted by value (<code>_2</code> before <code>_10</code>). The model number with the most images decides how many columns there are.
+    <div class="callout" data-zh="<b>CSV 的样子：</b>每个型号一行，先是图片链接（按文件名顺序，数字按大小排，<code>_2</code> 在 <code>_10</code> 前面），然后是 <code>Video</code> 列和 <code>Assembly Instruction</code> 列。图片最多的那个型号决定一共有几列图片。">
+      <b>What the CSV looks like:</b> one row per model number: first the image links (in file-name order, with numbers sorted by value so <code>_2</code> comes before <code>_10</code>), then a <code>Video</code> column and an <code>Assembly Instruction</code> column. The model number with the most images decides how many image columns there are.
     </div>
   </section>
 

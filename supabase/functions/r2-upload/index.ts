@@ -4,8 +4,8 @@
 // The browser never sends file bytes through this function. Flow:
 //   1. "check": the page sends the relative path + size of every file in the
 //      dropped folder (3-4 levels deep). Each path is validated here — it must
-//      be a .jpg/.jpeg inside a folder named after an existing
-//      model_number (see "Path rule" below) — and every file that
+//      be a .jpg / .pdf / .mp4 whose model number (see "Path rule" below)
+//      exists in product_info_master — and every file that
 //      passes gets a presigned PUT URL (1 hour). Failing files come back with
 //      a reason and are NOT uploaded.
 //   2. The browser PUTs each file to its URL, directly to R2. The object key is
@@ -24,10 +24,16 @@
 //
 // Path rule: the page picks a marketplace (only "walmart" for now) and the first
 // folder must be exactly that lowercase name ("walmart/…") — nothing else may
-// sit at the bucket's root. Folders in between are anything. The folder that
-// DIRECTLY contains the image must be a model_number that exists in
-// product_info_master ("walmart/9717/9717DBR-1SW/210S9717DBR-1SW_1.jpg" ->
-// 9717DBR-1SW); the file name itself is not checked against model numbers.
+// sit at the bucket's root. Folders in between are anything. Three kinds of
+// file are accepted, and the model number comes from a different place for each:
+//   - .jpg / .jpeg (image): the folder that DIRECTLY holds it is the model number
+//       walmart/9717/9717DBR-1SW/210S9717DBR-1SW_1.jpg -> 9717DBR-1SW
+//   - .pdf (assembly instruction, "ai"): the file name is the model number
+//       walmart/ai/5909S.pdf -> 5909S
+//   - .mp4 (video): the file name is the model number
+//       walmart/videos/5909S.mp4 -> 5909S
+// Either way the model number must exist in product_info_master, otherwise the
+// file is rejected (it could not be exported by model number).
 //
 // Access: any active account (reviewer/editor/admin), same as dropbox-export.
 // Secrets (Supabase Edge Function secrets): R2_ACCOUNT_ID, R2_ACCESS_KEY_ID,
@@ -58,9 +64,12 @@ function requireMarketplace(v: unknown): { root: string } {
 }
 
 const MAX_FILES_PER_CALL = 300;
-const MAX_FILE_BYTES = 50 * 1024 * 1024; // photos are ~10 MB; this only catches mistakes
+// Per-file size caps by kind: photos are ~10 MB, so these only catch mistakes.
+const MAX_BYTES = { image: 50 * 1024 * 1024, ai: 100 * 1024 * 1024, video: 2 * 1024 * 1024 * 1024 } as const;
+const MAX_LABEL = { image: "50 MB", ai: "100 MB", video: "2 GB" } as const;
 const PRESIGN_SECONDS = 3600;
-const IMAGE_EXT = new Set(["jpg", "jpeg"]);
+type Kind = "image" | "ai" | "video";
+const KIND_BY_EXT: Record<string, Kind> = { jpg: "image", jpeg: "image", pdf: "ai", mp4: "video" };
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -140,7 +149,7 @@ function requireR2Configured() {
 }
 
 // ---------- path rules ----------
-type Reject = { code: "ext" | "depth" | "path" | "toolarge" | "nomodel" | "root"; detail?: string };
+type Reject = { code: "ext" | "depth" | "path" | "toolarge" | "nomodel" | "nomodelFile" | "root"; detail?: string };
 
 function cleanPath(raw: string): string[] | null {
   const parts = String(raw ?? "").replace(/\\/g, "/").split("/").map((s) => s.trim()).filter(Boolean);
@@ -151,9 +160,26 @@ function cleanPath(raw: string): string[] | null {
   return parts;
 }
 
+function stemOf(name: string): string {
+  const i = name.lastIndexOf(".");
+  return i > 0 ? name.slice(0, i) : name;
+}
 function extOf(name: string): string {
   const i = name.lastIndexOf(".");
   return i > 0 ? name.slice(i + 1).toLowerCase() : "";
+}
+
+const kindOf = (name: string): Kind | null => KIND_BY_EXT[extOf(name)] ?? null;
+
+// Where a path's model number comes from: the folder holding a photo, the file
+// name of a pdf / mp4. candidate is "" when the path has no such place (a photo
+// straight under the marketplace root).
+function modelCandidate(parts: string[]): { kind: Kind; candidate: string } | null {
+  const name = parts[parts.length - 1];
+  const kind = kindOf(name);
+  if (!kind) return null;
+  if (kind === "image") return { kind, candidate: parts.length >= 3 ? parts[parts.length - 2] : "" };
+  return { kind, candidate: stemOf(name) };
 }
 
 async function resolveModelNumbers(candidates: string[]): Promise<Map<string, string>> {
@@ -175,29 +201,28 @@ type CheckedFile = { path: string; ok: boolean; key?: string; model_number?: str
 
 async function checkFiles(files: { path: string; size: number }[], root: string): Promise<CheckedFile[]> {
   requireR2Configured();
-  type Pending = { path: string; parts: string[]; parent: string };
+  type Pending = { path: string; parts: string[]; kind: Kind; candidate: string };
   const out: (CheckedFile | Pending)[] = files.map((f) => {
     const parts = cleanPath(f.path);
     if (!parts) return { path: f.path, ok: false, reason: { code: "path" } as Reject };
     const name = parts[parts.length - 1];
-    if (!IMAGE_EXT.has(extOf(name))) return { path: f.path, ok: false, reason: { code: "ext", detail: extOf(name) || name } };
+    const mc = modelCandidate(parts);
+    if (!mc) return { path: f.path, ok: false, reason: { code: "ext", detail: extOf(name) || name } };
     if (parts.length < 2) return { path: f.path, ok: false, reason: { code: "depth" } };
     if (parts[0] !== root) return { path: f.path, ok: false, reason: { code: "root", detail: root } };
-    if (!(f.size > 0) || f.size > MAX_FILE_BYTES) return { path: f.path, ok: false, reason: { code: "toolarge" } };
-    // The image's own folder must be a model number; a file straight under the
-    // marketplace root has no such folder.
-    if (parts.length < 3) return { path: f.path, ok: false, reason: { code: "nomodel" } };
-    return { path: f.path, parts, parent: parts[parts.length - 2] };
+    if (!(f.size > 0) || f.size > MAX_BYTES[mc.kind]) return { path: f.path, ok: false, reason: { code: "toolarge", detail: MAX_LABEL[mc.kind] } };
+    if (!mc.candidate) return { path: f.path, ok: false, reason: { code: "nomodel" } };
+    return { path: f.path, parts, kind: mc.kind, candidate: mc.candidate };
   });
 
-  const found = await resolveModelNumbers(out.flatMap((o) => ("parts" in o ? [o.parent] : [])));
+  const found = await resolveModelNumbers(out.flatMap((o) => ("parts" in o ? [o.candidate] : [])));
   const hit = (c: string) => found.get(c) ?? found.get(c.toUpperCase());
 
   const results: CheckedFile[] = [];
   for (const o of out) {
     if (!("parts" in o)) { results.push(o); continue; }
-    const model = hit(o.parent);
-    if (!model) { results.push({ path: o.path, ok: false, reason: { code: "nomodel", detail: o.parent } }); continue; }
+    const model = hit(o.candidate);
+    if (!model) { results.push({ path: o.path, ok: false, reason: { code: o.kind === "image" ? "nomodel" : "nomodelFile", detail: o.candidate } }); continue; }
     const key = o.parts.join("/");
     results.push({ path: o.path, ok: true, key, model_number: model, url: await presign("PUT", key) });
   }
@@ -209,8 +234,8 @@ async function confirmUploads(userId: string, marketplace: string, root: string,
   requireR2Configured();
   const results: { key: string; ok: boolean; error?: string }[] = [];
   const good: Record<string, unknown>[] = [];
-  const parentOf = (k: string) => { const ps = cleanPath(k); return ps && ps.length >= 3 ? ps[ps.length - 2] : ""; };
-  const models = await resolveModelNumbers(files.flatMap((f) => [String(f.model_number ?? ""), parentOf(String(f.key ?? ""))]).filter(Boolean));
+  const candOf = (k: string) => { const ps = cleanPath(k); return (ps && modelCandidate(ps)?.candidate) || ""; };
+  const models = await resolveModelNumbers(files.flatMap((f) => [String(f.model_number ?? ""), candOf(String(f.key ?? ""))]).filter(Boolean));
   let next = 0;
   await Promise.all(Array.from({ length: 5 }, async () => {
     while (next < files.length) {
@@ -218,8 +243,9 @@ async function confirmUploads(userId: string, marketplace: string, root: string,
       const key = String(f.key ?? "");
       const parts = cleanPath(key);
       const model = models.get(String(f.model_number ?? ""));
-      const parentModel = models.get(parentOf(key)) ?? models.get(parentOf(key).toUpperCase());
-      if (!parts || parts.join("/") !== key || parts[0] !== root || !model || parentModel !== model || !IMAGE_EXT.has(extOf(parts[parts.length - 1]))) {
+      const cand = candOf(key);
+      const candModel = models.get(cand) ?? models.get(cand.toUpperCase());
+      if (!parts || parts.join("/") !== key || parts[0] !== root || !model || candModel !== model || !modelCandidate(parts)) {
         results.push({ key, ok: false, error: "invalid key or model number" });
         continue;
       }
@@ -229,7 +255,7 @@ async function confirmUploads(userId: string, marketplace: string, root: string,
         const size = Number(head.headers.get("content-length") ?? NaN);
         good.push({
           r2_key: key, marketplace, batch_id: batchId, model_number: model, file_name: parts[parts.length - 1], size_bytes: size,
-          content_type: head.headers.get("content-type") || "image/jpeg", uploaded_by: userId, uploaded_at: new Date().toISOString(),
+          content_type: head.headers.get("content-type") || "application/octet-stream", uploaded_by: userId, uploaded_at: new Date().toISOString(),
         });
         results.push({ key, ok: true });
       } catch (e) {
@@ -307,10 +333,10 @@ async function fetchAllRows(path: string): Promise<Record<string, string>[]> {
 // Links grouped per model number, each group in file-name order (numeric aware:
 // 9515_2 before 9515_10).
 function groupByModel(rows: Record<string, string>[]) {
-  const byModel = new Map<string, { key: string; file_name: string; url: string }[]>();
+  const byModel = new Map<string, { key: string; file_name: string; url: string; kind: Kind }[]>();
   for (const x of rows) {
     const list = byModel.get(x.model_number) ?? [];
-    list.push({ key: x.r2_key, file_name: x.file_name, url: urlFor(x.r2_key) });
+    list.push({ key: x.r2_key, file_name: x.file_name, url: urlFor(x.r2_key), kind: kindOf(x.file_name) ?? "image" });
     byModel.set(x.model_number, list);
   }
   const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
