@@ -60,3 +60,6 @@ export function batchCodePrefix(marketplace: string): string {
 const PERMANENT_CUSTOM_PREFIX: Record<string, string> = {
   "website-wholesale": "WS",
 };
+// The permanent custom marketplaces by name. Prompt Assistant lists them next to MARKETPLACE_CODE as production
+// marketplaces (they are real, not tests), without moving them into MARKETPLACE_CODE (see above).
+export const PERMANENT_MARKETPLACES: string[] = Object.keys(PERMANENT_CUSTOM_PREFIX);

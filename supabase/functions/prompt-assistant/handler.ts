@@ -38,7 +38,7 @@ import {
   bareCode, blockedField, buildPromptWrite, compactRecord, isDocKind, nameMap, summarizeLive,
 } from "./fields.ts";
 import type { AirtableRecord, Lookups } from "./fields.ts";
-import { MARKETPLACE_CODE } from "../_shared/marketplaces.ts";
+import { MARKETPLACE_CODE, PERMANENT_MARKETPLACES } from "../_shared/marketplaces.ts";
 
 export interface Deps {
   env: (key: string) => string | undefined;
@@ -227,7 +227,7 @@ async function actionLoad(d: Deps, admin: Admin) {
     me: { userId: admin.user_id, displayName: admin.display_name, email: admin.email, role: admin.role },
     docs,
     airtable,
-    marketplaces: Object.keys(MARKETPLACE_CODE),
+    marketplaces: [...Object.keys(MARKETPLACE_CODE), ...PERMANENT_MARKETPLACES],   // the production marketplaces
     capabilities: { createOptions: !!d.env("AIRTABLE_SCHEMA_TOKEN") },
   };
 }

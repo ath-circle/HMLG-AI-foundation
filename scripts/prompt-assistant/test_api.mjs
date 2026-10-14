@@ -87,6 +87,7 @@ function fieldsOf(world, rec, over = {}) {
   T.eq(a.options.pm, backup.schema.find((t) => t.name === "Prompt Manager").fields.find((f) => f.name === "Marketplace").options.choices.map((c) => c.name), "Marketplace options of Prompt Manager");
   T.ok(a.options.gi.length > 0 && a.options.bt === undefined && a.options.c1model.length > 0 && a.options.photo.length === 3, "other option lists (Batches is not one of them)");
   T.ok(r.body.marketplaces.includes("Wayfair") && r.body.marketplaces.includes("Home Depot"), "production marketplaces listed");
+  T.ok(r.body.marketplaces.includes("website-wholesale"), "the permanent custom marketplace (Wholesale) is a production marketplace too");
   T.eq(r.body.capabilities.createOptions, false, "no schema token -> options cannot be created");
   world.pageSize = 3;
   const paged = await call("airtable");
