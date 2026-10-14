@@ -5,9 +5,14 @@
         "fields":  {
                        "Level":  "Item Type",
                        "Prompt Manager":  [
-                                              "recL4FrcvIdunkwqT"
+                                              "recL4FrcvIdunkwqT",
+                                              "recwWHv4NIZdm5x5n",
+                                              "recABW2oX7FXQFS1N",
+                                              "recuhjNi45KuNIjqH",
+                                              "reckjzLJ4qoKIUNHh",
+                                              "reczksLBhRKqFA55Y"
                                           ],
-                       "Products":  411,
+                       "Products":  362,
                        "Category":  "Dining",
                        "Item Type":  "Dining Sets",
                        "Scope":  "Dining | Dining Sets"
@@ -139,9 +144,14 @@
         "fields":  {
                        "Level":  "Item Type",
                        "Prompt Manager":  [
-                                              "recL4FrcvIdunkwqT"
+                                              "recL4FrcvIdunkwqT",
+                                              "recwWHv4NIZdm5x5n",
+                                              "recABW2oX7FXQFS1N",
+                                              "recuhjNi45KuNIjqH",
+                                              "reckjzLJ4qoKIUNHh",
+                                              "reczksLBhRKqFA55Y"
                                           ],
-                       "Products":  153,
+                       "Products":  77,
                        "Category":  "Youth",
                        "Item Type":  "Youth Bedroom Set",
                        "Scope":  "Youth | Youth Bedroom Set"
@@ -152,7 +162,7 @@
         "createdTime":  "2026-10-13T06:51:33.000Z",
         "fields":  {
                        "Level":  "Item Type",
-                       "Products":  135,
+                       "Products":  136,
                        "Category":  "Bedroom",
                        "Item Type":  "Dressers",
                        "Scope":  "Bedroom | Dressers"
@@ -174,7 +184,7 @@
         "createdTime":  "2026-10-13T06:51:42.000Z",
         "fields":  {
                        "Level":  "Item Type",
-                       "Products":  152,
+                       "Products":  153,
                        "Category":  "Bedroom",
                        "Item Type":  "Night Stands",
                        "Scope":  "Bedroom | Night Stands"
@@ -193,7 +203,7 @@
                                               "recibOwlNIlQzwaiC",
                                               "recsOCekbMH4o5eTp"
                                           ],
-                       "Products":  5711,
+                       "Products":  5756,
                        "Scope":  "ALL — every category (fallback)"
                    }
     },
@@ -224,9 +234,14 @@
         "fields":  {
                        "Level":  "Item Type",
                        "Prompt Manager":  [
-                                              "recL4FrcvIdunkwqT"
+                                              "recwWHv4NIZdm5x5n",
+                                              "recABW2oX7FXQFS1N",
+                                              "recuhjNi45KuNIjqH",
+                                              "reckjzLJ4qoKIUNHh",
+                                              "recL4FrcvIdunkwqT",
+                                              "reczksLBhRKqFA55Y"
                                           ],
-                       "Products":  6,
+                       "Products":  4,
                        "Category":  "Office",
                        "Item Type":  "Office Set",
                        "Scope":  "Office | Office Set"
@@ -259,7 +274,7 @@
         "createdTime":  "2026-10-13T06:51:33.000Z",
         "fields":  {
                        "Level":  "Item Type",
-                       "Products":  187,
+                       "Products":  188,
                        "Category":  "Bedroom",
                        "Item Type":  "Dresser Mirrors",
                        "Scope":  "Bedroom | Dresser Mirrors"
@@ -281,7 +296,7 @@
         "createdTime":  "2026-10-13T06:51:40.000Z",
         "fields":  {
                        "Level":  "Item Type",
-                       "Products":  10,
+                       "Products":  9,
                        "Category":  "Mattress",
                        "Item Type":  "Bed Frames",
                        "Scope":  "Mattress | Bed Frames"
@@ -303,7 +318,7 @@
         "createdTime":  "2026-10-13T06:51:36.000Z",
         "fields":  {
                        "Level":  "Item Type",
-                       "Products":  332,
+                       "Products":  366,
                        "Category":  "Seating",
                        "Item Type":  "Sectionals",
                        "Scope":  "Seating | Sectionals"
@@ -325,7 +340,7 @@
         "createdTime":  "2026-10-13T06:51:36.000Z",
         "fields":  {
                        "Level":  "Category",
-                       "Products":  549,
+                       "Products":  552,
                        "Category":  "Youth",
                        "Scope":  "Youth"
                    }
@@ -458,17 +473,25 @@
                    }
     },
     {
+        "id":  "recX6ctlMn9nJfG5V",
+        "createdTime":  "2026-10-14T00:42:23.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Products":  39,
+                       "Category":  "Dining",
+                       "Item Type":  "Dining Set Packs",
+                       "Scope":  "Dining | Dining Set Packs"
+                   }
+    },
+    {
         "id":  "recY9ZsyDwz51IehV",
         "createdTime":  "2026-10-13T06:51:40.000Z",
         "fields":  {
                        "Level":  "Item Type",
-                       "Prompt Manager":  [
-                                              "recL4FrcvIdunkwqT"
-                                          ],
-                       "Products":  10,
+                       "Products":  11,
                        "Category":  "Occasional",
-                       "Item Type":  "Occasional Sets",
-                       "Scope":  "Occasional | Occasional Sets"
+                       "Item Type":  "Occasional Set Packs",
+                       "Scope":  "Occasional | Occasional Set Packs"
                    }
     },
     {
@@ -476,7 +499,7 @@
         "createdTime":  "2026-10-13T06:51:37.000Z",
         "fields":  {
                        "Level":  "Item Type",
-                       "Products":  192,
+                       "Products":  202,
                        "Category":  "Seating",
                        "Item Type":  "Sofas",
                        "Scope":  "Seating | Sofas"
@@ -487,7 +510,7 @@
         "createdTime":  "2026-10-13T06:51:42.000Z",
         "fields":  {
                        "Level":  "Item Type",
-                       "Products":  192,
+                       "Products":  203,
                        "Category":  "Seating",
                        "Item Type":  "Love Seats",
                        "Scope":  "Seating | Love Seats"
@@ -520,7 +543,7 @@
         "createdTime":  "2026-10-13T06:51:38.000Z",
         "fields":  {
                        "Level":  "Item Type",
-                       "Products":  8,
+                       "Products":  10,
                        "Category":  "Seating",
                        "Item Type":  "Chaises",
                        "Scope":  "Seating | Chaises"
@@ -543,9 +566,14 @@
         "fields":  {
                        "Level":  "Item Type",
                        "Prompt Manager":  [
-                                              "recL4FrcvIdunkwqT"
+                                              "recL4FrcvIdunkwqT",
+                                              "recwWHv4NIZdm5x5n",
+                                              "recABW2oX7FXQFS1N",
+                                              "recuhjNi45KuNIjqH",
+                                              "reckjzLJ4qoKIUNHh",
+                                              "reczksLBhRKqFA55Y"
                                           ],
-                       "Products":  720,
+                       "Products":  257,
                        "Category":  "Seating",
                        "Item Type":  "Living Room Set",
                        "Scope":  "Seating | Living Room Set"
@@ -556,7 +584,7 @@
         "createdTime":  "2026-10-13T06:51:35.000Z",
         "fields":  {
                        "Level":  "Item Type",
-                       "Products":  42,
+                       "Products":  43,
                        "Category":  "Seating",
                        "Item Type":  "Ottomans \u0026 Benches",
                        "Scope":  "Seating | Ottomans \u0026 Benches"
@@ -589,7 +617,7 @@
         "createdTime":  "2026-10-13T06:51:41.000Z",
         "fields":  {
                        "Level":  "Category",
-                       "Products":  2305,
+                       "Products":  2332,
                        "Category":  "Seating",
                        "Scope":  "Seating"
                    }
@@ -676,7 +704,7 @@
         "createdTime":  "2026-10-13T06:51:38.000Z",
         "fields":  {
                        "Level":  "Item Type",
-                       "Products":  50,
+                       "Products":  51,
                        "Category":  "Occasional",
                        "Item Type":  "End \u0026 Side Tables",
                        "Scope":  "Occasional | End \u0026 Side Tables"
@@ -698,13 +726,10 @@
         "createdTime":  "2026-10-13T06:51:40.000Z",
         "fields":  {
                        "Level":  "Item Type",
-                       "Prompt Manager":  [
-                                              "recL4FrcvIdunkwqT"
-                                          ],
                        "Products":  1,
                        "Category":  "Office",
-                       "Item Type":  "Office Sets",
-                       "Scope":  "Office | Office Sets"
+                       "Item Type":  "Office Set Packs",
+                       "Scope":  "Office | Office Set Packs"
                    }
     },
     {
@@ -722,7 +747,7 @@
         "createdTime":  "2026-10-13T06:51:43.000Z",
         "fields":  {
                        "Level":  "Category",
-                       "Products":  1554,
+                       "Products":  1566,
                        "Category":  "Bedroom",
                        "Scope":  "Bedroom"
                    }
@@ -754,9 +779,14 @@
         "fields":  {
                        "Level":  "Item Type",
                        "Prompt Manager":  [
-                                              "recL4FrcvIdunkwqT"
+                                              "recL4FrcvIdunkwqT",
+                                              "recwWHv4NIZdm5x5n",
+                                              "recABW2oX7FXQFS1N",
+                                              "recuhjNi45KuNIjqH",
+                                              "reckjzLJ4qoKIUNHh",
+                                              "reczksLBhRKqFA55Y"
                                           ],
-                       "Products":  351,
+                       "Products":  297,
                        "Category":  "Bedroom",
                        "Item Type":  "Bedroom Set",
                        "Scope":  "Bedroom | Bedroom Set"
@@ -789,7 +819,7 @@
         "createdTime":  "2026-10-13T06:51:38.000Z",
         "fields":  {
                        "Level":  "Category",
-                       "Products":  116,
+                       "Products":  119,
                        "Category":  "Occasional",
                        "Scope":  "Occasional"
                    }
@@ -811,9 +841,14 @@
         "fields":  {
                        "Level":  "Item Type",
                        "Prompt Manager":  [
-                                              "recL4FrcvIdunkwqT"
+                                              "recwWHv4NIZdm5x5n",
+                                              "recABW2oX7FXQFS1N",
+                                              "recuhjNi45KuNIjqH",
+                                              "reckjzLJ4qoKIUNHh",
+                                              "recL4FrcvIdunkwqT",
+                                              "reczksLBhRKqFA55Y"
                                           ],
-                       "Products":  2,
+                       "Products":  3,
                        "Category":  "Mattress",
                        "Item Type":  "Mattress Set",
                        "Scope":  "Mattress | Mattress Set"
@@ -867,7 +902,7 @@
         "createdTime":  "2026-10-13T06:51:38.000Z",
         "fields":  {
                        "Level":  "Item Type",
-                       "Products":  35,
+                       "Products":  36,
                        "Category":  "Occasional",
                        "Item Type":  "Cocktail Tables",
                        "Scope":  "Occasional | Cocktail Tables"
@@ -878,7 +913,7 @@
         "createdTime":  "2026-10-13T06:51:38.000Z",
         "fields":  {
                        "Level":  "Item Type",
-                       "Products":  169,
+                       "Products":  188,
                        "Category":  "Seating",
                        "Item Type":  "Chairs",
                        "Scope":  "Seating | Chairs"
@@ -889,7 +924,7 @@
         "createdTime":  "2026-10-13T06:51:38.000Z",
         "fields":  {
                        "Level":  "Item Type",
-                       "Products":  350,
+                       "Products":  359,
                        "Category":  "Seating",
                        "Item Type":  "Recliners",
                        "Scope":  "Seating | Recliners"
@@ -900,10 +935,21 @@
         "createdTime":  "2026-10-13T06:51:33.000Z",
         "fields":  {
                        "Level":  "Item Type",
-                       "Products":  135,
+                       "Products":  136,
                        "Category":  "Bedroom",
                        "Item Type":  "Chests",
                        "Scope":  "Bedroom | Chests"
+                   }
+    },
+    {
+        "id":  "recxAdUVRtB0Cry2p",
+        "createdTime":  "2026-10-14T00:42:23.000Z",
+        "fields":  {
+                       "Level":  "Item Type",
+                       "Products":  381,
+                       "Category":  "Seating",
+                       "Item Type":  "Sectional Set Packs",
+                       "Scope":  "Seating | Sectional Set Packs"
                    }
     },
     {

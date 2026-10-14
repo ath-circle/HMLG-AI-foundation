@@ -38,7 +38,12 @@
                                                    "recheHEPU7GIp2yWM",
                                                    "recL4FrcvIdunkwqT",
                                                    "recpDB2dSlCQlfEVX",
-                                                   "recsOCekbMH4o5eTp"
+                                                   "recsOCekbMH4o5eTp",
+                                                   "recwWHv4NIZdm5x5n",
+                                                   "recABW2oX7FXQFS1N",
+                                                   "recuhjNi45KuNIjqH",
+                                                   "reckjzLJ4qoKIUNHh",
+                                                   "reczksLBhRKqFA55Y"
                                                ],
                        "Used in Required Any Of":  [
                                                        "recpDB2dSlCQlfEVX",
@@ -59,8 +64,7 @@
                                                    "recpVmbQfWRWXszed",
                                                    "recjKVSRJaw1jC6Z1",
                                                    "recheHEPU7GIp2yWM",
-                                                   "recibOwlNIlQzwaiC",
-                                                   "recL4FrcvIdunkwqT"
+                                                   "recibOwlNIlQzwaiC"
                                                ],
                        "Field Name":  "setup_size_raw"
                    }
@@ -95,10 +99,23 @@
                                                    "recpVmbQfWRWXszed",
                                                    "recibOwlNIlQzwaiC",
                                                    "recheHEPU7GIp2yWM",
-                                                   "recL4FrcvIdunkwqT",
                                                    "recpDB2dSlCQlfEVX",
-                                                   "recsOCekbMH4o5eTp"
+                                                   "recsOCekbMH4o5eTp",
+                                                   "recwWHv4NIZdm5x5n",
+                                                   "recABW2oX7FXQFS1N",
+                                                   "recuhjNi45KuNIjqH",
+                                                   "reckjzLJ4qoKIUNHh",
+                                                   "recL4FrcvIdunkwqT",
+                                                   "reczksLBhRKqFA55Y"
                                                ],
+                       "Used in Required Any Of":  [
+                                                       "recwWHv4NIZdm5x5n",
+                                                       "recABW2oX7FXQFS1N",
+                                                       "recuhjNi45KuNIjqH",
+                                                       "reckjzLJ4qoKIUNHh",
+                                                       "recL4FrcvIdunkwqT",
+                                                       "reczksLBhRKqFA55Y"
+                                                   ],
                        "Field Name":  "features"
                    }
     },
@@ -111,7 +128,6 @@
                                                    "recpVmbQfWRWXszed",
                                                    "recibOwlNIlQzwaiC",
                                                    "recheHEPU7GIp2yWM",
-                                                   "recL4FrcvIdunkwqT",
                                                    "recpDB2dSlCQlfEVX"
                                                ],
                        "Field Name":  "product_type"
@@ -148,7 +164,11 @@
                                                    "recibOwlNIlQzwaiC",
                                                    "recheHEPU7GIp2yWM",
                                                    "recL4FrcvIdunkwqT",
-                                                   "recpDB2dSlCQlfEVX"
+                                                   "recpDB2dSlCQlfEVX",
+                                                   "recwWHv4NIZdm5x5n",
+                                                   "recABW2oX7FXQFS1N",
+                                                   "recuhjNi45KuNIjqH",
+                                                   "reckjzLJ4qoKIUNHh"
                                                ],
                        "Field Name":  "marketplace_collection_name"
                    }
@@ -159,7 +179,6 @@
         "fields":  {
                        "Used in Fact for AI":  [
                                                    "recibOwlNIlQzwaiC",
-                                                   "recL4FrcvIdunkwqT",
                                                    "recsOCekbMH4o5eTp"
                                                ],
                        "Field Name":  "fabric_color"
@@ -205,8 +224,21 @@
         "createdTime":  "2026-10-13T06:51:48.000Z",
         "fields":  {
                        "Used in Fact for AI":  [
-                                                   "recL4FrcvIdunkwqT"
+                                                   "recL4FrcvIdunkwqT",
+                                                   "recwWHv4NIZdm5x5n",
+                                                   "recABW2oX7FXQFS1N",
+                                                   "recuhjNi45KuNIjqH",
+                                                   "reckjzLJ4qoKIUNHh",
+                                                   "reczksLBhRKqFA55Y"
                                                ],
+                       "Used in Required Any Of":  [
+                                                       "recwWHv4NIZdm5x5n",
+                                                       "recABW2oX7FXQFS1N",
+                                                       "recuhjNi45KuNIjqH",
+                                                       "reckjzLJ4qoKIUNHh",
+                                                       "recL4FrcvIdunkwqT",
+                                                       "reczksLBhRKqFA55Y"
+                                                   ],
                        "Field Name":  "bundle_components"
                    }
     },
@@ -234,7 +266,6 @@
                                                    "recjKVSRJaw1jC6Z1",
                                                    "recheHEPU7GIp2yWM",
                                                    "recibOwlNIlQzwaiC",
-                                                   "recL4FrcvIdunkwqT",
                                                    "recsOCekbMH4o5eTp"
                                                ],
                        "Field Name":  "fabric_type"
