@@ -4,8 +4,8 @@
 // The browser never sends file bytes through this function. Flow:
 //   1. "check": the page sends the relative path + size of every file in the
 //      dropped folder (3-4 levels deep). Each path is validated here — it must
-//      be a .jpg / .pdf / .mp4 whose model number (see "Path rule" below)
-//      exists in product_info_master — and every file that
+//      be a .jpg / .pdf / .mp4 with a model number in the right place (see
+//      "Path rule" below) — and every file that
 //      passes gets a presigned PUT URL (1 hour). Failing files come back with
 //      a reason and are NOT uploaded.
 //   2. The browser PUTs each file to its URL, directly to R2. The object key is
@@ -32,8 +32,10 @@
 //       walmart/ai/5909S.pdf -> 5909S
 //   - .mp4 (video): the file name is the model number
 //       walmart/videos/5909S.mp4 -> 5909S
-// Either way the model number must exist in product_info_master, otherwise the
-// file is rejected (it could not be exported by model number).
+// The name is NOT checked against product_info_master: it is taken as written
+// (upper-cased, or the system's own spelling when the model exists there) and
+// is what "export by model number" matches on. The one name that is refused is
+// the template's example, 0000AA-… .
 //
 // Access: any active account (reviewer/editor/admin), same as dropbox-export.
 // Secrets (Supabase Edge Function secrets): R2_ACCOUNT_ID, R2_ACCESS_KEY_ID,
@@ -149,7 +151,7 @@ function requireR2Configured() {
 }
 
 // ---------- path rules ----------
-type Reject = { code: "ext" | "depth" | "path" | "toolarge" | "nomodel" | "nomodelFile" | "root"; detail?: string };
+type Reject = { code: "ext" | "depth" | "path" | "toolarge" | "nomodel" | "example" | "root"; detail?: string };
 
 function cleanPath(raw: string): string[] | null {
   const parts = String(raw ?? "").replace(/\\/g, "/").split("/").map((s) => s.trim()).filter(Boolean);
@@ -170,6 +172,19 @@ function extOf(name: string): string {
 }
 
 const kindOf = (name: string): Kind | null => KIND_BY_EXT[extOf(name)] ?? null;
+
+// The template's example model numbers (0000AA-1, 0000AA-2 …) must be renamed.
+const isTemplateExample = (name: string) => /^0000AA/i.test(name);
+
+// The model number a name stands for: the system's own spelling when the model
+// exists there, otherwise the name as written, upper-cased — so "5909s" in a
+// file name and "5909S" in a folder end up as one model.
+async function canonicalModels(names: string[]): Promise<Map<string, string>> {
+  const found = await resolveModelNumbers(names);
+  const out = new Map<string, string>();
+  for (const n of names) out.set(n, found.get(n) ?? found.get(n.toUpperCase()) ?? n.toUpperCase());
+  return out;
+}
 
 // Where a path's model number comes from: the folder holding a photo, the file
 // name of a pdf / mp4. candidate is "" when the path has no such place (a photo
@@ -201,7 +216,7 @@ type CheckedFile = { path: string; ok: boolean; key?: string; model_number?: str
 
 async function checkFiles(files: { path: string; size: number }[], root: string): Promise<CheckedFile[]> {
   requireR2Configured();
-  type Pending = { path: string; parts: string[]; kind: Kind; candidate: string };
+  type Pending = { path: string; parts: string[]; candidate: string };
   const out: (CheckedFile | Pending)[] = files.map((f) => {
     const parts = cleanPath(f.path);
     if (!parts) return { path: f.path, ok: false, reason: { code: "path" } as Reject };
@@ -212,19 +227,16 @@ async function checkFiles(files: { path: string; size: number }[], root: string)
     if (parts[0] !== root) return { path: f.path, ok: false, reason: { code: "root", detail: root } };
     if (!(f.size > 0) || f.size > MAX_BYTES[mc.kind]) return { path: f.path, ok: false, reason: { code: "toolarge", detail: MAX_LABEL[mc.kind] } };
     if (!mc.candidate) return { path: f.path, ok: false, reason: { code: "nomodel" } };
-    return { path: f.path, parts, kind: mc.kind, candidate: mc.candidate };
+    if (isTemplateExample(mc.candidate)) return { path: f.path, ok: false, reason: { code: "example", detail: mc.candidate } };
+    return { path: f.path, parts, candidate: mc.candidate };
   });
 
-  const found = await resolveModelNumbers(out.flatMap((o) => ("parts" in o ? [o.candidate] : [])));
-  const hit = (c: string) => found.get(c) ?? found.get(c.toUpperCase());
-
+  const canon = await canonicalModels(out.flatMap((o) => ("parts" in o ? [o.candidate] : [])));
   const results: CheckedFile[] = [];
   for (const o of out) {
     if (!("parts" in o)) { results.push(o); continue; }
-    const model = hit(o.candidate);
-    if (!model) { results.push({ path: o.path, ok: false, reason: { code: o.kind === "image" ? "nomodel" : "nomodelFile", detail: o.candidate } }); continue; }
     const key = o.parts.join("/");
-    results.push({ path: o.path, ok: true, key, model_number: model, url: await presign("PUT", key) });
+    results.push({ path: o.path, ok: true, key, model_number: canon.get(o.candidate)!, url: await presign("PUT", key) });
   }
   return results;
 }
@@ -235,17 +247,16 @@ async function confirmUploads(userId: string, marketplace: string, root: string,
   const results: { key: string; ok: boolean; error?: string }[] = [];
   const good: Record<string, unknown>[] = [];
   const candOf = (k: string) => { const ps = cleanPath(k); return (ps && modelCandidate(ps)?.candidate) || ""; };
-  const models = await resolveModelNumbers(files.flatMap((f) => [String(f.model_number ?? ""), candOf(String(f.key ?? ""))]).filter(Boolean));
+  const canon = await canonicalModels([...new Set(files.map((f) => candOf(String(f.key ?? ""))).filter(Boolean))]);
   let next = 0;
   await Promise.all(Array.from({ length: 5 }, async () => {
     while (next < files.length) {
       const f = files[next++];
       const key = String(f.key ?? "");
       const parts = cleanPath(key);
-      const model = models.get(String(f.model_number ?? ""));
       const cand = candOf(key);
-      const candModel = models.get(cand) ?? models.get(cand.toUpperCase());
-      if (!parts || parts.join("/") !== key || parts[0] !== root || !model || candModel !== model || !modelCandidate(parts)) {
+      const model = cand ? canon.get(cand) : undefined;
+      if (!parts || parts.join("/") !== key || parts[0] !== root || !model || model !== String(f.model_number ?? "") || isTemplateExample(cand) || !modelCandidate(parts)) {
         results.push({ key, ok: false, error: "invalid key or model number" });
         continue;
       }
@@ -360,14 +371,11 @@ async function exportLinks(body: Record<string, unknown>) {
     const wanted = [...new Set((Array.isArray(body.models) ? body.models : []).map((m: unknown) => String(m ?? "").trim()).filter(Boolean))] as string[];
     if (!wanted.length) throw httpError(400, "models is required (at least one model number).");
     if (wanted.length > 2000) throw httpError(400, "At most 2000 model numbers at once.");
-    // Pasted text may differ in case from the stored model number; resolve each to the real one.
-    const resolved = await resolveModelNumbers(wanted);
-    const canon = new Map<string, string>();
+    // Pasted text may differ in case from the stored model number: use the same
+    // spelling the upload used (the system's, else upper case).
+    const canonMap = await canonicalModels(wanted);
+    const canon = new Map<string, string>(wanted.map((w) => [w, canonMap.get(w)!]));
     const missing: string[] = [];
-    for (const w of wanted) {
-      const m = resolved.get(w) ?? resolved.get(w.toUpperCase());
-      if (m) canon.set(w, m); else missing.push(w);
-    }
     const models = [...new Set(canon.values())];
     const rows: Record<string, string>[] = [];
     for (let i = 0; i < models.length; i += 60) {

@@ -302,7 +302,7 @@
     <ol class="steps">
       <li><span class="n">1</span><span class="t" data-zh="<b>最外层文件夹</b>必须是平台的小写名，例如 <code>walmart</code>。这样大家不会在桶的根目录各建各的文件夹。">The <b>top-level folder</b> must be the marketplace's name in lowercase, for example <code>walmart</code>. That keeps everyone from creating their own folders at the bucket's root.</span></li>
       <li><span class="n">2</span><span class="t" data-zh="可以传三种文件：<b>.jpg</b>（图片，<code>.jpeg</code> 也行）、<b>.pdf</b>（装配说明）、<b>.mp4</b>（视频）。其他格式会被拒绝。">Three kinds of file are accepted: <b>.jpg</b> (images; <code>.jpeg</code> works too), <b>.pdf</b> (assembly instruction) and <b>.mp4</b> (video). Anything else is rejected.</span></li>
-      <li><span class="n">3</span><span class="t" data-zh="工具靠<b>内部型号</b>知道文件属于谁，型号必须是系统里已有的。<b>.jpg</b> 看<b>文件夹名</b>：直接放图片的那个文件夹就是型号。<b>.pdf 和 .mp4</b> 看<b>文件名</b>：去掉后缀就是型号。中间的文件夹随便。">The tool knows whose file it is from the <b>internal model number</b>, which must already exist in the system. For a <b>.jpg</b> it is the <b>folder name</b>: the folder that directly holds the image. For a <b>.pdf or .mp4</b> it is the <b>file name</b>, without the extension. The folders in between can be anything.</span></li>
+      <li><span class="n">3</span><span class="t" data-zh="工具靠<b>内部型号</b>知道文件属于谁，直接取你写的名字，不会去系统里核对。<b>.jpg</b> 看<b>文件夹名</b>：直接放图片的那个文件夹就是型号。<b>.pdf 和 .mp4</b> 看<b>文件名</b>：去掉后缀就是型号。中间的文件夹随便。大小写不用管。">The tool knows whose file it is from the <b>internal model number</b>, taken as you wrote it and not checked against the system. For a <b>.jpg</b> it is the <b>folder name</b>: the folder that directly holds the image. For a <b>.pdf or .mp4</b> it is the <b>file name</b>, without the extension. The folders in between can be anything, and letter case doesn't matter.</span></li>
     </ol>
     <p class="chapter-sub" data-zh="一个型号通常只有一个视频和一个装配说明，所以建议每种放在自己的文件夹里，文件名就是型号，例如 <code>walmart/videos/5909S.mp4</code> 和 <code>walmart/ai/5909S.pdf</code>。">A model usually has just one video and one assembly instruction, so put each kind in its own folder and name the file after the model number, for example <code>walmart/videos/5909S.mp4</code> and <code>walmart/ai/5909S.pdf</code>.</p>
 
@@ -315,8 +315,8 @@
       <tbody>
         <tr><td><code>walmart/9717/9717DBR-1SW/210S9717DBR-1SW_1.jpg</code></td><td data-zh="<code>Walmart/…</code> 或 <code>photos/…</code>：最外层文件夹不对"><code>Walmart/…</code> or <code>photos/…</code>: wrong top-level folder</td></tr>
         <tr><td><code>walmart/videos/5909S.mp4</code></td><td data-zh="<code>walmart/videos/5909S.mov</code>：不是 .jpg / .pdf / .mp4"><code>walmart/videos/5909S.mov</code>: not a .jpg, .pdf or .mp4</td></tr>
-        <tr><td><code>walmart/ai/5909S.pdf</code></td><td data-zh="<code>walmart/ai/manual_final.pdf</code>：文件名不是型号"><code>walmart/ai/manual_final.pdf</code>: the file name is not a model number</td></tr>
-        <tr><td><code>walmart/batch1/6022-36/front.jpg</code></td><td data-zh="<code>walmart/9717/210S9717DBR-1SW_1.jpg</code>：放图片的文件夹是 <code>9717</code>，不是型号"><code>walmart/9717/210S9717DBR-1SW_1.jpg</code>: the folder holding the image is <code>9717</code>, not a model number</td></tr>
+        <tr><td><code>walmart/ai/5909S.pdf</code></td><td data-zh="<code>walmart/9515_1.jpg</code>：图片直接放在最外层，没有型号文件夹"><code>walmart/9515_1.jpg</code>: the image sits straight in the top-level folder, with no model-number folder</td></tr>
+        <tr><td><code>walmart/batch1/6022-36/front.jpg</code></td><td data-zh="<code>walmart/0000/0000AA-1/0000AA-1_1.jpg</code>：模板里的示例名，要先改成真实型号"><code>walmart/0000/0000AA-1/0000AA-1_1.jpg</code>: the template's example name, rename it to a real model number first</td></tr>
       </tbody>
     </table></div>
     <div class="callout" data-zh="<b>云端和数据库里的路径和你拖进来的一样。</b>同一路径再传一次，会直接<b>覆盖</b>旧文件，不会出现两份。">
