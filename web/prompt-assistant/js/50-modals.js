@@ -867,6 +867,21 @@ const MODALS = {
     };
   },
 
+  factdrop(m) {
+    const T = byId(m.tid);
+    const editable = m.uses.filter(u => !u.shared);
+    const slotsTxt = m.uses.map(u => '<code>{' + esc(u.slot) + '}</code>' + (u.shared ? tr('（在共享块里）', ' (in a shared block)') : '')).join(tr('、', ', '));
+    return {
+      title: tr('这些 Fact 的占位符还在 User Template 里', 'The User Template still fills slots from these Facts'), plain: tr('移除 Fact', 'Remove Facts'),
+      body: `<div class="mnote">${tr('Call 1 的 User Template 里有 ', 'The Call 1 User Template has ')}${slotsTxt}${tr('，它们要靠 ' + m.names.map(esc).join('、') + ' 在 Fact for AI 里才填得上。不在白名单里，推送和发布都会被拦住。', ', which need ' + m.names.map(esc).join(', ') + ' to be in Fact for AI to be filled. Without them in the whitelist, the push and the publish are blocked.')}</div>
+        <div class="mnote">${tr('想表达的如果是「这项不是必须有」，不用移除：Required Any Of 才管「必须有」，留空就是没有要求。', 'If you only mean "this does not have to be present", do not remove it: Required Any Of is the one that decides what must be present, and empty means no requirement.')}</div>
+        ${m.uses.some(u => u.shared) ? `<div class="mnote">${tr('在共享块里的占位符不会从这里改（会影响用同一个块的其它 prompt）。', 'A slot inside a shared block is not changed from here (it would change the other prompts that use the same block).')}</div>` : ''}`,
+      foot: `<button class="btn" data-act="modal-close">${tr('取消，什么都不改', 'Cancel, change nothing')}</button>
+        <button class="btn" data-act="factdrop-go" data-slots="0">${tr('仍然移除（我自己改模板）', 'Remove anyway (I will edit the template)')}</button>
+        ${editable.length ? `<button class="btn primary" data-act="factdrop-go" data-slots="1">${tr('移除，并从模板里删掉占位符', 'Remove and take the slots out of the template')}</button>` : ''}`,
+    };
+  },
+
   dbl(m) {
     return {
       title: tr('处理 {{', 'Deal with {{') + esc(m.name) + '}}', plain: tr('处理占位符', 'Deal with a placeholder'),

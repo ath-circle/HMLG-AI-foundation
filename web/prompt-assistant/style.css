@@ -325,7 +325,7 @@ textarea.json[readonly]{background:var(--panel2);color:var(--muted)}
 .mh{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line);flex:none}
 .mh h2{font:600 18px "Fraunces",Georgia,"Noto Serif SC",serif}
 .mb{padding:14px 18px;overflow:auto;flex:1}
-.mf{display:flex;align-items:center;gap:8px;justify-content:flex-end;padding:12px 18px;border-top:1px solid var(--line);flex:none}
+.mf{display:flex;align-items:center;gap:8px;justify-content:flex-end;flex-wrap:wrap;padding:12px 18px;border-top:1px solid var(--line);flex:none}
 .mnote{font-size:13.5px;color:var(--muted);margin-bottom:12px;line-height:1.6}
 .sel-sum{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:10px 0;font-size:13px}
 .slist{border:1px solid var(--line);border-radius:10px;max-height:340px;overflow:auto;background:var(--bg)}

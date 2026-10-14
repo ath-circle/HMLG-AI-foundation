@@ -86,4 +86,63 @@ const reqCheck = () => X.runChecks(P).items.filter((i) => i.id === "req-miss");
   T.ok(/没有要求|no requirement/.test(empty), "empty reads as 'no requirement' (the AI is called for every product)");
 }
 
+{
+  T.section("taking a Fact off the whitelist while the template still fills a slot from it");
+  const cell = P.c1.user[0];
+  cell.text = "Create the plan.\n\n{existing_long_description}\n\n{existing_features}\n\nEnd.";
+  P.c1.facts = ["long_description", "features", "fabric_type"];
+  P.c1.reqAny = [];
+  const errs = () => X.runChecks(P).items.filter((i) => i.sev === "error").map((i) => i.title);
+  T.eq(errs(), [], "to start with: no errors");
+
+  run(() => X.ACT["wl-remove"](el({ kind: "facts", name: "long_description" })));
+  T.eq(S.modal && S.modal.type, "factdrop", "removing a Fact whose slot is in the template asks first");
+  T.eq(P.c1.facts, ["long_description", "features", "fabric_type"], "nothing has changed yet");
+  T.eq(S.modal.uses.map((u) => u.slot), ["existing_long_description"], "it names the slot");
+  X.ACT["modal-close"]();
+  T.eq(P.c1.facts.length, 3, "Cancel changes nothing");
+
+  run(() => X.ACT["wl-remove"](el({ kind: "facts", name: "fabric_type" })));
+  T.eq([S.modal, P.c1.facts], [null, ["long_description", "features"]], "a Fact with no slot in the template goes straight away");
+  P.c1.facts.push("fabric_type");
+
+  run(() => X.ACT["wl-remove"](el({ kind: "facts", name: "long_description" })));
+  run(() => X.ACT["factdrop-go"](el({ slots: "0" })));
+  T.eq(P.c1.facts, ["features", "fabric_type"], "'remove anyway' removes it");
+  T.ok(P.c1.user[0].text.includes("{existing_long_description}"), "...and leaves the template alone");
+  T.ok(errs().some((t) => /existing_long_description/.test(t)), "...so the push check still blocks (as it should)");
+  X.ACT["undo"]();
+  T.eq(P.c1.facts, ["long_description", "features", "fabric_type"], "Ctrl+Z puts the Fact back");
+
+  run(() => X.ACT["wl-remove"](el({ kind: "facts", name: "long_description" })));
+  run(() => X.ACT["factdrop-go"](el({ slots: "1" })));
+  T.eq(P.c1.facts, ["features", "fabric_type"], "'remove and take the slot out' removes it");
+  T.eq(P.c1.user[0].text, "Create the plan.\n\n{existing_features}\n\nEnd.", "the slot's own line is gone, the rest of the template is as it was");
+  T.eq(errs(), [], "and nothing blocks the push");
+  X.ACT["undo"]();
+  T.eq([P.c1.facts.length, P.c1.user[0].text.includes("{existing_long_description}")], [3, true], "one Ctrl+Z undoes both");
+
+  // the picker
+  run(() => X.ACT["wl-open"](el({ kind: "facts" })));
+  X.CH["wl-pick"]({ checked: false, dataset: { v: "long_description" } });
+  run(() => X.ACT["wl-apply"]());
+  T.eq([S.modal && S.modal.type, P.c1.facts.length], ["factdrop", 3], "the picker asks too, and applies nothing until you answer");
+  X.ACT["modal-close"]();
+
+  // a slot inside a sentence is cut out, not the whole line
+  T.eq(X.dropSlotFromText("Use {existing_long_description} here.", "existing_long_description"), "Use  here.", "a slot inside a sentence is just cut out");
+
+  // a slot that sits in a shared block is not edited from here
+  P.c1.facts = ["long_description", "features"];
+  const blk = { id: "b-fd", name: "@call1·user_template·fd·x", kind: "mp", key: P.base, stage: "c1", pos: "user", title: "x", text: "Plan:\n\n{existing_long_description}\n" };
+  S.blocks.push(blk);
+  P.c1.user[0].text = "⟦" + blk.name + "⟧";
+  const uses = X.factSlotUses(P, ["long_description"]);
+  T.ok(uses.length === 1 && uses[0].shared, "a slot inside a shared block is reported as shared");
+  run(() => X.ACT["wl-remove"](el({ kind: "facts", name: "long_description" })));
+  run(() => X.ACT["factdrop-go"](el({ slots: "1" })));
+  T.ok(blk.text.includes("{existing_long_description}"), "...and 'take the slot out' leaves the shared block alone");
+  S.blocks = S.blocks.filter((b) => b !== blk);
+}
+
 process.exitCode = T.done() ? 1 : 0;

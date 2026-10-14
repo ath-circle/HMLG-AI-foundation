@@ -46,6 +46,29 @@ function slotInfo(T) {
   };
 }
 
+// The places in the Call 1 User Template that need one of these Facts: a {slot} the template fills from it.
+// A Fact with such a slot cannot leave the whitelist (publish rejects the template). `shared`: the slot sits in a shared
+// block, which is not edited from here.
+function factSlotUses(T, facts) {
+  const out = [], seen = new Set();
+  for (const cell of (T.c1.user || [])) {
+    if (!cell.enabled) continue;
+    const own = new Set(slotsIn(cell.text));
+    for (const s of slotsIn(expandBlocksRaw(cell.text))) {
+      const fact = ALIAS[s] || s;
+      if (SLOT_KEYWORDS.has(s) || !facts.includes(fact) || seen.has(cell.id + '|' + s)) continue;
+      seen.add(cell.id + '|' + s);
+      out.push({ fact, slot: s, cell, shared: !own.has(s) });
+    }
+  }
+  return out;
+}
+// the text of a cell without one {slot}: its own line goes, a slot inside a sentence is just cut out
+function dropSlotFromText(text, slot) {
+  const tok = escRe('{' + slot + '}');
+  return String(text).replace(new RegExp('^[ \t]*' + tok + '[ \t]*\n?(?:[ \t]*\n)?', 'gm'), '').replace(new RegExp(tok, 'g'), '');
+}
+
 // every property name and enum value in a stage's Output Schema
 function schemaKeySet(T, stage) {
   const s = new Set();

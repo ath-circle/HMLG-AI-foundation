@@ -317,8 +317,31 @@ ACT['wl-open'] = el => {
 };
 // the three lists on the whitelist panel: Fact for AI, Attributes for AI, Required Any Of
 const whitelistOf = (T, kind) => (kind === 'facts' ? T.c1.facts : kind === 'req' ? T.c1.reqAny : T.c1.attrs);
+// taking Facts off the whitelist while the User Template still fills a {slot} from them: ask first
+function askDropFacts(T, names, final) {
+  const uses = factSlotUses(T, names);
+  if (!uses.length) return false;
+  openModal({ type: 'factdrop', tid: T.id, names, final, uses: uses.map(u => ({ fact: u.fact, slot: u.slot, cellId: u.cell.id, title: u.cell.title || '', shared: u.shared })) });
+  return true;
+}
+ACT['factdrop-go'] = el => {
+  const m = S.modal, T = byId(m.tid);
+  const also = el.dataset.slots === '1';
+  let cut = 0;
+  if (also) for (const u of m.uses) {
+    if (u.shared) continue;
+    const cell = (T.c1.user || []).find(c => c.id === u.cellId);
+    if (cell) { const t = dropSlotFromText(cell.text, u.slot); if (t !== cell.text) { cell.text = t; cut++; } }
+  }
+  T.c1.facts = m.final.slice();
+  S.modal = null;
+  renderAll();
+  toast(also ? tr('已移除 ' + m.names.length + ' 个 Fact，并从模板里删掉了 ' + cut + ' 个占位符', 'Removed ' + m.names.length + ' ' + plural(m.names.length, 'Fact', 'Facts') + ' and took ' + cut + ' ' + plural(cut, 'slot', 'slots') + ' out of the template')
+    : tr('已移除 ' + m.names.length + ' 个 Fact（模板里的占位符还在，记得处理）', 'Removed ' + m.names.length + ' ' + plural(m.names.length, 'Fact', 'Facts') + ' (the slots are still in the template: deal with them)'));
+};
 ACT['wl-remove'] = el => {
   const T = cur(), l = whitelistOf(T, el.dataset.kind);
+  if (el.dataset.kind === 'facts' && askDropFacts(T, [el.dataset.name], l.filter(n => n !== el.dataset.name))) return;
   const i = l.indexOf(el.dataset.name);
   if (i >= 0) l.splice(i, 1);
   renderMain(); renderSideSoft();
@@ -696,8 +719,11 @@ ACT['scope-apply'] = () => {
 
 ACT['wl-apply'] = () => {
   const m = S.modal, T = byId(m.tid);
-  if (m.kind === 'facts') T.c1.facts = m.sel.slice();
-  else if (m.kind === 'req') T.c1.reqAny = T.c1.facts.filter(n => m.sel.includes(n));   // in the order of the whitelist
+  if (m.kind === 'facts') {
+    const gone = T.c1.facts.filter(n => !m.sel.includes(n));
+    if (gone.length && askDropFacts(T, gone, m.sel.slice())) return;
+    T.c1.facts = m.sel.slice();
+  } else if (m.kind === 'req') T.c1.reqAny = T.c1.facts.filter(n => m.sel.includes(n));   // in the order of the whitelist
   else T.c1.attrs = m.sel.slice();
   S.modal = null;
   renderAll();
