@@ -16,6 +16,8 @@
   .bar2{height:8px;border-radius:5px;background:var(--line);overflow:hidden;margin:8px 0}
   .bar2 i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
   h3{font-size:14px;margin:22px 0 6px}
+  .btn-dash{background:transparent;color:var(--muted);border:1px dashed var(--line);border-radius:8px;padding:5px 12px;font:inherit;font-size:12.5px;cursor:pointer}
+  .btn-dash:hover{color:var(--ink);border-color:var(--muted)}
   .rules{margin:6px 0 14px;padding-left:20px;font-size:13px;line-height:1.55}
   .rules li{margin:3px 0}
   .rules b{color:var(--ink)}
@@ -55,9 +57,10 @@
     <div id="tab-upload">
     <div class="drop" id="drop">
       <p><b data-i18n="pg.drop">把整个文件夹拖到这里</b></p>
-      <p><span data-i18n="pg.or">或者</span> <button class="btn" id="pick" data-i18n="pg.pick">选择文件夹</button> <button class="btn" id="tpl" data-i18n="pg.tpl">下载模板文件夹</button></p>
+      <p><span data-i18n="pg.or">或者</span> <button class="btn" id="pick" data-i18n="pg.pick">选择文件夹</button></p>
       <input type="file" id="folderInput" webkitdirectory multiple hidden>
     </div>
+    <p style="margin:8px 0 0"><button class="btn-dash" id="tpl" data-i18n="pg.tpl">下载模板文件夹</button></p>
 
     <div id="summary" style="margin-top:14px"></div>
     <div id="rejects"></div>
@@ -139,7 +142,7 @@ addStrings({
     'pg.th.batch': 'Batch',
     'pg.mpSelect': '— 请选择 —', 'pg.pickMp': '请先选平台。', 'pg.ex.pickMp': '请先选平台。',
     'pg.tpl': '下载模板文件夹',
-    'pg.tpl.readme': '上传模板（{mp}）\n\n把示例名字换成真实的内部型号，放进你的文件，再把整个 {mp} 文件夹拖到上传页。\n\n{mp}/ai/{型号}.pdf                      装配说明，一个型号一个\n{mp}/videos/{型号}.mp4                  视频，一个型号一个\n{mp}/{主型号}/{型号}/{型号}_1.jpg       图片，放图片的文件夹名就是型号\n\n模板里的文件都是空的示例。空文件会被拒绝，不要原样上传。\n',
+    'pg.tpl.readme': '上传模板（{mp}）\n\n把示例名字换成真实的内部型号，放进你的文件，再把整个 {mp} 文件夹拖到上传页。\n\n{mp}/ai/{型号}.pdf                      装配说明，一个型号一个\n{mp}/videos/{型号}.mp4                  视频，一个型号一个\n{mp}/{主型号}/{型号}/{型号}_1.jpg       图片，放图片的文件夹名就是型号\n\n模板里的文件都是空的示例。空文件会被拒绝，不要原样上传。示例型号 0000AA-1 在系统里不存在，没删掉也不会传上去。\n',
     'pg.signin': '请先登录。',
     'pg.saved.empty': '还没有上传记录。',
     'pg.saved.batchLine': '<b>Batch #{id}</b> · {mp} · {at} · {by} · {m} 个型号，{f} 个文件',
@@ -189,7 +192,7 @@ addStrings({
     'pg.th.batch': 'Batch',
     'pg.mpSelect': '— select —', 'pg.pickMp': 'Pick a marketplace first.', 'pg.ex.pickMp': 'Pick a marketplace first.',
     'pg.tpl': 'Download template folder',
-    'pg.tpl.readme': 'Upload template ({mp})\n\nReplace the example names with your real model numbers, put your files in, then drop the whole {mp} folder on the upload page.\n\n{mp}/ai/{model number}.pdf                          assembly instruction, one per model\n{mp}/videos/{model number}.mp4                      video, one per model\n{mp}/{master model}/{model number}/{model number}_1.jpg   photos; the folder holding them is the model number\n\nThe files in this template are empty examples. Empty files are rejected, so do not upload them as they are.\n',
+    'pg.tpl.readme': 'Upload template ({mp})\n\nReplace the example names with your real model numbers, put your files in, then drop the whole {mp} folder on the upload page.\n\n{mp}/ai/{model number}.pdf                          assembly instruction, one per model\n{mp}/videos/{model number}.mp4                      video, one per model\n{mp}/{master model}/{model number}/{model number}_1.jpg   photos; the folder holding them is the model number\n\nThe files in this template are empty examples. Empty files are rejected, so do not upload them as they are. The example model number 0000AA-1 does not exist in the system, so anything left in by mistake is not uploaded.\n',
     'pg.signin': 'Please sign in first.',
     'pg.saved.empty': 'Nothing uploaded yet.',
     'pg.saved.batchLine': '<b>Batch #{id}</b> · {mp} · {at} · {by} · {m} model numbers, {f} files',
@@ -409,10 +412,10 @@ function downloadTemplate() {
   if (!mp) { setMsg('summary', `<p class="err">${t('pg.pickMp')}</p>`); return }
   const none = new Uint8Array(0)
   const names = [
-    `${mp}/ai/1198BP-1.pdf`, `${mp}/ai/1198BP-2.pdf`,
-    `${mp}/videos/1198BP-1.mp4`, `${mp}/videos/1198BP-2.mp4`,
-    `${mp}/1198/1198BP-1/1198BP-1_1.jpg`, `${mp}/1198/1198BP-1/1198BP-1_2.jpg`,
-    `${mp}/1198/1198BP-2/1198BP-2_1.jpg`, `${mp}/1198/1198BP-2/1198BP-2_2.jpg`,
+    `${mp}/ai/0000AA-1.pdf`, `${mp}/ai/0000AA-2.pdf`,
+    `${mp}/videos/0000AA-1.mp4`, `${mp}/videos/0000AA-2.mp4`,
+    `${mp}/0000/0000AA-1/0000AA-1_1.jpg`, `${mp}/0000/0000AA-1/0000AA-1_2.jpg`,
+    `${mp}/0000/0000AA-2/0000AA-2_1.jpg`, `${mp}/0000/0000AA-2/0000AA-2_2.jpg`,
   ]
   const files = [{ name: 'README.txt', data: new TextEncoder().encode(t('pg.tpl.readme', { mp })) }, ...names.map(name => ({ name, data: none }))]
   const a = document.createElement('a')
