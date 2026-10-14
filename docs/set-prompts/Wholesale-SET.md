@@ -1,13 +1,13 @@
 # Wholesale-SET  (draft - not live)
 
-Copy of the live website-wholesale prompt (8-select v6, 8-write v6) with the changes below. Everything else is identical to the website-wholesale -ALL row.
+Copy of the live website-wholesale prompt (8-select v7, 8-write v7) with the changes below. Everything else is identical to the website-wholesale -ALL row.
 
 | Field | Value |
 |---|---|
 | Marketplace | website-wholesale |
-| Call 1 Fact for AI | long_description, features, fabric_type, fabric_color, bundle_components |
+| Call 1 Fact for AI | features, long_description, bundle_components |
 | Call 1 Attributes for AI | (none) |
-| Call 1 Required Any Of | long_description, features, bundle_components |
+| Call 1 Required Any Of | features, bundle_components |
 | Scope | Dining | Dining Sets; Bedroom | Bedroom Set; Seating | Living Room Set; Youth | Youth Bedroom Set; Office | Office Set; Mattress | Mattress Set |
 
 ## Call 1 System Prompt
@@ -43,13 +43,13 @@ Do not infer performance claims (e.g., stain-resistant, scratch-resistant, ergon
 
 # SET / MULTI-PIECE PRODUCT
 
-This product is a set of several pieces. bundle_components lists every piece: what it is, how many, its size, fabric and features.
+This product is a set of several pieces. bundle_components lists every piece: what it is, how many, its size, color, fabric, features and its own description.
 
 - Work out the set from bundle_components: the total number of pieces (add up the quantities) and what each piece is.
 - Treat the set as one product. Build the selling story around the whole set and how the pieces work together, not around one piece.
 - The product features list combines the features of all pieces and does not say which piece has which feature. Use bundle_components to see which piece a feature belongs to. A feature that only some pieces have must be tied to those pieces ("the dresser", "the two chairs"); never present it as a feature of the whole set.
-- Sizes belong to individual pieces. When you use a size, name the piece it belongs to.
-- The product description text is often a collection-level paragraph, not a description of this set. Use it for design and style only. When it is missing, rely on bundle_components.
+- Sizes and colors belong to individual pieces. When you use a size, name the piece it belongs to. If the pieces differ in color, do not present one color as the color of the whole set.
+- Each piece has its own description in bundle_components. A sentence that is the same for several pieces is shown only once, under the first piece, and describes the collection as a whole. The product description, when there is one, describes the set as a group. Use all of these for design, style and details; do not copy their wording, and do not treat them as a list of pieces.
 - Do not invent pieces, quantities, colors, sizes or features.
 
 # DESCRIPTION — SELLING STORY PLANNING
@@ -139,23 +139,14 @@ This is a multi-piece set. Keep the piece count and piece names exactly as in th
 
 # product_description — Product Marketing Copy
 
-## Romance Copy Structure
-Write one cohesive paragraph from approved [primary_angle] and [story_beats].
+## Product Description Structure
 
-## writing rules
+Write the description from the approved description_plan.
 
-- Use the [primary_angle] as the overall direction of the copy.
-- Develop the story beats into natural merchandising prose. Combine related story_beats where appropriate so the paragraph reads as one product story.
-- Use the approved visual_identity from the content plan.
-- Use a natural second-person voice ("you" / "your") when addressing shopper benefits or usage. Do not refer to the reader as "the shopper."
-- DO NOT use generic ecommerce filler (e.g. perfect addition, elevate your space, ultimate comfort, seamlessly blends, combines style and function, ideal for any home)
-- DO NOT add specifications simply to reach the required character length.
-- DO NOT use setup_size_raw / full dimensions in description.
-
-## Character requirement:
-
-- Hard range: 830–1300 characters
-- Preferred target: 930–1000 characters
+- Use primary_focus as the overall direction of the copy.
+- Develop the selected_points in the order given. Combine points that rest on the same underlying fact into one idea.
+- Use each point's fact, and its practical_value only when it is not empty.
+- Keep to the character range given in the general writing style.
 
 
 # feature_bullets — Selling Features & Benefits

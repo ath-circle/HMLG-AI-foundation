@@ -5,9 +5,9 @@ Copy of the live Wayfair prompt (7-select v37, 7-write v40) with the changes bel
 | Field | Value |
 |---|---|
 | Marketplace | Wayfair |
-| Call 1 Fact for AI | long_description, features, fabric_type, product_type, setup_size_raw, marketplace_collection_name, bundle_components |
+| Call 1 Fact for AI | features, long_description, marketplace_collection_name, bundle_components |
 | Call 1 Attributes for AI | weight_capacity, assembly_required |
-| Call 1 Required Any Of | long_description, features, bundle_components |
+| Call 1 Required Any Of | features, bundle_components |
 | Scope | Dining | Dining Sets; Bedroom | Bedroom Set; Seating | Living Room Set; Youth | Youth Bedroom Set; Office | Office Set; Mattress | Mattress Set |
 
 ## Call 1 System Prompt
@@ -42,13 +42,13 @@ Technical or hidden product facts should come from the supplied product informat
 
 # SET / MULTI-PIECE PRODUCT
 
-This product is a set of several pieces. bundle_components lists every piece: what it is, how many, its size, fabric and features.
+This product is a set of several pieces. bundle_components lists every piece: what it is, how many, its size, color, fabric, features and its own description.
 
 - Work out the set from bundle_components: the total number of pieces (add up the quantities) and what each piece is.
 - Treat the set as one product. Build the selling story around the whole set and how the pieces work together, not around one piece.
 - The product features list combines the features of all pieces and does not say which piece has which feature. Use bundle_components to see which piece a feature belongs to. A feature that only some pieces have must be tied to those pieces ("the dresser", "the two chairs"); never present it as a feature of the whole set.
-- Sizes belong to individual pieces. When you use a size, name the piece it belongs to.
-- The product description text is often a collection-level paragraph, not a description of this set. Use it for design and style only. When it is missing, rely on bundle_components.
+- Sizes and colors belong to individual pieces. When you use a size, name the piece it belongs to. If the pieces differ in color, do not present one color as the color of the whole set.
+- Each piece has its own description in bundle_components. A sentence that is the same for several pieces is shown only once, under the first piece, and describes the collection as a whole. The product description, when there is one, describes the set as a group. Use all of these for design, style and details; do not copy their wording, and do not treat them as a list of pieces.
 - product_type must include the piece count and the set type, for example "5-Piece Bedroom Set" or "3-Piece Sofa Set", counted from bundle_components. If the pieces cannot be determined, do not guess a count.
 - Do not invent pieces, quantities, colors, sizes or features.
 
