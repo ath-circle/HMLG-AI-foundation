@@ -18,6 +18,9 @@
 //   discard  { batch_id }             -> a STAGED batch is dropped (SUPERSEDED)
 //   export   { kind, models | batch_id } -> the data to lay out into a New Arrival
 //              sheet or a New Template (read-only, sql/96)
+//   generated_batches {}              -> the Wholesale (WS-) batches, with how many items have usable copy
+//   export_generated { batch_id }     -> one Wholesale batch's AI copy as a New Arrival sheet's data
+//              (review_required / failed items are returned in `skipped`, sql/109)
 //
 // Editor and admin only, resolved from the caller's own access token.
 // =============================================================
@@ -159,6 +162,23 @@ Deno.serve(async (req) => {
       if (models && models.length > MAX_ROWS) return json({ error: `More than ${MAX_ROWS} model numbers.` }, 400);
       const out = await rpc("ci_export", { p_kind: kind, p_models: bid ? null : models, p_batch_id: bid });
       return json(out);
+    }
+
+    // Export Generated Content (sql/109): the Wholesale batches to pick from, and one batch's
+    // AI copy laid out like a New Arrival sheet (J = description, K = bullets). Read-only.
+    if (action === "generated_batches") {
+      return json({ batches: await rpc("ci_generated_batches", {}) });
+    }
+    if (action === "export_generated") {
+      const bid = String(payload.batch_id ?? "");
+      if (!UUID.test(bid)) return json({ error: "batch_id is not valid." }, 400);
+      return json(await rpc("ci_export_generated", { p_batch_id: bid }));
+    }
+    // The same batch's AI-picked website filter attributes, as New Template rows (sql/111).
+    if (action === "export_generated_template") {
+      const bid = String(payload.batch_id ?? "");
+      if (!UUID.test(bid)) return json({ error: "batch_id is not valid." }, 400);
+      return json(await rpc("ci_export_generated_template", { p_batch_id: bid }));
     }
 
     if (action === "discard") {

@@ -187,7 +187,11 @@ const page = read("web/wholesale-generator.html");
 ok(/<button class="tab-btn" id="tabContent"/.test(page) && page.includes('id="contentCard"'), "the Wholesale Generator has a Content Import tab and its card");
 ok(/\$\("tabContent"\)\.classList\.toggle\("hidden", !allowed\)/.test(page) && /const allowed = isAdmin \|\| currentRole === "editor"/.test(page), "the tab is shown to editors and admins only (the page itself already refuses everyone else)");
 ok(page.includes("import { initContentImport } from '/wholesale-generator/content-import.js'") && page.includes("/functions/v1/import-content"), "the page imports the module and points it at import-content");
-ok(/const want = new URLSearchParams\(location\.search\)\.get\("tab"\)/.test(page) && /name === "content" && \(isAdmin \|\| currentRole === "editor"\)/.test(page), "?tab=content opens the Content Import tab, and only loads it for an editor / admin");
+ok(/const want = new URLSearchParams\(location\.search\)\.get\("tab"\)/.test(page) && /\(name === "content" \|\| name === "export"\) && \(isAdmin \|\| currentRole === "editor"\)/.test(page), "?tab=content opens the Content Import tab, and only loads it for an editor / admin");
+const tabOrder = [...page.matchAll(/<button class="tab-btn[^"]*" id="(tab\w+)"/g)].map((m) => m[1]);
+eq(tabOrder, ["tabGenerate", "tabExport", "tabContent", "tabAdmin"], "the tabs run Generate, Export Generated Content, Content Import, Payload Viewer");
+ok(page.includes('id="exportCard"') && /\$\("tabExport"\)\.classList\.toggle\("hidden", !allowed\)/.test(page) && /exportRoot: \$\("exportCard"\)/.test(page), "the Export tab and its card are for editors and admins, and the module renders the export box and the batch list into it");
+ok(/onViewBatch: \(\) => selectTab\("content"\)/.test(page), "View in the batch list (Export tab) switches to the Content Import tab where the preview is shown");
 ok(page.includes("cdn.sheetjs.com") && page.includes("cdnjs.cloudflare.com/ajax/libs/jszip/"), "the page loads SheetJS and JSZip, which reading and exporting a workbook need");
 const listing = read("web/listing-generator.html"), home = read("web/index.html");
 ok(!/contentImport|tabContent|content-import/.test(listing) && !/ciCard|tab=content/.test(home), "the Listing Generator and the home page carry no Content Import");
@@ -207,5 +211,101 @@ const sqlExport = read("sql/96_content_export.sql");
 ok(fn.includes('action === "export"') && fn.includes('rpc("ci_export"') && /function ci_export\(/.test(sqlExport), "import-content's export calls ci_export");
 ok(/stable as \$\$/.test(sqlExport) && /revoke all on function ci_export[^;]*from public, anon, authenticated/.test(sqlExport) && /grant execute on function ci_export[^;]*to service_role/.test(sqlExport), "ci_export is read-only and for service_role only");
 ok(page.includes("cdnjs.cloudflare.com/ajax/libs/jszip/") && read("web/wholesale-generator/content-import.js").includes("window.JSZip"), "the page loads JSZip, which the template export needs");
+
+// ---------------------------------------------------------------
+section("Export Generated Content");
+const sqlGen = read("sql/109_content_export_generated.sql");
+const ui = read("web/wholesale-generator/content-import.js");
+ok(fn.includes('action === "generated_batches"') && fn.includes('action === "export_generated"') && fn.includes('rpc("ci_export_generated"') && fn.includes('rpc("ci_generated_batches"'), "import-content offers the Wholesale batches and one batch's AI copy");
+ok(/language plpgsql stable as \$\$/.test(sqlGen) && /language sql stable as \$\$/.test(sqlGen) && !/\b(insert into|update |delete from|drop )/i.test(sqlGen.replace(/--[^\n]*/g, "")), "both functions are read-only");
+ok(/revoke all on function ci_export_generated\(uuid\) from public, anon, authenticated/.test(sqlGen) && /grant execute on function ci_export_generated\(uuid\) to service_role/.test(sqlGen), "ci_export_generated is for service_role only");
+ok(/marketplace_code = 'website-wholesale'/.test(sqlGen) && /is not a Wholesale batch/.test(sqlGen), "only a website-wholesale batch can be exported this way");
+ok(/<> 'review_required'/.test(sqlGen) && /workflow2_status = 'GENERATED'/.test(sqlGen), "a review_required item (placeholder text, not copy) is never exported as copy");
+ok(/'product_copy', g -> 'descr'/.test(sqlGen) && /'selling_features', g -> 'bullets'/.test(sqlGen), "the AI description lands in J and the bullets in K, over the catalog's values");
+ok(/<option value="GENERATED">/.test(ui) && ui.includes('api("export_generated"') && ui.includes('api("generated_batches")'), "the Export tab has the AI-generated source and calls it");
+{
+  // what the sheet looks like for an AI item: J = description, K = one bullet per line, catalog columns kept
+  const gen = {
+    products: [{ model: "8548*6SCACCLA4", found: true, description: "5pc Set", unit_price: 1, promo_price: 2, setup_size: null, collection_name: "Isla", collection_copy: "Isla copy", product_copy: "AI description", selling_features: ["Title A: body a.", "Title B: body b."], style: null, color: null }],
+    blocks: [{ name: "Isla", models: ["8548*6SCACCLA4"] }],
+  };
+  const { aoa, stats } = buildNewArrivalAoA(gen);
+  eq(aoa[1][9], "AI description", "column J holds the AI description");
+  eq(aoa[1][10], "Title A: body a.\nTitle B: body b.", "column K holds the AI bullets, one per line");
+  eq([aoa[1][0], aoa[1][7], aoa[1][8]], ["8548*6SCACCLA4", "Isla", "Isla copy"], "model, collection name and collection copy still come from the catalog");
+  eq(stats.items, 1, "one item counted");
+  // and that sheet reads back through the New Arrival parser: what a person edits is what Content Import takes
+  const back = parseNewArrival(aoa);
+  eq(back.items[0].model, "8548*6SCACCLA4", "the exported sheet is a valid New Arrival file for Content Import");
+  eq(back.items[0].copy, "AI description", "its J reads back as the product copy");
+  eq(back.items[0].features, ["Title A: body a.", "Title B: body b."], "its K reads back as the same two bullets");
+}
+
+// ---------------------------------------------------------------
+section("Call 0: collection name + copy (Wholesale)");
+const sql110 = read("sql/110_collection_stage.sql");
+const api = read("supabase/functions/listing-api/index.ts");
+const sql110code = sql110.replace(/--[^\n]*/g, "");
+ok(/create table if not exists batch_collections/.test(sql110) && /create table if not exists collection_stage_prompt/.test(sql110), "the groups and the shared prompt each have a table");
+ok(!/insert into collection_copy|update product_info_master|insert into product_info_master|delete from/i.test(sql110code), "the stage never writes collection_copy or the products (copy only reaches them through Content Import)");
+ok(/'#' \|\| bi\.model_number/.test(sql110) && /lower\(btrim\(p\.collection_name\)\)/.test(sql110), "a model with no catalog collection name is a group of its own; the others group by the catalog name, ignoring case");
+ok(/marketplace_code = 'website-wholesale'/.test(sql110), "only a website-wholesale batch gets groups");
+ok(/attempts \+ 1 >= 3 then 'FAILED'/.test(sql110) && /c\.attempts < 3/.test(sql110), "a group is tried three times, then left FAILED instead of looping");
+for (const f of ["wf2_prepare_collections(uuid)", "wf2_next_collections(uuid, int)", "wf2_collection_progress(uuid)", "wf2_batch_collections(uuid)", "ci_export_generated(uuid)"]) {
+  ok(sql110.includes(`revoke all on function ${f}`) && sql110.includes(`grant execute on function ${f}`), `${f} is for service_role only`);
+}
+ok(/revoke all on collection_stage_prompt/.test(sql110) && /revoke all on batch_collections/.test(sql110), "both tables are closed to anon / authenticated");
+ok(/coalesce\(c\.catalog_name, c\.generated_name\)/.test(sql110), "the exported block name is the catalog's, or the AI's when the catalog has none");
+ok(/'collection_copy', \(/.test(sql110) && /c\.status = 'GENERATED'/.test(sql110), "each exported product carries its group's generated copy, only when it was written");
+ok(/runCollectionStage\(batchId, startedAt\)/.test(api) && /marketplace === WHOLESALE_MARKETPLACE \? await runCollectionStage/.test(api), "Call 0 runs before the models, for Wholesale only");
+ok(/while \(stageDone && Date\.now\(\) - startedAt < ROUND_BUDGET_MS\)/.test(api), "the models wait while groups are still pending");
+{
+  const body = api.slice(api.indexOf("async function runCollectionStage"), api.indexOf("async function handleGetCollectionStagePrompt"));
+  ok(/catch \(err\) \{[\s\S]*return true;[\s\S]*\}\s*$/.test(body.trim()), "an error in the stage is swallowed (returns true), so it can never block Call 1 / Call 2");
+}
+ok(/if \(g\.catalog_name\) return \{ name: g\.catalog_name, copy \}/.test(api), "the catalog's own name always wins over the AI's");
+ok(/bannedWordReason\(name\)/.test(api) && /internalNames\?\.has\(name\.toLowerCase\(\)\)/.test(api), "an AI-chosen name cannot contain \"Collection\" or equal an existing collection name");
+ok(/STAGE_MIN_WORDS = 50/.test(api) && /STAGE_MAX_WORDS = 130/.test(api) && /exclamation mark/.test(api), "the copy is checked for length and exclamation marks, and a rejected answer is fed back on the next try");
+{
+  const gated = (action) => { const i = api.indexOf(`action === "${action}"`); return i > 0 && api.slice(i, i + 260).includes("await requireAdminRole(req)"); };
+  ok(gated("get_collection_stage_prompt") && gated("save_collection_stage_prompt") && gated("batch_collections"), "the prompt and the groups' payloads are admin only");
+}
+ok(/\{products\}/.test(api) && /User Template must include \{products\}/.test(api), "a saved template must keep {products}");
+ok(/wf2_collection_progress/.test(api) && /collections: col/.test(api), "status reports the stage's progress");
+ok(ui.includes("collections_missing") && ui.includes("ci.exCollMissing"), "the export lists a collection that has no copy");
+ok(/st\.collections/.test(page) && /wg\.progressColl/.test(page), "the progress line shows the collection stage first");
+ok(/action: "batch_collections"/.test(page) && /action: "save_collection_stage_prompt"/.test(page) && /action: "get_collection_stage_prompt"/.test(page), "the Payload Viewer shows each batch's groups and edits the shared prompt");
+ok(/let batchColls = null;/.test(page) && page.indexOf("let batchColls = null;") < page.indexOf("repaintLang();"), "batchColls is declared before repaintLang() first reads it");
+{
+  // the shared prompt: what it must keep telling the AI (the rules a reviewer rejects copy for)
+  const sys = sql110.slice(sql110.indexOf("$sys$") + 5, sql110.lastIndexOf("$sys$"));
+  for (const [re, what] of [
+    [/70 to 100 words/, "70 to 100 words"], [/Never refer to the data itself/, "never refer to the data itself"],
+    [/scratch \/ stain/, "claims that need explicit evidence"], [/Do not name bed sizes/, "no bed sizes"],
+    [/If a catalog collection name is given, return it exactly/, "use the catalog name"], [/not the word "Collection"/, "no \"Collection\" in a new name"],
+  ]) ok(re.test(sys), `the default prompt says: ${what}`);
+}
+
+// ---------------------------------------------------------------
+section("AI-picked attributes (category prompts)");
+const sql111 = read("sql/111_export_generated_attributes.sql");
+const gen = read("scripts/build_wholesale_attribute_prompts.py");
+const code111 = sql111.replace(/--[^\n]*/g, "");
+ok(!/insert into|update [a-z_]+ set|delete from/i.test(code111), "the attribute export is read-only");
+for (const f of ["ci_attr_key(text)", "ci_attr_category(text[])", "ci_attr_values(jsonb, text)", "ci_export_generated_template(uuid)", "ci_export_generated(uuid)", "ci_norm(text)"]) {
+  ok(sql111.includes(`revoke all on function ${f}`) && sql111.includes(`grant execute on function ${f}`), `${f} is for service_role only`);
+}
+ok(/last_selection_parsed' -> 'attributes'/.test(sql111), "the attributes are read from Call 1's parsed response");
+ok(/<> 'review_required'/.test(sql111), "a review_required item is not exported with attributes");
+ok(/sm\.attr = 'Other Features'/.test(sql111) && /distinct on \(cat, attr, val\)/.test(sql111), "an Other Features value goes to the column people put it in before (the Seating sheet has a column per feature)");
+ok(/'style', \(select/.test(sql111) && /'color', \(select/.test(sql111), "the New Arrival export fills Style / Color from the AI's attributes");
+ok(fn.includes('action === "export_generated_template"') && fn.includes('rpc("ci_export_generated_template"'), "import-content offers the attributes export");
+ok(/<option value="GENERATED_TEMPLATE">/.test(ui) && ui.includes('api("export_generated_template"') && /kind === "GENERATED_TEMPLATE"/.test(ui), "the Export tab has the AI-picked attributes → New Template source");
+ok(/\(kind === "NEW_TEMPLATE" \|\| kind === "GENERATED_TEMPLATE"\) && !tplFile/.test(ui), "a template file is required for it");
+// the generator: derived rows, never published, enums from attribute_options
+ok(!/"Publish"\s*:/.test(gen), "the generator never sets Publish, so a pushed row is not live");
+ok(/"enum": vals/.test(gen), "each attribute is an enum of the allowed options");
+ok(/"Wholesale-SET-Seating", 13/.test(gen) && /"Wholesale-Seating", 8/.test(gen), "single products derive from Wholesale-all (8), sets from Wholesale-SET (13)");
+ok(/schema\["required"\] = list\(schema\.get\("required", \[\]\)\) \+ \["attributes"\]/.test(gen), "the Call 1 schema keeps its fields and adds a required `attributes`");
 
 console.log(`\nContent import: ${passed} passed`);

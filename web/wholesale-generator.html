@@ -178,6 +178,7 @@
 
   <div class="tabs hidden" id="tabs">
     <button class="tab-btn active" id="tabGenerate" type="button" data-i18n="wg.tab.generate">Generate</button>
+    <button class="tab-btn" id="tabExport" type="button" data-i18n="wg.tab.export">Export Generated Content</button>
     <button class="tab-btn" id="tabContent" type="button" data-i18n="wg.tab.content">Content Import</button>
     <button class="tab-btn" id="tabAdmin" type="button" data-i18n="wg.tab.payload">Payload Viewer</button>
   </div>
@@ -232,6 +233,7 @@
     <div class="foot" id="doneFoot"></div>
   </div>
 
+  <div class="card hidden" id="exportCard"></div>
   <div class="card hidden" id="contentCard"></div>
 
   <div class="card hidden" id="adminCard">
@@ -241,6 +243,17 @@
       <div><button id="syncPrompts" type="button" data-i18n="wg.syncPrompts">Sync Prompts</button></div>
       <div class="hint" id="syncPromptsLine" style="margin-top:8px;white-space:pre-line"></div>
     </div>
+
+    <details id="stageBox" style="margin-bottom:22px;padding-bottom:20px;border-bottom:1px solid var(--line)">
+      <summary style="cursor:pointer"><span class="kicker" data-i18n="wg.stage.title">Call 0 prompt — collection name and copy</span></summary>
+      <div class="hint" style="margin:6px 0 10px;line-height:1.5" data-i18n="wg.stage.hint">One shared prompt for every Wholesale batch. It runs once per collection before the models, and only the two texts are editable (the model and the output are fixed). Saved changes apply to the next batch.</div>
+      <label for="stageSystem" data-i18n="wg.stage.system">System Prompt</label>
+      <textarea id="stageSystem" style="min-height:260px" spellcheck="false"></textarea>
+      <label for="stageUser" style="margin-top:10px"><span data-i18n="wg.stage.user">User Template</span> <span class="hint" data-i18n="wg.stage.userHint">— must include {products}; {catalog_collection_name} is optional</span></label>
+      <textarea id="stageUser" style="min-height:90px" spellcheck="false"></textarea>
+      <div style="margin-top:10px"><button id="stageSave" type="button" data-i18n="wg.stage.save">Save prompt</button></div>
+      <div class="hint" id="stageLine" style="margin-top:8px"></div>
+    </details>
 
     <label for="batchPick"><span data-i18n="wg.batch">Batch</span> <span class="hint" data-i18n="wg.batchHint">— pick a recent one</span></label>
     <div class="row">
@@ -288,6 +301,10 @@
         <tbody id="pFields"></tbody>
       </table>
     </div>
+    <div id="collBox" class="hidden" style="margin-top:22px;padding-top:18px;border-top:1px solid var(--line)">
+      <label><span data-i18n="wg.coll.title">Collections (Call 0)</span> <span class="hint" data-i18n="wg.coll.hint">— each group's name and copy, written before the models</span></label>
+      <div id="collList"></div>
+    </div>
     <div id="adminErr" class="err hidden" style="margin-top:14px"></div>
   </div>
 
@@ -303,7 +320,7 @@ addStrings({
     'wg.guide': '使用说明',
     'wg.kicker': '文案自动化',
     'wg.title': 'Wholesale 文案生成器',
-    'wg.sub': '粘贴型号，AI 帮你写 website-wholesale 的 listing 文案，结果会写进 Airtable 等你审核。「内容导入」标签页把每月的 New Arrival 文案和 New Template 属性存进数据库，也能导出成 Excel。',
+    'wg.sub': '粘贴型号，AI 帮你写 website-wholesale 的 listing 文案，结果会写进 Airtable 等你审核。「内容导入」标签页把每月的 New Arrival 文案和 New Template 属性存进数据库，「导出生成内容」标签页再把它们导出成 Excel。',
     'wg.signIn.body': '右上角登录后才能使用 Wholesale Generator——只有 editor 和 admin 账号可以用；admin 还能看到 Payload 查看器。',
     'wg.noAccess': '你的账号不能使用 Wholesale Generator——只有 editor 和 admin 账号可以用。需要的话请找 admin 开通 editor 权限。',
     'wg.resume': '恢复批次',
@@ -339,6 +356,26 @@ addStrings({
     'wg.tag.fail': '失败',
     'wg.progress': '已完成 {done} / {total}',
     'wg.progressFailed': '  ·  {n} 个生成失败',
+    'wg.progressColl': '先写 collection 名称和文案：{done} / {total}',
+    'wg.progressCollFailed': '  ·  {n} 组没写成',
+    'wg.stage.title': 'Call 0 提示词 — collection 名称和文案',
+    'wg.stage.hint': '所有 Wholesale 批次共用这一份。每个 collection 在各型号之前写一次；只能改这两段文字（模型和输出格式是固定的）。保存后对下一个批次生效。',
+    'wg.stage.system': 'System Prompt',
+    'wg.stage.user': 'User Template',
+    'wg.stage.userHint': '— 必须包含 {products}；{catalog_collection_name} 可选',
+    'wg.stage.save': '保存提示词',
+    'wg.stage.saved': '已保存。',
+    'wg.coll.title': 'Collection（Call 0）',
+    'wg.coll.hint': '— 每个 collection 分组的名称和文案，在各型号之前生成',
+    'wg.coll.none': '这个批次没有 collection 分组。',
+    'wg.coll.members': '{n} 个型号',
+    'wg.coll.nameFromCatalog': '名称来自产品库',
+    'wg.coll.nameFromAi': '名称由 AI 起',
+    'wg.coll.attempts': '尝试 {n} 次',
+    'wg.coll.sent': '发送的内容和原始返回',
+    'wg.coll.st.GENERATED': '已生成',
+    'wg.coll.st.PENDING': '等待中',
+    'wg.coll.st.FAILED': '没写成',
     'wg.lostContact': '查询进度时断开连接：',
     'wg.openAirtable': '在 Airtable 里打开结果',
     'wg.doneNote': '那里的每个单元格都可以直接编辑。你的修改会和 AI 原始输出分开保存，所以重新跑同一批不会覆盖它们。',
@@ -352,6 +389,7 @@ addStrings({
     'wg.sync.noRow': 'website-wholesale 还没有 Prompt Manager 记录。',
     'wg.sync.orphans': ' · ⚠ Supabase 里仍在用，但 Airtable 里已没有对应行：',
     'wg.tab.generate': '生成',
+    'wg.tab.export': '导出生成内容',
     'wg.tab.content': '内容导入',
     'wg.tab.payload': 'Payload 查看器',
     'wg.batch': '批次',
@@ -391,7 +429,7 @@ addStrings({
     'wg.guide': 'Guide',
     'wg.kicker': 'Listing Automation',
     'wg.title': 'Wholesale Generator',
-    'wg.sub': 'Paste model numbers and the AI writes the website-wholesale listing copy. Results land in Airtable for review. The Content Import tab saves each month\'s New Arrival copy and New Template attributes into the database, and exports them back to Excel.',
+    'wg.sub': 'Paste model numbers and the AI writes the website-wholesale listing copy. Results land in Airtable for review. The Content Import tab saves each month\'s New Arrival copy and New Template attributes into the database; the Export Generated Content tab exports them back to Excel.',
     'wg.signIn.body': 'Sign in at the top right to use the Wholesale Generator — it is for editor and admin accounts; admin also gets the Payload Viewer.',
     'wg.noAccess': "Your account can't use the Wholesale Generator — it is for editor and admin accounts. Ask an admin for editor access.",
     'wg.resume': 'Resume a batch',
@@ -427,6 +465,26 @@ addStrings({
     'wg.tag.fail': 'Failed',
     'wg.progress': '{done} of {total} done',
     'wg.progressFailed': '  ·  {n} could not be generated',
+    'wg.progressColl': 'Writing collection names and copy first: {done} of {total}',
+    'wg.progressCollFailed': '  ·  {n} could not be written',
+    'wg.stage.title': 'Call 0 prompt — collection name and copy',
+    'wg.stage.hint': 'One shared prompt for every Wholesale batch. It runs once per collection before the models, and only the two texts are editable (the model and the output are fixed). Saved changes apply to the next batch.',
+    'wg.stage.system': 'System Prompt',
+    'wg.stage.user': 'User Template',
+    'wg.stage.userHint': '— must include {products}; {catalog_collection_name} is optional',
+    'wg.stage.save': 'Save prompt',
+    'wg.stage.saved': 'Saved.',
+    'wg.coll.title': 'Collections (Call 0)',
+    'wg.coll.hint': '— each group\'s name and copy, written before the models',
+    'wg.coll.none': 'This batch has no collection groups.',
+    'wg.coll.members': '{n} model(s)',
+    'wg.coll.nameFromCatalog': 'name from the catalog',
+    'wg.coll.nameFromAi': 'name chosen by the AI',
+    'wg.coll.attempts': '{n} attempt(s)',
+    'wg.coll.sent': 'What was sent, and the raw response',
+    'wg.coll.st.GENERATED': 'Generated',
+    'wg.coll.st.PENDING': 'Waiting',
+    'wg.coll.st.FAILED': 'Could not be written',
     'wg.lostContact': 'Lost contact while checking progress: ',
     'wg.openAirtable': 'Open results in Airtable',
     'wg.doneNote': 'Every cell is editable there. Your edits are kept separately from the original AI output, so re-running a batch will not overwrite them.',
@@ -440,6 +498,7 @@ addStrings({
     'wg.sync.noRow': 'No Prompt Manager row for website-wholesale yet.',
     'wg.sync.orphans': ' · ⚠ live but no Airtable row: ',
     'wg.tab.generate': 'Generate',
+    'wg.tab.export': 'Export Generated Content',
     'wg.tab.content': 'Content Import',
     'wg.tab.payload': 'Payload Viewer',
     'wg.batch': 'Batch',
@@ -518,6 +577,8 @@ const ui = {
 // The Content Import tab (wholesale-generator/content-import.js); set up further down,
 // but repaintLang() runs before that, so the variable has to exist by now.
 let contentImport = null;
+// The picked batch's collection groups (Payload Viewer); declared here because repaintLang() reads it early.
+let batchColls = null;
 
 function repaintLang() {
   $("resumeBatchCode").placeholder = t("wg.resumePh");
@@ -529,6 +590,7 @@ function repaintLang() {
   paintProgressLine();
   paintCount();
   if (ui.status) render(ui.status);
+  if (batchColls) renderColls();
   contentImport?.repaint();
 }
 function paintProgressLine() {
@@ -556,8 +618,10 @@ initPrefs(() => { repaintLang(); tour?.refresh(); });
 // going back and forth always lands on the right tab, and a made-up screen is cleared afterwards.
 const viewGenerate = () => { contentImport?.demoOff(); selectTab("generate"); };
 const viewContent = (stage) => () => { selectTab("content"); contentImport?.demo(stage || null); };
+const viewExport = () => { contentImport?.demoOff(); selectTab("export"); };
 const TOUR_SEC_GENERATE = { zh: "生成文案", en: "Generate copy" };
-const TOUR_SEC_CONTENT = { zh: "内容导入 / 导出", en: "Content Import / Export" };
+const TOUR_SEC_EXPORT = { zh: "导出生成内容", en: "Export Generated Content" };
+const TOUR_SEC_CONTENT = { zh: "内容导入", en: "Content Import" };
 var tour = initTour({
   id: "wholesale-generator",
   onEnd: () => { contentImport?.demoOff(); selectTab("generate"); },
@@ -576,15 +640,26 @@ var tour = initTour({
       body: { zh: "<p><b>一行一个</b>，可以直接从 Excel 整列复制。右上角实时显示识别到几个。</p><p>系统会从产品库取这些型号的资料，再交给 AI 写。</p>", en: "<p><b>One per line</b> — paste a whole Excel column. The counter shows how many were recognised.</p><p>The system pulls each model's product data from the catalog and hands it to the AI.</p>" } },
     { target: "#go", enter: viewGenerate, section: TOUR_SEC_GENERATE,
       title: { zh: "点「生成」", en: "Click Generate" },
-      body: { zh: "点击后会新建一批任务，逐个型号写文案，并显示进度条。中途想停，点进度卡片右上的<b>取消</b>。失败的型号会标红并写明原因，其余照常生成。", en: "This creates a batch and writes copy model by model, with a progress bar. To stop midway, hit <b>Cancel</b> at the top right of the progress card. A failed model is marked red with the reason; the others carry on." } },
+      body: { zh: "点击后会新建一批任务：先按 collection 分组，每组写一次名称和文案（Call 0），再逐个型号写文案，并显示进度条。中途想停，点进度卡片右上的<b>取消</b>。失败的型号会标红并写明原因，其余照常生成。", en: "This creates a batch: it first groups the models by collection and writes each collection's name and copy once (Call 0), then writes copy model by model, with a progress bar. To stop midway, hit <b>Cancel</b> at the top right of the progress card. A failed model is marked red with the reason; the others carry on." } },
     { target: "#resumeCard", enter: viewGenerate, section: TOUR_SEC_GENERATE,
       title: { zh: "找回一批任务", en: "Resume a batch" },
       body: { zh: "页面刷新或关掉了？输入批次号（Batch Code）就能重新看到那批的进度。", en: "Refreshed or closed the page? Enter the Batch Code to see that batch's progress again." } },
     { target: "#tabAdmin", enter: viewGenerate, section: TOUR_SEC_GENERATE,
       title: { zh: "Payload 查看器（admin）", en: "Payload Viewer (admin)" },
-      body: { zh: "查看每条实际发给 AI 的内容，以及<b>同步提示词</b>：在 Airtable 改完 website-wholesale 的 Prompt 并勾「Publish」后，要点这里的同步才会生效。", en: "See exactly what was sent to the AI per item, and <b>Sync Prompts</b>: after editing the website-wholesale prompt in Airtable and ticking Publish, click Sync here for it to take effect." } },
+      body: { zh: "查看每条实际发给 AI 的内容、每个 collection 分组（Call 0）的结果和它的共用提示词，以及<b>同步提示词</b>：在 Airtable 改完 website-wholesale 的 Prompt 并勾「Publish」后，要点这里的同步才会生效。", en: "See exactly what was sent to the AI per item, each collection group's result (Call 0) with its shared prompt, and <b>Sync Prompts</b>: after editing the website-wholesale prompt in Airtable and ticking Publish, click Sync here for it to take effect." } },
 
-    // ---- Content Import / Export ----
+    // ---- Export Generated Content ----
+    { target: "#tabExport", enter: viewExport, section: TOUR_SEC_EXPORT,
+      title: { zh: "导出生成内容：排回 Excel", en: "Export Generated Content: back out as Excel" },
+      body: { zh: "<p>把 AI 为 Wholesale 批次写的文案排成 Excel，方便人工检查、修改文字，再用旁边的「内容导入」存回产品库。也可以把库里已有的 New Arrival / New Template 内容导出。</p>", en: "<p>Lays out the copy the AI wrote for a Wholesale batch as Excel, so a person can check it and edit the wording, then save it into the catalog with Content Import next door. It can also export the New Arrival / New Template content already in the database.</p>" } },
+    { target: "#ciExport", enter: viewExport, section: TOUR_SEC_EXPORT,
+      title: { zh: "选类型和批次 / 型号", en: "Choose the type and the batch / models" },
+      body: { zh: "<p>默认是 <b>AI 生成的文案</b>：选一个 Wholesale 批次，产品文案（J 列）和卖点（K 列）用 AI 写的，其余列取自产品库。AI 标为「待复核」的型号和生成失败的型号<b>不会放进文件</b>，导出后会列出原因。</p><p>也可以选 New Arrival / New Template 导出库里已有的内容：选类型和<b>导出哪些型号</b>（某个批次，按原文件顺序；或自己粘贴一列）。</p><p><b>New Arrival</b>：生成一张新表，列和原文件一样。<b>New Template</b>：先选一份模板文件来填——只替换它 Casegood / Seating 的数据行（第 4 行起），表头、合并单元格、下拉选项、Values 页都原样保留。导出后会写明跳过了哪些型号、哪些值没找到列。</p>", en: "<p>The default is <b>AI-generated copy</b>: pick a Wholesale batch and the product copy (column J) and selling features (column K) are the AI's, every other column comes from the catalog. A model the AI marked as needing review, or one that failed, is <b>left out of the file</b> and listed with the reason after the export.</p><p>You can also pick New Arrival / New Template to export what is already in the database: choose the type and <b>which models</b> (a batch, in the original file's order; or paste a column).</p><p><b>New Arrival</b>: builds a new sheet with the files' own columns. <b>New Template</b>: first pick a template file to fill — only the data rows (row 4 down) of its Casegood / Seating sheets are replaced; the header rows, merged cells, dropdowns and the Values sheet stay as they are. Afterwards it says which models were skipped and which values found no column.</p>" } },
+    { target: "#ciList", enter: viewExport, section: TOUR_SEC_EXPORT,
+      title: { zh: "最近的批次", en: "Recent batches" },
+      body: { zh: "每次上传都是一个批次：待应用 / 已应用 / 已作废。点 <code>View</code> 会跳到「内容导入」，显示这个批次的预览或应用结果。", en: "Every upload is a batch: Staged / Applied / Discarded. <code>View</code> jumps to Content Import and shows that batch's preview or result." } },
+
+    // ---- Content Import ----
     { target: "#tabContent", enter: viewContent(), section: TOUR_SEC_CONTENT,
       title: { zh: "内容导入：把每月的文案和属性存进库", en: "Content Import: keep each month's copy and attributes" },
       body: { zh: "<p>把每月的 <b>New Arrival</b>（产品文案、卖点、collection 文案）和 <b>New Template</b>（产品的网站筛选属性和可选值）存进数据库；存好之后，Prompt 的 <code>Fact for AI</code> / <code>Attributes for AI</code> 就能直接用，也可以再导出成 Excel。</p><p>文件先暂存、给你看预览，<b>点 Apply 才会真正写入</b>。</p>", en: "<p>Saves each month's <b>New Arrival</b> (product copy, selling features, collection copy) and <b>New Template</b> (each product's website filter attributes and the allowed options) into the database, so a prompt's <code>Fact for AI</code> / <code>Attributes for AI</code> can use them, and so they can be exported back to Excel.</p><p>A file is first staged and previewed; <b>only Apply writes</b>.</p>" } },
@@ -599,13 +674,7 @@ var tour = initTour({
       body: { zh: "<p><b>New Arrival</b>：产品文案和现在库里的 <code>long_description</code> 比（一致 / 原来是空 / 只有空格不同 / 会被替换，附例子）、卖点新增或替换多少、collection 文案覆盖多少型号、Collection Name 和产品库不一致的、找不到的型号。</p><p><b>New Template</b>：属性新增 / 一致 / 会替换多少、要新建的属性字段、选项的新增和停用、不在选项里的值。</p>", en: "<p><b>New Arrival</b>: product copy against the current <code>long_description</code> (identical / currently empty / only spacing differs / will be replaced, with examples), how many selling features are new or replaced, how many models the collection copy covers, Collection Names that disagree with the catalog, models not found.</p><p><b>New Template</b>: how many attributes are new / unchanged / replaced, new attribute fields to be created, options added or switched off, values not in their options list.</p>" } },
     { target: "#ciApply", enter: viewContent("preview"), demo: true, section: TOUR_SEC_CONTENT,
       title: { zh: "Apply 才写入；最后写入的赢", en: "Apply writes; the last write wins" },
-      body: { zh: "<p>点 <code>Apply</code> 才真正写进产品（草稿显示 <code>Mark approved &amp; apply</code>，会再确认一次）。</p><p><b>最后写入的赢</b>：产品文案和网站目录上传写的是同一列 <code>long_description</code>，谁后写谁生效；被替换掉的每个旧值都记在变更日志里。<code>Discard</code> 丢掉这个暂存批次。</p>", en: "<p>Only <code>Apply</code> writes to the products (a draft shows <code>Mark approved &amp; apply</code> and asks once more).</p><p><b>The last write wins</b>: product copy goes to the same <code>long_description</code> column the catalog upload writes, so whichever ran last stays; every old value that gets replaced is kept in the change log. <code>Discard</code> drops the staged batch.</p>" } },
-    { target: "#ciExport", enter: viewContent(), section: TOUR_SEC_CONTENT,
-      title: { zh: "导出：把库里的内容排回 Excel", en: "Export: lay the database back out as Excel" },
-      body: { zh: "<p>选类型和<b>导出哪些型号</b>（某个批次，按原文件顺序；或自己粘贴一列）。</p><p><b>New Arrival</b>：生成一张新表，列和原文件一样。<b>New Template</b>：先选一份模板文件来填——只替换它 Casegood / Seating 的数据行（第 4 行起），表头、合并单元格、下拉选项、Values 页都原样保留。导出后会写明跳过了哪些型号、哪些值没找到列。</p>", en: "<p>Choose the type and <b>which models</b> (a batch, in the original file's order; or paste a column).</p><p><b>New Arrival</b>: builds a new sheet with the files' own columns. <b>New Template</b>: first pick a template file to fill — only the data rows (row 4 down) of its Casegood / Seating sheets are replaced; the header rows, merged cells, dropdowns and the Values sheet stay as they are. Afterwards it says which models were skipped and which values found no column.</p>" } },
-    { target: "#ciList", enter: viewContent(), section: TOUR_SEC_CONTENT,
-      title: { zh: "最近的批次", en: "Recent batches" },
-      body: { zh: "每次上传都是一个批次：待应用 / 已应用 / 已作废。点 <code>View</code> 可以重新看某个批次的预览或应用结果。<br><br>导览到这里结束，右下角「导览」按钮可以随时重看。", en: "Every upload is a batch: Staged / Applied / Discarded. <code>View</code> reopens a batch's preview or result.<br><br>That's the tour — replay it any time from the Tour button at the bottom right." } },
+      body: { zh: "<p>点 <code>Apply</code> 才真正写进产品（草稿显示 <code>Mark approved &amp; apply</code>，会再确认一次）。</p><p><b>最后写入的赢</b>：产品文案和网站目录上传写的是同一列 <code>long_description</code>，谁后写谁生效；被替换掉的每个旧值都记在变更日志里。<code>Discard</code> 丢掉这个暂存批次。</p><p>导览到这里结束，右下角「导览」按钮可以随时重看。</p>", en: "<p>Only <code>Apply</code> writes to the products (a draft shows <code>Mark approved &amp; apply</code> and asks once more).</p><p><b>The last write wins</b>: product copy goes to the same <code>long_description</code> column the catalog upload writes, so whichever ran last stays; every old value that gets replaced is kept in the change log. <code>Discard</code> drops the staged batch.</p><p>That's the tour — replay it any time from the Tour button at the bottom right.</p>" } },
   ],
 });
 
@@ -647,6 +716,7 @@ async function refreshRole(session) {
   if (allowed) showForm(); else hideForm();
   $("tabAdmin").classList.toggle("hidden", !isAdmin);
   $("tabContent").classList.toggle("hidden", !allowed);
+  $("tabExport").classList.toggle("hidden", !allowed);
   // A tab that just got hidden (role changed, or someone signed out) can't
   // stay the active one — fall back to Generate, which every role here can see.
   if (!isAdmin && TAB_BTNS.admin.classList.contains("active")) selectTab("generate");
@@ -672,8 +742,11 @@ function call(payload) {
 }
 contentImport = initContentImport({
   root: $("contentCard"),
+  exportRoot: $("exportCard"),
   url: CONTENT_API,
   token: () => currentSession?.access_token || SUPABASE_ANON_KEY,
+  // "View" in the batch list (Export tab) shows its preview on the Content Import tab.
+  onViewBatch: () => selectTab("content"),
 });
 repaintLang();
 setProgressLine("wg.starting");
@@ -687,7 +760,7 @@ setProgressLine("wg.starting");
 let formRevealed = false;
 function hideForm() {
   formRevealed = false;
-  ["formCard", "resumeCard", "progressCard", "contentCard", "adminCard", "tabs"].forEach((id) => $(id).classList.add("hidden"));
+  ["formCard", "resumeCard", "progressCard", "exportCard", "contentCard", "adminCard", "tabs"].forEach((id) => $(id).classList.add("hidden"));
 }
 function showForm() {
   $("tabs").classList.remove("hidden");
@@ -704,7 +777,7 @@ function parseModels(text) {
   return [...new Set(text.split(/[\n,;\t]/).map((s) => s.trim()).filter(Boolean))];
 }
 
-const TAB_BTNS = { generate: $("tabGenerate"), content: $("tabContent"), admin: $("tabAdmin") };
+const TAB_BTNS = { generate: $("tabGenerate"), export: $("tabExport"), content: $("tabContent"), admin: $("tabAdmin") };
 function selectTab(name) {
   Object.entries(TAB_BTNS).forEach(([k, btn]) => btn.classList.toggle("active", k === name));
   // Resume is only offered when there's no batch to resume TO yet — once one
@@ -713,12 +786,16 @@ function selectTab(name) {
   $("resumeCard").classList.toggle("hidden", name !== "generate" || !!$("batchCode").textContent);
   $("formCard").classList.toggle("hidden", name !== "generate");
   $("progressCard").classList.toggle("hidden", name !== "generate" || !$("batchCode").textContent);
+  $("exportCard").classList.toggle("hidden", name !== "export");
   $("contentCard").classList.toggle("hidden", name !== "content");
   $("adminCard").classList.toggle("hidden", name !== "admin");
   if (name === "admin" && !$("batchPick").options.length) loadBatches();
-  if (name === "content" && (isAdmin || currentRole === "editor")) contentImport?.load();
+  if (name === "admin") loadStagePrompt();
+  // Both tabs read the same batch list, so either one refreshes it.
+  if ((name === "content" || name === "export") && (isAdmin || currentRole === "editor")) contentImport?.load();
 }
 $("tabGenerate").addEventListener("click", () => selectTab("generate"));
+$("tabExport").addEventListener("click", () => selectTab("export"));
 $("tabContent").addEventListener("click", () => selectTab("content"));
 $("tabAdmin").addEventListener("click", () => selectTab("admin"));
 
@@ -747,6 +824,60 @@ async function loadBatches() {
   }
 }
 
+// Call 0 (collection name + copy) for the picked batch. A batch from before the collection
+// stage has no groups, and the box stays hidden.
+function renderColls() {
+  const rows = batchColls;
+  $("collBox").classList.toggle("hidden", !rows || !rows.length);
+  if (!rows || !rows.length) { $("collList").innerHTML = ""; return; }
+  const TAGC = { GENERATED: "t-ok", PENDING: "t-wait", FAILED: "t-bad" };
+  $("collList").innerHTML = rows.map((c) => {
+    const name = c.catalog_name || c.generated_name || "—";
+    const source = c.catalog_name ? t("wg.coll.nameFromCatalog") : t("wg.coll.nameFromAi");
+    const sent = [
+      c.model_config ? JSON.stringify(c.model_config, null, 2) : "",
+      "— system —\n" + (c.sent_system_prompt || ""),
+      "— user —\n" + (c.sent_user_message || ""),
+      "— response —\n" + (c.raw_response || ""),
+    ].join("\n\n");
+    return `<div style="margin:10px 0;padding:10px 12px;border:1px solid var(--line);border-radius:8px">
+      <div><b>${esc(name)}</b> <span class="tag ${TAGC[c.status] || "t-wait"}">${esc(t("wg.coll.st." + c.status))}</span>
+        <span class="hint">· ${esc(source)} · ${esc(t("wg.coll.members", { n: (c.members || []).length }))} · ${esc(t("wg.coll.attempts", { n: c.attempts }))}</span></div>
+      <div class="hint mono" style="margin-top:4px">${esc((c.members || []).join(", "))}</div>
+      ${c.collection_copy ? `<div style="margin-top:8px;line-height:1.5">${esc(c.collection_copy)}</div>` : ""}
+      ${c.error ? `<div class="warn" style="margin-top:8px">${esc(c.error)}</div>` : ""}
+      <details style="margin-top:8px"><summary class="hint" style="cursor:pointer">${esc(t("wg.coll.sent"))}</summary><pre class="payload">${esc(sent)}</pre></details>
+    </div>`;
+  }).join("");
+}
+async function loadCollections(batchId) {
+  try { batchColls = await call({ action: "batch_collections", batch_id: batchId }); }
+  catch { batchColls = null; }
+  renderColls();
+}
+
+// Call 0's shared prompt (admin only, like the rest of this tab).
+let stagePromptLoaded = false;
+async function loadStagePrompt() {
+  if (stagePromptLoaded) return;
+  try {
+    const d = await call({ action: "get_collection_stage_prompt" });
+    $("stageSystem").value = d.system_prompt || "";
+    $("stageUser").value = d.user_template || "";
+    stagePromptLoaded = true;
+  } catch (e) { $("stageLine").textContent = e.message; }
+}
+$("stageSave").addEventListener("click", async () => {
+  $("stageLine").textContent = "";
+  $("stageSave").disabled = true;
+  try {
+    await call({ action: "save_collection_stage_prompt", system_prompt: $("stageSystem").value,
+                 user_template: $("stageUser").value, updated_by: createdByName() });
+    $("stageLine").textContent = t("wg.stage.saved");
+  } catch (e) { $("stageLine").textContent = e.message; }
+  $("stageSave").disabled = false;
+});
+
 async function loadItems(batchId) {
   const id = batchId || $("batchPick").value;
   const { items } = await call({ action: "status", batch_id: id });
@@ -754,6 +885,7 @@ async function loadItems(batchId) {
     `<option value="${esc(it.model_number)}">${esc(it.model_number)} — ${it.status}${it.selection ? " · " + it.selection : ""}</option>`
   ).join("");
   $("itemPick").dataset.batchId = id;
+  loadCollections(id);
   if (items && items.length) await showItemDetail(id, items[0].model_number);
   else { $("adminDetail").classList.add("hidden"); $("adminEmpty").textContent = t("wg.noItems"); $("adminEmpty").classList.remove("hidden"); }
 }
@@ -834,8 +966,15 @@ function render(st) {
 
   $("barFill").style.width = pct + "%";
   if (!ui.cancelled) {
-    setProgressLine("wg.progress", { done: finished, total },
-      "", st.failed ? t("wg.progressFailed", { n: st.failed }) : "");
+    // Wholesale writes each collection's name and copy (Call 0) before the first model.
+    const col = st.collections;
+    if (col && col.pending > 0) {
+      setProgressLine("wg.progressColl", { done: (col.generated || 0) + (col.failed || 0), total: col.total },
+        "", col.failed ? t("wg.progressCollFailed", { n: col.failed }) : "");
+    } else {
+      setProgressLine("wg.progress", { done: finished, total },
+        "", st.failed ? t("wg.progressFailed", { n: st.failed }) : "");
+    }
   }
 
   $("rows").innerHTML = (st.items || []).map((it) => {

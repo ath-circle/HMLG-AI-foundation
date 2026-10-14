@@ -100,6 +100,20 @@ addStrings({
     "ci.exNoModels": "请粘贴型号，或选一个批次。",
     "ci.exNoTpl": "请先选要填的模板文件。",
     "ci.exDone": "已导出 {n} 个型号，文件“{file}”。",
+    "ci.kind.GENERATED": "AI 生成的文案（Wholesale 批次）",
+    "ci.kind.GENERATED_TEMPLATE": "AI 选的属性 → New Template（Wholesale 批次）",
+    "ci.exGenTplNote": "把 AI 为这个批次选的网站筛选属性（Style、Color、Bed Type 等）填进你选的 New Template 文件：只替换它 Casegood 和 Seating 两页的数据行（第 4 行起），表头、合并单元格、下拉选项、Values 页都原样保留。AI 标为「待复核」的型号不会放进文件，下面会列出原因。人工检查后，到「内容导入」上传。",
+    "ci.exNothingUsableAttrs": "这个批次里没有 AI 选出的属性可以导出（可能还没用带属性的 Prompt 生成）。",
+    "ci.exGenBatchOpt": "{code} · {usable} 个可用 / 共 {items} 个{review}",
+    "ci.exGenReview": "，{n} 个待复核",
+    "ci.exNoGenBatch": "请先选一个 Wholesale 批次。",
+    "ci.exNoGenBatches": "还没有 Wholesale 批次。",
+    "ci.exGenNote": "Collection 名称（H 列）和 collection 文案（I 列）、产品文案（J 列）、卖点（K 列）都是 AI 写的（名称沿用产品库里的，库里没有才由 AI 起），其余列取自产品库。AI 标为「待复核」的型号，或生成失败的型号，不会放进文件，下面会列出原因。改完文字后，到「内容导入」上传这份文件（文件名里带 approved 才会默认「已批准」）。",
+    "ci.exSkipped": "{n} 个型号没有可用的 AI 文案，没放进文件：{list}",
+    "ci.exCollMissing": "{n} 个 collection 没有生成文案（I 列留空）：{list}",
+    "ci.exSkippedStatus.REVIEW_REQUIRED": "待复核",
+    "ci.exSkippedStatus.FAILED": "生成失败",
+    "ci.exNothingUsable": "这个批次里没有可用的 AI 文案可以导出。",
     "ci.exNotFound": "{n} 个型号不在产品库里，已跳过：{list}",
     "ci.exUnplaced": "{n} 个值在这份模板里找不到对应的列，没有写入：{list}",
     "ci.exMissingSheets": "这份模板里没有 {list} 表，对应的型号没有写入。",
@@ -194,6 +208,20 @@ addStrings({
     "ci.exNoModels": "Paste model numbers or pick a batch.",
     "ci.exNoTpl": "Choose the template file to fill.",
     "ci.exDone": "Exported {n} model(s) to \"{file}\".",
+    "ci.kind.GENERATED": "AI-generated copy (Wholesale batch)",
+    "ci.kind.GENERATED_TEMPLATE": "AI-picked attributes → New Template (Wholesale batch)",
+    "ci.exGenTplNote": "Fills the website filter attributes the AI picked for this batch (Style, Color, Bed Type...) into the New Template file you choose: only the data rows (row 4 down) of its Casegood and Seating sheets are replaced; the header rows, merged cells, dropdowns and the Values sheet stay as they are. A model the AI marked as needing review is left out and listed below with the reason. After checking, upload the file in Content Import.",
+    "ci.exNothingUsableAttrs": "This batch has no AI-picked attributes to export (it may not have been generated with an attribute prompt yet).",
+    "ci.exGenBatchOpt": "{code} · {usable} usable of {items}{review}",
+    "ci.exGenReview": ", {n} need review",
+    "ci.exNoGenBatch": "Choose a Wholesale batch first.",
+    "ci.exNoGenBatches": "No Wholesale batches yet.",
+    "ci.exGenNote": "The collection name (column H) and collection copy (column I), the product copy (column J) and the selling features (column K) are the AI's (the name is the catalog's when it has one, the AI only names a collection the catalog has none for); every other column comes from the catalog. A model the AI marked as needing review, or one that failed, is left out of the file and listed below with the reason. After editing the wording, upload the file in Content Import (a file name containing approved defaults to Approved).",
+    "ci.exSkipped": "{n} model(s) have no usable AI copy and are not in the file: {list}",
+    "ci.exCollMissing": "{n} collection(s) have no generated copy (column I is left empty): {list}",
+    "ci.exSkippedStatus.REVIEW_REQUIRED": "needs review",
+    "ci.exSkippedStatus.FAILED": "failed",
+    "ci.exNothingUsable": "This batch has no usable AI copy to export.",
     "ci.exNotFound": "{n} model(s) are not in the catalog and were left out: {list}",
     "ci.exUnplaced": "{n} value(s) found no column in this template and were not written: {list}",
     "ci.exMissingSheets": "This template has no {list} sheet; those models were not written.",
@@ -212,10 +240,12 @@ async function sha256Hex(buf) {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-// root: the card element. url: the import-content endpoint. token(): the
-// signed-in user's access token (falls back to the anon key, which the
-// function then refuses).
-export function initContentImport({ root, url, token }) {
+// root: the Content Import card. exportRoot: the Export card (its own tab: the export box
+// and the recent-batches list). url: the import-content endpoint. token(): the signed-in
+// user's access token (falls back to the anon key, which the function then refuses).
+// onViewBatch(): called after "View" in the batch list loads a batch, so the page can
+// switch to the Content Import tab where the preview is shown.
+export function initContentImport({ root, exportRoot, url, token, onViewBatch }) {
   const s = {
     parsed: null, kind: null, fileName: "", fileHash: "", month: "", approved: true,
     batch: null,     // { id, kind, status, approved, preview, summary }
@@ -231,13 +261,15 @@ export function initContentImport({ root, url, token }) {
     <div id="ciParsed"></div>
     <div id="ciPreview"></div>
     <div id="ciResult"></div>
-    <div id="ciErr" class="err hidden" style="margin-top:14px"></div>
-    <div id="ciExport" style="margin-top:28px;padding-top:18px;border-top:1px solid var(--line)">
+    <div id="ciErr" class="err hidden" style="margin-top:14px"></div>`;
+  exportRoot.innerHTML = `
+    <div id="ciExport">
       <p class="kicker" data-ci="exKicker"></p>
-      <div class="hint" data-ci="exNote" style="line-height:1.5"></div>
+      <div class="hint" id="ciExNote" data-ci="exNote" style="line-height:1.5"></div>
+      <div class="hint hidden" id="ciExGenNote" data-ci="exGenNote" style="line-height:1.5"></div>
       <div class="row" style="margin-top:12px;margin-bottom:0">
         <div style="flex:0 0 190px"><label for="ciExKind" data-ci="exKind"></label>
-          <select id="ciExKind"><option value="NEW_ARRIVAL"></option><option value="NEW_TEMPLATE"></option></select></div>
+          <select id="ciExKind"><option value="GENERATED"></option><option value="GENERATED_TEMPLATE"></option><option value="NEW_ARRIVAL"></option><option value="NEW_TEMPLATE"></option></select></div>
         <div style="flex:1;min-width:220px"><label for="ciExSource" data-ci="exSource"></label><select id="ciExSource"></select></div>
       </div>
       <div id="ciExTpl" class="hidden" style="margin-top:12px">
@@ -251,9 +283,13 @@ export function initContentImport({ root, url, token }) {
       </div>
       <div style="margin-top:12px"><button type="button" id="ciExGo"></button></div>
       <div id="ciExResult" style="margin-top:12px"></div>
+      <div id="ciExErr" class="err hidden" style="margin-top:14px"></div>
     </div>
-    <div id="ciList" style="margin-top:28px;padding-top:18px;border-top:1px solid var(--line)"></div>`;
-  const $ = (id) => root.querySelector("#" + id);
+    <div id="ciList" style="margin-top:28px;padding-top:18px;border-top:1px solid var(--line)">
+      <p class="kicker" data-ci="list"></p>
+      <div id="ciListBody"></div>
+    </div>`;
+  const $ = (id) => root.querySelector("#" + id) || exportRoot.querySelector("#" + id);
 
   async function api(action, body = {}) {
     const resp = await fetch(url, {
@@ -265,7 +301,12 @@ export function initContentImport({ root, url, token }) {
     if (!resp.ok) { const e = new Error(data.error || "HTTP " + resp.status); e.draft = !!data.draft; throw e; }
     return data;
   }
-  const showErr = (msg) => { s.error = msg; const el = $("ciErr"); el.textContent = msg || ""; el.classList.toggle("hidden", !msg); };
+  // One message, shown in whichever tab is on screen (the import card and the export card
+  // each have an error line; the hidden one is never seen).
+  const showErr = (msg) => {
+    s.error = msg;
+    ["ciErr", "ciExErr"].forEach((id) => { const el = $(id); el.textContent = msg || ""; el.classList.toggle("hidden", !msg); });
+  };
   const parseMsg = (e) => (e instanceof ParseError ? t("ci.err." + e.code, e.vars) : e.message);
 
   // ---- parsed file + stage controls ----
@@ -357,7 +398,7 @@ export function initContentImport({ root, url, token }) {
 
   // ---- recent batches ----
   function renderList() {
-    const el = $("ciList");
+    const el = $("ciListBody");
     const rows = s.batches;
     const body = !rows ? `<div class="hint">${esc(t("ci.loading"))}</div>`
       : !rows.length ? `<div class="hint">${esc(t("ci.noBatches"))}</div>`
@@ -367,7 +408,7 @@ export function initContentImport({ root, url, token }) {
           `<td>${esc(r.file_name || "")}</td><td>${esc(r.created_by || "")}</td><td class="mono">${esc((r.applied_at || r.created_at || "").slice(0, 16).replace("T", " "))}</td>` +
           `<td><button type="button" data-view="${esc(r.id)}" style="padding:4px 10px;font-size:12px;background:var(--bg);color:var(--ink);border:1px solid var(--line)">${esc(t("ci.view"))}</button></td></tr>`).join("") +
         `</tbody></table>`;
-    el.innerHTML = `<p class="kicker">${esc(t("ci.list"))}</p>${body}`;
+    el.innerHTML = body;
   }
 
   // ---- export ----
@@ -375,22 +416,28 @@ export function initContentImport({ root, url, token }) {
   // (its models in the file's own order). Rebuilt when the type or the batch list changes.
   function renderExportSource() {
     const kind = $("ciExKind").value, sel = $("ciExSource"), keep = sel.value;
-    const opts = [`<option value="">${esc(t("ci.exPaste"))}</option>`].concat(
-      (s.batches || []).filter((b) => b.kind === kind && b.status !== "SUPERSEDED").map((b) =>
-        `<option value="${esc(b.id)}">${esc(t("ci.exBatchOpt", { month: b.release_month, file: b.file_name || "", status: t("ci.st." + b.status) }))}</option>`));
+    const gen = kind === "GENERATED" || kind === "GENERATED_TEMPLATE";
+    const opts = gen
+      ? (s.genBatches || []).map((b) =>
+          `<option value="${esc(b.id)}">${esc(t("ci.exGenBatchOpt", { code: b.batch_code, usable: b.usable, items: b.items, review: b.review ? t("ci.exGenReview", { n: b.review }) : "" }))}</option>`)
+      : [`<option value="">${esc(t("ci.exPaste"))}</option>`].concat(
+          (s.batches || []).filter((b) => b.kind === kind && b.status !== "SUPERSEDED").map((b) =>
+            `<option value="${esc(b.id)}">${esc(t("ci.exBatchOpt", { month: b.release_month, file: b.file_name || "", status: t("ci.st." + b.status) }))}</option>`));
     sel.innerHTML = opts.join("");
     if ([...sel.options].some((o) => o.value === keep)) sel.value = keep;
-    $("ciExTpl").classList.toggle("hidden", kind !== "NEW_TEMPLATE");
-    $("ciExPaste").classList.toggle("hidden", !!sel.value);
+    $("ciExTpl").classList.toggle("hidden", kind !== "NEW_TEMPLATE" && kind !== "GENERATED_TEMPLATE");
+    $("ciExPaste").classList.toggle("hidden", gen || !!sel.value);
+    $("ciExGenNote").classList.toggle("hidden", !gen);
+    $("ciExGenNote").textContent = t(kind === "GENERATED_TEMPLATE" ? "ci.exGenTplNote" : "ci.exGenNote");
+    $("ciExNote").classList.toggle("hidden", gen);
   }
   function setExportTexts() {
-    $("ciExKind").options[0].textContent = t("ci.kind.NEW_ARRIVAL");
-    $("ciExKind").options[1].textContent = t("ci.kind.NEW_TEMPLATE");
+    [...$("ciExKind").options].forEach((o) => { o.textContent = t("ci.kind." + o.value); });
     $("ciExGo").textContent = t(s.busy === "export" ? "ci.exWorking" : "ci.exGo");
     renderExportSource();
   }
   $("ciExKind").addEventListener("change", renderExportSource);
-  $("ciExSource").addEventListener("change", () => $("ciExPaste").classList.toggle("hidden", !!$("ciExSource").value));
+  $("ciExSource").addEventListener("change", () => $("ciExPaste").classList.toggle("hidden", $("ciExKind").value.startsWith("GENERATED") || !!$("ciExSource").value));
 
   function download(bytes, name) {
     const url = URL.createObjectURL(new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
@@ -398,21 +445,38 @@ export function initContentImport({ root, url, token }) {
     a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   }
+  // "5599-71*7 (needs review: <the AI's flag>)" — the reason is why a person has to look at it
+  const skippedLabel = (k) => {
+    const st = t("ci.exSkippedStatus." + k.status);
+    return `${k.model} (${st === "ci.exSkippedStatus." + k.status ? k.status : st}${k.reason ? ": " + k.reason : ""})`;
+  };
   const cut = (arr, n = 8) => arr.slice(0, n).join(", ") + (arr.length > n ? ` … (+${arr.length - n})` : "");
 
   $("ciExGo").addEventListener("click", async () => {
     showErr(""); $("ciExResult").innerHTML = "";
     const kind = $("ciExKind").value, batchId = $("ciExSource").value;
     const models = $("ciExModels").value.split(/[\n,;\t]/).map((x) => x.trim()).filter(Boolean);
-    if (!batchId && !models.length) { showErr(t("ci.exNoModels")); return; }
+    const isGen = kind.startsWith("GENERATED");
+    if (isGen && !batchId) { showErr(t((s.genBatches || []).length ? "ci.exNoGenBatch" : "ci.exNoGenBatches")); return; }
+    if (!isGen && !batchId && !models.length) { showErr(t("ci.exNoModels")); return; }
     const tplFile = $("ciExTplFile").files[0];
-    if (kind === "NEW_TEMPLATE" && !tplFile) { showErr(t("ci.exNoTpl")); return; }
+    if ((kind === "NEW_TEMPLATE" || kind === "GENERATED_TEMPLATE") && !tplFile) { showErr(t("ci.exNoTpl")); return; }
     s.busy = "export"; $("ciExGo").disabled = true; setExportTexts();
     try {
-      const data = await api("export", { kind, ...(batchId ? { batch_id: batchId } : { models }) });
+      const generated = isGen;
+      const data = kind === "GENERATED_TEMPLATE" ? await api("export_generated_template", { batch_id: batchId })
+        : generated ? await api("export_generated", { batch_id: batchId })
+        : await api("export", { kind, ...(batchId ? { batch_id: batchId } : { models }) });
       const lines = [];
       let name, bytes, count, notFound = [], unplaced = [], missingSheets = null;
-      if (kind === "NEW_ARRIVAL") {
+      if (generated && !(data.products || []).length) {
+        showErr(t(kind === "GENERATED_TEMPLATE" ? "ci.exNothingUsableAttrs" : "ci.exNothingUsable"));
+        if ((data.skipped || []).length) lines.push(esc(t("ci.exSkipped", { n: data.skipped.length, list: cut(data.skipped.map(skippedLabel)) })));
+        $("ciExResult").innerHTML = lines.length ? `<div class="hint">${lines.join("")}</div>` : "";
+        s.busy = ""; $("ciExGo").disabled = false; setExportTexts();
+        return;
+      }
+      if (kind === "NEW_ARRIVAL" || kind === "GENERATED") {
         const { aoa, stats } = buildNewArrivalAoA(data);
         const wb = window.XLSX.utils.book_new();
         const ws = window.XLSX.utils.aoa_to_sheet(aoa);
@@ -420,16 +484,20 @@ export function initContentImport({ root, url, token }) {
         window.XLSX.utils.book_append_sheet(wb, ws, "new arrival");
         bytes = window.XLSX.write(wb, { type: "array", bookType: "xlsx" });
         const label = batchId ? (s.batches || []).find((b) => b.id === batchId)?.release_month : new Date().toISOString().slice(0, 10);
-        name = `New Arrival export ${label || ""}`.trim() + ".xlsx";
+        name = generated ? `AI generated copy ${data.batch_code}.xlsx` : `New Arrival export ${label || ""}`.trim() + ".xlsx";
         count = stats.items; notFound = stats.notFound;
       } else {
         const out = await fillTemplate(window.JSZip, await tplFile.arrayBuffer(), data);
         bytes = out.bytes; count = out.stats.products; notFound = out.stats.notFound; unplaced = out.stats.unplaced;
         missingSheets = out.stats.missingSheets;
-        name = tplFile.name.replace(/\.xlsx$/i, "") + " - export.xlsx";
+        name = tplFile.name.replace(/\.xlsx$/i, "") + (kind === "GENERATED_TEMPLATE" ? ` - AI attributes ${data.batch_code}.xlsx` : " - export.xlsx");
       }
       download(bytes, name);
       lines.push(`<b>${esc(t("ci.exDone", { n: count, file: name }))}</b>`);
+      if (generated && (data.skipped || []).length) lines.push(esc(t("ci.exSkipped", { n: data.skipped.length, list: cut(data.skipped.map(skippedLabel), 12) })));
+      if (generated && (data.collections_missing || []).length) {
+        lines.push(esc(t("ci.exCollMissing", { n: data.collections_missing.length, list: cut(data.collections_missing.map((c) => c.name || (c.models || []).join("/")), 12) })));
+      }
       if (notFound.length) lines.push(esc(t("ci.exNotFound", { n: notFound.length, list: cut(notFound) })));
       if (unplaced.length) lines.push(esc(t("ci.exUnplaced", { n: unplaced.length, list: cut(unplaced.map((u) => `${u.model} · ${u.attr} / ${u.slot}`)) })));
       if (missingSheets) lines.push(esc(t("ci.exMissingSheets", { list: missingSheets.join(", ") })));
@@ -441,7 +509,7 @@ export function initContentImport({ root, url, token }) {
   });
 
   function setTexts() {
-    root.querySelectorAll("[data-ci]").forEach((el) => { el.textContent = t("ci." + el.dataset.ci); });
+    [root, exportRoot].forEach((r) => r.querySelectorAll("[data-ci]").forEach((el) => { el.textContent = t("ci." + el.dataset.ci); }));
     $("ciRead").textContent = t(s.busy === "read" ? "ci.reading" : "ci.read");
     setExportTexts();
   }
@@ -450,6 +518,7 @@ export function initContentImport({ root, url, token }) {
   // ---- actions ----
   async function loadList() {
     try { s.batches = (await api("list")).batches; } catch (e) { s.batches = []; showErr(e.message); }
+    try { s.genBatches = (await api("generated_batches")).batches; } catch (e) { s.genBatches = []; showErr(e.message); }
     renderList(); renderExportSource();
   }
 
@@ -521,6 +590,7 @@ export function initContentImport({ root, url, token }) {
       if (r.status === "APPLIED" && r.summary) s.result = r.summary;
     } catch (err) { showErr(err.message); }
     renderPreview(); renderResult();
+    onViewBatch?.();
     root.scrollIntoView?.({ block: "nearest" });
   });
 

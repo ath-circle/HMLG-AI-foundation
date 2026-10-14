@@ -1074,7 +1074,12 @@ async function handleProcess(payload: ProcessPayload) {
   // spins through its whole budget with the progress bar frozen.
   await rpc("wf2_flag_unprocessable", { p_batch_id: batchId });
 
-  while (Date.now() - startedAt < ROUND_BUDGET_MS) {
+  // Call 0 (Wholesale only): the batch's collection names and copy are written before
+  // any model, a few groups per round. If time runs out first, the models wait for the
+  // next round. Any error inside is swallowed there (the stage never blocks the models).
+  const stageDone = marketplace === WHOLESALE_MARKETPLACE ? await runCollectionStage(batchId, startedAt) : true;
+
+  while (stageDone && Date.now() - startedAt < ROUND_BUDGET_MS) {
     const items = await rpc("wf2_next_items", {
       p_batch_id: batchId, p_limit: ITEMS_PER_ROUND,
     }) as ItemCtx[];
@@ -2340,6 +2345,168 @@ async function handleSaveCollectionPrompt(payload: {
 }
 
 // -------------------------------------------------------------
+// Call 0 — Wholesale collection stage (sql/110)
+//
+// Before any model goes through Call 1 / Call 2, a website-wholesale batch's models are
+// grouped by their catalog collection_name (a model with none is a group of its own) and
+// each group is written once: the collection's name (only used when the catalog has none)
+// and its Collection Marketing Copy. The results stay in batch_collections for Export
+// Generated Content; nothing is written to collection_copy or to the products (that table
+// is the record of copy that came back through Content Import).
+//
+// The stage never blocks the models: an error in here is logged and the batch carries on
+// with Call 1 / Call 2, and a group that cannot be written after STAGE attempts is left
+// FAILED (the export lists it).
+// -------------------------------------------------------------
+const STAGE_MODEL_CONFIG: PromptModelConfig = {
+  provider: "openai", model: "gpt-6-luna",
+  response_format: "json_schema", schema_name: "collection_stage",
+  max_completion_tokens: 4000,
+};
+const STAGE_OUTPUT_SCHEMA = {
+  type: "object",
+  properties: { collection_name: { type: "string" }, collection_copy: { type: "string" } },
+  required: ["collection_name", "collection_copy"],
+  additionalProperties: false,
+};
+// The prompt asks for 70-100 words; a little either side is accepted rather than retried.
+const STAGE_MIN_WORDS = 50;
+const STAGE_MAX_WORDS = 130;
+// Another group is only started if at least this much of the round is left.
+const STAGE_NEXT_GROUP_MS = 12_000;
+
+interface StageMember {
+  model: string; description: string | null; item_type: string | null; features: string[] | null;
+  long_description: string | null; fabric_color: string | null; fabric_type: string | null;
+}
+interface StageGroup {
+  id: string; catalog_name: string | null; last_error: string | null; members: StageMember[];
+}
+
+function renderStageProducts(members: StageMember[]): string {
+  return members.map((m) => {
+    const bits = [m.model];
+    if (m.description) bits.push(`description: ${m.description}`);
+    if (m.item_type) bits.push(`type: ${m.item_type}`);
+    const fabric = [m.fabric_type, m.fabric_color].filter(Boolean).join(", ");
+    if (fabric) bits.push(`fabric: ${fabric}`);
+    if (m.features?.length) bits.push(`features: ${m.features.join("; ")}`);
+    if (m.long_description) bits.push(`existing description: ${m.long_description}`);
+    return `- ${bits.join(" | ")}`;
+  }).join("\n");
+}
+
+// Function replacements, not strings: product text can hold "$" patterns.
+function renderStageTemplate(tpl: string, g: StageGroup): string {
+  const products = renderStageProducts(g.members);
+  const name = g.catalog_name ?? "(none)";
+  let out = tpl.replace(/\{catalog_collection_name\}/g, () => name).replace(/\{products\}/g, () => products);
+  if (g.last_error) out += `\n\nYour previous answer was rejected: ${g.last_error} Fix this and answer again.`;
+  return out;
+}
+
+// The catalog's own name always wins. The AI's name is only used for a group the catalog
+// has no name for, and must be a real new name (not "Collection", not already taken).
+function checkStageOutput(
+  parsed: Record<string, unknown>, g: StageGroup, internalNames: Map<string, string> | null,
+): { name: string | null; copy: string } | { error: string } {
+  const copy = String(parsed.collection_copy ?? "").replace(/\s+/g, " ").trim();
+  const words = copy ? copy.split(" ").length : 0;
+  if (words < STAGE_MIN_WORDS || words > STAGE_MAX_WORDS) {
+    return { error: `the collection copy has ${words} words; write 70 to 100 words.` };
+  }
+  if (copy.includes("!")) return { error: "the collection copy has an exclamation mark; remove it." };
+  if (g.catalog_name) return { name: g.catalog_name, copy };
+
+  const name = String(parsed.collection_name ?? "").replace(/\s+/g, " ").trim();
+  if (!name) return { error: "collection_name is empty; the catalog has no name for this collection, so give it one." };
+  if (name.length > 40) return { error: `the collection name "${name}" is too long; use one or two words.` };
+  const banned = bannedWordReason(name);
+  if (banned) return { error: `the collection name "${name}" ${banned}.` };
+  if (internalNames?.has(name.toLowerCase())) {
+    return { error: `the collection name "${name}" is already the name of another collection; choose a different one.` };
+  }
+  return { name, copy };
+}
+
+// True when no group is left to write (or the stage is not available), so the models can
+// go ahead; false when the round ran out of time first.
+async function runCollectionStage(batchId: string, startedAt: number): Promise<boolean> {
+  try {
+    await rpc("wf2_prepare_collections", { p_batch_id: batchId });
+    const rows = await sbTable("collection_stage_prompt?id=eq.1&select=system_prompt,user_template") as
+      { system_prompt: string; user_template: string }[];
+    const prompt = rows[0];
+    if (!prompt?.system_prompt?.trim() || !prompt.user_template.includes("{products}")) return true;
+
+    let internalNames: Map<string, string> | null = null;
+    do {
+      const groups = await rpc("wf2_next_collections", { p_batch_id: batchId, p_limit: 1 }) as StageGroup[];
+      if (!groups?.length) return true;
+      const g = groups[0];
+
+      const userMsg = renderStageTemplate(prompt.user_template, g);
+      const { raw, parsed } = await callLLMWithRetries(
+        prompt.system_prompt, userMsg, STAGE_MODEL_CONFIG, STAGE_OUTPUT_SCHEMA, null, 0,
+      );
+
+      let verdict: { name: string | null; copy: string } | { error: string };
+      if (!parsed) {
+        verdict = { error: "the answer was not valid JSON." };
+      } else {
+        if (!g.catalog_name && !internalNames) internalNames = await allInternalCollectionNames();
+        verdict = checkStageOutput(parsed, g, internalNames);
+      }
+      const failure = "error" in verdict ? verdict.error : null;
+      const good = "error" in verdict ? null : verdict;
+      await rpc("wf2_write_collection", {
+        p_id: g.id, p_ok: good !== null,
+        p_name: good?.name ?? null, p_copy: good?.copy ?? null,
+        p_raw: raw.slice(0, 20_000), p_parsed: parsed,
+        p_sent_system: prompt.system_prompt, p_sent_user: userMsg,
+        p_model_config: STAGE_MODEL_CONFIG, p_error: failure,
+      });
+    } while (Date.now() - startedAt < ROUND_BUDGET_MS - STAGE_NEXT_GROUP_MS);
+
+    const prog = await rpc("wf2_collection_progress", { p_batch_id: batchId });
+    return Number(prog?.pending ?? 0) === 0;
+  } catch (err) {
+    console.error("collection stage:", err);
+    return true;
+  }
+}
+
+async function handleGetCollectionStagePrompt() {
+  const rows = await sbTable(
+    `collection_stage_prompt?id=eq.1&select=system_prompt,user_template,updated_by,updated_at`,
+  ) as { system_prompt: string; user_template: string }[];
+  return json(rows[0] ?? {});
+}
+
+// Model and output shape are fixed (STAGE_MODEL_CONFIG / STAGE_OUTPUT_SCHEMA above), same as
+// the Collection Names prompt: only the two texts are editable.
+async function handleSaveCollectionStagePrompt(payload: {
+  system_prompt?: string; user_template?: string; updated_by?: string;
+}) {
+  const systemPrompt = String(payload.system_prompt ?? "").trim();
+  const userTemplate = String(payload.user_template ?? "").trim();
+  if (!systemPrompt) return json({ error: "System Prompt cannot be empty." }, 400);
+  if (!userTemplate.includes("{products}")) {
+    return json({ error: "User Template must include {products} (it is replaced by the collection's products); {catalog_collection_name} is optional." }, 400);
+  }
+  await sbTable(`collection_stage_prompt?id=eq.1`, {
+    method: "PATCH",
+    body: JSON.stringify({
+      system_prompt: systemPrompt,
+      user_template: userTemplate,
+      updated_by: String(payload.updated_by ?? "").trim() || null,
+      updated_at: new Date().toISOString(),
+    }),
+  });
+  return json({ saved: true });
+}
+
+// -------------------------------------------------------------
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
 
@@ -2376,7 +2543,13 @@ Deno.serve(async (req) => {
     if (action === "status") {
       if (!payload.batch_id) return json({ error: "batch_id is required" }, 400);
       await requireAnyRole(req);
-      return json(await rpc("wf2_batch_status", { p_batch_id: payload.batch_id }));
+      const st = await rpc("wf2_batch_status", { p_batch_id: payload.batch_id });
+      // Wholesale batches also report how far the collection stage (Call 0) has got.
+      try {
+        const col = await rpc("wf2_collection_progress", { p_batch_id: payload.batch_id });
+        if (Number(col?.total) > 0) return json({ ...st, collections: col });
+      } catch { /* not a Wholesale batch, or sql/110 not applied: plain status */ }
+      return json(st);
     }
     if (action === "cancel") {
       if (!payload.batch_id) return json({ error: "batch_id is required" }, 400);
@@ -2496,6 +2669,23 @@ Deno.serve(async (req) => {
       return await handleSaveCollectionPrompt(payload as {
         system_prompt?: string; user_template?: string; updated_by?: string;
       });
+    }
+    // Call 0 (Wholesale collection stage): its shared prompt, and each batch's groups, are
+    // admin-only like the rest of the Payload Viewer (they show full prompts and responses).
+    if (action === "get_collection_stage_prompt") {
+      await requireAdminRole(req);
+      return await handleGetCollectionStagePrompt();
+    }
+    if (action === "save_collection_stage_prompt") {
+      await requireAdminRole(req);
+      return await handleSaveCollectionStagePrompt(payload as {
+        system_prompt?: string; user_template?: string; updated_by?: string;
+      });
+    }
+    if (action === "batch_collections") {
+      if (!payload.batch_id) return json({ error: "batch_id is required" }, 400);
+      await requireAdminRole(req);
+      return json(await rpc("wf2_batch_collections", { p_batch_id: payload.batch_id }));
     }
     return json({ error: `Unknown action: ${action}` }, 400);
   } catch (err) {
