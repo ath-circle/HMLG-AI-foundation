@@ -298,7 +298,8 @@ async function putOne(item, c) {
   let url = c.url
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      const r = await fetch(url, { method: 'PUT', body: item.file, headers: { 'Content-Type': mimeOf(item.path) } })
+      // no-cache: without it Cloudflare keeps serving the old file at the public URL for 4 hours after a same-path overwrite
+      const r = await fetch(url, { method: 'PUT', body: item.file, headers: { 'Content-Type': mimeOf(item.path), 'Cache-Control': 'no-cache' } })
       if (r.ok) return true
       if (r.status === 403) {                      // link expired (or bad signature): ask for a fresh one
         const fresh = (await checkBatch([item]))[0]
