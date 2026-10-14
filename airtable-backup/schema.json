@@ -349,6 +349,11 @@
                           "id":  "viwFSXWwxGQabCXqI",
                           "name":  "Grid view",
                           "type":  "grid"
+                      },
+                      {
+                          "id":  "viwU3gY62TJn8CotT",
+                          "name":  "Walmart",
+                          "type":  "grid"
                       }
                   ]
     },
@@ -1041,8 +1046,13 @@
                    ],
         "views":  [
                       {
+                          "id":  "viwRVl4aMGJcRoRFC",
+                          "name":  "marketplace all",
+                          "type":  "grid"
+                      },
+                      {
                           "id":  "viw1IfbzPhyzXLtNR",
-                          "name":  "Grid view",
+                          "name":  "wholesale",
                           "type":  "grid"
                       }
                   ]

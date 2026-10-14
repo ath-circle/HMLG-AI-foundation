@@ -43,7 +43,19 @@
                                                    "recABW2oX7FXQFS1N",
                                                    "recuhjNi45KuNIjqH",
                                                    "reckjzLJ4qoKIUNHh",
-                                                   "reczksLBhRKqFA55Y"
+                                                   "reczksLBhRKqFA55Y",
+                                                   "rec6PzVOREDMFAyp1",
+                                                   "rec4hJguyMhz8TxiB",
+                                                   "recQT05F4VvlsClrZ",
+                                                   "recLDZjYf7segYopU",
+                                                   "reclWZ0GYeNgijwnE",
+                                                   "rec7WpQPzAt9ZwL40",
+                                                   "reccKOUA9y5j0yksu",
+                                                   "rec6VvCVmQV2goKH4",
+                                                   "recHEjqVqTvoEb8LP",
+                                                   "reczTr646LXfXtMYs",
+                                                   "recZz8om2F2q8RkaK",
+                                                   "reczD3yu1BceWffCp"
                                                ],
                        "Used in Required Any Of":  [
                                                        "recpDB2dSlCQlfEVX",
@@ -64,7 +76,19 @@
                                                    "recpVmbQfWRWXszed",
                                                    "recjKVSRJaw1jC6Z1",
                                                    "recheHEPU7GIp2yWM",
-                                                   "recibOwlNIlQzwaiC"
+                                                   "recibOwlNIlQzwaiC",
+                                                   "rec6PzVOREDMFAyp1",
+                                                   "rec4hJguyMhz8TxiB",
+                                                   "recQT05F4VvlsClrZ",
+                                                   "recLDZjYf7segYopU",
+                                                   "reclWZ0GYeNgijwnE",
+                                                   "rec7WpQPzAt9ZwL40",
+                                                   "reccKOUA9y5j0yksu",
+                                                   "rec6VvCVmQV2goKH4",
+                                                   "recHEjqVqTvoEb8LP",
+                                                   "reczTr646LXfXtMYs",
+                                                   "recZz8om2F2q8RkaK",
+                                                   "reczD3yu1BceWffCp"
                                                ],
                        "Field Name":  "setup_size_raw"
                    }
@@ -87,6 +111,20 @@
         "id":  "recDkW1fMjZJxWGBV",
         "createdTime":  "2026-10-13T06:51:45.000Z",
         "fields":  {
+                       "Used in Fact for AI":  [
+                                                   "rec6PzVOREDMFAyp1",
+                                                   "rec4hJguyMhz8TxiB",
+                                                   "recQT05F4VvlsClrZ",
+                                                   "recLDZjYf7segYopU",
+                                                   "reclWZ0GYeNgijwnE",
+                                                   "rec7WpQPzAt9ZwL40",
+                                                   "reccKOUA9y5j0yksu",
+                                                   "rec6VvCVmQV2goKH4",
+                                                   "recHEjqVqTvoEb8LP",
+                                                   "reczTr646LXfXtMYs",
+                                                   "recZz8om2F2q8RkaK",
+                                                   "reczD3yu1BceWffCp"
+                                               ],
                        "Field Name":  "description"
                    }
     },
@@ -106,7 +144,19 @@
                                                    "recuhjNi45KuNIjqH",
                                                    "reckjzLJ4qoKIUNHh",
                                                    "recL4FrcvIdunkwqT",
-                                                   "reczksLBhRKqFA55Y"
+                                                   "reczksLBhRKqFA55Y",
+                                                   "rec6PzVOREDMFAyp1",
+                                                   "rec4hJguyMhz8TxiB",
+                                                   "recQT05F4VvlsClrZ",
+                                                   "recLDZjYf7segYopU",
+                                                   "reclWZ0GYeNgijwnE",
+                                                   "rec7WpQPzAt9ZwL40",
+                                                   "reccKOUA9y5j0yksu",
+                                                   "rec6VvCVmQV2goKH4",
+                                                   "recHEjqVqTvoEb8LP",
+                                                   "reczTr646LXfXtMYs",
+                                                   "recZz8om2F2q8RkaK",
+                                                   "reczD3yu1BceWffCp"
                                                ],
                        "Used in Required Any Of":  [
                                                        "recwWHv4NIZdm5x5n",
@@ -114,7 +164,11 @@
                                                        "recuhjNi45KuNIjqH",
                                                        "reckjzLJ4qoKIUNHh",
                                                        "recL4FrcvIdunkwqT",
-                                                       "reczksLBhRKqFA55Y"
+                                                       "reczksLBhRKqFA55Y",
+                                                       "recHEjqVqTvoEb8LP",
+                                                       "reczTr646LXfXtMYs",
+                                                       "recZz8om2F2q8RkaK",
+                                                       "reczD3yu1BceWffCp"
                                                    ],
                        "Field Name":  "features"
                    }
@@ -179,7 +233,15 @@
         "fields":  {
                        "Used in Fact for AI":  [
                                                    "recibOwlNIlQzwaiC",
-                                                   "recsOCekbMH4o5eTp"
+                                                   "recsOCekbMH4o5eTp",
+                                                   "rec6PzVOREDMFAyp1",
+                                                   "rec4hJguyMhz8TxiB",
+                                                   "recQT05F4VvlsClrZ",
+                                                   "recLDZjYf7segYopU",
+                                                   "reclWZ0GYeNgijwnE",
+                                                   "rec7WpQPzAt9ZwL40",
+                                                   "reccKOUA9y5j0yksu",
+                                                   "rec6VvCVmQV2goKH4"
                                                ],
                        "Field Name":  "fabric_color"
                    }
@@ -229,7 +291,11 @@
                                                    "recABW2oX7FXQFS1N",
                                                    "recuhjNi45KuNIjqH",
                                                    "reckjzLJ4qoKIUNHh",
-                                                   "reczksLBhRKqFA55Y"
+                                                   "reczksLBhRKqFA55Y",
+                                                   "recHEjqVqTvoEb8LP",
+                                                   "reczTr646LXfXtMYs",
+                                                   "recZz8om2F2q8RkaK",
+                                                   "reczD3yu1BceWffCp"
                                                ],
                        "Used in Required Any Of":  [
                                                        "recwWHv4NIZdm5x5n",
@@ -237,7 +303,11 @@
                                                        "recuhjNi45KuNIjqH",
                                                        "reckjzLJ4qoKIUNHh",
                                                        "recL4FrcvIdunkwqT",
-                                                       "reczksLBhRKqFA55Y"
+                                                       "reczksLBhRKqFA55Y",
+                                                       "recHEjqVqTvoEb8LP",
+                                                       "reczTr646LXfXtMYs",
+                                                       "recZz8om2F2q8RkaK",
+                                                       "reczD3yu1BceWffCp"
                                                    ],
                        "Field Name":  "bundle_components"
                    }
@@ -253,6 +323,20 @@
         "id":  "recoqI2Dy2tTSG07Q",
         "createdTime":  "2026-10-13T06:51:47.000Z",
         "fields":  {
+                       "Used in Fact for AI":  [
+                                                   "rec6PzVOREDMFAyp1",
+                                                   "rec4hJguyMhz8TxiB",
+                                                   "recQT05F4VvlsClrZ",
+                                                   "recLDZjYf7segYopU",
+                                                   "reclWZ0GYeNgijwnE",
+                                                   "rec7WpQPzAt9ZwL40",
+                                                   "reccKOUA9y5j0yksu",
+                                                   "rec6VvCVmQV2goKH4",
+                                                   "recHEjqVqTvoEb8LP",
+                                                   "reczTr646LXfXtMYs",
+                                                   "recZz8om2F2q8RkaK",
+                                                   "reczD3yu1BceWffCp"
+                                               ],
                        "Field Name":  "fabric_content"
                    }
     },
@@ -266,7 +350,15 @@
                                                    "recjKVSRJaw1jC6Z1",
                                                    "recheHEPU7GIp2yWM",
                                                    "recibOwlNIlQzwaiC",
-                                                   "recsOCekbMH4o5eTp"
+                                                   "recsOCekbMH4o5eTp",
+                                                   "rec6PzVOREDMFAyp1",
+                                                   "rec4hJguyMhz8TxiB",
+                                                   "recQT05F4VvlsClrZ",
+                                                   "recLDZjYf7segYopU",
+                                                   "reclWZ0GYeNgijwnE",
+                                                   "rec7WpQPzAt9ZwL40",
+                                                   "reccKOUA9y5j0yksu",
+                                                   "rec6VvCVmQV2goKH4"
                                                ],
                        "Field Name":  "fabric_type"
                    }

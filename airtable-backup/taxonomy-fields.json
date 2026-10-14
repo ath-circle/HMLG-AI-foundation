@@ -10,7 +10,7 @@
                                               "recABW2oX7FXQFS1N",
                                               "recuhjNi45KuNIjqH",
                                               "reckjzLJ4qoKIUNHh",
-                                              "reczksLBhRKqFA55Y"
+                                              "recZz8om2F2q8RkaK"
                                           ],
                        "Products":  362,
                        "Category":  "Dining",
@@ -56,6 +56,9 @@
         "createdTime":  "2026-10-13T06:51:35.000Z",
         "fields":  {
                        "Level":  "Category",
+                       "Prompt Manager":  [
+                                              "reclWZ0GYeNgijwnE"
+                                          ],
                        "Products":  33,
                        "Category":  "Accent",
                        "Scope":  "Accent"
@@ -121,6 +124,9 @@
         "createdTime":  "2026-10-13T06:51:36.000Z",
         "fields":  {
                        "Level":  "Item Type",
+                       "Prompt Manager":  [
+                                              "recLDZjYf7segYopU"
+                                          ],
                        "Products":  6,
                        "Category":  "Youth",
                        "Item Type":  "Desks",
@@ -149,7 +155,7 @@
                                               "recABW2oX7FXQFS1N",
                                               "recuhjNi45KuNIjqH",
                                               "reckjzLJ4qoKIUNHh",
-                                              "reczksLBhRKqFA55Y"
+                                              "reczTr646LXfXtMYs"
                                           ],
                        "Products":  77,
                        "Category":  "Youth",
@@ -223,6 +229,9 @@
         "createdTime":  "2026-10-13T06:51:38.000Z",
         "fields":  {
                        "Level":  "Category",
+                       "Prompt Manager":  [
+                                              "recLDZjYf7segYopU"
+                                          ],
                        "Products":  56,
                        "Category":  "Office",
                        "Scope":  "Office"
@@ -239,7 +248,7 @@
                                               "recuhjNi45KuNIjqH",
                                               "reckjzLJ4qoKIUNHh",
                                               "recL4FrcvIdunkwqT",
-                                              "reczksLBhRKqFA55Y"
+                                              "reczD3yu1BceWffCp"
                                           ],
                        "Products":  4,
                        "Category":  "Office",
@@ -340,6 +349,9 @@
         "createdTime":  "2026-10-13T06:51:36.000Z",
         "fields":  {
                        "Level":  "Category",
+                       "Prompt Manager":  [
+                                              "rec4hJguyMhz8TxiB"
+                                          ],
                        "Products":  552,
                        "Category":  "Youth",
                        "Scope":  "Youth"
@@ -571,7 +583,7 @@
                                               "recABW2oX7FXQFS1N",
                                               "recuhjNi45KuNIjqH",
                                               "reckjzLJ4qoKIUNHh",
-                                              "reczksLBhRKqFA55Y"
+                                              "recHEjqVqTvoEb8LP"
                                           ],
                        "Products":  257,
                        "Category":  "Seating",
@@ -617,6 +629,9 @@
         "createdTime":  "2026-10-13T06:51:41.000Z",
         "fields":  {
                        "Level":  "Category",
+                       "Prompt Manager":  [
+                                              "rec6PzVOREDMFAyp1"
+                                          ],
                        "Products":  2332,
                        "Category":  "Seating",
                        "Scope":  "Seating"
@@ -737,6 +752,9 @@
         "createdTime":  "2026-10-13T06:51:40.000Z",
         "fields":  {
                        "Level":  "Category",
+                       "Prompt Manager":  [
+                                              "rec7WpQPzAt9ZwL40"
+                                          ],
                        "Products":  9,
                        "Category":  "Lighting",
                        "Scope":  "Lighting"
@@ -747,6 +765,9 @@
         "createdTime":  "2026-10-13T06:51:43.000Z",
         "fields":  {
                        "Level":  "Category",
+                       "Prompt Manager":  [
+                                              "rec4hJguyMhz8TxiB"
+                                          ],
                        "Products":  1566,
                        "Category":  "Bedroom",
                        "Scope":  "Bedroom"
@@ -757,6 +778,9 @@
         "createdTime":  "2026-10-13T06:51:42.000Z",
         "fields":  {
                        "Level":  "Category",
+                       "Prompt Manager":  [
+                                              "reccKOUA9y5j0yksu"
+                                          ],
                        "Products":  10,
                        "Category":  "Media",
                        "Scope":  "Media"
@@ -784,7 +808,7 @@
                                               "recABW2oX7FXQFS1N",
                                               "recuhjNi45KuNIjqH",
                                               "reckjzLJ4qoKIUNHh",
-                                              "reczksLBhRKqFA55Y"
+                                              "reczTr646LXfXtMYs"
                                           ],
                        "Products":  297,
                        "Category":  "Bedroom",
@@ -819,6 +843,9 @@
         "createdTime":  "2026-10-13T06:51:38.000Z",
         "fields":  {
                        "Level":  "Category",
+                       "Prompt Manager":  [
+                                              "rec6VvCVmQV2goKH4"
+                                          ],
                        "Products":  119,
                        "Category":  "Occasional",
                        "Scope":  "Occasional"
@@ -957,6 +984,9 @@
         "createdTime":  "2026-10-13T06:51:41.000Z",
         "fields":  {
                        "Level":  "Category",
+                       "Prompt Manager":  [
+                                              "recQT05F4VvlsClrZ"
+                                          ],
                        "Products":  965,
                        "Category":  "Dining",
                        "Scope":  "Dining"
