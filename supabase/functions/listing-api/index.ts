@@ -489,6 +489,30 @@ async function callLLMWithRetries(
   return { raw, parsed };
 }
 
+// bundle_components (a set's per-piece rollup, sql/88) is a list of objects, so the
+// generic `Array.isArray(v) ? v.join("; ")` below would print "[object Object]".
+// One line per piece: what it is, how many, size, fabric, features. A piece's own
+// long_description is left out - for these rows it is the collection blurb repeated
+// on every piece - and so are its measured attributes (the set's {attributes} slot
+// already carries the whitelisted ones).
+function formatBundleComponents(v: unknown): string | null {
+  if (!Array.isArray(v) || v.length === 0 || typeof v[0] !== "object" || v[0] === null) return null;
+  const pieces = v as Array<Record<string, unknown>>;
+  const total = pieces.reduce((n, p) => n + (Number(p.quantity) || 1), 0);
+  const lines = pieces.map((p, i) => {
+    const qty = Number(p.quantity) || 1;
+    const parts: string[] = [];
+    if (p.setup_size_raw) parts.push(`size ${p.setup_size_raw}`);
+    const fabric = [p.fabric_type, p.fabric_content].filter(Boolean).join(", ");
+    if (fabric) parts.push(`fabric ${fabric}`);
+    if (Array.isArray(p.features) && p.features.length) parts.push(`features: ${p.features.join("; ")}`);
+    // "(3) Queen Bed": the "(3)" is a carton count, not a piece count - drop it.
+    const name = String(p.description ?? "").replace(/^\s*\(\d+(?:\/\d+)?\)\s*/, "").trim() || "(piece)";
+    return `  ${i + 1}. ${name} x${qty}${parts.length ? " - " + parts.join(" | ") : ""}`;
+  });
+  return `${total} pieces in this set\n${lines.join("\n")}`;
+}
+
 function renderTemplate(
   tpl: string,
   facts: Record<string, unknown>,
@@ -502,10 +526,16 @@ function renderTemplate(
   // long_description (those two keep their own named slot — prompts give
   // them field-specific instructions a packed line can't carry) packed
   // into one line, so a new Fact for AI never requires a template edit.
-  const factBundleText = Object.entries(facts)
-    .filter(([k, v]) => k !== "features" && k !== "long_description" && v !== null && v !== undefined)
+  const packedFacts = Object.entries(facts)
+    .filter(([k, v]) => k !== "features" && k !== "long_description" && k !== "bundle_components" && v !== null && v !== undefined)
     .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join("; ") : v}`)
     .join("; ");
+  // bundle_components is multi-line (one line per piece), so it goes under the
+  // packed line instead of inside it; empty for anything that is not a set.
+  const bundleText = formatBundleComponents(facts.bundle_components);
+  const factBundleText = bundleText
+    ? `${packedFacts}${packedFacts ? "\n\n" : ""}bundle_components: ${bundleText}`
+    : packedFacts;
   // System Prompts across all four marketplaces call these "Existing
   // Features" / "Existing Long Description" throughout, so templates
   // drafted straight in Airtable naturally reach for these names instead
@@ -532,6 +562,7 @@ function renderTemplate(
     const key = FIELD_ALIASES[rawKey] ?? rawKey;
     const v = facts[key];
     if (v === undefined || v === null) return "(not provided)";
+    if (key === "bundle_components") return formatBundleComponents(v) ?? "(not provided)";
     if (Array.isArray(v)) return "\n" + v.map((x) => `  - ${x}`).join("\n");
     return String(v);
   });

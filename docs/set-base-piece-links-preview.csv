@@ -1,0 +1,489 @@
+﻿master_model,master_description,declared,pieces_linked,base_piece_model,base_piece_description,base_has_size,base_has_features,base_has_long_description,already_linked
+1305-1*4,4pc Set (QB+NS+DR+MR),4,3,1305-1*,(3) Queen Bed,true,true,true,false
+1312-1*4,4pc Set (QB+NS+DR+MR),4,3,1312-1*,(3) Queen Platform Bed with Footboard Storage,true,true,true,false
+1312-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1312-1*,(3) Queen Platform Bed with Footboard Storage,true,true,true,false
+1313N-1*4,4pc Set (QB+NS+DR+MR),4,3,1313N-1*,(3) Queen Platform Bed with Footboard Storage,true,true,true,false
+1313N-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1313N-1*,(3) Queen Platform Bed with Footboard Storage,true,true,true,false
+1314-1*4,4pc Set (QB+NS+DR+MR),4,3,1314-1*,(3) Queen Platform Bed,true,true,true,false
+1314-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1314-1*,(3) Queen Platform Bed,true,true,true,false
+1316-1*4,4pc Set (QB+NS+DR+MR),4,3,1316-1*,(3) Queen Platform Bed,true,true,true,false
+1316-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1316-1*,(3) Queen Platform Bed,true,true,true,false
+1326-1*4,4pc Set (QB+NS+DR+MR),4,3,1326-1*,(2) Queen Bed,true,true,true,false
+1326-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1326-1*,(2) Queen Bed,true,true,true,false
+1337-1*4,4pc Set (QB+NS+DR+MR),4,3,1337-1*,(3) Queen Platform Bed with Storage Footboard and Side Rails,true,true,true,false
+1337-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1337-1*,(3) Queen Platform Bed with Storage Footboard and Side Rails,true,true,true,false
+1342-1*4,4pc Set (QB+NS+DR+MR),4,3,1342-1*,(3) Queen Platform Bed with Footboard Storage,true,true,true,false
+1342-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1342-1*,(3) Queen Platform Bed with Footboard Storage,true,true,true,false
+1343-1*4,4pc Set (QB+NS+DR+MR),4,3,1343-1*,(3) Queen Bed,true,true,true,false
+1343-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1343-1*,(3) Queen Bed,true,true,true,false
+1355-1*4,4pc Set (QB+NS+DR+MR),4,3,1355-1*,(3) Queen Bed,true,true,true,false
+1355-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1355-1*,(3) Queen Bed,true,true,true,false
+1366-1*4,4pc Set (QB+NS+DR+MR),4,3,1366-1*,(3) Queen Platform Bed with Footboard Storage,true,true,true,false
+1366-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1366-1*,(3) Queen Platform Bed with Footboard Storage,true,true,true,false
+1366T-1*4,4pc Set (TB+NS+DR+MR),4,3,1366T-1*,(3) Twin Platform Bed with Footboard Storage,true,true,false,false
+1366T-1*9,5pc Set (TB+NS+DR+MR+CH),5,4,1366T-1*,(3) Twin Platform Bed with Footboard Storage,true,true,false,false
+1383-1*4,4pc Set (QB+NS+DR+MR),4,3,1383-1*,(3) Queen Bed,true,true,true,false
+1383-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1383-1*,(3) Queen Bed,true,true,true,false
+1386NW-1*4,4pc Set (QB+NS+DR+MR),4,3,1386NW-1*,(3) Queen Bed,true,true,true,false
+1386NW-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1386NW-1*,(3) Queen Bed,true,true,true,false
+1386TNW-1*4,4pc Set (TB+NS+DR+MR),4,3,1386TNW-1*,(3) Twin Bed,true,true,true,false
+1386TNW-1*9,5pc Set (TB+NS+DR+MR+CH),5,4,1386TNW-1*,(3) Twin Bed,true,true,true,false
+1420-1*4,4pc Set (QB+NS+DR+MR),4,3,1420-1*,(3) Queen Platform Bed with Footboard Storage,true,true,true,false
+1420-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1420-1*,(3) Queen Platform Bed with Footboard Storage,true,true,true,false
+1422N-1*4,4pc Set (QB+NS+DR+MR),4,3,1422N-1*,(3) Queen Platform Bed with Footboard Storage,true,true,true,false
+1422N-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1422N-1*,(3) Queen Platform Bed with Footboard Storage,true,true,true,false
+1444-1*4,4pc Set (QB+NS+DR+MR),4,3,1444-1*,(3) Queen Bed,true,true,true,false
+1444-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1444-1*,(3) Queen Bed,true,true,true,false
+1450-1*4,4pc Set (QB+NS+DR+MR),4,3,1450-1*,(3) Queen Platform Bed with Footboard Storage,true,true,true,false
+1450-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1450-1*,(3) Queen Platform Bed with Footboard Storage,true,true,true,false
+1450T-1*4,4pc Set (TB+NS+DR+MR),4,3,1450T-1*,(3) Twin Platform Bed with Footboard Storage,true,true,true,false
+1450T-1*9,5pc Set (TB+NS+DR+MR+CH),5,4,1450T-1*,(3) Twin Platform Bed with Footboard Storage,true,true,true,false
+1450WH-1*4,4pc Set (QB+NS+DR+MR),4,3,1450WH-1*,(3) Queen Platform Bed with Footboard Storage,true,true,true,false
+1450WH-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1450WH-1*,(3) Queen Platform Bed with Footboard Storage,true,true,true,false
+1450WHT-1*4,4pc Set (TB+NS+DR+MR),4,3,1450WHT-1*,(3) Twin Platform Bed with Footboard Storage,true,true,true,false
+1450WHT-1*9,5pc Set (TB+NS+DR+MR+CH),5,4,1450WHT-1*,(3) Twin Platform Bed with Footboard Storage,true,true,true,false
+1463-1*4,4pc Set (QB+NS+DR+MR),4,3,1463-1*,(3) Queen Bed,true,true,true,false
+1463-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1463-1*,(3) Queen Bed,true,true,true,false
+1468-1*4,4pc Set (QB+NS+DR+MR),4,3,1468-1*,(4) Queen Bed,true,true,true,false
+1468-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1468-1*,(4) Queen Bed,true,true,true,false
+1468-108*5,5pc Set (TB+4S),5,4,1468-108*,(2) Dining Table,true,true,true,false
+1468-108*7,7pc Set (TB+2A+4S),7,6,1468-108*,(2) Dining Table,true,true,true,false
+1468-108*9,9pc Set (TB+2A+6S),9,8,1468-108*,(2) Dining Table,true,true,true,false
+1501-1*4,4pc Set (QB+NS+DR+MR),4,3,1501-1*,(3) Queen Platform Bed,true,true,true,false
+1501-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1501-1*,(3) Queen Platform Bed,true,true,true,false
+1505-1*4,4pc Set (QB+NS+DR+MR),4,3,1505-1*,(3) Queen Platform Bed with Footboard Storage,true,true,true,false
+1505-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1505-1*,(3) Queen Platform Bed with Footboard Storage,true,true,true,false
+1505W-1*4,4pc Set (QB+NS+DR+MR),4,3,1505W-1*,(3) Queen Platform Bed with Footboard Storage,true,true,true,false
+1505W-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1505W-1*,(3) Queen Platform Bed with Footboard Storage,true,true,true,false
+1520CH-1*4,4pc Set (QB+NS+DR+MR),4,3,1520CH-1*,(3) Queen Platform Bed with Footboard Storage,true,true,true,false
+1520CH-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1520CH-1*,(3) Queen Platform Bed with Footboard Storage,true,true,true,false
+1520CHT-1*4,4pc Set (TB+NS+DR+MR),4,3,1520CHT-1*,(3) Twin Platform Bed with Footboard Storage,true,true,true,false
+1520CHT-1*9,5pc Set (TB+NS+DR+MR+CH),5,4,1520CHT-1*,(3) Twin Platform Bed with Footboard Storage,true,true,true,false
+1520WH-1*4,4pc Set (QB+NS+DR+MR),4,3,1520WH-1*,(3) Queen Platform Bed with Footboard Storage,true,true,true,false
+1520WH-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1520WH-1*,(3) Queen Platform Bed with Footboard Storage,true,true,true,false
+1520WHT-1*4,4pc Set (TB+NS+DR+MR),4,3,1520WHT-1*,(3) Twin Platform Bed with Footboard Storage,true,true,true,false
+1520WHT-1*9,5pc Set (TB+NS+DR+MR+CH),5,4,1520WHT-1*,(3) Twin Platform Bed with Footboard Storage,true,true,true,false
+1553-1*4,4pc Set (QB+NS+DR+MR),4,3,1553-1*,(3) Queen Platform Bed with Footboard Storage,true,true,true,false
+1553-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1553-1*,(3) Queen Platform Bed with Footboard Storage,true,true,true,false
+1556W-1*4,4pc Set (QB+NS+DR+MR),4,3,1556W-1*,(2) Queen Bed with LED Lighting,true,true,true,false
+1556W-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1556W-1*,(2) Queen Bed with LED Lighting,true,true,true,false
+1556WT-1*4,4pc Set (TB+NS+DR+MR),4,3,1556WT-1*,(2) Twin Bed with LED Lighting,true,true,true,false
+1559-1*4,4pc Set (QB+NS+DR+MR),4,3,1559-1*,(4) Queen Platform Bed with Storage Footboard and Side Rails,true,true,true,false
+1559-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1559-1*,(4) Queen Platform Bed with Storage Footboard and Side Rails,true,true,true,false
+1559DG-1*4,4pc Set (QB+NS+DR+MR),4,3,1559DG-1*,(4) Queen Platform Bed with Storage Footboard and Side Rails,true,true,true,false
+1559DG-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1559DG-1*,(4) Queen Platform Bed with Storage Footboard and Side Rails,true,true,true,false
+1566GY-1*4,4pc Set (QB+NS+DR+MR),4,3,1566GY-1*,(3) Queen Bed,true,true,true,false
+1566GY-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1566GY-1*,(3) Queen Bed,true,true,true,false
+1573-1*4,4pc Set (QB+NS+DR+MR),4,3,1573-1*,(3) Queen Platform Bed,true,true,true,false
+1573-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1573-1*,(3) Queen Platform Bed,true,true,true,false
+1577-1*4,4pc Set (QB+NS+DR+MR),4,3,1577-1*,(2) Queen Bed,true,true,true,false
+1577-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1577-1*,(2) Queen Bed,true,true,true,false
+1577-1*WB,5pc Set Queen Wall Bed (QB+2NS+2NS-P),5,4,1577-1*,(2) Queen Bed,true,true,true,false
+1577DG-1*4,4pc Set (QB+NS+DR+MR),4,3,1577DG-1*,(2) Queen Bed,true,true,true,false
+1577DG-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1577DG-1*,(2) Queen Bed,true,true,true,false
+1577DG-1*WB,5pc Set Queen Wall Bed (QB+2NS+2NS-P),5,4,1577DG-1*,(2) Queen Bed,true,true,true,false
+1577DGF-1*WB,5pc Set Full Wall Bed (FB+2NS+2NS-P),5,4,1577DGF-1*,(2) Full Bed,true,true,true,false
+1577DGK-1CK*WB,5pc Set California King Wall Bed (CK+2NS+2NS-P),5,4,1577DGK-1CK*,(2) California King Bed,true,true,true,false
+1577DGK-1EK*WB,5pc Set Eastern King Wall Bed (EK+2NS+2NS-P),5,4,1577DGK-1EK*,(2) Eastern King Bed,true,true,true,false
+1577DGT-1*4,4pc Set (TB+NS+DR+MR),4,3,1577DGT-1*,(2) Twin Bed,true,true,true,false
+1577DGT-1*9,5pc Set (TB+NS+DR+MR+CH),5,4,1577DGT-1*,(2) Twin Bed,true,true,true,false
+1577DGT-1*WB,5pc Set Twin Wall Bed (TB+2NS+2NS-P),5,4,1577DGT-1*,(2) Twin Bed,true,true,true,false
+1577F-1*WB,5pc Set Full Wall Bed (FB+2NS+2NS-P),5,4,1577F-1*,(2) Full Bed,true,true,true,false
+1577K-1CK*WB,5pc Set California King Wall Bed (CKB+2NS+2NS-P),5,4,1577K-1CK*,(2) California King Bed,true,true,true,false
+1577K-1EK*WB,5pc Set Eastern King Wall Bed (EKB+2NS+2NS-P),5,4,1577K-1EK*,(2) Eastern King Bed,true,true,true,false
+1577T-1*4,4pc Set (TB+NS+DR+MR),4,3,1577T-1*,(2) Twin Bed,true,true,true,false
+1577T-1*WB,5pc Set Twin Wall Bed (TB+2NS+2NS-P),5,4,1577T-1*,(2) Twin Bed,true,true,true,false
+1581-1*4,4pc Set (QB+NS+DR+MR),4,3,1581-1*,(2) Queen Bed,true,true,true,false
+1581-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1581-1*,(2) Queen Bed,true,true,true,false
+1581T-1*4,4pc Set (TB+NS+DR+MR),4,3,1581T-1*,(2) Twin Bed,true,true,true,false
+1583-1*4,4pc Set (QB+NS+DR+MR),4,3,1583-1*,(4) Queen Bed,true,true,true,false
+1583-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1583-1*,(4) Queen Bed,true,true,true,false
+1592-1*4,4pc Set (QB+NS+DR+MR),4,3,1592-1*,(3) Queen Platform Bed with Footboard Storage,true,true,true,false
+1592-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1592-1*,(3) Queen Platform Bed with Footboard Storage,true,true,true,false
+1592-1*WB,(5) 5pc Set Queen Wall Platform Bed (QB+2NS+2NS-P),5,4,1592-1*,(3) Queen Platform Bed with Footboard Storage,true,true,true,false
+1592F-1*WB,(5) 5pc Set Full Platform Wall Bed (FB+2NS+2NS-P),5,4,1592F-1*,(3) Full Platform Bed with Footboard Storage,true,true,true,false
+1592K-1CK*WB,(5) 5pc Set California King Wall Platform Bed (CKB+2NS+2NS-P),5,4,1592K-1CK*,(3) California King Platform Bed with Footboard Storage,true,true,true,false
+1592K-1EK*WB,(5) 5pc Set Eastern King Wall Platform Bed (EKB+2NS+2NS-P),5,4,1592K-1EK*,(3) Eastern King Platform Bed with Footboard Storage,true,true,true,false
+1596-1*4,4pc Set (QB+NS+DR+MR),4,3,1596-1*,(3) Queen Bed,true,true,true,false
+1596-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1596-1*,(3) Queen Bed,true,true,true,false
+1596K-1EK*9,5pc Set (KB+NS+DR+MR+CH),5,4,1596K-1EK*,(3) Eastern King Bed,true,true,true,false
+1603-1*4,4pc Set (QB+NS+DR+MR),4,3,1603-1*,(3)Queen Bed,true,true,true,false
+1603-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1603-1*,(3)Queen Bed,true,true,true,false
+1603GY-1*4,4pc Set (QB+NS+DR+MR),4,3,1603GY-1*,(3) Queen Bed,true,true,true,false
+1603GY-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1603GY-1*,(3) Queen Bed,true,true,true,false
+1604-1*4,4pc Set (QB+NS+DR+MR),4,3,1604-1*,(3)Queen Bed,true,true,true,false
+1604-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1604-1*,(3)Queen Bed,true,true,true,false
+1616-1*4,4pc Set (QB+NS+DR+MR),4,3,1616-1*,"(3)Queen Platform Bed with Footboard Storage, LED Lighting",true,true,true,false
+1616-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1616-1*,"(3)Queen Platform Bed with Footboard Storage, LED Lighting",true,true,true,false
+1616W-1*4,4pc Set (QB+NS+DR+MR),4,3,1616W-1*,(3) Queen Platform Bed with LED Lighting and Footboard Storage,true,true,true,false
+1616W-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1616W-1*,(3) Queen Platform Bed with LED Lighting and Footboard Storage,true,true,true,false
+1624W-1*4,4pc Set (QB+NS+DR+MR),4,3,1624W-1*,(3)Queen Bed,true,true,true,false
+1624W-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1624W-1*,(3)Queen Bed,true,true,true,false
+1645-1*4,4pc Set (QB+NS+DR+MR),4,3,1645-1*,(2)Queen Bed,true,true,true,false
+1645-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1645-1*,(2)Queen Bed,true,true,true,false
+1645T-1*4,4pc Set (TB+NS+DR+MR),4,3,1645T-1*,(2) Twin Bed,true,true,true,false
+1645WH-1*4,4pc Set (QB+NS+DR+MR),4,3,1645WH-1*,(2) Queen Bed,true,true,true,false
+1645WH-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1645WH-1*,(2) Queen Bed,true,true,true,false
+1645WHT-1*4,4pc Set (TB+NS+DR+MR),4,3,1645WHT-1*,(2) Twin Bed,true,true,true,false
+1645WHT-1*9,5pc Set (TB+NS+DR+MR+CH),5,4,1645WHT-1*,(2) Twin Bed,true,true,true,false
+1647-1*4,4pc Set (QB+NS+DR+MR),4,3,1647-1*,(3)Queen Platform Bed with Footboard Storage,true,true,true,false
+1647-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1647-1*,(3)Queen Platform Bed with Footboard Storage,true,true,true,false
+1669-1*4,4pc Set (QB+NS+DR+MR),4,3,1669-1*,(3)Queen Bed,true,true,true,false
+1669-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1669-1*,(3)Queen Bed,true,true,true,false
+1669K-1EK*9,5pc Set (EK+NS+DR+MR+CH),5,4,1669K-1EK*,(3)Eastern King Bed,true,true,true,false
+1675W-1*4,4pc Set (QB+NS+DR+MR),4,3,1675W-1*,(3) Queen Bed,true,true,true,false
+1675W-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1675W-1*,(3) Queen Bed,true,true,true,false
+1682-1*4,4pc Set (QB+NS+DR+MR),4,3,1682-1*,(3) Queen Bed,true,true,true,false
+1682-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1682-1*,(3) Queen Bed,true,true,true,false
+1693-1*4,4pc Set (QB+NS+DR+MR),4,3,1693-1*,(3) Queen Bed,true,true,true,false
+1693-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1693-1*,(3) Queen Bed,true,true,true,false
+1714BK-1*4,4pc Set (QB+NS+DR+MR),4,3,1714BK-1*,(3)Queen Sleigh Platform Bed with Footboard Storage,true,true,true,false
+1714BK-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1714BK-1*,(3)Queen Sleigh Platform Bed with Footboard Storage,true,true,true,false
+1714W-1*4,4pc Set (QB+NS+DR+MR),4,3,1714W-1*,(3)Queen Sleigh Platform Bed with Footboard Storage,true,true,true,false
+1714W-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1714W-1*,(3)Queen Sleigh Platform Bed with Footboard Storage,true,true,true,false
+1718BR-1*4,4pc Set (QB+NS+DR+MR),4,3,1718BR-1*,(3) Queen Platform Bed with Footboard Storage,true,true,true,false
+1718BR-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1718BR-1*,(3) Queen Platform Bed with Footboard Storage,true,true,true,false
+1718FNC-1*9,5pc Set (Full+NS+DR+MR+CH),5,4,1718FNC-1*,(3) Full Platform Bed with Footboard Storage,false,false,false,false
+1718GY-1*4,4pc Set (QB+NS+DR+MR),4,3,1718GY-1*,(3)Queen Platform Bed with Footboard Storage,true,true,true,false
+1718GY-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1718GY-1*,(3)Queen Platform Bed with Footboard Storage,true,true,true,false
+1718KNC-1*9,5pc Set (KB+NS+DR+MR+CH),5,4,1718KNC-1*,(3) Eastern King Platform Bed with Footboard Storage,false,true,true,false
+1718NC-1*4,4pc Set (QB+NS+DR+MR),4,3,1718NC-1*,(3) Queen Platform Bed with Footboard Storage,true,true,true,false
+1718NC-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1718NC-1*,(3) Queen Platform Bed with Footboard Storage,true,true,true,false
+1730NB-1*4,4pc Set (QB+NS+DR+MR),4,3,1730NB-1*,(3) Queen Bed,true,true,true,false
+1730NB-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1730NB-1*,(3) Queen Bed,true,true,true,false
+1753-1*4,4pc Set (QB+NS+DR+MR),4,3,1753-1*,(3)Queen Platform Bed with Footboard Storage,true,true,true,false
+1753-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1753-1*,(3)Queen Platform Bed with Footboard Storage,true,true,true,false
+1757-1*4,4pc Set (QB+NS+DR+MR),4,3,1757-1*,(4)Queen Sleigh Bed,true,true,true,false
+1757-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1757-1*,(4)Queen Sleigh Bed,true,true,true,false
+1757K-1EK*9,5pc King Set (KB+NS+DR+MR+CH),5,4,1757K-1EK*,(4)Eastern King Sleigh Bed,true,true,true,false
+1757SV-1*4,4pc Set (QB+NS+DR+MR),4,3,1757SV-1*,(4) Queen Bed,true,true,true,false
+1757SV-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1757SV-1*,(4) Queen Bed,true,true,true,false
+1757SVK-1EK*9,5pc King Set (KB+NS+DR+MR+CH),5,4,1757SVK-1EK*,(4) Eastern King Bed,true,true,true,false
+1808-112*5,5pc Set (TB+4S),5,4,1808-112*,(2)Double Pedestal Dining Table,true,true,true,false
+1808-112*7,7pc set (TABLE + 2 ARM + 4 SIDE CHAIRS),7,6,1808-112*,(2)Double Pedestal Dining Table,true,true,true,false
+1808-112*9,9pc Set (TB+2A+6S),9,8,1808-112*,(2)Double Pedestal Dining Table,true,true,true,false
+1820N-1*4,4pc Set (QB+NS+DR+MR),4,3,1820N-1*,(3) Queen Platform Bed with Footboard Storage,true,true,true,false
+1820N-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1820N-1*,(3) Queen Platform Bed with Footboard Storage,true,true,true,false
+1824-1*4,4pc Set (QB+NS+DR+MR),4,3,1824-1*,(5)Queen Bed,true,true,true,false
+1824-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1824-1*,(5)Queen Bed,true,true,true,false
+1856-1*4,4pc Set (QB+NS+DR+MR),4,3,1856-1*,(2)Queen Bed,true,true,true,false
+1856-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1856-1*,(2)Queen Bed,true,true,true,false
+1856T-1*4,4pc Set (TB+NS+DR+MR),4,3,1856T-1*,(2) Twin Bed,true,true,true,false
+1856T-1*9,5pc Set (TB+NS+DR+MR+CH),5,4,1856T-1*,(2) Twin Bed,true,true,true,false
+1910GY-1*4,4pc Set (QB+NS+DR+MR),4,3,1910GY-1*,(3) Queen Bed,true,true,true,false
+1916-1*4,4pc Set (QB+NS+DR+MR),4,3,1916-1*,"(3)Queen Bed, LED Lighting",true,true,true,false
+1916-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1916-1*,"(3)Queen Bed, LED Lighting",true,true,true,false
+1916BK-1*4,4pc Set (QB+NS+DR+MR),4,3,1916BK-1*,"(3)Queen Bed, LED Lighting",true,true,true,false
+1916BK-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1916BK-1*,"(3)Queen Bed, LED Lighting",true,true,true,false
+1916W-1*4,4pc Set (QB+NS+DR+MR),4,3,1916W-1*,"(3)Queen Bed, LED Lighting",true,true,true,false
+1916W-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1916W-1*,"(3)Queen Bed, LED Lighting",true,true,true,false
+1919NC-1*4,4pc Set (QB+NS+DR+MR),4,3,1919NC-1*,(3)Queen Bed,true,true,true,false
+1919NC-1*9,5PC SET (QB +NS+DR+MR+CH),5,4,1919NC-1*,(3)Queen Bed,true,true,true,false
+1928-1*4,4pc Set (QB+NS+DR+MR),4,3,1928-1*,(3)Queen Bed,true,true,true,false
+1955T-1*4,4pc Set (TB+NS+DR+MR),4,3,1955T-1*,(2) Twin Bed,true,true,true,false
+1955T-1*9,5pc Set (TB+NS+DR+MR+CH),5,4,1955T-1*,(2) Twin Bed,true,true,true,false
+1957-1*4,4pc Set (QB+NS+DR+MR),4,3,1957-1*,(3)Queen Sleigh Platform Bed with Footboard Storage,true,true,true,false
+1957-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,1957-1*,(3)Queen Sleigh Platform Bed with Footboard Storage,true,true,true,false
+1961RF-1N*4,4pc Set (QB+NS+DR+MR),4,3,1961RF-1N*,(3) Queen Bed,true,true,true,false
+1961RF-1N*9,5pc Set (QB+NS+DR+MR+CH),5,4,1961RF-1N*,(3) Queen Bed,true,true,true,false
+2042-1*4,4pc Set (QB+NS+DR+MR),4,3,2042-1*,(2)Queen Bed,true,true,true,false
+2042-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2042-1*,(2)Queen Bed,true,true,true,false
+2042NB-1*4,4pc Set (QB+NS+DR+MR),4,3,2042NB-1*,(3) Queen Platform Bed,true,true,true,false
+2042NB-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2042NB-1*,(3) Queen Platform Bed,true,true,true,false
+2042NBF-1*9,5pc Set (FB+NS+DR+MR+CH),5,4,2042NBF-1*,(3) Full Platform Bed,true,true,true,false
+2042NBT-1*4,4pc Set (TB+NS+DR+MR),4,3,2042NBT-1*,(3) Twin Platform Bed,true,true,true,false
+2042NBT-1*9,5pc Set (TB+NS+DR+MR+CH),5,4,2042NBT-1*,(3) Twin Platform Bed,true,true,true,false
+2042T-1*4,4pc Set (TB+NS+DR+MR),4,3,2042T-1*,(2) Twin Bed,true,true,true,false
+2042T-1*9,5pc Set (TB+NS+DR+MR+CH),5,4,2042T-1*,(2) Twin Bed,true,true,true,false
+2145NP-1*4,4pc Set (QB+NS+DR+MR),4,3,2145NP-1*,(3)Queen Bed,true,true,true,false
+2147-1*4,4pc Set (QB+NS+DR+MR),4,3,2147-1*,(2)Queen Bed,true,true,true,false
+2147-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2147-1*,(2)Queen Bed,true,true,true,false
+2147BK-1*4,4pc Set (QB+NS+DR+MR),4,3,2147BK-1*,(2)Queen Bed,true,true,true,false
+2147BK-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2147BK-1*,(2)Queen Bed,true,true,true,false
+2147SG-1*4,4pc Set (QB+NS+DR+MR),4,3,2147SG-1*,(2)Queen Bed,true,true,true,false
+2147SG-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2147SG-1*,(2)Queen Bed,true,true,true,false
+2147T-1*4,4pc Set (TB+NS+DR+MR),4,3,2147T-1*,(2) Twin Bed,true,true,true,false
+2147T-1*9,5pc Set (TB+NS+DR+MR+CH),5,4,2147T-1*,(2) Twin Bed,true,true,true,false
+2147TBK-1*4,4pc Set (TB+NS+DR+MR),4,3,2147TBK-1*,(2) Twin Bed,true,true,true,false
+2147TBK-1*9,5pc Set (TB+NS+DR+MR+CH),5,4,2147TBK-1*,(2) Twin Bed,true,true,true,false
+2147TSG-1*4,4pc Set (TB+NS+DR+MR),4,3,2147TSG-1*,(2) Twin Bed,true,true,true,false
+2147TSG-1*9,5pc Set (TB+NS+DR+MR+CH),5,4,2147TSG-1*,(2) Twin Bed,true,true,true,false
+2147TW-1*4,4pc Set (TB+NS+DR+MR),4,3,2147TW-1*,(2) Twin Bed,true,true,true,false
+2147TW-1*9,5pc Set (TB+NS+DR+MR+CH),5,4,2147TW-1*,(2) Twin Bed,true,true,true,false
+2147W-1*4,4pc Set (QB+NS+DR+MR),4,3,2147W-1*,(2)Queen Bed,true,true,true,false
+2147W-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2147W-1*,(2)Queen Bed,true,true,true,false
+2159-1*4,4pc Set (QB+NS+DR+MR),4,3,2159-1*,(3)Queen Sleigh Platform Bed with Footboard Storage,true,true,true,false
+2159-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2159-1*,(3)Queen Sleigh Platform Bed with Footboard Storage,true,true,true,false
+2220-1*4,4pc Set (QB+NS+DR+MR),4,3,2220-1*,(2)Queen Platform Bed,true,true,true,false
+2220-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2220-1*,(2)Queen Platform Bed,true,true,true,false
+2220DBR-1*4,4pc Set (QB+NS+DR+MR),4,3,2220DBR-1*,(2)Queen Platform Bed,true,true,true,false
+2220DBR-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2220DBR-1*,(2)Queen Platform Bed,true,true,true,false
+2220T-1*4,4pc Set (TB+NS+DR+MR),4,3,2220T-1*,(2) Twin Platform Bed,true,true,true,false
+2220T-1*9,5pc Set (TB+NS+DR+MR+CH),5,4,2220T-1*,(2) Twin Platform Bed,true,true,true,false
+2220TDBR-1*4,4pc Set (TB+NS+DR+MR),4,3,2220TDBR-1*,(2) Twin Platform Bed,true,true,true,false
+2220TDBR-1*9,5pc Set (TB+NS+DR+MR+CH),5,4,2220TDBR-1*,(2) Twin Platform Bed,true,true,true,false
+2243-1*4,4pc Set (QB+NS+DR+MR),4,3,2243-1*,(4)Queen Poster Bed,true,true,true,false
+2243-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2243-1*,(4)Queen Poster Bed,true,true,true,false
+2243-114*5,5pc Set (TB+4S),5,4,2243-114*,(2)Dining Table,true,true,true,false
+2243-114*7,7pc set (TABLE + 2 ARM + 4 SIDE CHAIRS),7,6,2243-114*,(2)Dining Table,true,true,true,false
+2243-114*9,9pc Set (TB+2A+6S),9,8,2243-114*,(2)Dining Table,true,true,true,false
+2243-76*5,5pc Set (TB+4S),5,4,2243-76*,(2)Round/Oval Dining Table,true,true,true,false
+2243-76*7,7pc set (TABLE + 2 ARM + 4 SIDE CHAIRS),7,6,2243-76*,(2)Round/Oval Dining Table,true,true,true,false
+2243SL-1*4,4pc Set (QB+NS+DR+MR),4,3,2243SL-1*,(3)Queen Sleigh Bed,true,true,true,false
+2243SL-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2243SL-1*,(3)Queen Sleigh Bed,true,true,true,false
+2259BR-1*4,4pc Set (QB+NS+DR+MR),4,3,2259BR-1*,(3) Queen Platform Bed with Footboard Storage,true,true,true,false
+2259BR-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2259BR-1*,(3) Queen Platform Bed with Footboard Storage,true,true,true,false
+2259GY-1*4,4pc Set (QB+NS+DR+MR),4,3,2259GY-1*,(3) Queen Platform Bed with Footboard Storage,true,true,true,false
+2259GY-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2259GY-1*,(3) Queen Platform Bed with Footboard Storage,true,true,true,false
+2259W-1*4,4pc Set (QB+NS+DR+MR),4,3,2259W-1*,(3) Queen Platform Bed with Footboard Storage,true,true,true,false
+2259W-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2259W-1*,(3) Queen Platform Bed with Footboard Storage,true,true,true,false
+2322-1*4,4pc Set (QB+NS+DR+MR),4,3,2322-1*,(3) Queen Bed,true,true,true,false
+2322-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2322-1*,(3) Queen Bed,true,true,true,false
+2322T-1*4,4pc Set (TB+NS+DR+MR),4,3,2322T-1*,(3) Twin Bed,true,true,true,false
+2322T-1*9,5pc Set (TB+NS+DR+MR+CH),5,4,2322T-1*,(3) Twin Bed,true,true,true,false
+2327-1*4,4pc Set (QB+NS+DR+MR),4,3,2327-1*,(3) Queen Bed,true,true,true,false
+2327-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2327-1*,(3) Queen Bed,true,true,true,false
+2330T-1*4,4pc Set (TB+NS+DR+MR),4,3,2330T-1*,(2) Twin Bed,true,true,true,false
+2330T-1*9,5pc Set (TB+NS+DR+MR+CH),5,4,2330T-1*,(2) Twin Bed,true,true,true,false
+2331-1*4,4pc Set (QB+NS+DR+MR),4,3,2331-1*,(2) Queen Bed,true,true,true,false
+2331-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2331-1*,(2) Queen Bed,true,true,true,false
+2332-1*4,4pc Set (QB+NS+DR+MR),4,3,2332-1*,(2) Queen Bed,true,true,true,false
+2332-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2332-1*,(2) Queen Bed,true,true,true,false
+2334-1*4,4pc Set (QB+NS+DR+MR),4,3,2334-1*,(2) Queen Platform Bed,true,true,true,false
+2334-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2334-1*,(2) Queen Platform Bed,true,true,true,false
+2334T-1*4,4pc Set (TB+NS+DR+MR),4,3,2334T-1*,(2) Twin Platform Bed,true,true,true,false
+2334T-1*9,5pc Set (TB+NS+DR+MR+CH),5,4,2334T-1*,(2) Twin Platform Bed,true,true,true,false
+2335-1*3_QB+NS+CH,3pc Set (QB+NS+CH),3,2,2335-1*,(3) Queen Bed,true,true,true,false
+2335-1*4,4pc Set (QB+NS+DR+MR),4,3,2335-1*,(3) Queen Bed,true,true,true,false
+2335-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2335-1*,(3) Queen Bed,true,true,true,false
+2336-1*4,4pc Set (QB+NS+DR+MR),4,3,2336-1*,(4) Queen Platform Bed with Storage Side Rails,true,true,true,false
+2336-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2336-1*,(4) Queen Platform Bed with Storage Side Rails,true,true,true,false
+2350-1*4,4pc Set (QB+NS+DR+MR),4,3,2350-1*,(3) Queen Bed,true,true,true,false
+2350-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2350-1*,(3) Queen Bed,true,true,true,false
+2350-94*5,5pc Set (TB+4S),5,4,2350-94*,(2) Dining Table,true,true,true,false
+2350-94*7,7pc Set (TB+6S),7,6,2350-94*,(2) Dining Table,true,true,true,false
+2350-94*9,9pc Set (TB+8S),9,8,2350-94*,(2) Dining Table,true,true,true,false
+2384-1*4,4pc Set (QB+NS+DR+MR),4,3,2384-1*,(3) Queen Bed,true,true,true,false
+2384-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2384-1*,(3) Queen Bed,true,true,true,false
+2384-1*WB,5pc Set Queen Wall Bed (QB+2NS+2NS-P),5,4,2384-1*,(3) Queen Bed,true,true,true,false
+2384K-1CK*WB,5pc Set California King Wall Bed (CK+2NS+2NS-P),5,4,2384K-1CK*,(3) California King Bed,true,true,true,false
+2384K-1EK*WB,5pc Set Eastern King Wall Bed (EK+2NS+2NS-P),5,4,2384K-1EK*,(3) Eastern King Bed,true,true,true,false
+2385-1*4,4pc Set (QB+NS+DR+MR),4,3,2385-1*,(3) Queen Bed,true,true,true,false
+2385-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2385-1*,(3) Queen Bed,true,true,true,false
+2386PN-1*4,4pc Set (QB+NS+DR+MR),4,3,2386PN-1*,(3) Queen Platform Bed,true,true,true,false
+2386PN-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2386PN-1*,(3) Queen Platform Bed,true,true,true,false
+2390-1*4,4pc Set (QB+NS+DR+MR),4,3,2390-1*,(2) Queen Bed,true,true,true,false
+2390-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2390-1*,(2) Queen Bed,true,true,true,false
+2391-1*4,4pc Set (QB+NS+DR+MR),4,3,2391-1*,(3) Queen Platform Bed with Footboard Storage,true,true,true,false
+2391-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2391-1*,(3) Queen Platform Bed with Footboard Storage,true,true,true,false
+2392-1*4,4pc Set (QB+NS+DR+MR),4,3,2392-1*,(3) Queen Bed,true,true,true,false
+2392-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2392-1*,(3) Queen Bed,true,true,true,false
+2393-1*4,4pc Set (QB+NS+DR+MR),4,3,2393-1*,(2) Queen Bed,true,true,true,false
+2393-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2393-1*,(2) Queen Bed,true,true,true,false
+2418-1*4,4pc Set (QB+NS+DR+MR),4,3,2418-1*,(3) Queen Bed,true,true,true,false
+2418-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2418-1*,(3) Queen Bed,true,true,true,false
+2424-1*4,4pc Set (QB+NS+DR+MR),4,3,2424-1*,(3) Queen Bed,true,true,true,false
+2424-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2424-1*,(3) Queen Bed,true,true,true,false
+2425-1*4,4pc Set (QB+NS+DR+MR),4,3,2425-1*,(2) Queen Bed,true,true,true,false
+2425-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2425-1*,(2) Queen Bed,true,true,true,false
+2434SV-1*4,4pc Set (QB+NS+DR+MR),4,3,2434SV-1*,(2) Queen Bed,true,true,true,false
+2434SV-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2434SV-1*,(2) Queen Bed,true,true,true,false
+2447-1*4,4pc Set (QB+NS+DR+MR),4,3,2447-1*,(3) Queen Bed,true,true,true,false
+2447-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2447-1*,(3) Queen Bed,true,true,true,false
+2447PN-1*4,4pc Set (QB+NS+DR+MR),4,3,2447PN-1*,(3) Queen Bed,true,true,true,false
+2447PN-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2447PN-1*,(3) Queen Bed,true,true,true,false
+2451-1*4,4pc Set (QB+NS+DR+MR),4,3,2451-1*,(4) Queen Platform Bed with Footboard Storage,true,true,true,false
+2451-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2451-1*,(4) Queen Platform Bed with Footboard Storage,true,true,true,false
+2455-1*4,4pc Set (QB+NS+DR+MR),4,3,2455-1*,(2) Queen Bed,true,true,true,false
+2455-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2455-1*,(2) Queen Bed,true,true,true,false
+2455NBK-1*4,4pc Set (QB+NS+DR+MR),4,3,2455NBK-1*,(3) Queen Bed,true,true,true,false
+2455NBK-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2455NBK-1*,(3) Queen Bed,true,true,true,false
+2455NWH-1*4,4pc Set (QB+NS+DR+MR),4,3,2455NWH-1*,(3) Queen Bed,true,true,true,false
+2455NWH-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2455NWH-1*,(3) Queen Bed,true,true,true,false
+2457-1*4,4pc Set (QB+NS+DR+MR),4,3,2457-1*,(3) Queen Bed,true,true,true,false
+2457-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2457-1*,(3) Queen Bed,true,true,true,false
+2469-1*4,4pc Set (QB+NS+DR+MR),4,3,2469-1*,(2) Queen Bed,true,true,true,false
+2469-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2469-1*,(2) Queen Bed,true,true,true,false
+2473-1*4,4pc Set (QB+NS+DR+MR),4,3,2473-1*,(3) Queen Bed,true,true,true,false
+2473-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2473-1*,(3) Queen Bed,true,true,true,false
+2477-1*4,4pc Set (QB+NS+DR+MR),4,3,2477-1*,(3) Queen Bed,true,true,true,false
+2477-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2477-1*,(3) Queen Bed,true,true,true,false
+2477-54RD*5,5pc Set (TB+4S),5,4,2477-54RD*,(2) Dining Table,true,true,true,false
+2479NB-1*4,4pc Set (QB+NS+DR+MR),4,3,2479NB-1*,(3) Queen Bed,true,false,false,false
+2479NB-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2479NB-1*,(3) Queen Bed,true,false,false,false
+2496-1*4,4pc Set (QB+NS+DR+MR),4,3,2496-1*,(3) Queen Bed,true,true,true,false
+2496-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2496-1*,(3) Queen Bed,true,true,true,false
+2500-1*4,4pc Set (QB+NS+DR+MR),4,3,2500-1*,(3) Queen Bed,true,true,true,false
+2500-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2500-1*,(3) Queen Bed,true,true,true,false
+2501-1*4,4pc Set (QB+NS+DR+MR),4,3,2501-1*,(3) Queen Bed,true,true,true,false
+2501-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2501-1*,(3) Queen Bed,true,true,true,false
+2502-1*4,4pc Set (QB+NS+DR+MR),4,3,2502-1*,(3) Queen Bed,true,true,true,false
+2502-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2502-1*,(3) Queen Bed,true,true,true,false
+2502BK-1DW*4,4pc Set (QB+NS+DR+MR),4,3,2502BK-1DW*,(3) Queen Platform Bed with Footboard Storage,true,true,true,false
+2502BK-1DW*9,5pc Set (QB+NS+DR+MR+CH),5,4,2502BK-1DW*,(3) Queen Platform Bed with Footboard Storage,true,true,true,false
+2506-1*4,4pc Set (QB+NS+DR+MR),4,3,2506-1*,(3) Queen Bed,true,true,true,false
+2506-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2506-1*,(3) Queen Bed,true,true,true,false
+2510T-1*4,4pc Set (TB+NS+DR+MR),4,3,2510T-1*,(3) Twin Platform Bed,true,true,true,false
+2510T-1*9,5pc Set (TB+NS+DR+MR+CH),5,4,2510T-1*,(3) Twin Platform Bed,true,true,true,false
+2510WHT-1*4,4pc Set (TB+NS+DR+MR),4,3,2510WHT-1*,(3) Twin Platform Bed,true,false,false,false
+2510WHT-1*9,5pc Set (TB+NS+DR+MR+CH),5,4,2510WHT-1*,(3) Twin Platform Bed,true,false,false,false
+2518-1*4,4pc Set (QB+NS+DR+MR),4,3,2518-1*,(2) Queen Platform Bed,true,false,false,false
+2518-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2518-1*,(2) Queen Platform Bed,true,false,false,false
+2518T-1*4,4pc Set (TB+NS+DR+MR),4,3,2518T-1*,(2) Twin Platform Bed,true,false,false,false
+2518T-1*9,5pc Set (TB+NS+DR+MR+CH),5,4,2518T-1*,(2) Twin Platform Bed,true,false,false,false
+2560-1*4,4pc Set (QB+NS+DR+MR),4,3,2560-1*,(3) Queen Platform Bed,true,true,true,false
+2560-1*9,5pc Set (QB+NS+DR+MR+CH),5,4,2560-1*,(3) Queen Platform Bed,true,true,true,false
+2615DC-96*5,5pc Set (TB+4S),5,4,2615DC-96*,(2)Dining Table,true,true,true,false
+2615DC-96*7,7pc set (TABLE + 2 ARM CHAIRS + 4 SIDE CHAIRS),7,6,2615DC-96*,(2)Dining Table,true,true,true,false
+2615DC-96*9,9pc Set (TB+2A+6S),9,8,2615DC-96*,(2)Dining Table,true,true,true,false
+5414-95*5,5pc Set (TB+4S),5,4,5414-95*,(2) Dining Table,true,true,true,false
+5414-95*6,6pc Set (TB+4S+B),6,5,5414-95*,(2) Dining Table,true,true,true,false
+5414-95*7,7pc Set (TB+6S),7,6,5414-95*,(2) Dining Table,true,true,true,false
+5414-95*9,9pc Set (TB+8S),9,8,5414-95*,(2) Dining Table,true,true,true,false
+5415RF-78*5,5pc Set (TB+4S),5,4,5415RF-78*,(2)Dining Table,true,true,true,false
+5415RF-78*6,6pc set (TABLE + 4 SIDE CHAIRS + 1 BENCH),6,5,5415RF-78*,(2)Dining Table,true,true,true,false
+5415RF-78*7,7pc Set (TB+6S),7,6,5415RF-78*,(2)Dining Table,true,true,true,false
+5441-102*5,5pc Set (TB+4S),5,4,5441-102*,(2) Dining Table,true,true,true,false
+5441-102*7,7pc Set (TB+4S+2A),7,6,5441-102*,(2) Dining Table,true,true,true,false
+5441-102*9,9pc Set (TB+2A+6S),9,8,5441-102*,(2) Dining Table,true,true,true,false
+5442-96*5,5pc Set (TB+4S),5,4,5442-96*,(2)Dining Table,true,true,true,false
+5442-96*7,"7PC SET:TB,4S,2A",7,6,5442-96*,(2)Dining Table,true,true,true,false
+5442-96*9,9pc Set (TB+2A+6S),9,8,5442-96*,(2)Dining Table,true,true,true,false
+5473-103*5,5pc Set (TB+4S),5,4,5473-103*,(2)Dining Table,true,true,true,false
+5473-103*7,7pc set (TB+2A+4S),7,6,5473-103*,(2)Dining Table,true,true,true,false
+5473-103*9,9pc Set (TB+2A+6S),9,8,5473-103*,(2)Dining Table,true,true,true,false
+5473-54*5,5pc Set (TB+4S),5,4,5473-54*,(2)Round Dining Table,true,true,true,false
+5494-106*5,5pc Set (TB+4S),5,4,5494-106*,(2)Dining Table,true,true,true,false
+5494-106*7,"7PC SET: TB,2A,4S",7,6,5494-106*,(2)Dining Table,true,true,true,false
+5494-106*9,9pc Set (TB+2A+6S),9,8,5494-106*,(2)Dining Table,true,true,true,false
+5494-76*5,5pc Set (TB+4S),5,4,5494-76*,(2)Round/Oval Dining Table,true,true,true,false
+5494-76*7,7pc Set (TB+2A+4S),7,6,5494-76*,(2)Round/Oval Dining Table,true,true,true,false
+5503*5,5pc Set (TB+4S),5,4,5503*,(3)Dining Table,true,true,true,false
+5503*7,7pc Set (TB+6S),7,6,5503*,(3)Dining Table,true,true,true,false
+5503BK*5,5pc Set (TB+4S),5,4,5503BK*,(3) Dining Table,true,true,true,false
+5503BK*7,7pc Set (TB+6S),7,6,5503BK*,(3) Dining Table,true,true,true,false
+5538W*5,5pc Set (TB+4S),5,4,5538W*,"(2)Dining Table, Glass Top",true,true,true,false
+5538W*7,7pc Set (TB+6S),7,6,5538W*,"(2)Dining Table, Glass Top",true,true,true,false
+5562-96*5,5pc Set (TB+4S),5,4,5562-96*,(2)Dining Table,true,true,true,false
+5562-96*7,7pc Set (TB+6S),7,6,5562-96*,(2)Dining Table,true,true,true,false
+5599-71*5,5pc Set (TB+4S),5,4,5599-71*,(3)Dining Table,true,true,true,false
+5599-71*7,7pc Set (TB+6S),7,6,5599-71*,(3)Dining Table,true,true,true,false
+5599N-71*5,5pc Set (TB+4S),5,4,5599N-71*,(3) Dining Table,true,true,true,false
+5599N-71*7,7pc Set (TB+6S),7,6,5599N-71*,(3) Dining Table,true,true,true,false
+5615-96*5,5pc Set (TB+4S),5,4,5615-96*,(2) Dining Table,true,true,true,false
+5615-96*7,7pc Set (TB+2A+4S),7,6,5615-96*,(2) Dining Table,true,true,true,false
+5627GY-36*5,5pc Set (TB+4S),5,4,5627GY-36*,(2) Counter Height Table,true,true,true,false
+5627GY-36*7,7pc Set (TB+6S),7,6,5627GY-36*,(2) Counter Height Table,true,true,true,false
+5627NW-36*5,5pc Set (TB+4S),5,4,5627NW-36*,(2)Counter Height Table,true,true,true,false
+5627NW-36*7,7pc Set (TB+6S),7,6,5627NW-36*,(2)Counter Height Table,true,true,true,false
+5655-36*5,5pc Set (TB+4S),5,4,5655-36*,(2)Counter Height Table with Storage Base,true,true,true,false
+5655-36*5FA,5pc Set (TB+4S),5,4,5655-36*,(2)Counter Height Table with Storage Base,true,true,true,false
+5655-36*7,7pc Set (TB+6S),7,6,5655-36*,(2)Counter Height Table with Storage Base,true,true,true,false
+5655-36*7FA,7pc Set (TB+6S),7,6,5655-36*,(2)Counter Height Table with Storage Base,true,true,true,false
+5703-104*11,11pc Set (TB+2A+8S),11,10,5703-104*,(2) Dining Table,true,true,true,false
+5703-104*5,5pc Set (TB+4S),5,4,5703-104*,(2) Dining Table,true,true,true,false
+5703-104*7,7pc Set (TB+4S+2A),7,6,5703-104*,(2) Dining Table,true,true,true,false
+5703-104*9,9pc Set (TB+2A+6S),9,8,5703-104*,(2) Dining Table,true,true,true,false
+5741-94*5,5pc Set (TB+4S),5,4,5741-94*,(2) Dining Table,true,true,true,false
+5741-94*6,6pc Set (TB+4S+B),6,5,5741-94*,(2) Dining Table,true,true,true,false
+5741-94*7,7pc Set (TB+6S),7,6,5741-94*,(2) Dining Table,true,true,true,false
+5741-94*9,9pc Set (TB+8S),9,8,5741-94*,(2) Dining Table,true,true,true,false
+5741NN-94*5,5pc Set (TB+4S),5,4,5741NN-94*,(2) Dining Table,true,true,true,false
+5741NN-94*6,6pc Set (TB+4S+B),6,5,5741NN-94*,(2) Dining Table,true,true,true,false
+5741NN-94*7,7pc Set (TB+6S),7,6,5741NN-94*,(2) Dining Table,true,true,true,false
+5741NN-94*9,9pc Set (TB+8S),9,8,5741NN-94*,(2) Dining Table,true,true,true,false
+5760-90*5,5pc Set (TB+4S),5,4,5760-90*,(2) Dining Table,true,true,true,false
+5760-90*7,7pc Set (TB+6S),7,6,5760-90*,(2) Dining Table,true,true,true,false
+5760-90*9,9pc Set (TB+8S),9,8,5760-90*,(2) Dining Table,true,true,true,false
+5764-96*5,5pc Set (TB+4S),5,4,5764-96*,(2) Dining Table,true,true,true,false
+5764-96*7,7pc Set (TB+6S),7,6,5764-96*,(2) Dining Table,true,true,true,false
+5764-96*9,9pc Set (TB+8S),9,8,5764-96*,(2) Dining Table,true,true,true,false
+5802-43*5,5pc Set (TB+4S),5,4,5802-43*,(2) Dining Table,true,true,true,false
+5829-108*5,5pc Set (TB+4S),5,4,5829-108*,(2) Dining Table,true,true,true,false
+5829-108*7,7pc Set (TB+2A+4S),7,6,5829-108*,(2) Dining Table,true,true,true,false
+5829-108*9,9pc Set (TB+2A+6S),9,8,5829-108*,(2) Dining Table,true,true,true,false
+5898-48RD*5F1,5pc Set (TB+4S),5,4,5898-48RD*,(2) Dining Table,true,true,true,false
+5898-48RD*5F2,5pc Set (TB+4S),5,4,5898-48RD*,(2) Dining Table,true,true,true,false
+5898-48RD*5F3,5pc Set (TB+4S),5,4,5898-48RD*,(2) Dining Table,true,true,true,false
+5898-48RD*5F4,5pc Set (TB+4S),5,4,5898-48RD*,(2) Dining Table,true,true,true,false
+5904NF-90*5,5pc Set (TB+4S),5,4,5904NF-90*,(2) Dining Table,true,true,true,false
+5904NF-90*7,7pc Set (TB+6S),7,6,5904NF-90*,(2) Dining Table,true,true,true,false
+5904NF-90*9,9pc Set (TB+8S),9,8,5904NF-90*,(2) Dining Table,true,true,true,false
+5909-59*5BE,5pc Set (TB+4S),5,4,5909-59*,(2) Dining Table,true,true,true,false
+5909-59*5GY,5pc Set (TB+4S),5,4,5909-59*,(2) Dining Table,true,true,true,false
+5916-63*5,5pc Set (TB+4S),5,4,5916-63*,(2) Dining Table,true,true,true,false
+5916-63*7,7pc Set (TB+6S),7,6,5916-63*,(2) Dining Table,true,true,true,false
+5919-71*5,5pc Set (TB+4S),5,4,5919-71*,(2) Dining Table,true,true,true,false
+5919-71*7,7pc Set (TB+6S),7,6,5919-71*,(2) Dining Table,true,true,true,false
+5921-59*5,5pc Set (TB+4S),5,4,5921-59*,(2) Dining Table,true,true,true,false
+5921-59*7,7pc Set (TB+6S),7,6,5921-59*,(2) Dining Table,true,true,true,false
+5923W-39RD*5(5924WS),5pc Set (TB+4S),5,4,5923W-39RD*,(2) Dining Table,true,true,true,false
+5933-96*5A,5pc Set (TB+4A),5,4,5933-96*,(2) Dining Table,true,true,true,false
+5933-96*7A,7pc Set (TB+6S),7,6,5933-96*,(2) Dining Table,true,true,true,false
+5933-96*9A,9pc Set (TB+8S),9,8,5933-96*,(2) Dining Table,true,true,true,false
+5982-36*5,5pc Set (TB+4S),5,4,5982-36*,(2) Counter Height Table,true,true,true,false
+5982-36*6,6pc Set (TB+4S+B),6,5,5982-36*,(2) Counter Height Table,true,true,true,false
+5982-36*7,7pc Set (TB+6S),7,6,5982-36*,(2) Counter Height Table,true,true,true,false
+6000-96*5,5pc Set (TB+4S),5,4,6000-96*,(2) Dining Table,true,true,true,false
+6000-96*7,7pc Set (TB+4S+2A),7,6,6000-96*,(2) Dining Table,true,true,true,false
+6000-96*9,9pc Set (TB+6S+2A),9,8,6000-96*,(2) Dining Table,true,true,true,false
+6017-36*5,5pc Set (TB+4S),5,4,6017-36*,(2) Counter Height Table,true,true,true,false
+6017-36*7,7pc Set (TB+6S),7,6,6017-36*,(2) Counter Height Table,true,true,true,false
+6018-108*5,5pc Set (TB+4S),5,4,6018-108*,(2) Dining Table,true,true,true,false
+6018-108*7,7pc Set (TB+4S+2A),7,6,6018-108*,(2) Dining Table,true,true,true,false
+6018-108*9,9pc Set (TB+2A+6S),9,8,6018-108*,(2) Dining Table,true,true,true,false
+6018-60RD*5,5pc Set (TB+4S),5,4,6018-60RD*,(2) Dining Table,true,true,true,false
+6018-60RD*7,7pc Set (TB+4S+2A),7,6,6018-60RD*,(2) Dining Table,true,true,true,false
+6029-36*5BK,5pc Set (TB+4S),5,4,6029-36*,(2) Counter Height Table,true,true,true,false
+6029-36*5BR,5pc Set (TB+4S),5,4,6029-36*,(2) Counter Height Table,true,true,true,false
+6029-36*7BK,7pc Set (TB+6S),7,6,6029-36*,(2) Counter Height Table,true,true,true,false
+6029-36*7BR,7pc Set (TB+6S),7,6,6029-36*,(2) Counter Height Table,true,true,true,false
+6047-48RD*5,5pc Set (TB+4S),5,4,6047-48RD*,(2) Dining Table,true,true,true,false
+6066-54RD*5,5pc Set (TB+4S),5,4,6066-54RD*,(2) Dining Table,true,true,true,false
+6066-84*5,5pc Set (TB+4S),5,4,6066-84*,(2) Dining Table,true,true,true,false
+6066-84*7,7pc Set (TB+6S),7,6,6066-84*,(2) Dining Table,true,true,true,false
+6066NN-84*5,5pc Set (TB+4S),5,4,6066NN-84*,(2) Dining Table,true,true,true,false
+6066NN-84*7,7pc Set (TB+6S),7,6,6066NN-84*,(2) Dining Table,true,true,true,false
+6067-48*5,5pc Set (TB+4S),5,4,6067-48*,(2) Dining Table,true,true,true,false
+6099-94*5A,5pc Set (TB+4S),5,4,6099-94*,(2) Dining Table,true,true,true,false
+6099-94*7A,7pc Set (TB+6S),7,6,6099-94*,(2) Dining Table,true,true,true,false
+6099-94*9A,9pc Set (TB+8S),9,8,6099-94*,(2) Dining Table,true,true,true,false
+6144-63*5,5pc Set (TB+4S),5,4,6144-63*,(2) Dining Table,true,true,true,false
+6144-63*7,7pc Set (TB+6S),7,6,6144-63*,(2) Dining Table,true,true,true,false
+6145-52*5,5pc Set (TB+4S),5,4,6145-52*,(2) Dining Table,true,true,true,false
+6154-35RD*5BE,5pc Set (TB+4S),5,4,6154-35RD*,(2) Dining Table,true,false,false,false
+6154-35RD*5GN,5pc Set (TB+4S),5,4,6154-35RD*,(2) Dining Table,true,false,false,false
+6154-35RD*5GY,5pc Set (TB+4S),5,4,6154-35RD*,(2) Dining Table,true,false,false,false
+6154-35RD*5RN,5pc Set (TB+4S),5,4,6154-35RD*,(2) Dining Table,true,false,false,false
+6157-71*5BRS,5pc Set (TB+4S),5,4,6157-71*,(2) Dining Table,true,false,false,false
+6157-71*5DBS,5pc Set (TB+4S),5,4,6157-71*,(2) Dining Table,true,false,false,false
+6157-71*5GNA,5pc Set (TB+4A),5,4,6157-71*,(2) Dining Table,true,false,false,false
+6157-71*5PGA,5pc Set (TB+4A),5,4,6157-71*,(2) Dining Table,true,false,false,false
+6157-71*7BRS,7pc Set (TB+6S),7,6,6157-71*,(2) Dining Table,true,false,false,false
+6157-71*7DBS,7pc Set (TB+6S),7,6,6157-71*,(2) Dining Table,true,false,false,false
+6157-71*7GNA,7pc Set (TB+6A),7,6,6157-71*,(2) Dining Table,true,false,false,false
+6157-71*7PGA,7pc Set (TB+6A),7,6,6157-71*,(2) Dining Table,true,false,false,false
+6158-71*5(6157BRS),5pc Set (TB+4S),5,4,6158-71*,(2) Dining Table,true,false,false,false
+6158-71*5(6157DBS),5pc Set (TB+4S),5,4,6158-71*,(2) Dining Table,true,false,false,false
+6158-71*5(6157GNA),5pc Set (TB+4A),5,4,6158-71*,(2) Dining Table,true,false,false,false
+6158-71*5(6157PGA),5pc Set (TB+4A),5,4,6158-71*,(2) Dining Table,true,false,false,false
+6158-71*7(6157BRS),7pc Set (TB+6S),7,6,6158-71*,(2) Dining Table,true,false,false,false
+6158-71*7(6157DBS),7pc Set (TB+6S),7,6,6158-71*,(2) Dining Table,true,false,false,false
+6158-71*7(6157GNA),7pc Set (TB+6A),7,6,6158-71*,(2) Dining Table,true,false,false,false
+6158-71*7(6157PGA),7pc Set (TB+6A),7,6,6158-71*,(2) Dining Table,true,false,false,false
+6171-82*5,5pc Set (TB+4S),5,4,6171-82*,(2) Dining Table,true,false,false,false
+6171-82*7,7pc Set (TB+6S),7,6,6171-82*,(2) Dining Table,true,false,false,false
+6172-70*5,5pc Set (TB+4S),5,4,6172-70*,(2) Dining Table,true,false,false,false
+6172-70*7,7pc Set (TB+6S),7,6,6172-70*,(2) Dining Table,true,false,false,false
+710-36RD*5,5pc Set (TB+4S),5,4,710-36RD*,"(3)Round Counter Height Table, Glass Top",true,true,true,false
+710-36RD*5W,5pc Set (TB+4S),5,4,710-36RD*,"(3)Round Counter Height Table, Glass Top",true,true,true,false
+710-36SQ*5,5pc Set (TB+4S),5,4,710-36SQ*,(3) Counter Height Table,true,true,true,false
+710-36SQ*5W,5pc Set (TB+4S),5,4,710-36SQ*,(3) Counter Height Table,true,true,true,false
+710-54*5S,5pc Set (TB+4S),5,4,710-54*,"(3)Round Dining Table, Glass Top",true,true,true,false
+710-54*5WS,5pc Set (TB+4S),5,4,710-54*,"(3)Round Dining Table, Glass Top",true,true,true,false
+710-54SQ*5,5pc Set (TB+4S),5,4,710-54SQ*,(3) Dining Table,true,true,true,false
+710-54SQ*5WS,5pc Set (TB+4S),5,4,710-54SQ*,(3) Dining Table,true,true,true,false
+B1515T-1*4,4pc Set (TB+NS+DR+MR),4,3,B1515T-1*,(3) Twin Platform Bed,true,true,true,false
+B1515T-1*9,5pc Set (TB+NS+DR+MR+CH),5,4,B1515T-1*,(3) Twin Platform Bed,true,true,true,false
+B1799T-1*4,4pc Set (TB+NS+DR+MR),4,3,B1799T-1*,(3) Twin Platform Bed,true,true,true,false
+B1799T-1*9,5pc Set (TB+NS+DR+MR+CH),5,4,B1799T-1*,(3) Twin Platform Bed,true,true,true,false
