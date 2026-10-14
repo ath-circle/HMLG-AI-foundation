@@ -93,7 +93,15 @@ addStrings({
     "ci.exPaste": "下面粘贴的型号",
     "ci.exBatchOpt": "{month} · {file}（{status}）",
     "ci.exTplFile": "要填的模板文件（.xlsx）",
-    "ci.exTplHint": "用当月的模板文件（或一份空白模板）：每个值放在哪一列，由它的三行表头决定。",
+    "ci.exTplHint": "默认用服务器上最新月份的模板：每个值放在哪一列，由它的三行表头决定。导入 New Template 时会自动存一份在服务器上。要用别的文件，选「上传一个文件…」。",
+    "ci.exTplStored": "{month} · {file}（服务器上）",
+    "ci.exTplUpload": "上传一个文件…",
+    "ci.exTplKeep": "同时把这份文件存在服务器上，下次不用再传",
+    "ci.exTplNoMonth": "文件名里看不出月份（例如 2026-10），所以没有存在服务器上。",
+    "ci.exTplSaved": "已把这份模板存在服务器上。",
+    "ci.tplSaved": "这份 New Template 文件已存在服务器上，导出时可以直接选用。",
+    "ci.tplSaveFail": "导入成功，但模板文件没能存到服务器：{msg}",
+    "ci.exTplMissing": "服务器上找不到这份模板，请重新上传。",
     "ci.exModels": "型号 — 每行一个",
     "ci.exGo": "导出",
     "ci.exWorking": "导出中…",
@@ -102,7 +110,7 @@ addStrings({
     "ci.exDone": "已导出 {n} 个型号，文件“{file}”。",
     "ci.kind.GENERATED": "AI 生成的文案（Wholesale 批次）",
     "ci.kind.GENERATED_TEMPLATE": "AI 选的属性 → New Template（Wholesale 批次）",
-    "ci.exGenTplNote": "把 AI 为这个批次选的网站筛选属性（Style、Color、Bed Type 等）填进你选的 New Template 文件：只替换它 Casegood 和 Seating 两页的数据行（第 4 行起），表头、合并单元格、下拉选项、Values 页都原样保留。AI 标为「待复核」的型号不会放进文件，下面会列出原因。人工检查后，到「内容导入」上传。",
+    "ci.exGenTplNote": "把 AI 为这个批次选的网站筛选属性（Style、Color、Bed Type 等）填进你选的 New Template 文件：只替换它 Casegood 和 Seating 两页的数据行（第 4 行起），表头、合并单元格、下拉选项、Values 页都原样保留。AI 对资料标了「待复核」的型号仍会放进文件，下面会单独列出，请重点检查；这套 Prompt 不选属性的型号（比如 Mattress Set）不会放进文件，也会列出。人工检查后，到「内容导入」上传。",
     "ci.exNothingUsableAttrs": "这个批次里没有 AI 选出的属性可以导出（可能还没用带属性的 Prompt 生成）。",
     "ci.exGenBatchOpt": "{code} · {usable} 个可用 / 共 {items} 个{review}",
     "ci.exGenReview": "，{n} 个待复核",
@@ -113,6 +121,9 @@ addStrings({
     "ci.exCollMissing": "{n} 个 collection 没有生成文案（I 列留空）：{list}",
     "ci.exSkippedStatus.REVIEW_REQUIRED": "待复核",
     "ci.exSkippedStatus.FAILED": "生成失败",
+    "ci.exSkippedStatus.NO_ATTRIBUTES": "这套 Prompt 不选属性",
+    "ci.exSkippedAttrs": "{n} 个型号没有 AI 选的属性，没放进文件：{list}",
+    "ci.exFlagged": "{n} 个型号在文件里，但 AI 对它们的资料标了「待复核」（资料有出入），请重点检查这些型号的值：{list}",
     "ci.exNothingUsable": "这个批次里没有可用的 AI 文案可以导出。",
     "ci.exNotFound": "{n} 个型号不在产品库里，已跳过：{list}",
     "ci.exUnplaced": "{n} 个值在这份模板里找不到对应的列，没有写入：{list}",
@@ -201,7 +212,15 @@ addStrings({
     "ci.exPaste": "The models I paste below",
     "ci.exBatchOpt": "{month} · {file} ({status})",
     "ci.exTplFile": "Template to fill (.xlsx)",
-    "ci.exTplHint": "Use the current month's template file (or a blank one): its three header rows decide which column each value goes in.",
+    "ci.exTplHint": "The newest month's template stored on the server is chosen by default: its three header rows decide which column each value goes in. A New Template is stored there automatically when it is imported. To use another file, choose Upload a file.",
+    "ci.exTplStored": "{month} · {file} (on the server)",
+    "ci.exTplUpload": "Upload a file…",
+    "ci.exTplKeep": "Also keep this file on the server, so it need not be uploaded again",
+    "ci.exTplNoMonth": "The month (for example 2026-10) is not in the file name, so it was not kept on the server.",
+    "ci.exTplSaved": "This template is now stored on the server.",
+    "ci.tplSaved": "This New Template file is stored on the server and can be picked when exporting.",
+    "ci.tplSaveFail": "Imported, but the template file could not be stored on the server: {msg}",
+    "ci.exTplMissing": "The server has no such template; upload it again.",
     "ci.exModels": "Model numbers — one per line",
     "ci.exGo": "Export",
     "ci.exWorking": "Exporting…",
@@ -210,7 +229,7 @@ addStrings({
     "ci.exDone": "Exported {n} model(s) to \"{file}\".",
     "ci.kind.GENERATED": "AI-generated copy (Wholesale batch)",
     "ci.kind.GENERATED_TEMPLATE": "AI-picked attributes → New Template (Wholesale batch)",
-    "ci.exGenTplNote": "Fills the website filter attributes the AI picked for this batch (Style, Color, Bed Type...) into the New Template file you choose: only the data rows (row 4 down) of its Casegood and Seating sheets are replaced; the header rows, merged cells, dropdowns and the Values sheet stay as they are. A model the AI marked as needing review is left out and listed below with the reason. After checking, upload the file in Content Import.",
+    "ci.exGenTplNote": "Fills the website filter attributes the AI picked for this batch (Style, Color, Bed Type...) into the New Template file you choose: only the data rows (row 4 down) of its Casegood and Seating sheets are replaced; the header rows, merged cells, dropdowns and the Values sheet stay as they are. A model whose facts the AI flagged for review is still in the file (listed below so you check it); a model whose prompt picks no attributes (for example a Mattress Set) is left out and listed. After checking, upload the file in Content Import.",
     "ci.exNothingUsableAttrs": "This batch has no AI-picked attributes to export (it may not have been generated with an attribute prompt yet).",
     "ci.exGenBatchOpt": "{code} · {usable} usable of {items}{review}",
     "ci.exGenReview": ", {n} need review",
@@ -221,6 +240,9 @@ addStrings({
     "ci.exCollMissing": "{n} collection(s) have no generated copy (column I is left empty): {list}",
     "ci.exSkippedStatus.REVIEW_REQUIRED": "needs review",
     "ci.exSkippedStatus.FAILED": "failed",
+    "ci.exSkippedStatus.NO_ATTRIBUTES": "its prompt does not pick attributes",
+    "ci.exSkippedAttrs": "{n} model(s) have no AI-picked attributes and are not in the file: {list}",
+    "ci.exFlagged": "{n} model(s) are in the file, but the AI flagged their facts for review (they disagree): check these models' values: {list}",
     "ci.exNothingUsable": "This batch has no usable AI copy to export.",
     "ci.exNotFound": "{n} model(s) are not in the catalog and were left out: {list}",
     "ci.exUnplaced": "{n} value(s) found no column in this template and were not written: {list}",
@@ -249,7 +271,7 @@ export function initContentImport({ root, exportRoot, url, token, onViewBatch })
   const s = {
     parsed: null, kind: null, fileName: "", fileHash: "", month: "", approved: true,
     batch: null,     // { id, kind, status, approved, preview, summary }
-    result: null, error: null, batches: null, busy: "",
+    result: null, error: null, batches: null, busy: "", templates: [], tplUserPicked: false, fileBytes: null, stageNote: "",
   };
 
   root.innerHTML = `
@@ -261,6 +283,7 @@ export function initContentImport({ root, exportRoot, url, token, onViewBatch })
     <div id="ciParsed"></div>
     <div id="ciPreview"></div>
     <div id="ciResult"></div>
+    <div id="ciStageNote" class="hint" style="margin-top:10px"></div>
     <div id="ciErr" class="err hidden" style="margin-top:14px"></div>`;
   exportRoot.innerHTML = `
     <div id="ciExport">
@@ -273,8 +296,12 @@ export function initContentImport({ root, exportRoot, url, token, onViewBatch })
         <div style="flex:1;min-width:220px"><label for="ciExSource" data-ci="exSource"></label><select id="ciExSource"></select></div>
       </div>
       <div id="ciExTpl" class="hidden" style="margin-top:12px">
-        <label for="ciExTplFile" data-ci="exTplFile"></label>
-        <input type="file" id="ciExTplFile" accept=".xlsx">
+        <label for="ciExTplPick" data-ci="exTplFile"></label>
+        <select id="ciExTplPick"></select>
+        <div id="ciExTplUpload" class="hidden" style="margin-top:8px">
+          <input type="file" id="ciExTplFile" accept=".xlsx">
+          <label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-weight:normal"><input type="checkbox" id="ciExTplKeep" checked style="width:auto"> <span data-ci="exTplKeep"></span></label>
+        </div>
         <div class="hint" data-ci="exTplHint" style="margin-top:6px;line-height:1.5"></div>
       </div>
       <div id="ciExPaste" style="margin-top:12px">
@@ -290,6 +317,19 @@ export function initContentImport({ root, exportRoot, url, token, onViewBatch })
       <div id="ciListBody"></div>
     </div>`;
   const $ = (id) => root.querySelector("#" + id) || exportRoot.querySelector("#" + id);
+
+  // base64 <-> bytes for the template files (chunked: spreading a big array overflows the stack)
+  function toB64(buf) {
+    const u8 = new Uint8Array(buf); let bin = "";
+    for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+    return btoa(bin);
+  }
+  function fromB64(b64) {
+    const bin = atob(b64), u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    return u8;
+  }
+  const saveTemplate = (bytes, name, month) => api("save_template", { file_name: name, release_month: month, file_base64: toB64(bytes) });
 
   async function api(action, body = {}) {
     const resp = await fetch(url, {
@@ -426,11 +466,25 @@ export function initContentImport({ root, exportRoot, url, token, onViewBatch })
     sel.innerHTML = opts.join("");
     if ([...sel.options].some((o) => o.value === keep)) sel.value = keep;
     $("ciExTpl").classList.toggle("hidden", kind !== "NEW_TEMPLATE" && kind !== "GENERATED_TEMPLATE");
+    renderTplPick();
     $("ciExPaste").classList.toggle("hidden", gen || !!sel.value);
     $("ciExGenNote").classList.toggle("hidden", !gen);
     $("ciExGenNote").textContent = t(kind === "GENERATED_TEMPLATE" ? "ci.exGenTplNote" : "ci.exGenNote");
     $("ciExNote").classList.toggle("hidden", gen);
   }
+  // the stored templates (newest month first), then "Upload a file..."; the newest stored one is the default
+  function renderTplPick() {
+    const sel = $("ciExTplPick"), keep = sel.value, had = sel.options.length > 0;
+    const opts = (s.templates || []).map((x) => `<option value="${esc(x.id)}">${esc(t("ci.exTplStored", { month: x.release_month, file: x.file_name }))}</option>`);
+    opts.push(`<option value="">${esc(t("ci.exTplUpload"))}</option>`);
+    sel.innerHTML = opts.join("");
+    // until the person chooses, the newest stored template is the default (it may arrive after the first paint)
+    if (s.tplUserPicked && had && [...sel.options].some((o) => o.value === keep)) sel.value = keep;
+    else sel.selectedIndex = 0;
+    $("ciExTplUpload").classList.toggle("hidden", sel.value !== "");
+  }
+  $("ciExTplPick").addEventListener("change", () => { s.tplUserPicked = true; $("ciExTplUpload").classList.toggle("hidden", $("ciExTplPick").value !== ""); });
+
   function setExportTexts() {
     [...$("ciExKind").options].forEach((o) => { o.textContent = t("ci.kind." + o.value); });
     $("ciExGo").textContent = t(s.busy === "export" ? "ci.exWorking" : "ci.exGo");
@@ -459,8 +513,9 @@ export function initContentImport({ root, exportRoot, url, token, onViewBatch })
     const isGen = kind.startsWith("GENERATED");
     if (isGen && !batchId) { showErr(t((s.genBatches || []).length ? "ci.exNoGenBatch" : "ci.exNoGenBatches")); return; }
     if (!isGen && !batchId && !models.length) { showErr(t("ci.exNoModels")); return; }
-    const tplFile = $("ciExTplFile").files[0];
-    if ((kind === "NEW_TEMPLATE" || kind === "GENERATED_TEMPLATE") && !tplFile) { showErr(t("ci.exNoTpl")); return; }
+    const needsTpl = kind === "NEW_TEMPLATE" || kind === "GENERATED_TEMPLATE";
+    const tplPick = $("ciExTplPick").value, tplFile = $("ciExTplFile").files[0];
+    if (needsTpl && !tplPick && !tplFile) { showErr(t("ci.exNoTpl")); return; }
     s.busy = "export"; $("ciExGo").disabled = true; setExportTexts();
     try {
       const generated = isGen;
@@ -468,10 +523,10 @@ export function initContentImport({ root, exportRoot, url, token, onViewBatch })
         : generated ? await api("export_generated", { batch_id: batchId })
         : await api("export", { kind, ...(batchId ? { batch_id: batchId } : { models }) });
       const lines = [];
-      let name, bytes, count, notFound = [], unplaced = [], missingSheets = null;
+      let name, bytes, count, notFound = [], unplaced = [], missingSheets = null, tplNote = "";
       if (generated && !(data.products || []).length) {
         showErr(t(kind === "GENERATED_TEMPLATE" ? "ci.exNothingUsableAttrs" : "ci.exNothingUsable"));
-        if ((data.skipped || []).length) lines.push(esc(t("ci.exSkipped", { n: data.skipped.length, list: cut(data.skipped.map(skippedLabel)) })));
+        if ((data.skipped || []).length) lines.push(esc(t(kind === "GENERATED_TEMPLATE" ? "ci.exSkippedAttrs" : "ci.exSkipped", { n: data.skipped.length, list: cut(data.skipped.map(skippedLabel)) })));
         $("ciExResult").innerHTML = lines.length ? `<div class="hint">${lines.join("")}</div>` : "";
         s.busy = ""; $("ciExGo").disabled = false; setExportTexts();
         return;
@@ -487,20 +542,36 @@ export function initContentImport({ root, exportRoot, url, token, onViewBatch })
         name = generated ? `AI generated copy ${data.batch_code}.xlsx` : `New Arrival export ${label || ""}`.trim() + ".xlsx";
         count = stats.items; notFound = stats.notFound;
       } else {
-        const out = await fillTemplate(window.JSZip, await tplFile.arrayBuffer(), data);
+        // the template: a stored one, or the file the person chose (optionally kept on the server)
+        let tplBytes, tplName;
+        if (tplPick) {
+          const got = await api("get_template", { id: tplPick });
+          if (!got.template) throw new Error(t("ci.exTplMissing"));
+          tplBytes = fromB64(got.file_base64); tplName = got.template.file_name;
+        } else {
+          tplBytes = await tplFile.arrayBuffer(); tplName = tplFile.name;
+          if ($("ciExTplKeep").checked) {
+            const month = monthFromFileName(tplName);
+            if (!month) tplNote = t("ci.exTplNoMonth");
+            else { try { await saveTemplate(tplBytes, tplName, month); tplNote = t("ci.exTplSaved"); loadList(); } catch { /* the export goes on without it */ } }
+          }
+        }
+        const out = await fillTemplate(window.JSZip, tplBytes, data);
         bytes = out.bytes; count = out.stats.products; notFound = out.stats.notFound; unplaced = out.stats.unplaced;
         missingSheets = out.stats.missingSheets;
-        name = tplFile.name.replace(/\.xlsx$/i, "") + (kind === "GENERATED_TEMPLATE" ? ` - AI attributes ${data.batch_code}.xlsx` : " - export.xlsx");
+        name = tplName.replace(/\.xlsx$/i, "") + (kind === "GENERATED_TEMPLATE" ? ` - AI attributes ${data.batch_code}.xlsx` : " - export.xlsx");
       }
       download(bytes, name);
       lines.push(`<b>${esc(t("ci.exDone", { n: count, file: name }))}</b>`);
-      if (generated && (data.skipped || []).length) lines.push(esc(t("ci.exSkipped", { n: data.skipped.length, list: cut(data.skipped.map(skippedLabel), 12) })));
+      if (generated && (data.skipped || []).length) lines.push(esc(t(kind === "GENERATED_TEMPLATE" ? "ci.exSkippedAttrs" : "ci.exSkipped", { n: data.skipped.length, list: cut(data.skipped.map(skippedLabel), 12) })));
+      if (kind === "GENERATED_TEMPLATE" && (data.flagged || []).length) lines.push(esc(t("ci.exFlagged", { n: data.flagged.length, list: cut(data.flagged.map((f) => f.model), 12) })));
       if (generated && (data.collections_missing || []).length) {
         lines.push(esc(t("ci.exCollMissing", { n: data.collections_missing.length, list: cut(data.collections_missing.map((c) => c.name || (c.models || []).join("/")), 12) })));
       }
       if (notFound.length) lines.push(esc(t("ci.exNotFound", { n: notFound.length, list: cut(notFound) })));
       if (unplaced.length) lines.push(esc(t("ci.exUnplaced", { n: unplaced.length, list: cut(unplaced.map((u) => `${u.model} · ${u.attr} / ${u.slot}`)) })));
       if (missingSheets) lines.push(esc(t("ci.exMissingSheets", { list: missingSheets.join(", ") })));
+      if (tplNote) lines.push(esc(tplNote));
       $("ciExResult").innerHTML = `<div class="hint">${lines.map((l, i) => (i ? `<div class="warn" style="margin-top:8px">${l}</div>` : l)).join("")}</div>`;
     } catch (e) {
       showErr(e instanceof ExportError ? t("ci.err." + e.code, e.vars) : e.message);
@@ -519,6 +590,7 @@ export function initContentImport({ root, exportRoot, url, token, onViewBatch })
   async function loadList() {
     try { s.batches = (await api("list")).batches; } catch (e) { s.batches = []; showErr(e.message); }
     try { s.genBatches = (await api("generated_batches")).batches; } catch (e) { s.genBatches = []; showErr(e.message); }
+    try { s.templates = (await api("templates")).templates; } catch { s.templates = []; }
     renderList(); renderExportSource();
   }
 
@@ -537,7 +609,7 @@ export function initContentImport({ root, exportRoot, url, token, onViewBatch })
       s.parsed = kind === "NEW_ARRIVAL"
         ? parseNewArrival(aoa(sheetName("new arrival")))
         : parseTemplate({ Casegood: aoa(sheetName("casegood")), Seating: aoa(sheetName("seating")), Values: aoa(sheetName("values")) });
-      s.kind = kind; s.fileName = file.name; s.fileHash = await sha256Hex(buf);
+      s.kind = kind; s.fileName = file.name; s.fileHash = await sha256Hex(buf); s.fileBytes = buf;
       s.month = monthFromFileName(file.name);
       // Draft unless the file name says approved: picking Approved is a deliberate step.
       s.approved = /approved/i.test(file.name);
@@ -558,6 +630,14 @@ export function initContentImport({ root, exportRoot, url, token, onViewBatch })
       const out = await api("stage", { kind: s.kind, release_month: s.month, approved: s.approved, file_name: s.fileName, file_hash: s.fileHash, payload });
       s.batch = { id: out.batch_id, kind: s.kind, release_month: s.month, file_name: s.fileName, status: "STAGED", approved: out.approved, preview: out.preview, reused: out.reused };
       s.result = null;
+      // a New Template file is kept on the server so the Export tab need not be given it again;
+      // a failure here never undoes the staging
+      s.stageNote = "";
+      if (s.kind === "NEW_TEMPLATE" && s.fileBytes) {
+        try { await saveTemplate(s.fileBytes, s.fileName, s.month); s.stageNote = t("ci.tplSaved"); }
+        catch (e) { s.stageNote = t("ci.tplSaveFail", { msg: e.message }); }
+      }
+      $("ciStageNote").textContent = s.stageNote;
     } catch (e) { showErr(e.message); }
     s.busy = ""; renderParsed(); renderPreview(); loadList();
   }

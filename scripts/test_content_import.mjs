@@ -296,16 +296,36 @@ for (const f of ["ci_attr_key(text)", "ci_attr_category(text[])", "ci_attr_value
   ok(sql111.includes(`revoke all on function ${f}`) && sql111.includes(`grant execute on function ${f}`), `${f} is for service_role only`);
 }
 ok(/last_selection_parsed' -> 'attributes'/.test(sql111), "the attributes are read from Call 1's parsed response");
-ok(/<> 'review_required'/.test(sql111), "a review_required item is not exported with attributes");
+ok(/<> 'review_required'/.test(sql111), "the copy / New Arrival export still leaves a review_required item out (its copy is placeholder text)");
+{
+  const tpl = sql111.slice(sql111.indexOf("function ci_export_generated_template"));
+  ok(!/<> 'review_required'/.test(tpl.slice(0, tpl.indexOf("revoke all"))) && /'flagged', flagged/.test(tpl) && /'NO_ATTRIBUTES'/.test(tpl), "the attribute export keeps a review_required item that has attributes and lists it as flagged; an item with no attributes is skipped");
+  ok(/coalesce\(jsonb_typeof\(i\.ai_responses -> 'last_selection_parsed' -> 'attributes'\), ''\) = 'object'/.test(tpl), "an item with no attributes key is reported as skipped (SQL null logic does not drop it)");
+}
 ok(/sm\.attr = 'Other Features'/.test(sql111) && /distinct on \(cat, attr, val\)/.test(sql111), "an Other Features value goes to the column people put it in before (the Seating sheet has a column per feature)");
 ok(/'style', \(select/.test(sql111) && /'color', \(select/.test(sql111), "the New Arrival export fills Style / Color from the AI's attributes");
 ok(fn.includes('action === "export_generated_template"') && fn.includes('rpc("ci_export_generated_template"'), "import-content offers the attributes export");
 ok(/<option value="GENERATED_TEMPLATE">/.test(ui) && ui.includes('api("export_generated_template"') && /kind === "GENERATED_TEMPLATE"/.test(ui), "the Export tab has the AI-picked attributes → New Template source");
-ok(/\(kind === "NEW_TEMPLATE" \|\| kind === "GENERATED_TEMPLATE"\) && !tplFile/.test(ui), "a template file is required for it");
+ok(/const needsTpl = kind === "NEW_TEMPLATE" \|\| kind === "GENERATED_TEMPLATE"/.test(ui) && /needsTpl && !tplPick && !tplFile/.test(ui), "a template (a stored one or an uploaded file) is required for it");
 // the generator: derived rows, never published, enums from attribute_options
 ok(!/"Publish"\s*:/.test(gen), "the generator never sets Publish, so a pushed row is not live");
 ok(/"enum": vals/.test(gen), "each attribute is an enum of the allowed options");
 ok(/"Wholesale-SET-Seating", 13/.test(gen) && /"Wholesale-Seating", 8/.test(gen), "single products derive from Wholesale-all (8), sets from Wholesale-SET (13)");
 ok(/schema\["required"\] = list\(schema\.get\("required", \[\]\)\) \+ \["attributes"\]/.test(gen), "the Call 1 schema keeps its fields and adds a required `attributes`");
+
+// ---------------------------------------------------------------
+section("New Template files kept on the server");
+const sql112 = read("sql/112_content_templates.sql");
+ok(/create table if not exists content_templates/.test(sql112) && /sha256\s+text not null unique/.test(sql112), "one row per distinct file (sha256 is unique, so the same file is stored once)");
+ok(/revoke all on content_templates from public, anon, authenticated/.test(sql112), "the table is closed to anon / authenticated");
+ok(/'content-templates', 'content-templates', false/.test(sql112) && !/create policy/i.test(sql112), "the bucket is private and no storage policy opens it: only the service role can read it");
+for (const a of ["save_template", "templates", "get_template"]) ok(fn.includes(`action === "${a}"`), `import-content handles "${a}"`);
+ok(/bytes\[0\] !== 0x50 \|\| bytes\[1\] !== 0x4b/.test(fn) && /MAX_TEMPLATE_BYTES/.test(fn), "only a zip-format file under 5 MB is stored");
+ok(/const path = `templates\/\$\{sha\}\.xlsx`/.test(fn), "the stored path comes from the file's own hash, never from the client");
+ok(/order=release_month\.desc,created_at\.desc/.test(fn), "the newest month is the default");
+ok(/saveTemplate\(s\.fileBytes, s\.fileName, s\.month\)/.test(ui) && /s\.kind === "NEW_TEMPLATE"/.test(ui), "a New Template is stored when it is staged");
+ok(/catch \(e\) \{ s\.stageNote = t\("ci\.tplSaveFail"/.test(ui), "a failed store never undoes the staging");
+ok(/api\("get_template", \{ id: tplPick \}\)/.test(ui) && /s\.tplUserPicked/.test(ui), "an export uses the stored template; the newest is the default until the person chooses");
+ok(/id="ciExTplKeep" checked/.test(ui) && /monthFromFileName\(tplName\)/.test(ui), "an uploaded template can be kept, when its file name carries the month");
 
 console.log(`\nContent import: ${passed} passed`);

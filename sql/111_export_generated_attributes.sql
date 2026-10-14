@@ -15,8 +15,10 @@
 --   * New Template: ci_export_generated_template() returns the product rows the browser fills into
 --     the template file the person chose (same shape as ci_export('NEW_TEMPLATE')).
 --
--- Read-only. An attribute key that matches no attribute_options attribute is ignored. A
--- review_required item is left out, as in the copy export.
+-- Read-only. An attribute key that matches no attribute_options attribute is ignored. The attribute
+-- export keeps a review_required item that has attributes (what the AI flagged is usually one claim, such
+-- as a drawer count, not the attributes) and lists it in `flagged`; an item whose prompt returns no
+-- attributes (a Mattress Set, or a batch from before the category prompts) is listed in `skipped`.
 -- =============================================================
 
 -- spelling-insensitive comparison (non-breaking space, case, spacing)
@@ -175,7 +177,7 @@ declare
   b        batches%rowtype;
   prods    jsonb;
   skipped  jsonb;
-  no_attrs jsonb;
+  flagged  jsonb;
 begin
   select * into b from batches where id = p_batch_id;
   if not found then raise exception 'batch not found: %', p_batch_id; end if;
@@ -204,7 +206,6 @@ begin
     left join product_info_master p on p.model_number = i.model_number
     where i.batch_id = p_batch_id
       and i.workflow2_status = 'GENERATED'
-      and coalesce(i.ai_responses -> 'last_selection_parsed' ->> 'status', '') <> 'review_required'
       and jsonb_typeof(i.ai_responses -> 'last_selection_parsed' -> 'attributes') = 'object'
   ), cat as (
     select it.*,
@@ -227,20 +228,28 @@ begin
 
   select coalesce(jsonb_agg(jsonb_build_object(
            'model', i.model_number,
-           'status', case when i.ai_responses -> 'last_selection_parsed' ->> 'status' = 'review_required' then 'REVIEW_REQUIRED'
-                          when jsonb_typeof(i.ai_responses -> 'last_selection_parsed' -> 'attributes') is distinct from 'object' then 'NO_ATTRIBUTES'
-                          else i.workflow2_status end,
+           'status', case when coalesce(i.workflow2_status, '') = 'GENERATED' then 'NO_ATTRIBUTES' else i.workflow2_status end,
            'reason', i.ai_responses -> 'last_selection_parsed' -> 'review_flags' ->> 0
          ) order by i.input_position nulls last, i.model_number), '[]'::jsonb)
     into skipped
   from batch_items i
   where i.batch_id = p_batch_id
     and not (coalesce(i.workflow2_status, '') = 'GENERATED'
-             and coalesce(i.ai_responses -> 'last_selection_parsed' ->> 'status', '') <> 'review_required'
-             and jsonb_typeof(i.ai_responses -> 'last_selection_parsed' -> 'attributes') = 'object');
+             and coalesce(jsonb_typeof(i.ai_responses -> 'last_selection_parsed' -> 'attributes'), '') = 'object');
+
+  -- in the file, but the AI flagged the content plan (facts that disagree): check these values
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'model', i.model_number,
+           'reason', i.ai_responses -> 'last_selection_parsed' -> 'review_flags' ->> 0
+         ) order by i.input_position nulls last, i.model_number), '[]'::jsonb)
+    into flagged
+  from batch_items i
+  where i.batch_id = p_batch_id and i.workflow2_status = 'GENERATED'
+    and i.ai_responses -> 'last_selection_parsed' ->> 'status' = 'review_required'
+    and jsonb_typeof(i.ai_responses -> 'last_selection_parsed' -> 'attributes') = 'object';
 
   return jsonb_build_object(
-    'kind', 'NEW_TEMPLATE', 'batch_code', b.batch_code, 'products', prods, 'skipped', skipped,
+    'kind', 'NEW_TEMPLATE', 'batch_code', b.batch_code, 'products', prods, 'skipped', skipped, 'flagged', flagged,
     'exports', coalesce((select jsonb_agg(jsonb_build_object('category', category, 'attribute', attribute, 'value', value, 'export_value', export_value))
                            from attribute_options where export_value is not null), '[]'::jsonb));
 end;

@@ -83,6 +83,26 @@ async function restGet(path: string) {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_ROWS = 3000;
+const MAX_TEMPLATE_BYTES = 5_000_000;
+
+function fromBase64(b64: string): Uint8Array {
+  try {
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  } catch { return new Uint8Array(0); }
+}
+// in chunks: String.fromCharCode(...bigArray) overflows the call stack
+function toBase64(bytes: Uint8Array): string {
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+async function sha256Hex(bytes: Uint8Array): Promise<string> {
+  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  return [...d].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
@@ -179,6 +199,58 @@ Deno.serve(async (req) => {
       const bid = String(payload.batch_id ?? "");
       if (!UUID.test(bid)) return json({ error: "batch_id is not valid." }, 400);
       return json(await rpc("ci_export_generated_template", { p_batch_id: bid }));
+    }
+
+    // The New Template files, kept on the server so an export does not need an upload (sql/112).
+    // save_template: stored when a New Template is staged (or when a person keeps one from the
+    // Export tab); the same file (same sha256) is stored once. templates / get_template: what the
+    // Export tab offers, newest month first; the file's bytes come back base64 after the same
+    // editor / admin check, the bucket itself is private.
+    if (action === "save_template") {
+      const fileName = String(payload.file_name ?? "").trim().slice(0, 200) || "template.xlsx";
+      const month = String(payload.release_month ?? "");
+      if (!/^\d{4}-\d{2}$/.test(month)) return json({ error: "release_month must look like 2026-10." }, 400);
+      const bytes = fromBase64(String(payload.file_base64 ?? ""));
+      if (bytes.length < 100 || bytes.length > MAX_TEMPLATE_BYTES) return json({ error: "The file is empty or over 5 MB." }, 400);
+      if (bytes[0] !== 0x50 || bytes[1] !== 0x4b) return json({ error: "That is not an .xlsx file." }, 400);
+      const sha = await sha256Hex(bytes);
+      const have = await restGet(`content_templates?sha256=eq.${sha}&select=id,file_name,release_month,size_bytes,created_at`);
+      if (have.length) return json({ saved: false, already: true, template: have[0] });
+      const path = `templates/${sha}.xlsx`;
+      const up = await fetch(`${SB_URL}/storage/v1/object/content-templates/${path}`, {
+        method: "POST",
+        headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "x-upsert": "true",
+                   "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" },
+        body: bytes,
+      });
+      if (!up.ok) throw new Error("Could not store the file: " + await up.text());
+      const ins = await fetch(`${SB_URL}/rest/v1/content_templates`, {
+        method: "POST",
+        headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "content-type": "application/json", Prefer: "return=representation" },
+        body: JSON.stringify({ sha256: sha, file_name: fileName, release_month: month, size_bytes: bytes.length, storage_path: path, uploaded_by: who }),
+      });
+      if (!ins.ok) throw new Error(await ins.text());
+      const row = (await ins.json())[0];
+      return json({ saved: true, template: { id: row.id, file_name: row.file_name, release_month: row.release_month, size_bytes: row.size_bytes, created_at: row.created_at } });
+    }
+    if (action === "templates") {
+      const rows = await restGet("content_templates?select=id,file_name,release_month,size_bytes,uploaded_by,created_at&order=release_month.desc,created_at.desc&limit=12");
+      return json({ templates: rows });
+    }
+    if (action === "get_template") {
+      const id = String(payload.id ?? "");
+      if (id && !UUID.test(id)) return json({ error: "id is not valid." }, 400);
+      const rows = await restGet(
+        "content_templates?select=id,file_name,release_month,storage_path" +
+        (id ? `&id=eq.${id}` : "&order=release_month.desc,created_at.desc") + "&limit=1",
+      );
+      if (!rows.length) return json({ template: null });
+      const dl = await fetch(`${SB_URL}/storage/v1/object/content-templates/${rows[0].storage_path}`, {
+        headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` },
+      });
+      if (!dl.ok) throw new Error("Could not read the stored file: " + await dl.text());
+      return json({ template: { id: rows[0].id, file_name: rows[0].file_name, release_month: rows[0].release_month },
+                    file_base64: toBase64(new Uint8Array(await dl.arrayBuffer())) });
     }
 
     if (action === "discard") {
