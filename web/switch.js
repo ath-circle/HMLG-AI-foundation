@@ -6,7 +6,7 @@
 
   var css = document.createElement('style');
   css.textContent = [
-    '.sw2-src > button{display:none !important}',
+    '.sw2-src > button:not(.sw2){display:none !important}',
     '.sw2-src{border:0 !important;background:none !important;padding:0 !important;box-shadow:none !important;display:inline-flex !important}',
     '.sw2{--p:0;position:relative;flex:none;display:inline-grid;grid-template-columns:1fr 1fr;align-items:center;min-width:68px;height:28px;padding:2px;box-sizing:border-box;',
     'border:1px solid color-mix(in srgb,currentColor 35%,transparent);border-radius:20px;background:transparent;color:inherit;',
