@@ -2687,6 +2687,12 @@ Deno.serve(async (req) => {
       await requireAdminRole(req);
       return json(await rpc("wf2_batch_collections", { p_batch_id: payload.batch_id }));
     }
+    // One row per model for the Payload Viewer's "Export batch CSV" (sql/113).
+    if (action === "batch_payload_rows") {
+      if (!payload.batch_id) return json({ error: "batch_id is required" }, 400);
+      await requireAdminRole(req);
+      return json(await rpc("wf2_batch_payload_rows", { p_batch_id: payload.batch_id }));
+    }
     return json({ error: `Unknown action: ${action}` }, 400);
   } catch (err) {
     return json({ error: err instanceof Error ? err.message : String(err) }, 500);

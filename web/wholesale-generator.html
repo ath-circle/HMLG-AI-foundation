@@ -259,6 +259,7 @@
     <div class="row">
       <div style="flex:1"><select id="batchPick"></select></div>
       <div style="padding-bottom:0"><button id="refreshBatches" type="button" data-i18n="wg.refresh">Refresh</button></div>
+      <div style="padding-bottom:0"><button id="exportBatchCsv" type="button" data-i18n="wg.csv">Export batch CSV</button></div>
     </div>
 
     <label for="itemPick"><span data-i18n="wg.item">Item</span> <span class="hint" data-i18n="wg.itemHint">— every model in that batch</span></label>
@@ -314,6 +315,7 @@
 import { sb, initPrefs, initAuth, addStrings, t, lang } from '/export-template/shared.js';
 import { initTour } from '/export-template/tour.js';
 import { initContentImport } from '/wholesale-generator/content-import.js';
+import { payloadCsv } from '/wholesale-generator/payload-csv.js';
 
 addStrings({
   zh: {
@@ -395,6 +397,8 @@ addStrings({
     'wg.batch': '批次',
     'wg.batchHint': '— 选一个最近的',
     'wg.refresh': '刷新',
+    'wg.csv': '导出本批 CSV',
+    'wg.csv.busy': '正在导出…',
     'wg.item': '型号',
     'wg.itemHint': '— 该批次里的每个型号',
     'wg.adminEmpty': '选一个批次，就能看到每个型号实际发给 OpenAI 的内容。',
@@ -504,6 +508,8 @@ addStrings({
     'wg.batch': 'Batch',
     'wg.batchHint': '— pick a recent one',
     'wg.refresh': 'Refresh',
+    'wg.csv': 'Export batch CSV',
+    'wg.csv.busy': 'Exporting…',
     'wg.item': 'Item',
     'wg.itemHint': '— every model in that batch',
     'wg.adminEmpty': 'Pick a batch to see what was actually sent to OpenAI for each model.',
@@ -646,7 +652,7 @@ var tour = initTour({
       body: { zh: "页面刷新或关掉了？输入批次号（Batch Code）就能重新看到那批的进度。", en: "Refreshed or closed the page? Enter the Batch Code to see that batch's progress again." } },
     { target: "#tabAdmin", enter: viewGenerate, section: TOUR_SEC_GENERATE,
       title: { zh: "Payload 查看器（admin）", en: "Payload Viewer (admin)" },
-      body: { zh: "查看每条实际发给 AI 的内容（Content Plan 里有 AI 选的属性）、每个 collection 分组（Call 0）的结果和它的共用提示词，以及<b>同步提示词</b>：在 Airtable 改完 website-wholesale 的 Prompt 并勾「Publish」后，要点这里的同步才会生效。", en: "See exactly what was sent to the AI per item (the Content Plan holds the AI's attribute picks), each collection group's result (Call 0) with its shared prompt, and <b>Sync Prompts</b>: after editing the website-wholesale prompt in Airtable and ticking Publish, click Sync here for it to take effect." } },
+      body: { zh: "查看每条实际发给 AI 的内容（Content Plan 里有 AI 选的属性）、每个 collection 分组（Call 0）的结果和它的共用提示词，<b>导出本批 CSV</b>（每个型号一行：Call 1 的状态和待复核原因、AI 选的属性、文案，「Needs attention」列标出要人看的型号），以及<b>同步提示词</b>：在 Airtable 改完 website-wholesale 的 Prompt 并勾「Publish」后，要点这里的同步才会生效。", en: "See exactly what was sent to the AI per item (the Content Plan holds the AI's attribute picks), each collection group's result (Call 0) with its shared prompt, <b>Export batch CSV</b> (one row per model: Call 1's status and review reasons, the AI's attribute picks, the copy, and a "Needs attention" column for the models a person should look at), and <b>Sync Prompts</b>: after editing the website-wholesale prompt in Airtable and ticking Publish, click Sync here for it to take effect." } },
 
     // ---- Export Generated Content ----
     { target: "#tabExport", enter: viewExport, section: TOUR_SEC_EXPORT,
@@ -809,7 +815,7 @@ async function loadBatches() {
   try {
     const batches = await call({ action: "list_batches", limit: 25, marketplace: MARKETPLACE });
     $("batchPick").innerHTML = batches.map((b) =>
-      `<option value="${b.batch_id}">${esc(b.batch_code)} — ${b.item_count} item(s)</option>`
+      `<option value="${b.batch_id}" data-code="${esc(b.batch_code)}">${esc(b.batch_code)} — ${b.item_count} item(s)</option>`
     ).join("");
     if (batches.length) await loadItems(batches[0].batch_id);
     else {
@@ -942,6 +948,30 @@ async function showItemDetail(batchId, modelNumber) {
 }
 
 $("refreshBatches").addEventListener("click", loadBatches);
+// One CSV row per model of the picked batch: Call 1's plan (status, review flags, picked attributes),
+// Call 2's copy, the prompts used and the Call 0 group. The same text you can read per item below.
+$("exportBatchCsv").addEventListener("click", async () => {
+  const sel = $("batchPick");
+  if (!sel.value) return;
+  const btn = $("exportBatchCsv"), label = btn.textContent;
+  btn.disabled = true; btn.textContent = t("wg.csv.busy");
+  $("adminErr").classList.add("hidden");
+  try {
+    const rows = await call({ action: "batch_payload_rows", batch_id: sel.value });
+    const code = sel.selectedOptions[0]?.dataset.code || "batch";
+    const blob = new Blob([payloadCsv(rows)], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = code + "_payload.csv";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (e) {
+    $("adminErr").textContent = e.message;
+    $("adminErr").classList.remove("hidden");
+  } finally {
+    btn.disabled = false; btn.textContent = label;
+  }
+});
 $("batchPick").addEventListener("change", () => loadItems($("batchPick").value));
 $("itemPick").addEventListener("change", (e) => {
   showItemDetail($("itemPick").dataset.batchId, e.target.value);

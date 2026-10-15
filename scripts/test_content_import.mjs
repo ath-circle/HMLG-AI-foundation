@@ -328,4 +328,39 @@ ok(/catch \(e\) \{ s\.stageNote = t\("ci\.tplSaveFail"/.test(ui), "a failed stor
 ok(/api\("get_template", \{ id: tplPick \}\)/.test(ui) && /s\.tplUserPicked/.test(ui), "an export uses the stored template; the newest is the default until the person chooses");
 ok(/id="ciExTplKeep" checked/.test(ui) && /monthFromFileName\(tplName\)/.test(ui), "an uploaded template can be kept, when its file name carries the month");
 
+// ---------------------------------------------------------------
+section("Payload Viewer: Export batch CSV");
+const { payloadCsv, payloadTable, csvCell } = await import(pathToFileURL(path.join(ROOT, "web/wholesale-generator/payload-csv.js")).href);
+const fnListing = read("supabase/functions/listing-api/index.ts");
+const uiWg = read("web/wholesale-generator.html");
+const csvRows = [
+  { model_number: "4522*3", status: "GENERATED", category: "Seating", item_type: "Sectional", select_prompt: "Wholesale-Seating v2", write_prompt: "Wholesale-Seating v2", called_at: "2026-10-14T08:30:00Z",
+    plan: { status: "ready", review_flags: [], description_plan: { primary_focus: "Sleeper sectional", selected_points: [{ point: "Pull-out bed" }, "Storage chaise"] },
+            feature_plan: [{ label: "Storage", fact: "Concealed chaise storage", practical_value: "x" }], attributes: { style: ["Modern & Contemporary", "Transitional"], color: ["Gray"] } },
+    copy: { product_description: "A \"sleeper\" sectional,\nwith storage.", feature_bullets: ["one", "two", "three", "four", "five"] },
+    collection: { name: "Kubo", catalog_name: "Kubo", generated_name: null, copy: "Kubo copy", status: "GENERATED" } },
+  { model_number: "MT-G10ET*2", status: "GENERATED", category: "Mattress", item_type: "Mattress Set", plan: { status: "review_required", review_flags: ["Confirm comfort level", "second"], attributes: { color: ["White"], bed_type: ["Twin"] } },
+    copy: { product_description: "Copy not generated: ...", feature_bullets: [] }, collection: { name: "Oasis", catalog_name: "", generated_name: "Oasis", copy: "c", status: "GENERATED" } },
+  { model_number: "NOPLAN-1", status: "FAILED", plan: null, copy: null, collection: null },
+];
+const csvT = payloadTable(csvRows);
+const col = (name) => csvT.header.indexOf(name);
+eq(csvT.header.slice(0, 5), ["Model Number", "Needs attention", "Status", "Call 1 status", "Review flags"], "the first columns say which models need a look");
+ok(csvT.header.includes("Attr: style") && csvT.header.includes("Attr: color") && csvT.header.includes("Attr: bed_type"), "one column per attribute any model picked");
+ok(col("Attr: style") < col("Product description"), "the attribute columns come before the copy");
+eq(csvT.body.map((r) => r[1]), ["", "YES", "YES"], "needs attention: review_required, failed or no copy; a ready model with copy is blank");
+eq(csvT.body[1][col("Review flags")], "Confirm comfort level | second", "review flags are joined");
+eq(csvT.body[0][col("Attr: style")], "Modern & Contemporary; Transitional", "a multi-value attribute is joined with a semicolon");
+eq(csvT.body[2][col("Attr: style")], "", "a model that did not pick an attribute leaves the cell empty");
+eq(csvT.body[0][col("Collection name source")], "catalog", "a catalog collection name is marked as such");
+eq(csvT.body[1][col("Collection name source")], "AI", "an AI collection name is marked as such");
+eq([csvT.body[0][col("Bullet 1")], csvT.body[0][col("Bullet 5")], csvT.body[1][col("Bullet 1")]], ["one", "five", ""], "five bullet columns, empty when there are none");
+eq(csvT.body[0][col("Selected points")], "Pull-out bed\nStorage chaise", "selected points are one per line");
+eq(csvCell('a,"b"\nc'), '"a,""b""\nc"', "a cell with a comma, quote or line break is quoted and its quotes doubled");
+const csvOut = payloadCsv(csvRows);
+ok(csvOut.startsWith("﻿") && csvOut.includes("\r\n") && csvOut.endsWith("\r\n"), "a BOM and CRLF, so Excel opens it correctly");
+eq(payloadCsv([]).split("\r\n").length, 2, "an empty batch is just the header row");
+ok(/requireAdminRole\(req\);\s*return json\(await rpc\("wf2_batch_payload_rows"/.test(fnListing), "the rows endpoint is admin-only");
+ok(/\$\("exportBatchCsv"\)/.test(uiWg) && /type: "text\/csv;charset=utf-8"/.test(uiWg), "the Payload Viewer has an Export batch CSV button");
+
 console.log(`\nContent import: ${passed} passed`);
