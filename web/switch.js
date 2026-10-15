@@ -8,9 +8,9 @@
   css.textContent = [
     '.sw2-src > button:not(.sw2){display:none !important}',
     '.sw2-src{border:0 !important;background:none !important;padding:0 !important;box-shadow:none !important;display:inline-flex !important}',
-    '.sw2{--p:0;position:relative;flex:none;display:inline-grid;grid-template-columns:1fr 1fr;align-items:center;min-width:68px;height:28px;padding:2px;box-sizing:border-box;',
-    'border:1px solid color-mix(in srgb,currentColor 35%,transparent);border-radius:20px;background:transparent;color:inherit;',
-    'font:700 12px "Source Sans 3","Noto Sans SC",system-ui,sans-serif;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}',
+    '.sw2{--p:0;position:relative;flex:none;display:inline-grid;grid-template-columns:1fr 1fr;align-items:center;min-width:68px;height:28px;padding:2px !important;margin:0;box-sizing:border-box;',
+    'border:1px solid color-mix(in srgb,currentColor 35%,transparent) !important;border-radius:20px !important;background:transparent !important;color:inherit;',
+    'font:700 12px "Source Sans 3","Noto Sans SC",system-ui,sans-serif !important;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}',
     '.sw2[aria-checked="true"]{--p:1}',
     '.sw2 span{position:relative;z-index:1;text-align:center;line-height:22px;padding:0 9px;white-space:nowrap;opacity:.75;transition:color .18s,opacity .18s}',
     '.sw2 .sw2-k{position:absolute;top:2px;left:2px;width:calc(50% - 2px);height:22px;border-radius:20px;background:var(--accent,#d9772b);box-shadow:0 1px 3px rgba(0,0,0,.25);',
