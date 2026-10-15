@@ -1577,13 +1577,15 @@ async function handleProcess(payload: ProcessPayload) {
   const st = await rpc("wf2_batch_status", { p_batch_id: batchId });
   const done = Number(st.pending) === 0;
 
-  if (airtableBatchId) {
+  // The Batches row is written twice per batch: created when the batch starts
+  // (handleStart, already "Processing") and updated here once it is finished (or in
+  // handleCancel). Progress is not mirrored round by round; the web page reads it from
+  // Supabase.
+  if (airtableBatchId && done) {
     await tryAirtable("updating the batch status", () =>
       atPatch(T_BATCHES, airtableBatchId, {
-        Status: done ? ST_DONE : ST_RUNNING,
-        "Progress Log": done
-          ? `Finished. ${st.generated} generated, ${st.failed} could not be generated. Review and edit the results in Generation Items.`
-          : `Working... ${st.generated + st.failed} of ${st.total} done.`,
+        Status: ST_DONE,
+        "Progress Log": `Finished. ${st.generated} generated, ${st.failed} could not be generated. Review and edit the results in Generation Items.`,
       }));
   }
 
@@ -1832,13 +1834,15 @@ async function handleProcessWebsite(payload: ProcessPayload) {
   const st = await rpc("wf2_batch_status", { p_batch_id: batchId });
   const done = Number(st.pending) === 0;
 
-  if (airtableBatchId) {
+  // The Batches row is written twice per batch: created when the batch starts
+  // (handleStart, already "Processing") and updated here once it is finished (or in
+  // handleCancel). Progress is not mirrored round by round; the web page reads it from
+  // Supabase.
+  if (airtableBatchId && done) {
     await tryAirtable("updating the batch status", () =>
       atPatch(T_BATCHES, airtableBatchId, {
-        Status: done ? ST_DONE : ST_RUNNING,
-        "Progress Log": done
-          ? `Finished. ${st.generated} generated, ${st.failed} could not be generated. Review and edit the results in Generation Items.`
-          : `Working... ${st.generated + st.failed} of ${st.total} done.`,
+        Status: ST_DONE,
+        "Progress Log": `Finished. ${st.generated} generated, ${st.failed} could not be generated. Review and edit the results in Generation Items.`,
       }));
   }
 
