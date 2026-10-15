@@ -442,6 +442,40 @@ async function push(X, t, { publish = false, confirm = "", ack = false, giBt } =
   T.eq(Y.status(p).k, "ok", "pulling a prompt makes it identical to Airtable");
 }
 
+/* -------------------------------------------------------------- bulk push */
+{
+  T.section("bulk push: every prompt with changes Airtable lacks");
+  const world = newWorld();
+  const X = await bootClient({ world });
+  await X.sbFlush();
+  const a = byCode(X, 10), b = byCode(X, 11), c = byCode(X, 12);
+  const text = (code) => pmRow(world, code).fields["Call 1 System Prompt"];
+  a.c1.system[0].text += " BULK-A.";
+  b.c1.system[0].text += " BULK-B.";
+  c.c1.system[0].text += " BULK-C.";
+  pmRow(world, 12).fields["Call 1 System Prompt"] += " SOMEONE ELSE";     // c: Airtable edited behind our back
+  await X.ACT["pushall-open"]();
+  const m = X.S.modal;
+  T.eq(m && m.type + "/" + m.phase, "pushall/review", "the dialog reads Airtable again and lists what is unpushed");
+  const by = (t) => m.items.find((d) => d.T === t);
+  T.ok(by(a) && !by(a).why && by(b) && !by(b).why, "a and b can go");
+  T.ok(by(c) && by(c).why && !m.sel.has(c.id), "c, changed in Airtable by someone else, is listed with the reason and is not ticked");
+  T.eq(m.sel.size, 2, "the two that can go are ticked");
+  X.CH["pushall-pick"]({ checked: false, dataset: { id: b.id } });
+  await X.ACT["pushall-go"]();
+  T.eq(m.phase, "done", "finished");
+  T.eq(m.results.map((r) => [r.T.code, r.why]), [[10, null]], "only a was pushed");
+  T.ok(text(10).includes("BULK-A.") && !text(11).includes("BULK-B.") && !text(12).includes("BULK-C."), "Airtable has a's text, not b's (unticked) or c's (blocked)");
+  T.eq([X.status(a).k, X.status(b).k, X.status(c).k], ["ok", "dirty", "drift"], "a is in step; b is still unpushed; c still needs a look");
+  T.ok(!world.calls.some((cl) => /sync-prompts/.test(cl.url)), "nothing was published");
+  X.S.modal = null;
+  // nothing to push
+  const Y = await bootClient({ world: newWorld() });
+  await Y.sbFlush();
+  await Y.ACT["pushall-open"]();
+  T.ok(Y.S.modal.items.length === 0 && /没有要推送|Nothing to push/.test(Y.MODALS.pushall(Y.S.modal).body), "when everything is in Airtable the dialog says so");
+}
+
 /* -------------------------------------------------------------- everything renders */
 {
   T.section("every screen renders");

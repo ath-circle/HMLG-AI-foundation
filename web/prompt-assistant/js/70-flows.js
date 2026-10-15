@@ -331,29 +331,88 @@ async function runPush() {
 // Pushes (never publishes) each prompt that uses the block and differs from Airtable, one by one. A prompt that would not be
 // allowed through the normal push dialog (errors in the checks, a conflict in Supabase, Airtable edited behind our back,
 // a marketplace option Airtable lacks) is skipped and listed: those need a person.
+// why a prompt cannot go through a bulk push (null = it can); `p` is pushState(T, {})
+function bulkBlocker(T, p) {
+  if (status(T).k === 'drift' || p.drift) return tr('Airtable 里被人改过，要先看对比', 'it was changed in Airtable; look at the diff first');
+  if (p.r.err) return tr('检查里有 ' + p.r.err + ' 个错误', 'the checks have ' + p.r.err + ' ' + plural(p.r.err, 'error', 'errors'));
+  if (p.sbBad.length) return tr('源在 Supabase 上有冲突', 'its source conflicts in Supabase');
+  if (p.miss.includes('pm')) return tr('Airtable 里没有它的 Marketplace 选项', 'Airtable does not have its Marketplace option');
+  return null;
+}
+// push one prompt (never publishes); null = pushed, otherwise the reason it was not
+async function pushOne(T) {
+  try {
+    if (!T.airtableId || T.orphan) return tr('它还没在 Airtable 里（先单独推送一次）', 'it is not in Airtable yet (push it on its own first)');
+    await refreshRecord(T);
+    const why = bulkBlocker(T, pushState(T, {}));
+    if (why) return why;
+    await sbFlush();
+    const res = await API.call('push', { recordId: T.airtableId, fields: pushFields(T), createOptions: [] });
+    applyPushResult(T, res);
+    return null;
+  } catch (e) {
+    return e.message;
+  }
+}
 async function pushAffected(b) {
   const out = { pushed: [], skipped: [] };
   const list = usedTemplates(blockUsers(b)).filter(t => status(t).k === 'dirty');
   for (const T of list) {
-    try {
-      if (!T.airtableId || T.orphan) { out.skipped.push([T, tr('它还没在 Airtable 里（先单独推送一次）', 'it is not in Airtable yet (push it on its own first)')]); continue; }
-      await refreshRecord(T);
-      const p = pushState(T, {});
-      if (status(T).k === 'drift' || p.drift) { out.skipped.push([T, tr('Airtable 里被人改过，要先看对比', 'it was changed in Airtable; look at the diff first')]); continue; }
-      if (p.r.err) { out.skipped.push([T, tr('检查里有 ' + p.r.err + ' 个错误', 'the checks have ' + p.r.err + ' ' + plural(p.r.err, 'error', 'errors'))]); continue; }
-      if (p.sbBad.length) { out.skipped.push([T, tr('源在 Supabase 上有冲突', 'its source conflicts in Supabase')]); continue; }
-      if (p.miss.includes('pm')) { out.skipped.push([T, tr('Airtable 里没有它的 Marketplace 选项', 'Airtable does not have its Marketplace option')]); continue; }
-      await sbFlush();
-      const res = await API.call('push', { recordId: T.airtableId, fields: pushFields(T), createOptions: [] });
-      applyPushResult(T, res);
-      out.pushed.push(T);
-    } catch (e) {
-      out.skipped.push([T, e.message]);
-    }
+    const why = await pushOne(T);
+    if (why) out.skipped.push([T, why]); else out.pushed.push(T);
   }
   sbFlush();
   return out;
 }
+
+/* ---------- push everything that differs (bulk push) ---------- */
+// The prompts with changes that Airtable does not have yet. Never publishes. Ones the normal push dialog would not allow
+// are listed with the reason and cannot be ticked.
+function pushableList() {
+  return S.tpls.filter(T => T.airtableId && !T.orphan && S.at[T.id]).map(T => {
+    const p = pushState(T, {});
+    return { T, keys: p.keys, why: bulkBlocker(T, p) };
+  }).filter(d => d.keys.length);
+}
+ACT['pushall-open'] = async () => {
+  const m = { type: 'pushall', phase: 'checking', items: [], sel: new Set(), fresh: 0, error: null, results: [], at: 0, locked: false };
+  openModal(m);
+  try {
+    const r = await refreshAirtable({ quiet: true });
+    if (!r) throw new Error(tr('读取 Airtable 失败', 'Reading Airtable failed'));
+    if (S.modal !== m) return;
+    m.items = pushableList();
+    m.sel = new Set(m.items.filter(d => !d.why).map(d => d.T.id));
+    m.fresh = S.tpls.filter(T => !T.airtableId && !T.orphan).length;
+    m.phase = 'review';
+  } catch (e) { m.phase = 'error'; m.error = e; }
+  renderModal();
+};
+CH['pushall-pick'] = el => {
+  const m = S.modal;
+  if (el.checked) m.sel.add(el.dataset.id); else m.sel.delete(el.dataset.id);
+  renderModal();
+};
+CH['pushall-all'] = el => {
+  const m = S.modal;
+  m.sel = el.checked ? new Set(m.items.filter(d => !d.why).map(d => d.T.id)) : new Set();
+  renderModal();
+};
+ACT['pushall-go'] = async () => {
+  const m = S.modal;
+  if (!m || m.phase !== 'review' || !m.sel.size) return;
+  const todo = m.items.filter(d => m.sel.has(d.T.id));
+  m.phase = 'running'; m.locked = true; m.todo = todo; m.at = 0; m.results = [];
+  for (const d of todo) {
+    m.at++;
+    renderModal();
+    const why = await pushOne(d.T);
+    m.results.push({ T: d.T, why });
+  }
+  m.phase = 'done'; m.locked = false;
+  renderAll();
+  sbFlush();
+};
 ACT['lib-push-all'] = async () => {
   const m = S.modal, b = blockById(m.sel);
   if (!b) return;
