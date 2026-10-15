@@ -1,8 +1,8 @@
 -- sql/113: one row per model for the Payload Viewer's "Export batch CSV".
 --
--- Read-only. Returns what the CSV needs and nothing long: no sent prompts, no raw responses
--- (those stay in the per-item detail). Call 1's content plan (status, review_flags, picked
--- attributes), Call 2's copy, the prompts used, and the model's collection group (Call 0).
+-- Read-only. Everything the Payload Viewer shows for an item, for the whole batch: Call 1's
+-- content plan, config, system prompt, user message and raw response; the same four for Call 2;
+-- Call 2's parsed copy; the fields written; and the model's collection group (Call 0).
 
 create or replace function wf2_batch_payload_rows(p_batch_id uuid)
 returns jsonb
@@ -20,6 +20,21 @@ language sql stable as $$
            'called_at',      bi.ai_responses ->> 'last_called_at',
            'plan',           bi.ai_responses -> 'last_selection_parsed',
            'copy',           bi.ai_responses -> 'last_parsed',
+           'select_config',  bi.ai_responses -> 'last_selection_model_config',
+           'select_system',  bi.ai_responses ->> 'last_selection_sent_system',
+           'select_user',    bi.ai_responses ->> 'last_selection_sent_user',
+           'select_raw',     bi.ai_responses ->> 'last_selection_raw',
+           'write_config',   bi.ai_responses -> 'last_model_config',
+           'write_system',   bi.ai_responses ->> 'sent_system_prompt',
+           'write_user',     bi.ai_responses ->> 'sent_user_message',
+           'write_raw',      bi.ai_responses ->> 'last_raw',
+           'fields',         coalesce((select jsonb_agg(jsonb_build_object(
+                                 'field_key', mf.field_key, 'instance', v.field_instance,
+                                 'value', v.export_text, 'edited', v.override_value is not null)
+                                 order by mf.field_key, v.field_instance)
+                             from batch_field_values v
+                             join marketplace_fields mf on mf.id = v.marketplace_field_id
+                             where v.batch_item_id = bi.id), '[]'::jsonb),
            'collection',     (select jsonb_build_object('name', coalesce(nullif(c.catalog_name, ''), c.generated_name),
                                                         'catalog_name', c.catalog_name,
                                                         'generated_name', c.generated_name,

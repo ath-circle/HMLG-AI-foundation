@@ -2,8 +2,9 @@
 // payload-csv.js · the Payload Viewer's "Export batch CSV"
 //
 // No DOM and no globals, so it runs in the browser and in node (scripts/test_content_import.mjs).
-// The rows come from wf2_batch_payload_rows() (sql/113): one per model, with Call 1's content
-// plan (`plan`), Call 2's copy (`copy`), the prompts used and the model's Call 0 group.
+// The rows come from wf2_batch_payload_rows() (sql/113): one per model, with everything the
+// Payload Viewer shows (plan, configs, system prompts, user messages, raw responses), Call 2's
+// copy, the fields written and the model's Call 0 group.
 //
 // One CSV row per model. The attribute columns are the union of every attribute any model in
 // the batch picked (one column per attribute, values joined with "; "), in first-seen order.
@@ -15,7 +16,16 @@ const BASE_HEAD = [
   "Select prompt", "Write prompt", "Called at",
   "Primary focus", "Selected points", "Planned features",
 ];
-const TAIL_HEAD = ["Product description", "Bullet 1", "Bullet 2", "Bullet 3", "Bullet 4", "Bullet 5"];
+const COPY_HEAD = ["Product description", "Bullet 1", "Bullet 2", "Bullet 3", "Bullet 4", "Bullet 5"];
+// What the Payload Viewer shows per item, after the copy: Call 1's plan and what was sent / returned
+// for each call. Every cell is cut at Excel's 32,767-character limit (a longer one would be lost).
+const PAYLOAD_HEAD = [
+  "Call 1 Content Plan", "Call 1 Config", "Call 1 System Prompt", "Call 1 User Message", "Call 1 Raw Response",
+  "Call 2 Config", "Call 2 System Prompt", "Call 2 User Message", "Call 2 Raw Response",
+];
+const CELL_MAX = 32000;
+const clip = (s) => (s.length > CELL_MAX ? s.slice(0, CELL_MAX) + " …[cut: too long for a cell]" : s);
+const json = (v) => (v == null || v === "" ? "" : typeof v === "string" ? v : JSON.stringify(v, null, 2));
 
 const text = (v) => (v == null ? "" : String(v));
 const list = (v) => (Array.isArray(v) ? v : v == null || v === "" ? [] : [v]);
@@ -33,7 +43,8 @@ export function payloadTable(rows) {
     const a = r.plan && r.plan.attributes;
     if (a && typeof a === "object") for (const k of Object.keys(a)) if (!attrKeys.includes(k)) attrKeys.push(k);
   }
-  const header = [...BASE_HEAD, ...attrKeys.map((k) => "Attr: " + k), ...TAIL_HEAD];
+  const withFields = (rows || []).some((r) => Array.isArray(r.fields) && r.fields.length);
+  const header = [...BASE_HEAD, ...attrKeys.map((k) => "Attr: " + k), ...COPY_HEAD, ...PAYLOAD_HEAD, ...(withFields ? ["Fields Written"] : [])];
   const body = (rows || []).map((r) => {
     const plan = r.plan && typeof r.plan === "object" ? r.plan : null;
     const copy = r.copy && typeof r.copy === "object" ? r.copy : null;
@@ -47,6 +58,7 @@ export function payloadTable(rows) {
     const features = list(plan && plan.feature_plan).map((f) => (f && typeof f === "object" ? text(f.label) + ": " + text(f.fact) : text(f)));
     const points = list(plan && plan.description_plan && plan.description_plan.selected_points).map(pointText);
     const picked = (plan && plan.attributes) || {};
+    const written = (r.fields || []).map((f) => f.field_key + (f.instance > 1 ? "#" + f.instance : "") + ": " + text(f.value) + (f.edited ? " (edited)" : "")).join("\n");
     return [
       text(r.model_number), attention, text(r.status), planStatus, flags.join(" | "),
       text(r.category), text(r.item_type),
@@ -55,7 +67,10 @@ export function payloadTable(rows) {
       text(plan && plan.description_plan && plan.description_plan.primary_focus), points.join("\n"), features.join("\n"),
       ...attrKeys.map((k) => list(picked[k]).map(text).join("; ")),
       desc, ...[0, 1, 2, 3, 4].map((i) => bullets[i] || ""),
-    ];
+      json(r.plan), json(r.select_config), text(r.select_system), text(r.select_user), text(r.select_raw),
+      json(r.write_config), text(r.write_system), text(r.write_user), text(r.write_raw),
+      ...(withFields ? [written] : []),
+    ].map(clip);
   });
   return { header, body };
 }

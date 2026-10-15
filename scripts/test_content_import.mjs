@@ -360,6 +360,16 @@ eq(csvCell('a,"b"\nc'), '"a,""b""\nc"', "a cell with a comma, quote or line brea
 const csvOut = payloadCsv(csvRows);
 ok(csvOut.startsWith("﻿") && csvOut.includes("\r\n") && csvOut.endsWith("\r\n"), "a BOM and CRLF, so Excel opens it correctly");
 eq(payloadCsv([]).split("\r\n").length, 2, "an empty batch is just the header row");
+const fullRow = { model_number: "X-1", status: "GENERATED", plan: { status: "ready" }, copy: { product_description: "d", feature_bullets: [] },
+  select_config: { model: "gpt-6-sol" }, select_system: "SYS1", select_user: "USR1", select_raw: "RAW1",
+  write_config: { model: "gpt-6-luna" }, write_system: "SYS2", write_user: "USR2", write_raw: "RAW2", fields: [{ field_key: "title", instance: 1, value: "T", edited: true }] };
+const fullT = payloadTable([fullRow]);
+const fc = (n) => fullT.body[0][fullT.header.indexOf(n)];
+eq([fc("Call 1 System Prompt"), fc("Call 1 User Message"), fc("Call 1 Raw Response"), fc("Call 2 System Prompt"), fc("Call 2 User Message"), fc("Call 2 Raw Response")], ["SYS1", "USR1", "RAW1", "SYS2", "USR2", "RAW2"], "the CSV carries every prompt, message and response the Payload Viewer shows");
+ok(fc("Call 1 Content Plan").includes('"status": "ready"') && fc("Call 1 Config").includes("gpt-6-sol") && fc("Call 2 Config").includes("gpt-6-luna"), "the content plan and both configs are written as JSON");
+eq(fc("Fields Written"), "title: T (edited)", "fields written are listed, with an edited mark");
+ok(!payloadTable([{ model_number: "Y" }]).header.includes("Fields Written"), "no Fields Written column when no model has any");
+eq(payloadTable([{ model_number: "Z", select_system: "a".repeat(40000) }]).body[0][payloadTable([{ model_number: "Z" }]).header.indexOf("Call 1 System Prompt")].length < 32100, true, "a cell longer than Excel allows is cut");
 ok(/requireAdminRole\(req\);\s*return json\(await rpc\("wf2_batch_payload_rows"/.test(fnListing), "the rows endpoint is admin-only");
 ok(/\$\("exportBatchCsv"\)/.test(uiWg) && /type: "text\/csv;charset=utf-8"/.test(uiWg), "the Payload Viewer has an Export batch CSV button");
 ok((() => { const m = uiWg.match(/<script type="module">([\s\S]*?)<\/script>/); try { new Function(m[1].replace(/^\s*import .*$/gm, "")); return true; } catch (e) { console.log(e.message); return false; } })(), "the page's module script parses (a stray quote in a tour string blanks the whole page)");
