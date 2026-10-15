@@ -164,36 +164,69 @@ def render_facts(r):
 
 
 # ---------------- prompt pieces ----------------
-RULES = """# WEBSITE FILTER ATTRIBUTES (category: {cat})
+RULES_HEAD = """# FILTER ATTRIBUTES (category: {cat})
 
-Besides the content plan, fill in the website filter attributes of this SKU in the `attributes` object of the output. A person will check them, so accuracy matters more than filling every slot.
+In addition to the content plan, please fill in the filter attributes for this SKU in the output `attributes` object. These attributes will be reviewed by a specialist, so please ensure they are accurate.
 
-- Use only the supplied product information (description, item type, features, set pieces, fabric and finish text, setup size). Choose only from the allowed values in the output schema; never invent a value or spelling.
-- Each attribute is a list. Put the best fit first; the first value is the primary one. Return an empty list when the facts do not support any allowed value; do not guess to fill a slot.
-- Fill the attributes even when the content plan's status is review_required, except an attribute whose own facts conflict.
-- Do not infer a value from a material or product-type name alone.
-- style: the design language the facts and finish describe (up to {style_cap}). People usually give two styles (sometimes three, rarely one): give the best fit first and a second compatible style unless the facts clearly point to only one. Modern & Contemporary, Traditional and Transitional are not interchangeable: traditional carving, nailheads, scrolls, serpentine fronts and dark cherry point to Traditional; clean geometric lines, metal legs, LED and glossy UV finishes point to Modern & Contemporary; mixed or softened traditional shapes point to Transitional.
-- color: the main color(s) of the product as sold (up to {color_cap}): the finish or upholstery colors named in the facts, mapped to the nearest allowed color value. Put the dominant surface color first.{other_features}{single}{set_rows}"""
+## General
+
+- Use only the provided product information (description, product type, features, kit components, fabric and finish text, kit size). Choose only values allowed in the output schema; never create your own values or misspell them.
+
+- Each attribute is a list. Place the most appropriate attribute first; the first value is the primary value. If the facts do not support any allowed values, return an empty list; do not guess at filling in attributes.
+
+- Even if the content plan status is `review_required`, attributes should be filled in unless the facts for that attribute conflict with them."""
+
+STYLE_RULE = """
+
+## Style
+
+- Design language for the facts and finish descriptions (up to {style_cap}). It is common practice to provide two styles (sometimes three, rarely only one): provide the most appropriate style first, followed by a second compatible style, unless the facts explicitly point to a single style.
+
+- Leave this blank only if there are no matching styles in the options."""
+
+COLOR_RULE = """
+
+## Color
+
+- Primary color for product sale (maximum {color_cap}): The finish or fabric color mentioned in the product information, mapped to the closest allowed color value. Please list the primary surface color first."""
 
 OTHER_FEATURES_RULE = """
-- other_features: only features the facts state outright (storage, charging ports, trim, mechanisms). Never add a feature because it is typical for the product type. Do not give two near-duplicate values for the same thing: choose the more specific one. Features that can only be seen in a photo are left out when no photo is supplied."""
+
+## Other Features
+
+- Only fill in features explicitly mentioned in the product information (e.g., storage space, charging ports, trim strips, mechanical devices). Do not add features simply because they are typical of the product type. Do not enter two approximate values for the same feature: please select a more specific value. If no photo is provided, omit features that can only be seen in the photo."""
+
 SINGLE_RULE = """
-- {names}: fill only when the facts state it or it follows directly{hint}. Otherwise leave it empty."""
+
+## {names}
+
+- Only fill in if explicitly mentioned or immediately following in the product information{hint}. Otherwise, leave this blank."""
+
 SET_RULE = """
-- Set rows (a description such as "5pc Set (QB+NS+DR+MR+CH)" or a piece list): answer for the set as a whole."""
+
+## Set rows
+
+- For a set (a description such as "5pc Set (QB+NS+DR+MR+CH)" or a piece list), answer for the set as a whole."""
 # worked hints, only for the attributes a category really has (keys are the schema names)
 SINGLE_HINTS = {"bed_size": 'a Queen Bed is Queen', "number_of_drawers": '"3 drawers" is 3'}
 
 
 def attributes_module(cat, options, caps, is_set=False):
-    """The attribute rules, naming only the attributes this category has (a Media prompt says nothing about beds)."""
-    singles = [snake(a) for a in options[cat] if a not in ("Style", "Color", "Other Features")]
-    hints = [SINGLE_HINTS[a] for a in singles if a in SINGLE_HINTS]
-    single = SINGLE_RULE.format(names=", ".join(singles), hint=" (" + "; ".join(hints) + ")" if hints else "") if singles else ""
-    return RULES.format(
-        cat=cat, style_cap=caps[cat].get("Style", 3), color_cap=caps[cat].get("Color", 3),
-        other_features=OTHER_FEATURES_RULE if "Other Features" in options[cat] else "",
-        single=single, set_rows=SET_RULE if is_set else "")
+    """The attribute rules, with a section only for the attributes this category has (a Media prompt says nothing about beds)."""
+    singles = [a for a in options[cat] if a not in ("Style", "Color", "Other Features")]
+    hints = [SINGLE_HINTS[snake(a)] for a in singles if snake(a) in SINGLE_HINTS]
+    out = RULES_HEAD.format(cat=cat)
+    if "Style" in options[cat]:
+        out += STYLE_RULE.format(style_cap=caps[cat].get("Style", 3))
+    if "Color" in options[cat]:
+        out += COLOR_RULE.format(color_cap=caps[cat].get("Color", 3))
+    if "Other Features" in options[cat]:
+        out += OTHER_FEATURES_RULE
+    if singles:
+        out += SINGLE_RULE.format(names=", ".join(singles), hint=" (" + "; ".join(hints) + ")" if hints else "")
+    if is_set:
+        out += SET_RULE
+    return out
 
 
 def pick_examples(cat, truth, facts, k, seed=3):
