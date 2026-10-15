@@ -185,7 +185,7 @@ begin
     raise exception 'batch % is not a Wholesale batch', b.batch_code;
   end if;
 
-  with slotmap as (
+  with slotmap as materialized (   -- materialized: referenced inside a per-value subquery, it would otherwise be rebuilt for every value
     -- which template column an Other Features value went to when a person filled the earlier files (the
     -- Seating sheet has a column per feature: Swivel, Pull-out Bed, Arm Style...), most common column first
     select distinct on (cat, attr, val) cat, attr, val, slot
@@ -194,7 +194,7 @@ begin
       from content_import_batches cib,
            jsonb_array_elements(cib.payload -> 'rows') r,
            jsonb_array_elements(r -> 'values') v
-      where cib.kind = 'NEW_TEMPLATE' and cib.status = 'APPLIED'
+      where cib.kind = 'NEW_TEMPLATE' and cib.status = 'APPLIED' and v ->> 'attr' = 'Other Features'
       group by 1, 2, 3, 4
     ) q
     order by cat, attr, val, n desc
@@ -207,7 +207,7 @@ begin
     where i.batch_id = p_batch_id
       and i.workflow2_status = 'GENERATED'
       and jsonb_typeof(i.ai_responses -> 'last_selection_parsed' -> 'attributes') = 'object'
-  ), cat as (
+  ), cat as materialized (   -- materialized: ci_attr_category is slow and would otherwise run again for every row it is joined with
     select it.*,
            coalesce(ci_attr_category((select array_agg(k) from jsonb_object_keys(it.attrs) k)),
                     case when it.internal_category in ('Bedroom', 'Youth') then 'Bedroom/Youth' else it.internal_category end) as category

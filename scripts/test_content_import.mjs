@@ -329,6 +329,10 @@ ok(/order=release_month\.desc,created_at\.desc/.test(fn), "the newest month is t
 ok(/saveTemplate\(s\.fileBytes, s\.fileName, s\.month\)/.test(ui) && /s\.kind === "NEW_TEMPLATE"/.test(ui), "a New Template is stored when it is staged");
 ok(/catch \(e\) \{ s\.stageNote = t\("ci\.tplSaveFail"/.test(ui), "a failed store never undoes the staging");
 ok(/api\("get_template", \{ id: tplPick \}\)/.test(ui) && /s\.tplUserPicked/.test(ui), "an export uses the stored template; the newest is the default until the person chooses");
+ok(/const KEEP_TEMPLATES = 5/.test(fn) && /offset=\$\{KEEP_TEMPLATES\}/.test(fn) && /method: "DELETE"/.test(fn), "only the newest 5 templates stay on the server; the older rows and their files are deleted");
+ok(/extra\.some\(\(o: \{ id: string \}\) => o\.id === row\.id\)/.test(fn), "a file older than the newest 5 is refused instead of being stored and deleted silently");
+const sql111b = read("sql/111_export_generated_attributes.sql");
+ok(/with slotmap as materialized/.test(sql111b) && /cat as materialized/.test(sql111b), "the attributes export computes each item's category once (it timed out at ~11 s before)");
 ok(/id="ciExTplKeep" checked/.test(ui) && /monthFromFileName\(tplName\)/.test(ui), "an uploaded template can be kept, when its file name carries the month");
 
 // ---------------------------------------------------------------

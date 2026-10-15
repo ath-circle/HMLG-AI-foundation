@@ -83,6 +83,7 @@ async function restGet(path: string) {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_ROWS = 3000;
+const KEEP_TEMPLATES = 5;   // the server keeps this many New Template files, newest month first
 const MAX_TEMPLATE_BYTES = 5_000_000;
 
 function fromBase64(b64: string): Uint8Array {
@@ -231,10 +232,23 @@ Deno.serve(async (req) => {
       });
       if (!ins.ok) throw new Error(await ins.text());
       const row = (await ins.json())[0];
+      // only the newest KEEP_TEMPLATES stay (newest month first); older rows and their files go
+      const extra = await restGet(`content_templates?select=id,storage_path&order=release_month.desc,created_at.desc&offset=${KEEP_TEMPLATES}&limit=100`);
+      for (const old of extra) {
+        await fetch(`${SB_URL}/storage/v1/object/content-templates/${old.storage_path}`, {
+          method: "DELETE", headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` },
+        });
+        await fetch(`${SB_URL}/rest/v1/content_templates?id=eq.${old.id}`, {
+          method: "DELETE", headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` },
+        });
+      }
+      if (extra.some((o: { id: string }) => o.id === row.id)) {
+        return json({ error: `Not kept: the server keeps only the newest ${KEEP_TEMPLATES} templates and this file's month (${month}) is older than all of them.` }, 400);
+      }
       return json({ saved: true, template: { id: row.id, file_name: row.file_name, release_month: row.release_month, size_bytes: row.size_bytes, created_at: row.created_at } });
     }
     if (action === "templates") {
-      const rows = await restGet("content_templates?select=id,file_name,release_month,size_bytes,uploaded_by,created_at&order=release_month.desc,created_at.desc&limit=12");
+      const rows = await restGet("content_templates?select=id,file_name,release_month,size_bytes,uploaded_by,created_at&order=release_month.desc,created_at.desc&limit=" + KEEP_TEMPLATES);
       return json({ templates: rows });
     }
     if (action === "get_template") {
