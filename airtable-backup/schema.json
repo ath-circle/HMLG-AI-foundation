@@ -75,6 +75,17 @@
                            "name":  "Marketplace"
                        },
                        {
+                           "type":  "multipleRecordLinks",
+                           "options":  {
+                                           "linkedTableId":  "tbln1E5n57DPZSh7I",
+                                           "isReversed":  false,
+                                           "prefersSingleRecordLink":  false,
+                                           "inverseLinkFieldId":  "fldaO7CPsKJYbtPwA"
+                                       },
+                           "id":  "fldcCrJkxz00I99FL",
+                           "name":  "Batch"
+                       },
+                       {
                            "type":  "multilineText",
                            "id":  "fldQgqzWq69nD939W",
                            "name":  "Product Name"
@@ -195,17 +206,6 @@
                                        },
                            "id":  "fldaq8jnZ6vg31yoB",
                            "name":  "Selection Result"
-                       },
-                       {
-                           "type":  "multipleRecordLinks",
-                           "options":  {
-                                           "linkedTableId":  "tbln1E5n57DPZSh7I",
-                                           "isReversed":  false,
-                                           "prefersSingleRecordLink":  false,
-                                           "inverseLinkFieldId":  "fldaO7CPsKJYbtPwA"
-                                       },
-                           "id":  "fldcCrJkxz00I99FL",
-                           "name":  "Batch"
                        },
                        {
                            "type":  "createdTime",
@@ -353,6 +353,11 @@
                       {
                           "id":  "viwU3gY62TJn8CotT",
                           "name":  "Walmart",
+                          "type":  "grid"
+                      },
+                      {
+                          "id":  "viwd9CeQhrBLB4gwJ",
+                          "name":  "Wholesale-website",
                           "type":  "grid"
                       }
                   ]

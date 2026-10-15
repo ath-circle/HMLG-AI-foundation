@@ -55,6 +55,9 @@ EXTRA_FACTS = ["description", "setup_size_raw", "fabric_content"]
 # A template cell that holds one value has no _1 / _2 slot; these two always have three
 CAP_FLOOR = {"Style": 3, "Color": 3}
 N_EXAMPLES = 12
+# Rows a person trimmed by hand (2026-10-15): fewer worked examples and no fill-rate block, so a
+# re-run does not bring the long version back. name -> number of examples; the fill-rate block is dropped.
+TRIMMED = {"Wholesale-Seating": 2}
 
 env = {}
 for line in open(os.path.join(ROOT, ".env"), encoding="utf-8"):
@@ -231,12 +234,13 @@ def attributes_schema(cat, options, caps):
     return {"type": "object", "properties": props, "required": list(props), "additionalProperties": False}
 
 
-def derive_call1(base, cat, truth, facts, options, caps):
+def derive_call1(base, cat, truth, facts, options, caps, name=None):
     """The base row's Call 1 System Prompt and Output Schema with the attribute module and `attributes` added."""
     system = base["Call 1 System Prompt"].rstrip() + NL + NL + attributes_module(cat, options, caps)
     if any(t["category"] == cat for t in truth.values()):
-        system += NL + NL + examples_block(cat, pick_examples(cat, truth, facts, N_EXAMPLES), truth, facts, options)
-        system += NL + NL + priors_block(cat, truth, options)
+        system += NL + NL + examples_block(cat, pick_examples(cat, truth, facts, TRIMMED.get(name, N_EXAMPLES)), truth, facts, options)
+        if name not in TRIMMED:
+            system += NL + NL + priors_block(cat, truth, options)
     else:
         system += NL + NL + "(No earlier answers exist for this category yet: be conservative and leave an attribute empty when the facts do not state it.)"
     schema = json.loads(base["Call 1 Output Schema"])
@@ -275,7 +279,7 @@ def main():
         if cat not in options:
             print(f"skip {name}: no attribute options for {cat}"); continue
         base = base_rows[code]["fields"]
-        system, schema = derive_call1(base, cat, truth, facts, options, caps)
+        system, schema = derive_call1(base, cat, truth, facts, options, caps, name)
         fact_links = list(base.get("Call 1 Fact for AI", []))
         for fname in EXTRA_FACTS:
             if fname in fact_ids and fact_ids[fname] not in fact_links:
