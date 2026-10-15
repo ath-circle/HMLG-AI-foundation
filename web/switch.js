@@ -25,6 +25,25 @@
 
   function isOn(b) { return b.classList.contains('on') || b.getAttribute('aria-pressed') === 'true'; }
 
+  function isDarkBtn(b) {
+    return b.dataset.theme === 'dark' || b.dataset.t === 'dark' || b.dataset.themeBtn === 'dark' || b.id === 'themeDark';
+  }
+
+  // Easter egg: click the light/dark switch many times in a row (a pause of 5 s starts over) and the dark photo changes.
+  // Click n (pairs of two clicks = one step) shows a special dark photo from step 7 to 12; light is always the normal one; after 12 it starts over.
+  var SPECIAL = { 7: 1, 8: 1, 9: 1, 10: 1, 11: 1, 12: 1 }, clicks = 0, idle = 0, preloaded = false;
+  function surprise(toDark) {
+    if (!preloaded) { preloaded = true; for (var k in SPECIAL) new Image().src = '/images/bg-dark-' + k + '.webp'; }
+    clearTimeout(idle);
+    idle = setTimeout(function () { clicks = 0; }, 5000);
+    clicks++;
+    var step = Math.ceil(clicks / 2);
+    if (step > 12) { clicks = 1; step = 1; }
+    var root = document.documentElement;
+    if (toDark && SPECIAL[step]) root.style.setProperty('--bg-img', 'url(/images/bg-dark-' + step + '.webp)');
+    else root.style.removeProperty('--bg-img');
+  }
+
   function build(group) {
     var btns = Array.prototype.filter.call(group.children, function (c) { return c.tagName === 'BUTTON'; });
     if (btns.length !== 2 || group.classList.contains('sw2-src')) return;
@@ -44,7 +63,11 @@
       sw.setAttribute('aria-checked', isOn(btns[1]) && !isOn(btns[0]) ? 'true' : 'false');
       sw.setAttribute('aria-label', btns[0].textContent + ' / ' + btns[1].textContent);
     }
-    function choose(i) { if (isOn(btns[i]) && !isOn(btns[1 - i])) return; btns[i].click(); }
+    function choose(i) {
+      if (isOn(btns[i]) && !isOn(btns[1 - i])) return;
+      btns[i].click();
+      if (isDarkBtn(btns[1]) !== isDarkBtn(btns[0])) surprise(isDarkBtn(btns[i]));
+    }
     sync();
     var mo = new MutationObserver(sync);   // watch only the original buttons (the switch's own text lives outside them)
     btns.forEach(function (b) { mo.observe(b, { attributes: true, attributeFilter: ['class', 'aria-pressed'], childList: true, characterData: true, subtree: true }); });
