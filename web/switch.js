@@ -29,13 +29,13 @@
     return b.dataset.theme === 'dark' || b.dataset.t === 'dark' || b.dataset.themeBtn === 'dark' || b.id === 'themeDark';
   }
 
-  // Easter egg: click the light/dark switch many times in a row (a pause of 5 s starts over) and the dark photo changes.
+  // Easter egg: click the light/dark switch many times in a row (a pause of 60 s starts over) and the dark photo changes.
   // Click n (pairs of two clicks = one step) shows a special dark photo from step 6 to 11; light is always the normal one; after 11 it starts over.
   var SPECIAL = { 6: 7, 7: 8, 8: 9, 9: 10, 10: 11, 11: 12 }, clicks = 0, idle = 0, preloaded = false;   // SPECIAL: step -> photo number
   function surprise(toDark) {
     if (!preloaded) { preloaded = true; for (var k in SPECIAL) new Image().src = '/images/bg-dark-' + SPECIAL[k] + '.webp'; }
     clearTimeout(idle);
-    idle = setTimeout(function () { clicks = 0; }, 5000);
+    idle = setTimeout(function () { clicks = 0; }, 60000);
     clicks++;
     var step = Math.ceil(clicks / 2);
     if (step > 11) { clicks = 1; step = 1; }
