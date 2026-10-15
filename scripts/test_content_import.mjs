@@ -264,7 +264,10 @@ ok(/while \(stageDone && Date\.now\(\) - startedAt < ROUND_BUDGET_MS\)/.test(api
   ok(/catch \(err\) \{[\s\S]*return true;[\s\S]*\}\s*$/.test(body.trim()), "an error in the stage is swallowed (returns true), so it can never block Call 1 / Call 2");
 }
 ok(/if \(g\.catalog_name\) return \{ name: g\.catalog_name, copy \}/.test(api), "the catalog's own name always wins over the AI's");
-ok(/bannedWordReason\(name\)/.test(api) && /internalNames\?\.has\(name\.toLowerCase\(\)\)/.test(api), "an AI-chosen name cannot contain \"Collection\" or equal an existing collection name");
+ok(/bannedWordReason\(name\)/.test(api) && /takenNames\?\.has\(name\.toLowerCase\(\)\)/.test(api), "an AI-chosen name cannot contain \"Collection\" or equal a name already in use");
+const sql115 = read("sql/115_collection_stage_taken_names.sql");
+ok(/from product_info_master/.test(sql115) && /from collection_marketplace_names/.test(sql115) && /from collection_copy/.test(sql115) && /from batch_collections/.test(sql115), "the names to avoid: catalog, marketplace, imported New Arrival and earlier AI names");
+ok(/rpc\("collection_stage_taken_names"/.test(api) && /takenNames\?\.add\(verdict\.name\.toLowerCase\(\)\)/.test(api), "a name chosen for one group is avoided by the next group of the same round");
 ok(/STAGE_MIN_WORDS = 50/.test(api) && /STAGE_MAX_WORDS = 130/.test(api) && /exclamation mark/.test(api), "the copy is checked for length and exclamation marks, and a rejected answer is fed back on the next try");
 {
   const gated = (action) => { const i = api.indexOf(`action === "${action}"`); return i > 0 && api.slice(i, i + 260).includes("await requireAdminRole(req)"); };

@@ -2584,7 +2584,7 @@ function renderStageTemplate(tpl: string, g: StageGroup): string {
 // The catalog's own name always wins. The AI's name is only used for a group the catalog
 // has no name for, and must be a real new name (not "Collection", not already taken).
 function checkStageOutput(
-  parsed: Record<string, unknown>, g: StageGroup, internalNames: Map<string, string> | null,
+  parsed: Record<string, unknown>, g: StageGroup, takenNames: Set<string> | null,
 ): { name: string | null; copy: string } | { error: string } {
   const copy = String(parsed.collection_copy ?? "").replace(/\s+/g, " ").trim();
   const words = copy ? copy.split(" ").length : 0;
@@ -2599,10 +2599,17 @@ function checkStageOutput(
   if (name.length > 40) return { error: `the collection name "${name}" is too long; use one or two words.` };
   const banned = bannedWordReason(name);
   if (banned) return { error: `the collection name "${name}" ${banned}.` };
-  if (internalNames?.has(name.toLowerCase())) {
-    return { error: `the collection name "${name}" is already the name of another collection; choose a different one.` };
+  if (takenNames?.has(name.toLowerCase())) {
+    return { error: `the collection name "${name}" is already in use as a collection name (a catalog or marketplace collection, or one already chosen); choose a different one.` };
   }
   return { name, copy };
+}
+
+// Every collection name an AI-invented one must not repeat: catalog names, confirmed marketplace
+// names, names saved from imported New Arrival files and AI names from other batches (sql/115).
+async function stageTakenNames(): Promise<Set<string>> {
+  const names = await rpc("collection_stage_taken_names", {}) as string[];
+  return new Set((names ?? []).map((n) => String(n).trim().toLowerCase()).filter(Boolean));
 }
 
 // True when no group is left to write (or the stage is not available), so the models can
@@ -2615,7 +2622,7 @@ async function runCollectionStage(batchId: string, startedAt: number): Promise<b
     const prompt = rows[0];
     if (!prompt?.system_prompt?.trim() || !prompt.user_template.includes("{products}")) return true;
 
-    let internalNames: Map<string, string> | null = null;
+    let takenNames: Set<string> | null = null;
     do {
       const groups = await rpc("wf2_next_collections", { p_batch_id: batchId, p_limit: 1 }) as StageGroup[];
       if (!groups?.length) return true;
@@ -2630,8 +2637,10 @@ async function runCollectionStage(batchId: string, startedAt: number): Promise<b
       if (!parsed) {
         verdict = { error: "the answer was not valid JSON." };
       } else {
-        if (!g.catalog_name && !internalNames) internalNames = await allInternalCollectionNames();
-        verdict = checkStageOutput(parsed, g, internalNames);
+        if (!g.catalog_name && !takenNames) takenNames = await stageTakenNames();
+        verdict = checkStageOutput(parsed, g, takenNames);
+        // the next group in this round must not pick the same name
+        if (!("error" in verdict) && !g.catalog_name && verdict.name) takenNames?.add(verdict.name.toLowerCase());
       }
       const failure = "error" in verdict ? verdict.error : null;
       const good = "error" in verdict ? null : verdict;
