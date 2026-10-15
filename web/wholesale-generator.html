@@ -205,11 +205,6 @@
       <div class="count" id="count" style="padding-bottom:0"></div>
     </div>
     <textarea id="models" placeholder="1003DGY-1&#10;1003GRN-1&#10;1003DTL-1" spellcheck="false"></textarea>
-    <label class="chk" style="display:flex;gap:8px;align-items:flex-start;margin-top:10px;font-weight:400;cursor:pointer">
-      <input type="checkbox" id="colorShare" checked style="margin-top:3px">
-      <span><span data-i18n="wg.colorShare">Share one copy across color-only variants</span>
-        <span class="hint" data-i18n="wg.colorShareHint">— models that differ only in color (e.g. 1111BLK-1 / 1111GRY-1): the first is written normally, the others are adapted from it with the color changed.</span></span>
-    </label>
 
     <div style="margin-top:16px">
       <button id="go"></button>
@@ -342,8 +337,6 @@ addStrings({
     'wg.count.n': '{n} 个型号',
     'wg.generate': '生成',
     'wg.submitting': '提交中…',
-    'wg.colorShare': '只有颜色不同的型号共用一份文案',
-    'wg.colorShareHint': '— 同款只差颜色的型号（如 1111BLK-1 / 1111GRY-1）：第一个正常生成，其余的参考它的文案，只改颜色相关的部分。',
     'wg.generating': '生成中…',
     'wg.another': '再生成一批',
     'wg.syncPrompts': '同步提示词',
@@ -455,8 +448,6 @@ addStrings({
     'wg.count.n': '{n} model numbers',
     'wg.generate': 'Generate',
     'wg.submitting': 'Submitting…',
-    'wg.colorShare': 'Share one copy across color-only variants',
-    'wg.colorShareHint': '— models that differ only in color (e.g. 1111BLK-1 / 1111GRY-1): the first is written normally, the others are adapted from it with the color changed.',
     'wg.generating': 'Generating…',
     'wg.another': 'Generate another batch',
     'wg.syncPrompts': 'Sync Prompts',
@@ -1169,7 +1160,6 @@ $("go").addEventListener("click", async () => {
       marketplace: MARKETPLACE,
       model_numbers: models,
       created_by: createdByName(),
-      color_followers: $("colorShare").checked,
     });
 
     enterProgressMode(res.batch_id, res.batch_code, res.airtable_batch_id);
