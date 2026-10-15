@@ -54,10 +54,10 @@ TARGETS = [
 EXTRA_FACTS = ["description", "setup_size_raw", "fabric_content"]
 # A template cell that holds one value has no _1 / _2 slot; these two always have three
 CAP_FLOOR = {"Style": 3, "Color": 3}
-N_EXAMPLES = 12
-# Rows a person trimmed by hand (2026-10-15): fewer worked examples and no fill-rate block, so a
-# re-run does not bring the long version back. name -> number of examples; the fill-rate block is dropped.
-TRIMMED = {"Wholesale-Seating": 2}
+# Worked examples per row (2026-10-15): two; a third only when the first two are short together.
+# There is no fill-rate block any more.
+N_EXAMPLES = 2
+EXAMPLES_SHORT_LIMIT = 3000   # characters of the two examples together below which a third is added
 
 env = {}
 for line in open(os.path.join(ROOT, ".env"), encoding="utf-8"):
@@ -171,16 +171,29 @@ Besides the content plan, fill in the website filter attributes of this SKU in t
 - Use only the supplied product information (description, item type, features, set pieces, fabric and finish text, setup size). Choose only from the allowed values in the output schema; never invent a value or spelling.
 - Each attribute is a list. Put the best fit first; the first value is the primary one. Return an empty list when the facts do not support any allowed value; do not guess to fill a slot.
 - Fill the attributes even when the content plan's status is review_required, except an attribute whose own facts conflict.
-- Do not infer from a material name: leather or chenille do not by themselves make a product stain-resistant, and so on.
+- Do not infer a value from a material or product-type name alone.
 - style: the design language the facts and finish describe (up to {style_cap}). People usually give two styles (sometimes three, rarely one): give the best fit first and a second compatible style unless the facts clearly point to only one. Modern & Contemporary, Traditional and Transitional are not interchangeable: traditional carving, nailheads, scrolls, serpentine fronts and dark cherry point to Traditional; clean geometric lines, metal legs, LED and glossy UV finishes point to Modern & Contemporary; mixed or softened traditional shapes point to Transitional.
-- color: the main color(s) of the product as sold (up to {color_cap}): the finish or upholstery colors named in the facts, mapped to the nearest allowed color value. Put the dominant surface color first.
-- other_features: only features the facts state outright (storage, charging ports, trim, mechanisms). Never add a feature because it is typical for the product type. Do not give two near-duplicate values for the same thing (for example both "Pull-out Bed" and "Sofa Bed"): choose the more specific one. Features that can only be seen in a photo (arm shape, base type) are left out when no photo is supplied.
-- Single-value attributes (bed size, seating capacity, type, upholstery material, number of drawers, shapes, orientation, table type, height): fill only when the facts state it or it follows directly (a Queen Bed is Queen; "3 drawers" is 3). Otherwise leave it empty.
+- color: the main color(s) of the product as sold (up to {color_cap}): the finish or upholstery colors named in the facts, mapped to the nearest allowed color value. Put the dominant surface color first.{other_features}{single}{set_rows}"""
+
+OTHER_FEATURES_RULE = """
+- other_features: only features the facts state outright (storage, charging ports, trim, mechanisms). Never add a feature because it is typical for the product type. Do not give two near-duplicate values for the same thing: choose the more specific one. Features that can only be seen in a photo are left out when no photo is supplied."""
+SINGLE_RULE = """
+- {names}: fill only when the facts state it or it follows directly{hint}. Otherwise leave it empty."""
+SET_RULE = """
 - Set rows (a description such as "5pc Set (QB+NS+DR+MR+CH)" or a piece list): answer for the set as a whole."""
+# worked hints, only for the attributes a category really has (keys are the schema names)
+SINGLE_HINTS = {"bed_size": 'a Queen Bed is Queen', "number_of_drawers": '"3 drawers" is 3'}
 
 
-def attributes_module(cat, options, caps):
-    return RULES.format(cat=cat, style_cap=caps[cat].get("Style", 3), color_cap=caps[cat].get("Color", 3))
+def attributes_module(cat, options, caps, is_set=False):
+    """The attribute rules, naming only the attributes this category has (a Media prompt says nothing about beds)."""
+    singles = [snake(a) for a in options[cat] if a not in ("Style", "Color", "Other Features")]
+    hints = [SINGLE_HINTS[a] for a in singles if a in SINGLE_HINTS]
+    single = SINGLE_RULE.format(names=", ".join(singles), hint=" (" + "; ".join(hints) + ")" if hints else "") if singles else ""
+    return RULES.format(
+        cat=cat, style_cap=caps[cat].get("Style", 3), color_cap=caps[cat].get("Color", 3),
+        other_features=OTHER_FEATURES_RULE if "Other Features" in options[cat] else "",
+        single=single, set_rows=SET_RULE if is_set else "")
 
 
 def pick_examples(cat, truth, facts, k, seed=3):
@@ -200,31 +213,26 @@ def pick_examples(cat, truth, facts, k, seed=3):
     return chosen
 
 
+def example_text(m, cat, truth, facts, options):
+    v = truth[m]["values"]
+    ans = {snake(a): list(v.get(a, [])) for a in options[cat]}
+    return render_facts(facts[m]) + NL + "Answer: " + json.dumps(ans, ensure_ascii=False)
+
+
+def choose_examples(cat, truth, facts, options):
+    """Two examples; a third as well when the first two together are under EXAMPLES_SHORT_LIMIT characters."""
+    models = pick_examples(cat, truth, facts, 3)
+    two = models[:N_EXAMPLES]
+    if len(models) > N_EXAMPLES and sum(len(example_text(m, cat, truth, facts, options)) for m in two) < EXAMPLES_SHORT_LIMIT:
+        return models[:N_EXAMPLES + 1]
+    return two
+
+
 def examples_block(cat, models, truth, facts, options):
     out = ["# HOW THE TEAM HAS LABELLED PAST PRODUCTS", "",
            "These are real earlier answers. Follow their conventions (for example which color value a wood finish gets, and how many values a person usually gives). Do not copy an answer when the facts differ.", ""]
     for i, m in enumerate(models, 1):
-        v = truth[m]["values"]
-        ans = {snake(a): list(v.get(a, [])) for a in options[cat]}
-        out.append("## Example " + str(i) + NL + render_facts(facts[m]) + NL + "Answer: " + json.dumps(ans, ensure_ascii=False) + NL)
-    return NL.join(out)
-
-
-def priors_block(cat, truth, options):
-    ms = [m for m, t in truth.items() if t["category"] == cat]
-    n = len(ms)
-    out = ["# HOW OFTEN THE TEAM FILLS EACH ATTRIBUTE (from " + str(n) + " past " + cat + " products)", ""]
-    for a in options[cat]:
-        sets = [tuple(truth[m]["values"].get(a, [])) for m in ms]
-        filled = [s for s in sets if s]
-        line = "- " + snake(a) + ": filled for " + format(len(filled) / n, ".0%") + " of products"
-        if filled:
-            line += "; when filled, " + format(sum(len(s) for s in filled) / len(filled), ".1f") + " values on average"
-            if len(set(filled)) > 1 and a in ("Style", "Color", "Bed Type", "Table Type"):
-                top = collections.Counter(filled).most_common(5)
-                line += "; most common answers: " + " | ".join(format(c / len(filled), ".0%") + " " + ", ".join(k) for k, c in top)
-        out.append(line)
-    out += ["", "Use these as priors: if an attribute is almost never filled, leave it empty unless the facts state it plainly; give about as many values as people usually give, and the most common answer when the facts do not point elsewhere."]
+        out.append("## Example " + str(i) + NL + example_text(m, cat, truth, facts, options) + NL)
     return NL.join(out)
 
 
@@ -236,11 +244,10 @@ def attributes_schema(cat, options, caps):
 
 def derive_call1(base, cat, truth, facts, options, caps, name=None):
     """The base row's Call 1 System Prompt and Output Schema with the attribute module and `attributes` added."""
-    system = base["Call 1 System Prompt"].rstrip() + NL + NL + attributes_module(cat, options, caps)
+    is_set = bool(name) and name.startswith("Wholesale-SET")
+    system = base["Call 1 System Prompt"].rstrip() + NL + NL + attributes_module(cat, options, caps, is_set)
     if any(t["category"] == cat for t in truth.values()):
-        system += NL + NL + examples_block(cat, pick_examples(cat, truth, facts, TRIMMED.get(name, N_EXAMPLES)), truth, facts, options)
-        if name not in TRIMMED:
-            system += NL + NL + priors_block(cat, truth, options)
+        system += NL + NL + examples_block(cat, choose_examples(cat, truth, facts, options), truth, facts, options)
     else:
         system += NL + NL + "(No earlier answers exist for this category yet: be conservative and leave an attribute empty when the facts do not state it.)"
     schema = json.loads(base["Call 1 Output Schema"])
