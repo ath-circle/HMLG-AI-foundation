@@ -1008,6 +1008,19 @@ async function handleStart(payload: StartPayload) {
     p_model_numbers: models,
   });
 
+  // Models that are the same product in different colors share one generated copy
+  // (sql/114): the first is generated normally, the rest are adapted from it. On by
+  // default; the form can switch it off. A failure here only means everything is
+  // generated one by one, as before.
+  let colorFollowers: unknown = null;
+  if (payload.color_followers !== false) {
+    try {
+      colorFollowers = await rpc("wf2_link_color_followers", { p_batch_id: batchId });
+    } catch (err) {
+      console.error("[color-followers] linking failed:", err instanceof Error ? err.message : err);
+    }
+  }
+
   // Mirror the batch into Airtable so results have something to hang off.
   // If this fails the run still goes ahead — see tryAirtable above.
   const created = await tryAirtable("creating the batch row", () =>
@@ -1029,6 +1042,7 @@ async function handleStart(payload: StartPayload) {
     batch_code: batchCode,
     airtable_batch_id: airtableBatchId,
     accepted: models.length,
+    color_followers: colorFollowers,
     status: "queued",
     airtable_warning: airtableWarning,
   });
@@ -1042,6 +1056,149 @@ async function handleStart(payload: StartPayload) {
 // case; "Prompt Used" shows that one shared identity, not two.
 function baseCode(code: string): string {
   return code.replace(/-(select|write)$/, "");
+}
+
+// -------------------------------------------------------------
+// Color-variant followers (sql/114)
+//
+// A follower is the same product as an already generated model, in another color. It
+// does not run Call 1 / Call 2. One call takes the approved copy of that model plus
+// this model's own facts and returns the same copy with only the color-dependent
+// wording changed. The copy goes through the same length validation as any other
+// result. If the call fails the follower goes back to the normal path.
+// -------------------------------------------------------------
+const COLOR_ADAPT_SYSTEM = `You adapt an approved product listing to a color variant of the same product.
+
+You receive (1) the approved listing for model A and (2) the facts for model B, the same product in a different color. Return the listing for model B as JSON in exactly the same structure as the approved listing.
+
+Rules:
+- Keep everything that does not depend on color exactly as it is: sentence structure, order, tone, length, product type, features, dimensions and claims. Do not rewrite for variety.
+- Change only wording that names or implies model A's color, finish or tone: color names, finish names, color-based descriptions (for example "warm walnut tones", "a dark frame") and any style claim that holds only for that color. Replace it with model B's color, using the color wording in model B's facts.
+- Do not add finish details, textures or style claims that model B's facts do not support. If a sentence is built around model A's color and cannot be reworded for model B without inventing detail, restate it around a fact that model B's facts do support.
+- If model B's facts differ from the approved listing in anything other than color (material, size, features), follow model B's facts.
+- Never mention model A, its color, or that this is a variant. Keep the number of items and the length of each text close to the approved listing.`;
+
+function followerFactsText(item: ItemCtx): string {
+  const facts = item.select_prompt ? item.select_facts : item.facts;
+  const attrs = item.select_prompt ? item.select_attributes : item.attributes;
+  const lines: string[] = [];
+  for (const [k, v] of Object.entries(facts ?? {})) {
+    if (v === null || v === undefined) continue;
+    if (k === "bundle_components") {
+      const b = formatBundleComponents(v);
+      if (b) lines.push(`bundle_components:\n${b}`);
+    } else if (Array.isArray(v)) {
+      lines.push(`${k}:\n${v.map((x) => `  - ${x}`).join("\n")}`);
+    } else {
+      lines.push(`${k}: ${v}`);
+    }
+  }
+  const attrText = Object.entries(attrs ?? {}).map(([k, a]) => `${k}: ${a.v ?? a.n ?? ""}${a.u ? " " + a.u : ""}`).join("; ");
+  if (attrText) lines.push(`attributes: ${attrText}`);
+  return lines.join("\n");
+}
+
+// The picked "color" attribute (Wholesale) names the product's color, so a follower needs
+// its own. Same allowed values as Call 1's schema; anything else in the plan is kept.
+async function adaptPlanColor(item: ItemCtx, plan: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const out = JSON.parse(JSON.stringify(plan)) as Record<string, unknown>;
+  const attrs = out.attributes as Record<string, unknown> | undefined;
+  const sel = item.select_prompt;
+  if (!attrs || !Array.isArray(attrs.color) || !sel) return out;
+  // deno-lint-ignore no-explicit-any
+  const colorSchema = (sel.output_schema as any)?.properties?.attributes?.properties?.color;
+  if (!colorSchema) return out;
+  const own = item.follows?.own_color ?? "";
+  const schema = { type: "object", properties: { color: colorSchema }, required: ["color"], additionalProperties: false };
+  const from = item.follows?.color ?? "";
+  const msg = `The same product in color "${from}" was tagged with these color filter values: ${JSON.stringify(attrs.color)}.\n` +
+    `Tag this product, which comes in color "${own}", the same way: replace the value that came from the "${from}" color with the value for "${own}", ` +
+    `and keep values that come from parts whose color does not change (for example legs or hardware).\n` +
+    `Choose only from the allowed values; if the new color has no matching value, leave that value out.`;
+  try {
+    const raw = await callLLM(
+      "You choose product color filter values from a fixed list.", msg,
+      { ...(sel.model_config ?? {}), response_format: "json_schema", schema_name: "color_pick" }, schema,
+    );
+    const r = extractJson(raw);
+    if (r && Array.isArray(r.color)) attrs.color = r.color;
+  } catch (err) {
+    console.error("[color-followers] color attribute pick failed, keeping the primary's:", err instanceof Error ? err.message : err);
+  }
+  return out;
+}
+
+async function processFollower(
+  item: ItemCtx, airtableBatchId: string, marketplace: string, createdBy: string,
+): Promise<"generated" | "failed" | "released"> {
+  const f = item.follows!;
+  const release = async (why: string) => {
+    await rpc("wf2_unlink_follower", { p_batch_item_id: item.batch_item_id, p_reason: why });
+    return "released" as const;
+  };
+  const hasFacts = item.select_prompt ? item.select_has_required_facts !== false : item.has_required_facts;
+  if (!f.copy || !f.color || !f.own_color || !hasFacts) return await release("missing source data");
+
+  const userMsg =
+    `APPROVED LISTING (model A: ${f.model_number}, color: ${f.color}):\n${JSON.stringify(f.copy, null, 2)}\n\n` +
+    `MODEL B (${item.model_number}), color: ${f.own_color}\nFacts for model B:\n${followerFactsText(item)}\n\n` +
+    `Return the listing for model B.`;
+
+  const outcome = await callLLMWithRetries(
+    COLOR_ADAPT_SYSTEM, userMsg, item.write_prompt.model_config ?? {}, item.write_prompt.output_schema,
+  );
+  let parsed = outcome.parsed;
+  if (!parsed) return await release("adaptation call failed");
+
+  const outcome2 = await runValidationWithRetries(item.write_prompt, userMsg, parsed);
+  parsed = outcome2.parsed;
+  const validation = outcome2.trace;
+
+  const plan = f.plan ? await adaptPlanColor(item, f.plan) : null;
+  await rpc("wf2_write_result", {
+    p_batch_item_id: item.batch_item_id,
+    p_raw_text: outcome.raw,
+    p_parsed: parsed,
+    p_sent_system: COLOR_ADAPT_SYSTEM,
+    p_sent_user: userMsg,
+    p_prompt_version_id: item.write_prompt.prompt_version_id,
+    ...(plan && item.select_prompt ? {
+      p_selection_prompt_version_id: item.select_prompt.prompt_version_id,
+      p_selection_raw: `(copied from ${f.model_number}; color attribute re-picked for ${f.own_color})`,
+      p_selection_parsed: plan,
+    } : {}),
+    p_validation: validation,
+    p_model_config: item.write_prompt.model_config ?? {},
+  });
+  await rpc("wf2_note_follower", {
+    p_batch_item_id: item.batch_item_id,
+    p_info: { model_number: f.model_number, from_color: f.color, to_color: f.own_color },
+  });
+
+  if (airtableBatchId) {
+    const bullets = parsed["feature_bullets"];
+    const adaptNote = `Color variant of ${f.model_number}: copy adapted from it (${f.color} → ${f.own_color}).`;
+    const vNote = validationNote(validation);
+    await tryAirtable("writing a color-variant result", () =>
+      atCreate(T_ITEMS, [{
+        "Model Number": item.model_number,
+        Batch: [airtableBatchId],
+        Marketplace: marketplace,
+        "Created By": createdBy,
+        Status: "Needs Review",
+        "Product Name": String(parsed!["product_name"] ?? ""),
+        ...(parsed!["item_highlight"] !== undefined ? { "Item Highlight": String(parsed!["item_highlight"]) } : {}),
+        "Product Description": String(parsed!["product_description"] ?? parsed!["romance_copy"] ?? ""),
+        "Feature Bullets": Array.isArray(bullets) ? bullets.join("\n") : "",
+        "Raw AI Output": outcome.raw.slice(0, 100_000),
+        "Prompt Used": `${baseCode(item.write_prompt.prompt_code)} v${item.write_prompt.version}`,
+        "Supabase Item ID": item.batch_item_id,
+        "Image URL": item.image_url ?? "",
+        ...(item.selection_result ? { "Selection Result": SELECTION_LABEL[item.selection_result] ?? item.selection_result } : {}),
+        Notes: vNote ? `${adaptNote}\n${vNote}` : adaptNote,
+      }]));
+  }
+  return "generated";
 }
 
 // -------------------------------------------------------------
@@ -1080,13 +1237,32 @@ async function handleProcess(payload: ProcessPayload) {
   const stageDone = marketplace === WHOLESALE_MARKETPLACE ? await runCollectionStage(batchId, startedAt) : true;
 
   while (stageDone && Date.now() - startedAt < ROUND_BUDGET_MS) {
-    const items = await rpc("wf2_next_items", {
+    let items = await rpc("wf2_next_items", {
       p_batch_id: batchId, p_limit: ITEMS_PER_ROUND,
     }) as ItemCtx[];
-    if (!items || items.length === 0) break;
+    let followerPass = false;
+    if (!items || items.length === 0) {
+      // Everything that does not wait on another model is done. Color-variant followers
+      // whose primary failed (or needs review) go back to the normal path first; then
+      // the followers whose primary is generated are adapted from it.
+      const released = Number(await rpc("wf2_release_followers", { p_batch_id: batchId }));
+      if (released > 0) continue;
+      items = await rpc("wf2_next_items", {
+        p_batch_id: batchId, p_limit: ITEMS_PER_ROUND, p_followers: true,
+      }) as ItemCtx[];
+      if (!items || items.length === 0) break;
+      followerPass = true;
+    }
 
     for (const item of items) {
       if (Date.now() - startedAt > ROUND_BUDGET_MS) break;
+
+      if (followerPass) {
+        const outcome = await processFollower(item, airtableBatchId, marketplace, createdBy);
+        if (outcome === "generated") generated++;
+        else if (outcome === "failed") failed++;
+        continue;
+      }
 
       // A WRITE template that references {content_plan} is declaring
       // itself two-stage. If no SELECT prompt covers this scope, silently
@@ -2700,7 +2876,11 @@ Deno.serve(async (req) => {
 });
 
 // -------------------------------------------------------------
-interface StartPayload { marketplace?: string; model_numbers?: string[] | string; created_by?: string }
+interface StartPayload {
+  marketplace?: string; model_numbers?: string[] | string; created_by?: string;
+  // false = generate every model on its own (default: color-only variants reuse one copy)
+  color_followers?: boolean;
+}
 interface CancelPayload { batch_id?: string; airtable_batch_id?: string }
 interface ProcessPayload {
   batch_id: string; airtable_batch_id?: string; marketplace?: string; chain?: number; created_by?: string;
@@ -2753,4 +2933,11 @@ interface ItemCtx {
   write_prompt: PromptCtx;
   select_prompt: PromptCtx | null;
   rules: unknown[];
+  // Only on a color-variant follower (wf2_next_items with p_followers): the already
+  // generated model it copies from.
+  follows?: {
+    model_number: string; color: string | null; own_color: string | null;
+    copy: Record<string, unknown> | null; plan: Record<string, unknown> | null;
+    plan_prompt_version_id: string | null;
+  } | null;
 }

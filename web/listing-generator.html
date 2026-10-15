@@ -240,6 +240,11 @@
       <div class="count" id="count" style="padding-bottom:0"></div>
     </div>
     <textarea id="models" placeholder="1003DGY-1&#10;1003GRN-1&#10;1003DTL-1" spellcheck="false"></textarea>
+    <label class="chk" style="display:flex;gap:8px;align-items:flex-start;margin-top:10px;font-weight:400;cursor:pointer">
+      <input type="checkbox" id="colorShare" checked style="margin-top:3px">
+      <span><span data-i18n="lg.colorShare">Share one copy across color-only variants</span>
+        <span class="hint" data-i18n="lg.colorShareHint">— models that differ only in color (e.g. 1111BLK-1 / 1111GRY-1): the first is written normally, the others are adapted from it with the color changed.</span></span>
+    </label>
 
     <div style="margin-top:16px">
       <button id="go"></button>
@@ -514,6 +519,8 @@ addStrings({
     'lg.count.n': '{n} 个型号',
     'lg.generate': '生成',
     'lg.submitting': '提交中…',
+    'lg.colorShare': '只有颜色不同的型号共用一份文案',
+    'lg.colorShareHint': '— 同款只差颜色的型号（如 1111BLK-1 / 1111GRY-1）：第一个正常生成，其余的参考它的文案，只改颜色相关的部分。',
     'lg.generating': '生成中…',
     'lg.another': '再生成一批',
     'lg.syncPrompts': '同步提示词',
@@ -713,6 +720,8 @@ addStrings({
     'lg.count.n': '{n} model numbers',
     'lg.generate': 'Generate',
     'lg.submitting': 'Submitting…',
+    'lg.colorShare': 'Share one copy across color-only variants',
+    'lg.colorShareHint': '— models that differ only in color (e.g. 1111BLK-1 / 1111GRY-1): the first is written normally, the others are adapted from it with the color changed.',
     'lg.generating': 'Generating…',
     'lg.another': 'Generate another batch',
     'lg.syncPrompts': 'Sync Prompts',
@@ -1687,6 +1696,7 @@ $("go").addEventListener("click", async () => {
       marketplace,
       model_numbers: models,
       created_by: createdBy,
+      color_followers: $("colorShare").checked,
     });
 
     enterProgressMode(res.batch_id, res.batch_code, res.airtable_batch_id);
@@ -1851,7 +1861,7 @@ async function runMulti(marketplaces, models, createdBy) {
     multi.push(m);
     renderMulti();
     try {
-      const res = await call({ action: "start", marketplace: mp, model_numbers: models, created_by: createdBy });
+      const res = await call({ action: "start", marketplace: mp, model_numbers: models, created_by: createdBy, color_followers: $("colorShare").checked });
       Object.assign(m, { batchId: res.batch_id, batchCode: res.batch_code, airtableBatchId: res.airtable_batch_id, warning: res.airtable_warning || "" });
       m.started = true;
       renderMulti();
