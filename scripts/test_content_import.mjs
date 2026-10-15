@@ -362,5 +362,6 @@ ok(csvOut.startsWith("﻿") && csvOut.includes("\r\n") && csvOut.endsWith("\r\n"
 eq(payloadCsv([]).split("\r\n").length, 2, "an empty batch is just the header row");
 ok(/requireAdminRole\(req\);\s*return json\(await rpc\("wf2_batch_payload_rows"/.test(fnListing), "the rows endpoint is admin-only");
 ok(/\$\("exportBatchCsv"\)/.test(uiWg) && /type: "text\/csv;charset=utf-8"/.test(uiWg), "the Payload Viewer has an Export batch CSV button");
+ok((() => { const m = uiWg.match(/<script type="module">([\s\S]*?)<\/script>/); try { new Function(m[1].replace(/^\s*import .*$/gm, "")); return true; } catch (e) { console.log(e.message); return false; } })(), "the page's module script parses (a stray quote in a tour string blanks the whole page)");
 
 console.log(`\nContent import: ${passed} passed`);
