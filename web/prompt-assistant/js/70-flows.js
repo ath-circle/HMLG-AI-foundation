@@ -69,17 +69,67 @@ async function loadAll() {
 ACT['reload-all'] = () => loadAll();
 
 /* ---------- reading Airtable again ---------- */
-async function refreshAirtable() {
+async function refreshAirtable(opts) {
   try {
     const res = await API.call('airtable');
     const r = applyAirtable({ airtable: res.airtable, marketplaces: DATA.prodMarketplaces });
     S.atStamp = hhmm();
     renderAll();
+    if (opts && opts.quiet) return r;
     toast(tr('已重新读取 Airtable' + (r.imported.length ? '；新加了 ' + r.imported.length + ' 个 prompt：' + r.imported.map(t => t.name).join('、') : '') + (r.vanished ? '；有 ' + r.vanished + ' 个 prompt 在 Airtable 里已经没有这一行' : ''), 'Read Airtable again' + (r.imported.length ? '; ' + r.imported.length + ' new ' + plural(r.imported.length, 'prompt', 'prompts') + ': ' + r.imported.map(t => t.name).join(', ') : '') + (r.vanished ? '; ' + r.vanished + ' ' + plural(r.vanished, 'prompt is', 'prompts are') + ' no longer in Airtable' : '')));
     return r;
   } catch (e) { toast(tr('刷新 Airtable 失败：', 'Refreshing Airtable failed: ') + e.message); return null; }
 }
 ACT['refresh-at'] = () => refreshAirtable();
+
+/* ---------- pull everything that differs from Airtable ---------- */
+// Prompts whose text on this page is not what Airtable holds now. `theirs`: fields changed in Airtable since this page last
+// synced; `mine`: fields changed here and not pushed. Pulling a prompt with `mine` fields drops those edits.
+function airtableDiffs() {
+  const out = [];
+  for (const T of S.tpls) {
+    const snap = S.at[T.id];
+    if (!T.airtableId || T.orphan || !snap) continue;
+    const mineNow = toAirtable(T);
+    const keys = changedKeys(mineNow, snap);
+    if (!keys.length) continue;
+    out.push({ T, keys, theirs: T.last ? changedKeys(snap, T.last) : [], mine: T.last ? changedKeys(mineNow, T.last) : keys });
+  }
+  return out;
+}
+ACT['pullat-open'] = async () => {
+  const m = { type: 'pullat', phase: 'checking', items: [], sel: new Set(), error: null, imported: 0, vanished: 0 };
+  openModal(m);
+  try {
+    const r = await refreshAirtable({ quiet: true });
+    if (!r) throw new Error(tr('读取 Airtable 失败', 'Reading Airtable failed'));
+    if (S.modal !== m) return;
+    m.imported = r.imported.length; m.vanished = r.vanished;
+    m.items = airtableDiffs();
+    m.sel = new Set(m.items.map(d => d.T.id));
+    m.phase = 'review';
+  } catch (e) { m.phase = 'error'; m.error = e; }
+  renderModal();
+};
+CH['pullat-pick'] = el => {
+  const m = S.modal;
+  if (el.checked) m.sel.add(el.dataset.id); else m.sel.delete(el.dataset.id);
+  renderModal();
+};
+CH['pullat-all'] = el => {
+  const m = S.modal;
+  m.sel = el.checked ? new Set(m.items.map(d => d.T.id)) : new Set();
+  renderModal();
+};
+ACT['pullat-go'] = () => {
+  const m = S.modal;
+  if (!m || m.phase !== 'review') return;
+  const todo = m.items.filter(d => m.sel.has(d.T.id));
+  todo.forEach(d => pullFromSnapshot(d.T));
+  S.modal = null;
+  renderAll();
+  toast(tr('已从 Airtable 拉回 ' + todo.length + ' 个 prompt（Ctrl+Z 可以撤销）', 'Pulled ' + todo.length + ' ' + plural(todo.length, 'prompt', 'prompts') + ' in from Airtable (Ctrl+Z undoes it)'));
+};
 
 // one row, fresh: used right before a push, so "someone edited it in Airtable" is noticed
 async function refreshRecord(T) {

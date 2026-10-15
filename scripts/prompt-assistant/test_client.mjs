@@ -379,6 +379,69 @@ async function push(X, t, { publish = false, confirm = "", ack = false, giBt } =
   T.ok(X.S.tpls.includes(orphan), "(and the prompt itself is kept)");
 }
 
+/* -------------------------------------------------------------- pull everything that differs */
+{
+  T.section("pull from Airtable: every prompt that differs, in one go");
+  const world = newWorld();
+  const X = await bootClient({ world });
+  await X.sbFlush();
+  const a = byCode(X, 10), b = byCode(X, 11), c = byCode(X, 12);
+  const text = (t) => t.c1.system.map((x) => x.text).join("");
+  X.S.sel = a.id;
+  const before = X.S.tpls.map((t) => t.id + ":" + X.status(t).k).join();
+  // a: edited in Airtable only. b: edited here only. c: edited in both places, and its scope changed in Airtable
+  pmRow(world, 10).fields["Call 1 System Prompt"] += "\nAIRTABLE-A";
+  b.c1.system[0].text += " MINE-B.";
+  pmRow(world, 12).fields["Call 1 System Prompt"] += "\nAIRTABLE-C";
+  c.c1.system[0].text += " MINE-C.";
+  await X.ACT["pullat-open"]();
+  const m = X.S.modal;
+  T.eq(m && m.type + "/" + m.phase, "pullat/review", "the dialog reads Airtable again and lists what differs");
+  const by = (t) => m.items.find((d) => d.T === t);
+  T.ok(by(a) && by(a).theirs.length && !by(a).mine.length, "a: only Airtable changed it");
+  T.ok(by(b) && !by(b).theirs.length && by(b).mine.length, "b: only I changed it");
+  T.ok(by(c) && by(c).theirs.length && by(c).mine.length, "c: both changed it");
+  T.eq(m.items.length, 3, "prompts that are in step are not listed (" + m.items.length + ")");
+  T.eq(m.sel.size, 3, "all are ticked to begin with");
+  { const h = X.MODALS.pullat(m).body; T.ok(/没推送的改动|not pushed/.test(h), "the ones that would lose unpushed edits are called out" + (/pblock/.test(h) ? "" : " (no warning block)")); }
+  X.CH["pullat-pick"]({ checked: false, dataset: { id: b.id } });
+  X.ACT["pullat-go"]();
+  T.eq(X.S.modal, null, "the dialog closed");
+  T.ok(text(a).includes("AIRTABLE-A") && text(c).includes("AIRTABLE-C") && !text(c).includes("MINE-C."), "a and c now hold Airtable's text");
+  T.ok(text(b).includes("MINE-B."), "b, which was unticked, keeps my edit");
+  T.eq([X.status(a).k, X.status(c).k, X.status(b).k], ["ok", "ok", "dirty"], "a and c are in step again, b is still unpushed");
+  T.eq(before.includes("drift"), false, "(to start with nothing was out of step)");
+  // pulling is a step Ctrl+Z takes back
+  X.histClear(); X.histRun(() => { pmRow(world, 10).fields["Call 1 System Prompt"] += "\nAGAIN"; });
+  await X.ACT["pullat-open"]();
+  const m2 = X.S.modal;
+  T.eq(m2.items.map((d) => d.T.code).sort(), [10, 11], "a second look: a differs again, b is still listed");
+  X.histClear(); X.histRun(() => X.ACT["pullat-go"]());
+  T.ok(text(a).includes("AGAIN"), "pulled");
+  X.ACT["undo"]();
+  T.ok(!text(a).includes("AGAIN"), "Ctrl+Z puts the previous text back");
+  X.S.modal = null;
+  await X.ACT["pullat-open"]();
+  const m3 = X.S.modal;
+  X.S.modal = null;
+  T.ok(m3.items.length >= 1, "...and after the undo the prompt is listed again (it differs from Airtable)");
+  // nothing differs
+  const w2 = newWorld();
+  const Y = await bootClient({ world: w2 });
+  await Y.sbFlush();
+  await Y.ACT["pullat-open"]();
+  T.eq([Y.S.modal.phase, Y.S.modal.items.length], ["review", 0], "when everything matches the list is empty");
+  T.ok(/没有不一致|Nothing differs/.test(Y.MODALS.pullat(Y.S.modal).body), "...and the dialog says so");
+  // a scope changed in Airtable comes across too
+  Y.S.modal = null;
+  const p = byCode(Y, 10);
+  Y.S.at[p.id]["Scope"] = "Zz Alpha ; Zz Beta";
+  Y.S.at[p.id]["Prompt Name"] = "Renamed in Airtable";
+  Y.pullFromSnapshot(p);
+  T.eq([p.scopes, p.name], [["Zz Alpha", "Zz Beta"], "Renamed in Airtable"], "scope and name come across with the text");
+  T.eq(Y.status(p).k, "ok", "pulling a prompt makes it identical to Airtable");
+}
+
 /* -------------------------------------------------------------- everything renders */
 {
   T.section("every screen renders");

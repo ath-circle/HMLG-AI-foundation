@@ -116,7 +116,7 @@ function renderRail() {
     </div>
     <div class="rail-list">${groups}</div>
     <div class="rail-lib"><button class="libbtn fm" data-act="fields-open">${ic('list')}<span><b>${tr('字段管理', 'Field manager')}</b><small>${fieldManagerSummary()}</small></span></button><button class="libbtn" data-act="lib-open">${ic('link')}<span><b>${tr('共享库', 'Shared library')}</b><small>${tr(S.blocks.length + ' 个共享块 · ' + S.groups.length + ' 个分组 · 一处改，所有用到的 prompt 一起变', S.blocks.length + ' ' + plural(S.blocks.length, 'block', 'blocks') + ' · ' + S.groups.length + ' ' + plural(S.groups.length, 'group', 'groups') + ' · edit once, every prompt using it changes')}</small></span></button></div>
-    <div class="rail-ft"><button class="btn sm" data-act="refresh-at" title="${tr('重新读一遍 Airtable：别人在 Airtable 里改的、新加的行都会出现', 'Read Airtable again: rows others changed or added in Airtable will show up')}">${ic('refresh')}${tr('刷新 Airtable', 'Refresh Airtable')}</button><span class="mut sm" id="at-stamp">${S.atStamp ? tr('读取于 ', 'Read at ') + esc(S.atStamp) : ''}</span></div>`;
+    <div class="rail-ft"><button class="btn sm" data-act="refresh-at" title="${tr('重新读一遍 Airtable：别人在 Airtable 里改的、新加的行都会出现', 'Read Airtable again: rows others changed or added in Airtable will show up')}">${ic('refresh')}${tr('刷新 Airtable', 'Refresh Airtable')}</button><button class="btn sm" data-act="pullat-open" title="${tr('重新读 Airtable，把和这里内容不一样的 prompt 一次拉回来（先给你看清单）', 'Read Airtable again and pull in every prompt that differs from what is here (you see the list first)')}">${ic('download')}${tr('从 Airtable 拉取', 'Pull from Airtable')}</button><span class="mut sm" id="at-stamp">${S.atStamp ? tr('读取于 ', 'Read at ') + esc(S.atStamp) : ''}</span></div>`;
 }
 
 /* ---------- editor: header ---------- */

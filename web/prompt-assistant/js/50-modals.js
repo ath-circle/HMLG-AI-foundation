@@ -946,6 +946,31 @@ const MODALS = {
     return { title: `${ic('db')} ${tr('数据存在哪里 · Supabase', 'Where the data lives · Supabase')}`, plain: tr('数据存在哪里', 'Where the data lives'), wide: 'xl', body, foot: '<button class="btn primary" data-act="modal-close">' + tr('完成', 'Done') + '</button>' };
   },
 
+  pullat(m) {
+    const title = tr('从 Airtable 拉取不一致的 prompt', 'Pull the prompts that differ from Airtable');
+    const plain = tr('从 Airtable 拉取', 'Pull from Airtable');
+    if (m.phase === 'checking') return { title, plain, body: `<div class="done-box">${ic('loader', 'spin')}<div><b>${tr('正在重新读取 Airtable…', 'Reading Airtable again…')}</b></div></div>`, foot: '' };
+    if (m.phase === 'error') return { title, plain, body: `<div class="errline">${ic('err')}<div>${esc(m.error.message)}</div></div>`, foot: '<button class="btn primary" data-act="modal-close">' + tr('关闭', 'Close') + '</button>' };
+    const items = m.items, n = m.sel.size;
+    const lost = items.filter(d => m.sel.has(d.T.id) && d.mine.length).length;
+    const note = (m.imported ? tr('另外 Airtable 里新增了 ' + m.imported + ' 个 prompt，已经加进来。', m.imported + ' new ' + plural(m.imported, 'prompt', 'prompts') + ' in Airtable ' + plural(m.imported, 'was', 'were') + ' added.') + ' ' : '')
+      + (m.vanished ? tr('有 ' + m.vanished + ' 个 prompt 在 Airtable 里已经没有这一行（不在这里处理）。', m.vanished + ' ' + plural(m.vanished, 'prompt is', 'prompts are') + ' no longer in Airtable (not handled here).') : '');
+    if (!items.length) return { title, plain, body: `<div class="done-box">${ic('check')}<div><b>${tr('没有不一致的：所有 prompt 都和 Airtable 一样', 'Nothing differs: every prompt is the same as in Airtable')}</b>${note ? `<div class="mut">${esc(note)}</div>` : ''}</div></div>`, foot: '<button class="btn primary" data-act="modal-close">' + tr('完成', 'Done') + '</button>' };
+    const kind = d => d.theirs.length && d.mine.length ? ['bad', tr('两边都改过', 'Both changed it')] : d.theirs.length ? ['info', tr('Airtable 里改过', 'Changed in Airtable')] : ['warn', tr('我改过 · 没推送', 'I changed it · not pushed')];
+    const fields = keys => keys.map(k => `<code>${esc(k)}</code>`).join(' ');
+    const rows = items.map(d => { const k = kind(d); return `<tr><td><input type="checkbox" data-ch="pullat-pick" data-id="${esc(d.T.id)}" ${m.sel.has(d.T.id) ? 'checked' : ''}></td>
+      <td class="mono">${esc(d.T.name)}</td><td><span class="badge ${k[0]}">${k[1]}</span></td>
+      <td class="sm">${fields(d.keys)}</td></tr>`; }).join('');
+    return {
+      title, plain, wide: 'xl',
+      body: `<div class="mnote">${tr('刚刚重新读了一遍 Airtable。下面这些 prompt 在这里的内容和 Airtable 不一样；拉取就是用 Airtable 现在的内容替换这里的（格子会按它重新拆开，共享块的变量不会回来）。', 'Airtable was just read again. These prompts differ from Airtable; pulling replaces what is here with what Airtable holds now (cells are split again from it; shared-block variables do not come back).')}</div>
+        ${lost ? `<div class="pblock warnb"><div class="pb-h">${ic('warn')}${tr('其中 ' + lost + ' 个有你没推送的改动，拉取后这些改动会丢掉（可以 Ctrl+Z 撤销）', lost + ' of them ' + plural(lost, 'has', 'have') + ' changes you have not pushed; pulling drops them (Ctrl+Z undoes it)')}</div></div>` : ''}
+        <div class="tablewrap sbt"><table class="lt"><thead><tr><th><input type="checkbox" data-ch="pullat-all" ${n === items.length ? 'checked' : ''}></th><th>${tr('Prompt', 'Prompt')}</th><th>${tr('情况', 'What happened')}</th><th>${tr('不一样的字段', 'Fields that differ')}</th></tr></thead><tbody>${rows}</tbody></table></div>
+        ${note ? `<div class="mut sm">${esc(note)}</div>` : ''}`,
+      foot: `<button class="btn" data-act="modal-close">${tr('取消', 'Cancel')}</button><span class="sp"></span><button class="btn primary" data-act="pullat-go" ${n ? '' : 'disabled'}>${ic('download')}${tr('拉取 ' + n + ' 个', 'Pull ' + n)}</button>`,
+    };
+  },
+
   delprompt(m) {
     if (m.phase === 'checking') {
       return { title: tr('删除 prompt', 'Delete prompt'), plain: tr('删除 prompt', 'Delete prompt'), body: `<div class="done-box">${ic('loader', 'spin')}<div><b>${tr('正在问 Supabase：它现在有没有线上版本…', 'Asking Supabase whether it has a live version now…')}</b><div class="mut">${tr('删除前以 Supabase 里真正生效的版本为准，不看 Airtable 里的文字。', 'Before deleting, what counts is the version that is really live in Supabase, not the text in Airtable.')}</div></div></div>`, foot: '' };

@@ -158,6 +158,11 @@ function pullFromSnapshot(T) {
   if (!snap) return;
   const mkc = raw => safeCells(raw);
   const list = s => String(s || '').split(',').map(x => x.trim()).filter(Boolean);
+  // name, marketplace and scope are part of the row too: a pull that left them behind would leave the prompt "different from Airtable"
+  T.name = snap['Prompt Name']; T.marketplace = snap['Marketplace']; T.base = baseOf(T.marketplace);
+  const sc = String(snap['Scope'] || '');
+  T.retired = sc === RETIRE;
+  T.scopes = T.retired ? [] : sc.split(';').map(x => x.trim()).filter(Boolean);
   T.c1.system = mkc(snap['Call 1 System Prompt']); T.c1.optim = mkc(snap['Call 1 Optimization Preferences']); T.c1.user = mkc(snap['Call 1 User Template']);
   T.c1.facts = list(snap['Call 1 Fact for AI']); T.c1.attrs = list(snap['Call 1 Attributes for AI']); T.c1.reqAny = list(snap['Call 1 Required Any Of']);
   T.c1.schema = snap['Call 1 Output Schema']; T.c1.photo = snap['Call 1 Photo']; T.c1.model = snap['Call 1 Model'];
