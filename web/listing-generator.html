@@ -490,6 +490,7 @@
 <script type="module">
 import { sb, initPrefs, initAuth, addStrings, t, lang } from '/export-template/shared.js';
 import { initTour } from '/export-template/tour.js';
+import { stallWatch } from '/stall-watch.js';
 
 addStrings({
   zh: {
@@ -1578,11 +1579,14 @@ function enterProgressMode(batchId, batchCode, airtableBatchId) {
 // Poll rather than wait on one long request: generating 30 models takes
 // minutes and any single request would time out first.
 function pollBatch(batchId) {
+  // A batch whose background worker died stops moving; restart it after a few quiet minutes.
+  const watch = stallWatch({ call, batchId, airtableBatchId: currentAirtableBatchId, createdBy: createdByName() });
   const tick = async () => {
     if (cancelRequested) return; // the Cancel handler now owns the UI
     try {
       const st = await call({ action: "status", batch_id: batchId });
       if (cancelRequested) return; // cancelled while this request was in flight
+      await watch(st);
       if (render(st)) {
         clearActiveBatch();
         $("cancelBatch").classList.add("hidden");
@@ -1820,10 +1824,12 @@ function finishMulti() {
 }
 
 function pollMulti(m) {
+  const watch = stallWatch({ call, batchId: m.batchId, airtableBatchId: m.airtableBatchId, createdBy: createdByName() });
   const tick = async () => {
     if (m.cancelled) return;
     try {
       m.st = await call({ action: "status", batch_id: m.batchId });
+      await watch(m.st);
       renderMulti();
       if (m.st.pending === 0) return;
     } catch { /* keep polling; a dropped request should not end the batch view */ }

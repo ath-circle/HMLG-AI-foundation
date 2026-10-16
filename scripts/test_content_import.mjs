@@ -381,4 +381,40 @@ ok(/requireAdminRole\(req\);\s*return json\(await rpc\("wf2_batch_payload_rows"/
 ok(/\$\("exportBatchCsv"\)/.test(uiWg) && /type: "text\/csv;charset=utf-8"/.test(uiWg), "the Payload Viewer has an Export batch CSV button");
 ok((() => { const m = uiWg.match(/<script type="module">([\s\S]*?)<\/script>/); try { new Function(m[1].replace(/^\s*import .*$/gm, "")); return true; } catch (e) { console.log(e.message); return false; } })(), "the page's module script parses (a stray quote in a tour string blanks the whole page)");
 
+// A batch whose chain died must not sit forever (WS-20261016023824-wbnw stopped at 58 of 71).
+const sql116 = read("sql/116_batch_chain_lease.sql");
+ok(/function wf2_acquire_lease/.test(sql116) && /function wf2_release_lease/.test(sql116) && /function wf2_note_chain_error/.test(sql116), "sql/116: lease and error-note functions");
+ok(/async function guardedProcess/.test(fnListing) && /guardedProcess\(payload as unknown as ProcessPayload\)/.test(fnListing), "every process round goes through the guard");
+ok(/MAX_ROUND_ERRORS = 5/.test(fnListing) && /errs: streak/.test(fnListing) && /wf2_note_chain_error/.test(fnListing), "a failed round records its error and starts the next one, up to 5 in a row");
+ok(/another chain is already working this batch/.test(fnListing), "a round that finds another live chain stops quietly");
+ok(/sql\/116 not applied: no lease/.test(fnListing), "without sql/116 a round runs as before");
+ok(/action === "resume_chain"[\s\S]{0,200}requireAnyRole/.test(fnListing) && /lease: payload\.lease/.test(fnListing), "resume_chain needs a signed-in account and the lease is handed to the next round");
+const { stallWatch } = await import(pathToFileURL(path.join(ROOT, "web/stall-watch.js")).href);
+{
+  let clock = 0;
+  const calls = [];
+  const check = stallWatch({ call: async (b) => { calls.push(b); return { resumed: true }; }, batchId: "B1", airtableBatchId: "rec1", createdBy: "me", stallMs: 1000, now: () => clock });
+  const st = (g) => ({ generated: g, failed: 0, pending: 5 });
+  await check(st(1)); clock = 900; await check(st(1));
+  eq(calls.length, 0, "a quiet batch is left alone until the stall time has passed");
+  clock = 1500; await check(st(2)); clock = 2400; await check(st(2));
+  eq(calls.length, 0, "progress restarts the clock");
+  clock = 2600;
+  const r = await check(st(2));
+  eq([calls.length, r, calls[0]?.action, calls[0]?.batch_id, calls[0]?.airtable_batch_id], [1, true, "resume_chain", "B1", "rec1"], "after the stall time it asks the server to restart the chain");
+  clock = 3000; await check(st(2));
+  eq(calls.length, 1, "it waits a full stall period before asking again");
+  clock = 9000; await check({ generated: 5, failed: 0, pending: 0 });
+  eq(calls.length, 1, "a finished batch is never nudged");
+  const bad = stallWatch({ call: async () => { throw new Error("offline"); }, batchId: "B", stallMs: 10, now: () => ++clock });
+  await bad(st(7)); clock += 100;
+  eq(await bad(st(7)), false, "a failed nudge never breaks the progress view");
+}
+ok(/stall-watch\.js/.test(uiWg) && /await watch\(st\)/.test(uiWg), "the Wholesale page checks for a stalled batch while it polls");
+const uiLg = read("web/listing-generator.html");
+ok(/stall-watch\.js/.test(uiLg) && (uiLg.match(/await watch\(/g) || []).length === 2, "so does the Listing page, single and multi");
+
+const sql117 = read("sql/117_next_items_pick_only_facts.sql");
+ok(/pf as materialized[\s\S]{0,200}any\(array\(select product_id from picked\)\)/.test(sql117) && !/left join v_product_facts/.test(sql117) && (sql117.match(/left join pf vf/g) || []).length === 2, "wf2_next_items reads the facts view for the picked products only (it re-aggregated the whole catalog per row: 2-5 s, past the 8 s limit under load)");
+
 console.log(`\nContent import: ${passed} passed`);

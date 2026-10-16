@@ -92,6 +92,13 @@ const MAX_MODELS_PER_BATCH = 100;
 const ROUND_BUDGET_MS = 25_000;
 const ITEMS_PER_ROUND = 3;
 const MAX_CHAIN = 200;
+// A round that throws (a database call that timed out, a dropped connection) is retried by
+// starting the next round; after this many rounds in a row that failed, the chain stops and
+// says why (batches.summary.last_error). A person, or the page's stall check, can restart it.
+const MAX_ROUND_ERRORS = 5;
+// How long a chain keeps the batch to itself without renewing it (see sql/116). Longer than a
+// round (ROUND_BUDGET_MS plus the last model's two AI calls).
+const LEASE_SECONDS = 180;
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -926,9 +933,12 @@ async function runValidationWithRetries(
 // waitUntil keeps the instance alive long enough for the request to leave;
 // the response is deliberately not awaited so "start" can return at once.
 // -------------------------------------------------------------
-function spawnRound(batchId: string, airtableBatchId: string, marketplace: string, chain: number, createdBy: string) {
+function spawnRound(
+  batchId: string, airtableBatchId: string, marketplace: string, chain: number, createdBy: string,
+  extra: { lease?: string | null; errs?: number; delayMs?: number } = {},
+) {
   if (chain >= MAX_CHAIN) return;
-  const req = fetch(`${SB_URL}/functions/v1/listing-api`, {
+  const send = () => fetch(`${SB_URL}/functions/v1/listing-api`, {
     method: "POST",
     headers: { Authorization: `Bearer ${SB_KEY}`, "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -938,13 +948,18 @@ function spawnRound(batchId: string, airtableBatchId: string, marketplace: strin
       marketplace,
       chain: chain + 1,
       created_by: createdBy,
+      // The chain's lease token (sql/116) and how many rounds in a row have failed.
+      lease: extra.lease ?? null,
+      errs: extra.errs ?? 0,
       // Read from this function's own environment, never from the browser.
       passcode: APP_PASSCODE,
     }),
   }).catch(() => {
     // A dropped chain is not data loss. The batch is still PENDING in
-    // Supabase, so pressing Generate again resumes exactly where it stopped.
+    // Supabase; the page's stall check (action "resume_chain") or pressing
+    // Generate again resumes exactly where it stopped.
   });
+  const req = extra.delayMs ? new Promise((r) => setTimeout(r, extra.delayMs)).then(send) : send();
   // @ts-ignore EdgeRuntime is provided by the Supabase runtime
   if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(req);
 }
@@ -1199,6 +1214,86 @@ async function processFollower(
       }]));
   }
   return "generated";
+}
+
+// -------------------------------------------------------------
+// One round, with the chain's safety net around it.
+//   * Lease (sql/116): only one chain works a batch at a time, so a restart can never make
+//     two chains write the same model twice. A round that finds another chain alive stops
+//     quietly. If sql/116 is not applied yet the round just runs, as it always did.
+//   * A round that throws is retried by starting the next one (after a short wait); the error
+//     is written to batches.summary. After MAX_ROUND_ERRORS in a row the chain stops, the
+//     batch stays PENDING and can be restarted.
+// -------------------------------------------------------------
+async function guardedProcess(payload: ProcessPayload): Promise<Response> {
+  const batchId = String(payload.batch_id);
+  const chain = Number(payload.chain ?? 0);
+  const errs = Number(payload.errs ?? 0);
+  const token = payload.lease || crypto.randomUUID();
+  let leased = true;
+  try {
+    leased = Boolean(await rpc("wf2_acquire_lease", { p_batch_id: batchId, p_token: token, p_seconds: LEASE_SECONDS }));
+  } catch { /* sql/116 not applied: no lease, same behavior as before */ }
+  if (!leased) return json({ batch_id: batchId, chain, skipped: "another chain is already working this batch" });
+  payload.lease = token;
+
+  const note = (message: string, streak: number, gaveUp: boolean) =>
+    rpc("wf2_note_chain_error", { p_batch_id: batchId, p_message: message, p_streak: streak, p_gave_up: gaveUp })
+      .catch(() => { /* recording the error must never be what stops the chain */ });
+  const marketplace = String(payload.marketplace ?? "Wayfair");
+  const airtableBatchId = String(payload.airtable_batch_id ?? "");
+  const createdBy = String(payload.created_by ?? "").trim();
+
+  try {
+    const res = await handleProcess(payload);
+    if (errs > 0) await rpc("wf2_clear_chain_error", { p_batch_id: batchId }).catch(() => {});
+    // Finished: give the batch back. (A round that spawned a successor keeps the lease for it.)
+    const body = await res.clone().json().catch(() => null);
+    if (body?.done) await rpc("wf2_release_lease", { p_batch_id: batchId, p_token: token }).catch(() => {});
+    return res;
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    const streak = errs + 1;
+    const giveUp = streak >= MAX_ROUND_ERRORS || chain >= MAX_CHAIN;
+    await note(message, streak, giveUp);
+    if (giveUp) {
+      await rpc("wf2_release_lease", { p_batch_id: batchId, p_token: token }).catch(() => {});
+    } else {
+      spawnRound(batchId, airtableBatchId, marketplace, chain, createdBy,
+        { lease: token, errs: streak, delayMs: Math.min(streak * 4000, 20000) });
+    }
+    return json({ batch_id: batchId, chain, error: message, retrying: !giveUp, errors_in_a_row: streak }, 500);
+  }
+}
+
+// -------------------------------------------------------------
+// action: resume_chain  (the page found a batch that stopped moving)
+// Starts a fresh chain, but only if nothing is pending-and-running: the lease refuses it
+// while a live chain holds the batch, so pressing it on a healthy batch does nothing.
+// -------------------------------------------------------------
+async function handleResumeChain(payload: Record<string, unknown>) {
+  const batchId = String(payload.batch_id);
+  const st = await rpc("wf2_batch_status", { p_batch_id: batchId });
+  if (!st) return json({ resumed: false, reason: "No such batch." }, 404);
+  if (Number(st.pending) === 0) return json({ resumed: false, reason: "Nothing is waiting in this batch." });
+  const rows = await sbTable(`batches?id=eq.${batchId}&select=marketplace_id`) as { marketplace_id: string }[];
+  const mp = rows?.[0]?.marketplace_id
+    ? await sbTable(`marketplaces?id=eq.${rows[0].marketplace_id}&select=marketplace_name`) as { marketplace_name: string }[]
+    : [];
+  const marketplace = mp?.[0]?.marketplace_name;
+  if (!marketplace) return json({ resumed: false, reason: "The batch's marketplace could not be found." }, 404);
+  const token = crypto.randomUUID();
+  let leased: boolean;
+  try {
+    leased = Boolean(await rpc("wf2_acquire_lease", { p_batch_id: batchId, p_token: token, p_seconds: LEASE_SECONDS }));
+  } catch {
+    return json({ resumed: false, reason: "Restarting needs sql/116 (batch lease) applied first." }, 409);
+  }
+  if (!leased) return json({ resumed: false, reason: "A chain is still working this batch." });
+  await rpc("wf2_clear_chain_error", { p_batch_id: batchId }).catch(() => {});
+  spawnRound(batchId, String(payload.airtable_batch_id ?? ""), marketplace, 0,
+    String(payload.created_by ?? ""), { lease: token });
+  return json({ resumed: true, pending: Number(st.pending) });
 }
 
 // -------------------------------------------------------------
@@ -1589,7 +1684,7 @@ async function handleProcess(payload: ProcessPayload) {
       }));
   }
 
-  if (!done) spawnRound(batchId, airtableBatchId, marketplace, chain, createdBy);
+  if (!done) spawnRound(batchId, airtableBatchId, marketplace, chain, createdBy, { lease: payload.lease });
 
   return json({
     batch_id: batchId, chain, generated, failed, done,
@@ -1849,7 +1944,7 @@ async function handleProcessWebsite(payload: ProcessPayload) {
   // Should not normally fire (one pass covers a whole batch), but kept as
   // a safety net rather than assuming wf2_next_website_items' default
   // limit always exceeds whatever MAX_MODELS_PER_BATCH is set to later.
-  if (!done) spawnRound(batchId, airtableBatchId, marketplace, chain, createdBy);
+  if (!done) spawnRound(batchId, airtableBatchId, marketplace, chain, createdBy, { lease: payload.lease });
 
   return json({
     batch_id: batchId, chain, generated, failed, done,
@@ -2727,7 +2822,12 @@ Deno.serve(async (req) => {
     }
     if (action === "process") {
       if (!payload.batch_id) return json({ error: "batch_id is required" }, 400);
-      return await handleProcess(payload as unknown as ProcessPayload);
+      return await guardedProcess(payload as unknown as ProcessPayload);
+    }
+    if (action === "resume_chain") {
+      if (!payload.batch_id) return json({ error: "batch_id is required" }, 400);
+      await requireAnyRole(req);
+      return await handleResumeChain(payload);
     }
     if (action === "status") {
       if (!payload.batch_id) return json({ error: "batch_id is required" }, 400);
@@ -2897,6 +2997,7 @@ interface StartPayload {
 interface CancelPayload { batch_id?: string; airtable_batch_id?: string }
 interface ProcessPayload {
   batch_id: string; airtable_batch_id?: string; marketplace?: string; chain?: number; created_by?: string;
+  lease?: string | null; errs?: number;
 }
 interface FailedItem {
   batch_item_id: string; model_number: string; reason: string; message: string;

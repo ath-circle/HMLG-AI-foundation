@@ -316,6 +316,7 @@ import { sb, initPrefs, initAuth, addStrings, t, lang } from '/export-template/s
 import { initTour } from '/export-template/tour.js';
 import { initContentImport } from '/wholesale-generator/content-import.js';
 import { payloadCsv } from '/wholesale-generator/payload-csv.js';
+import { stallWatch } from '/stall-watch.js';
 
 addStrings({
   zh: {
@@ -1087,11 +1088,14 @@ function leaveProgressMode() {
 // Poll rather than wait on one long request: generating 30 models takes
 // minutes and any single request would time out first.
 function pollBatch(batchId) {
+  // A batch whose background worker died stops moving; restart it after a few quiet minutes.
+  const watch = stallWatch({ call, batchId, airtableBatchId: currentAirtableBatchId, createdBy: createdByName() });
   const tick = async () => {
     if (cancelRequested) return; // the Cancel handler now owns the UI
     try {
       const st = await call({ action: "status", batch_id: batchId });
       if (cancelRequested) return; // cancelled while this request was in flight
+      await watch(st);
       if (render(st)) {
         clearActiveBatch();
         $("cancelBatch").classList.add("hidden");
