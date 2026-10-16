@@ -31,6 +31,13 @@ const text = (v) => (v == null ? "" : String(v));
 const list = (v) => (Array.isArray(v) ? v : v == null || v === "" ? [] : [v]);
 const pointText = (p) => (p && typeof p === "object" ? text(p.point ?? p.label ?? p.fact ?? JSON.stringify(p)) : text(p));
 
+const beatText = (b) => (b && typeof b === "object" ? text(b.selected_content) + (b.benefit_or_effect ? " -> " + text(b.benefit_or_effect) : "") : text(b));
+const featureText = (f) => {
+  if (!f || typeof f !== "object") return text(f);
+  if ("label" in f) return text(f.label) + ": " + text(f.fact);
+  return text(f.fact) + (f.benefit ? " -> " + text(f.benefit) : "") + (f.use_case ? " (" + text(f.use_case) + ")" : "");
+};
+
 export function csvCell(v) {
   const s = text(v);
   return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
@@ -55,8 +62,12 @@ export function payloadTable(rows) {
     const planStatus = text(plan && plan.status);
     // review_required, a failed item, or no copy at all: the three ways a model needs a person's eye
     const attention = planStatus === "review_required" || r.status === "FAILED" || r.status === "NEEDS_REVIEW" || !desc ? "YES" : "";
-    const features = list(plan && plan.feature_plan).map((f) => (f && typeof f === "object" ? text(f.label) + ": " + text(f.fact) : text(f)));
-    const points = list(plan && plan.description_plan && plan.description_plan.selected_points).map(pointText);
+    // The content plan came in two shapes: description_plan / feature_plan (older batches) and
+    // description{primary_angle, story_beats} / feature_bullets{fact, benefit, use_case} (current).
+    const desc2 = plan && plan.description && typeof plan.description === "object" ? plan.description : null;
+    const features = (desc2 || (plan && Array.isArray(plan.feature_bullets)) ? list(plan.feature_bullets).map(featureText) : list(plan && plan.feature_plan).map(featureText));
+    const points = desc2 ? list(desc2.story_beats).map(beatText) : list(plan && plan.description_plan && plan.description_plan.selected_points).map(pointText);
+    const focus = desc2 ? text(desc2.primary_angle) : text(plan && plan.description_plan && plan.description_plan.primary_focus);
     const picked = (plan && plan.attributes) || {};
     const written = (r.fields || []).map((f) => f.field_key + (f.instance > 1 ? "#" + f.instance : "") + ": " + text(f.value) + (f.edited ? " (edited)" : "")).join("\n");
     return [
@@ -64,7 +75,7 @@ export function payloadTable(rows) {
       text(r.category), text(r.item_type),
       text(c && c.name), c ? (c.catalog_name ? "catalog" : c.generated_name ? "AI" : "") : "", text(c && c.copy),
       text(r.select_prompt), text(r.write_prompt), text(r.called_at),
-      text(plan && plan.description_plan && plan.description_plan.primary_focus), points.join("\n"), features.join("\n"),
+      focus, points.join("\n"), features.join("\n"),
       ...attrKeys.map((k) => list(picked[k]).map(text).join("; ")),
       desc, ...[0, 1, 2, 3, 4].map((i) => bullets[i] || ""),
       json(r.plan), json(r.select_config), text(r.select_system), text(r.select_user), text(r.select_raw),

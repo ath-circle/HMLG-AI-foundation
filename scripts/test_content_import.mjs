@@ -417,4 +417,11 @@ ok(/stall-watch\.js/.test(uiLg) && (uiLg.match(/await watch\(/g) || []).length =
 const sql117 = read("sql/117_next_items_pick_only_facts.sql");
 ok(/pf as materialized[\s\S]{0,200}any\(array\(select product_id from picked\)\)/.test(sql117) && !/left join v_product_facts/.test(sql117) && (sql117.match(/left join pf vf/g) || []).length === 2, "wf2_next_items reads the facts view for the picked products only (it re-aggregated the whole catalog per row: 2-5 s, past the 8 s limit under load)");
 
+{
+  const cur = payloadTable([{ model_number: "N-1", plan: { status: "ready", review_flags: [], description: { primary_angle: "Pull-out bed", story_beats: [{ role: "core_function", selected_content: "Pull-out bed", evidence_type: "verified_fact", benefit_or_effect: "Sleeps a guest" }] },
+    feature_bullets: [{ fact: "USB ports", benefit: "Charge in place", use_case: null }] }, copy: { product_description: "d", feature_bullets: [] } }]);
+  const cc = (n) => cur.body[0][cur.header.indexOf(n)];
+  eq([cc("Primary focus"), cc("Selected points"), cc("Planned features")], ["Pull-out bed", "Pull-out bed -> Sleeps a guest", "USB ports -> Charge in place"], "the CSV reads the current content plan shape (description.story_beats, feature_bullets)");
+}
+
 console.log(`\nContent import: ${passed} passed`);
