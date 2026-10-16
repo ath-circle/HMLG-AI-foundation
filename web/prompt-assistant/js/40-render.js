@@ -718,7 +718,7 @@ function checksHTML(T) {
   const list = r.items.map((i, n) => `<div class="lint ${i.sev}">
       <span class="lint-i">${ic(SEV_ICON[i.sev])}</span>
       <div class="lint-b"><div class="lint-t">${esc(i.title)}</div><div class="lint-d">${esc(i.detail)}</div>
-        <div class="lint-a">${i.loc ? `<button class="btn xs" data-act="check-locate" data-n="${n}">${tr('定位', 'Go to it')}</button>` : ''}${i.fix ? `<button class="btn xs primary" data-act="check-fix" data-n="${n}">${esc(i.fix.label)}</button>` : ''}</div></div></div>`).join('');
+        <div class="lint-a">${i.loc ? `<button class="btn xs" data-act="check-locate" data-n="${n}">${tr('定位', 'Go to it')}</button>` : ''}${i.fix ? `<button class="btn xs primary" data-act="check-fix" data-n="${n}">${esc(i.fix.label)}</button>` : ''}${i.fix2 ? `<button class="btn xs" data-act="check-fix" data-n="${n}" data-fix="2">${esc(i.fix2.label)}</button>` : ''}</div></div></div>`).join('');
   const oks = r.ok.length ? `<div class="ck-ok"><div class="ck-ok-h">${ic('check')}${tr(r.ok.length + ' 项通过', r.ok.length + ' passed')}</div>${r.ok.map(x => `<div>${esc(x)}</div>`).join('')}</div>` : '';
   return head + list + oks;
 }

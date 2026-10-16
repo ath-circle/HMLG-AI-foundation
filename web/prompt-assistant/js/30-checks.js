@@ -87,7 +87,7 @@ const tokenResolves = (name, T, stage) => resolveToken(name, T, stage) != null;
 /* ---------- the checks ---------- */
 function runChecks(T) {
   const items = [], ok = [];
-  const add = (sev, id, title, detail, loc, fix) => items.push({ sev, id, title, detail, loc, fix });
+  const add = (sev, id, title, detail, loc, fix, fix2) => items.push({ sev, id, title, detail, loc, fix, fix2 });
   const two = T.calls === 2;
   const stages = two ? ['c1', 'c2'] : ['c1'];
   const STAGE_NAME = { c1: two ? 'Call 1' : tr('单次调用', 'Single call'), c2: 'Call 2' };
@@ -140,7 +140,8 @@ function runChecks(T) {
   const userLoc = { stage: 'c1', pos: 'user' };
   for (const m of si.missing) {
     add('error', 'miss-' + m.fact, tr('User Template 用了 {' + m.slot + '}，但 ' + m.fact + ' 不在 Fact 白名单里', 'The User Template uses {' + m.slot + '}, but ' + m.fact + ' is not in the Fact whitelist'),
-      tr('Publish 时会被拒（slot 必须来自白名单）。', 'Publish will reject it (a slot must come from the whitelist).'), userLoc, { act: 'wl-add', label: tr('加进白名单', 'Add to whitelist'), kind: 'facts', name: m.fact });
+      tr('Publish 时会被拒（slot 必须来自白名单）。', 'Publish will reject it (a slot must come from the whitelist).'), userLoc, { act: 'wl-add', label: tr('加进白名单', 'Add to whitelist'), kind: 'facts', name: m.fact },
+      factSlotUses(T, [m.fact]).some(u => !u.shared) ? { act: 'slot-drop', label: tr('把 {' + m.slot + '} 从模板里删掉', 'Take {' + m.slot + '} out of the template'), fact: m.fact } : null);
   }
   for (const s of si.unknown) {
     add('error', 'unk-' + s, tr('User Template 里的 {' + s + '} 不是任何 Fact 的名字', '{' + s + '} in the User Template is not the name of any Fact'),

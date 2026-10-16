@@ -657,9 +657,17 @@ ACT['check-locate'] = el => {
 ACT['check-fix'] = el => {
   const T = cur();
   const it = runChecks(T).items[+el.dataset.n];
-  if (!it || !it.fix) return;
-  const fx = it.fix;
-  if (fx.act === 'seed-limits') {
+  const fx = it && (el.dataset.fix === '2' ? it.fix2 : it.fix);
+  if (!fx) return;
+  if (fx.act === 'slot-drop') {
+    let cut = 0;
+    for (const u of factSlotUses(T, [fx.fact])) {
+      if (u.shared) continue;
+      const t = dropSlotFromText(u.cell.text, u.slot);
+      if (t !== u.cell.text) { u.cell.text = t; cut++; }
+    }
+    renderAll(); toast(tr('已从模板里删掉 ' + cut + ' 个占位符', 'Took ' + cut + ' ' + plural(cut, 'slot', 'slots') + ' out of the template'));
+  } else if (fx.act === 'seed-limits') {
     const r = seedLimitsOf(T);
     renderAll();
     toast(r.added.length

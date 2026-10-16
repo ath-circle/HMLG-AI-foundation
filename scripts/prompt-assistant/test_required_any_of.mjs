@@ -145,4 +145,20 @@ const reqCheck = () => X.runChecks(P).items.filter((i) => i.id === "req-miss");
   S.blocks = S.blocks.filter((b) => b !== blk);
 }
 
+{
+  T.section("the 'slot without its Fact' check offers two ways out");
+  P.c1.facts = ["features", "fabric_type"];
+  P.c1.reqAny = [];
+  P.c1.user[0].text = "Create the plan.\n\n{existing_long_description}\n\n{existing_features}\n\nEnd.";
+  const chk = X.runChecks(P).items;
+  const it = chk.find((i) => i.id === "miss-long_description");
+  T.ok(it && it.fix && it.fix.act === "wl-add" && it.fix2 && it.fix2.act === "slot-drop", "one button adds the Fact back, the other takes the slot out of the template");
+  X.histClear(); X.histRun(() => X.ACT["check-fix"](el({ n: String(chk.indexOf(it)), fix: "2" })));
+  T.eq(P.c1.user[0].text, "Create the plan.\n\n{existing_features}\n\nEnd.", "the slot's line is gone, the rest is as it was");
+  T.eq(P.c1.facts, ["features", "fabric_type"], "the whitelist is not touched");
+  T.eq(X.runChecks(P).items.filter((i) => i.sev === "error").length, 0, "and nothing blocks the push any more");
+  X.ACT["undo"]();
+  T.ok(P.c1.user[0].text.includes("{existing_long_description}"), "Ctrl+Z puts the slot back");
+}
+
 process.exitCode = T.done() ? 1 : 0;
