@@ -191,7 +191,7 @@ const OVERSTOCK_COMPONENT_ORDER: OverstockRole[] = ["Main", "Front", "Side", "Ba
 //               in Product Image, a master without variants has just 1
 //               Variation Image).
 // The two disagree on those points; flip this to switch.
-const OVERSTOCK_RULES: "sample" | "folders" = "sample";
+const OVERSTOCK_RULES: "sample" | "folders" = "folders";
 
 // Airtable field name a Dropbox filename's shot-list code maps to, given the
 // resolved Supplier SKU it matched against. Same suffix-stripping approach
@@ -953,16 +953,17 @@ async function processOverstockFamily(accessToken: string, groupItems: Item[], p
   //       other members' main shots inserted right after the anchor's own.
   //     - color variants, single pieces: just each member's main shot.
   //   "folders" (the four live-listing screenshots):
-  //     - color variants: each member's room scene + ONE line drawing.
+  //     - color variants: each member's room scene + the line drawing(s).
   //     - one item: room scene, line drawing(s), then its gallery (a master
   //       leaves out its own full-set front shot, which is its Variation Image).
   const anchorIsMaster = anchor.supplierSku.includes("#");
   const mainsOf = (ms: typeof members) => ms.flatMap((m) => (m.media.main ? [m.media.main] : []));
   let anchorProductImages: DbxFile[];
   if (OVERSTOCK_RULES === "folders") {
-    const firstLineDrawing = members.map((m) => m.media.lineDrawings[0]).find(Boolean);
+    // Line drawings: all of the first member that has any (a master can have 2-3).
+    const lineDrawings = members.find((m) => m.media.lineDrawings.length)?.media.lineDrawings ?? [];
     anchorProductImages = isMultiVariant
-      ? [...members.flatMap((m) => (m.media.background ? [m.media.background] : [])), ...(firstLineDrawing ? [firstLineDrawing] : [])]
+      ? [...members.flatMap((m) => (m.media.background ? [m.media.background] : [])), ...lineDrawings]
       : [
         ...(anchor.media.background ? [anchor.media.background] : []),
         ...anchor.media.lineDrawings,
