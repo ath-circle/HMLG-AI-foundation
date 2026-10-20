@@ -434,4 +434,34 @@ ok(/checkStageOutput\(\{ collection_name: c\.name, collection_copy: item\.collec
 ok(/had no entry for this collection/.test(api) && /String\(a\?\.key\) === String\(i \+ 1\)/.test(api), "a collection missing from the batched answer fails alone, with a reason");
 ok(/prompt\.system_prompt \+ STAGE_COPY_BATCH_ADDENDUM/.test(api) && /a fact about one collection must never appear in another/.test(api), "the saved one-collection prompt is kept; the code adds the several-collections rules");
 
+// Airtable API calls: the base's free plan is 1,000 a month and was at 6,164.
+{
+  const { ItemQueue } = await import(pathToFileURL(path.join(ROOT, "supabase/functions/_shared/item-queue.ts")).href);
+  const sent = [];
+  const errors = [];
+  const q = new ItemQueue(async (rows) => { sent.push(rows.map((r) => r.id)); if (rows.some((r) => r.bad)) throw new Error("INVALID"); }, 6, (what, err) => errors.push(what));
+  for (let i = 1; i <= 13; i++) await q.add("B1", "row " + i, { id: i });
+  eq(sent, [[1, 2, 3, 4, 5, 6], [7, 8, 9, 10, 11, 12]], "rows go six to a call as soon as six are queued");
+  eq(q.pending("B1"), 1, "the rest wait for the end of the round");
+  await q.flush("B1");
+  eq(sent[2], [13], "flush sends what is left");
+  await q.add("B2", "x", { id: "a" }); await q.add("B1", "y", { id: "b" });
+  eq([q.pending("B1"), q.pending("B2")], [1, 1], "each batch has its own queue");
+  sent.length = 0;
+  await q.add("B3", "good 1", { id: 1 }); await q.add("B3", "bad", { id: 2, bad: true }); await q.add("B3", "good 2", { id: 3 });
+  await q.flush("B3");
+  eq([sent, errors], [[[1, 2, 3], [1], [2], [3]], ["bad"]], "a group Airtable rejects is retried row by row, so one bad row costs only itself");
+  eq(new ItemQueue(async () => {}, 99, () => {}).size, 10, "never more than Airtable's 10 rows per call");
+  ok(!/atCreate\(T_ITEMS, \[\{/.test(api) && (api.match(/await queueItem\(/g) || []).length === 10, "every Generation Items write goes through the queue");
+  ok(/await itemQueue\.flush\(airtableBatchId\);/.test(api) && /AT_ITEMS_PER_CALL = 6/.test(api), "the queue is flushed at the end of every round, six rows per call");
+  const { stripTypeScriptTypes } = await import("node:module");
+  const syncSrc = read("supabase/functions/sync-prompts/index.ts");
+  const fnSrc = syncSrc.slice(syncSrc.indexOf("function sameLive"), syncSrc.indexOf("async function rpc"));
+  const sameLive = new Function(stripTypeScriptTypes(fnSrc) + "\nreturn sameLive;")();
+  ok(sameLive({ "Live Status": "Active", "Live Info": "a\nb " }, { "Live Status": "Active", "Live Info": "a\r\nb" }), "a row that already shows the live text is left alone (line endings and edge spaces ignored)");
+  ok(!sameLive({ "Live Status": "Active", "Live Info": "v1" }, { "Live Status": "Active", "Live Info": "v2" }), "a row whose live text changed is written");
+  ok(!sameLive({}, { "Live Status": "Active" }), "an empty cell is written");
+  ok(/if \(!unchanged\) await atPatch\(rec\.id, live\)/.test(syncSrc) && /if \(!sameLive\(f, none\)\) await atPatch\(rec\.id, none\)/.test(syncSrc), "sync-prompts only writes the refresh of rows that changed");
+}
+
 console.log(`\nContent import: ${passed} passed`);

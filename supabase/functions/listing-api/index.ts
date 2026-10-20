@@ -33,6 +33,7 @@
 import { Image } from "https://deno.land/x/imagescript@1.2.17/mod.ts";
 import { encodeBase64 } from "https://deno.land/std@0.224.0/encoding/base64.ts";
 import { MARKETPLACE_CODE, resolveMarketplaceCode, batchCodePrefix } from "../_shared/marketplaces.ts";
+import { ItemQueue } from "../_shared/item-queue.ts";
 
 const AIRTABLE_API_KEY = Deno.env.get("AIRTABLE_API_KEY")!;
 const AIRTABLE_BASE_ID = Deno.env.get("AIRTABLE_BASE_ID")!;
@@ -137,6 +138,18 @@ const atCreate = (table: string, records: Record<string, unknown>[]) =>
     method: "POST",
     body: JSON.stringify({ records: records.map((fields) => ({ fields })), typecast: true }),
   });
+
+// Generation Items rows are written in groups: one API call per row used up the base's free
+// 1,000-calls-a-month allowance (a 78-model batch was 78 calls). Rows queue per Airtable batch
+// and go AT_ITEMS_PER_CALL at a time; guardedProcess() flushes at the end of every round.
+const AT_ITEMS_PER_CALL = 6;
+const itemQueue = new ItemQueue(
+  (rows) => atCreate(T_ITEMS, rows),
+  AT_ITEMS_PER_CALL,
+  (what, err) => tryAirtable(what, () => Promise.reject(err)),
+);
+const itemKey = (fields: Record<string, unknown>) => String((fields.Batch as string[] | undefined)?.[0] ?? "");
+const queueItem = (what: string, fields: Record<string, unknown>) => itemQueue.add(itemKey(fields), what, fields);
 
 const atPatch = (table: string, id: string, fields: Record<string, unknown>) =>
   atFetch(`${encodeURIComponent(table)}/${id}`, {
@@ -1194,8 +1207,7 @@ async function processFollower(
     const bullets = parsed["feature_bullets"];
     const adaptNote = `Color variant of ${f.model_number}: copy adapted from it (${f.color} → ${f.own_color}).`;
     const vNote = validationNote(validation);
-    await tryAirtable("writing a color-variant result", () =>
-      atCreate(T_ITEMS, [{
+    await queueItem("writing a color-variant result", {
         "Model Number": item.model_number,
         Batch: [airtableBatchId],
         Marketplace: marketplace,
@@ -1211,7 +1223,7 @@ async function processFollower(
         "Image URL": item.image_url ?? "",
         ...(item.selection_result ? { "Selection Result": SELECTION_LABEL[item.selection_result] ?? item.selection_result } : {}),
         Notes: vNote ? `${adaptNote}\n${vNote}` : adaptNote,
-      }]));
+      });
   }
   return "generated";
 }
@@ -1246,12 +1258,14 @@ async function guardedProcess(payload: ProcessPayload): Promise<Response> {
 
   try {
     const res = await handleProcess(payload);
+    await itemQueue.flush(airtableBatchId);
     if (errs > 0) await rpc("wf2_clear_chain_error", { p_batch_id: batchId }).catch(() => {});
     // Finished: give the batch back. (A round that spawned a successor keeps the lease for it.)
     const body = await res.clone().json().catch(() => null);
     if (body?.done) await rpc("wf2_release_lease", { p_batch_id: batchId, p_token: token }).catch(() => {});
     return res;
   } catch (err) {
+    await itemQueue.flush(airtableBatchId).catch(() => {});
     const message = err instanceof Error ? err.message : String(err);
     const streak = errs + 1;
     const giveUp = streak >= MAX_ROUND_ERRORS || chain >= MAX_CHAIN;
@@ -1377,8 +1391,7 @@ async function handleProcess(payload: ProcessPayload) {
             p_parsed: null,
           });
           if (airtableBatchId) {
-            await tryAirtable("recording a Missing Info item", () =>
-              atCreate(T_ITEMS, [{
+            await queueItem("recording a Missing Info item", {
                 "Model Number": item.model_number,
                 Batch: [airtableBatchId],
                 Marketplace: marketplace,
@@ -1386,7 +1399,7 @@ async function handleProcess(payload: ProcessPayload) {
                 Status: "Missing Info",
                 "Supabase Item ID": item.batch_item_id,
                 Notes: "No facts available for the content-planning (SELECT) stage, so nothing was sent to the AI.",
-              }]));
+              });
           }
           failed++;
           continue;
@@ -1418,8 +1431,7 @@ async function handleProcess(payload: ProcessPayload) {
             p_selection_model_config: item.select_prompt.model_config ?? {},
           });
           if (airtableBatchId) {
-            await tryAirtable("recording a SELECT-stage failure", () =>
-              atCreate(T_ITEMS, [{
+            await queueItem("recording a SELECT-stage failure", {
                 "Model Number": item.model_number,
                 Batch: [airtableBatchId],
                 Marketplace: marketplace,
@@ -1430,7 +1442,7 @@ async function handleProcess(payload: ProcessPayload) {
                 "Prompt Used": `${baseCode(item.select_prompt!.prompt_code)} v${item.select_prompt!.version}`,
                 "Supabase Item ID": item.batch_item_id,
                 Notes: "The content-planning (SELECT) stage response could not be read as JSON, even after a retry. The writing (WRITE) stage did not run.",
-              }]));
+              });
           }
           failed++;
           continue;
@@ -1489,8 +1501,7 @@ async function handleProcess(payload: ProcessPayload) {
 
         if (airtableBatchId) {
           const bullets = parsed?.["feature_bullets"];
-          await tryAirtable("writing a generated result", () =>
-            atCreate(T_ITEMS, [{
+          await queueItem("writing a generated result", {
               "Model Number": item.model_number,
               Batch: [airtableBatchId],
               Marketplace: marketplace,
@@ -1516,7 +1527,7 @@ async function handleProcess(payload: ProcessPayload) {
               ...(parsed
                 ? (validationNote(validation) ? { Notes: validationNote(validation)! } : {})
                 : { Notes: "The writing (WRITE) stage response could not be read as JSON, even after a retry." }),
-            }]));
+            });
         }
         parsed ? generated++ : failed++;
         continue;
@@ -1535,8 +1546,7 @@ async function handleProcess(payload: ProcessPayload) {
           p_prompt_version_id: item.write_prompt.prompt_version_id,
         });
         if (airtableBatchId) {
-          await tryAirtable("recording a missing-SELECT-prompt item", () =>
-            atCreate(T_ITEMS, [{
+          await queueItem("recording a missing-SELECT-prompt item", {
               "Model Number": item.model_number,
               Batch: [airtableBatchId],
               Marketplace: marketplace,
@@ -1545,7 +1555,7 @@ async function handleProcess(payload: ProcessPayload) {
               "Supabase Item ID": item.batch_item_id,
               "Prompt Used": `${baseCode(item.write_prompt.prompt_code)} v${item.write_prompt.version}`,
               Notes: `The active WRITE prompt (${item.write_prompt.prompt_code} v${item.write_prompt.version}) references {content_plan} but no SELECT prompt is published for this marketplace/category yet. Publish a matching SELECT prompt, or use a WRITE prompt that does not require a content plan.`,
-            }]));
+            });
         }
         failed++;
         continue;
@@ -1562,8 +1572,7 @@ async function handleProcess(payload: ProcessPayload) {
           p_parsed: null,
         });
         if (airtableBatchId) {
-          await tryAirtable("recording a Missing Info item", () =>
-            atCreate(T_ITEMS, [{
+          await queueItem("recording a Missing Info item", {
               "Model Number": item.model_number,
               Batch: [airtableBatchId],
               Marketplace: marketplace,
@@ -1571,7 +1580,7 @@ async function handleProcess(payload: ProcessPayload) {
               Status: "Missing Info",
               "Supabase Item ID": item.batch_item_id,
               Notes: "No features and no long description on this product, so nothing was sent to the AI.",
-            }]));
+            });
         }
         failed++;
         continue;
@@ -1612,8 +1621,7 @@ async function handleProcess(payload: ProcessPayload) {
 
       if (airtableBatchId) {
         const bullets = parsed?.["feature_bullets"];
-        await tryAirtable("writing a generated result", () =>
-          atCreate(T_ITEMS, [{
+        await queueItem("writing a generated result", {
             "Model Number": item.model_number,
             Batch: [airtableBatchId],
             Marketplace: marketplace,
@@ -1637,7 +1645,7 @@ async function handleProcess(payload: ProcessPayload) {
             ...(parsed
               ? (validationNote(legacyValidation) ? { Notes: validationNote(legacyValidation)! } : {})
               : { Notes: "The AI response could not be read as JSON, even after a retry." }),
-          }]));
+          });
       }
       parsed ? generated++ : failed++;
     }
@@ -1650,8 +1658,7 @@ async function handleProcess(payload: ProcessPayload) {
   const failedItems = await rpc("wf2_claim_failed_items", { p_batch_id: batchId }) as FailedItem[];
   for (const fi of failedItems ?? []) {
     if (airtableBatchId) {
-      await tryAirtable("recording a model that is not in the catalog", () =>
-        atCreate(T_ITEMS, [{
+      await queueItem("recording a model that is not in the catalog", {
           "Model Number": fi.model_number,
           Batch: [airtableBatchId],
           Marketplace: marketplace,
@@ -1664,7 +1671,7 @@ async function handleProcess(payload: ProcessPayload) {
           "Supabase Item ID": fi.batch_item_id,
           Notes: fi.message,
           ...(fi.selection_result ? { "Selection Result": SELECTION_LABEL[fi.selection_result] ?? fi.selection_result } : {}),
-        }]));
+        });
     }
     failed++;
   }
@@ -1888,8 +1895,7 @@ async function handleProcessWebsite(payload: ProcessPayload) {
     });
 
     if (airtableBatchId) {
-      await tryAirtable("writing a Website result", () =>
-        atCreate(T_ITEMS, [{
+      await queueItem("writing a Website result", {
           "Model Number": item.model_number,
           Batch: [airtableBatchId],
           Marketplace: marketplace,
@@ -1899,7 +1905,7 @@ async function handleProcessWebsite(payload: ProcessPayload) {
           "Prompt Used": "Website (no AI)",
           "Supabase Item ID": item.batch_item_id,
           ...(hasContent ? {} : { Notes: "No long_description or features on this product to copy from." }),
-        }]));
+        });
     }
     hasContent ? generated++ : failed++;
   }
@@ -1912,8 +1918,7 @@ async function handleProcessWebsite(payload: ProcessPayload) {
   for (const fi of failedItems ?? []) {
     if (handledItemIds.has(fi.batch_item_id)) continue; // already reported above, don't duplicate
     if (airtableBatchId) {
-      await tryAirtable("recording a model that is not in the catalog", () =>
-        atCreate(T_ITEMS, [{
+      await queueItem("recording a model that is not in the catalog", {
           "Model Number": fi.model_number,
           Batch: [airtableBatchId],
           Marketplace: marketplace,
@@ -1921,7 +1926,7 @@ async function handleProcessWebsite(payload: ProcessPayload) {
           Status: fi.reason === "MODEL_NOT_IN_CATALOG" ? "Product Not Found" : "Error",
           "Supabase Item ID": fi.batch_item_id,
           Notes: fi.message,
-        }]));
+        });
     }
     failed++;
   }

@@ -186,6 +186,15 @@ async function atPatch(id: string, fields: Record<string, unknown>) {
   return null;
 }
 
+// Rows that are only being refreshed (no Publish ticked) used to be written on every run, changed
+// or not: ~40 Airtable calls per sync, against a free plan of 1,000 calls a month. A refresh is
+// now skipped when the row already shows exactly what would be written. Airtable may hand back
+// line endings or edge whitespace differently from what was sent, so both sides are normalised.
+function sameLive(current: Record<string, unknown>, next: Record<string, unknown>): boolean {
+  const norm = (v: unknown) => String(v ?? "").replace(/\r\n/g, "\n").trim();
+  return Object.entries(next).every(([k, v]) => norm(current[k]) === norm(v));
+}
+
 async function rpc(fn: string, args: Record<string, unknown>) {
   const resp = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, {
     method: "POST",
@@ -477,17 +486,20 @@ Deno.serve(async (req) => {
       // 只回显。绝不触碰编辑区。
       const cur = await currentPair(promptCode);
       if (cur.call1 || cur.call2) {
-        await atPatch(rec.id, liveFieldsPair(cur));
+        const live = liveFieldsPair(cur);
+        const unchanged = sameLive(f, live);
+        if (!unchanged) await atPatch(rec.id, live);
         report.push({
-          promptCode, action: "refresh",
+          promptCode, action: unchanged ? "unchanged" : "refresh",
           call1_version: cur.call1?.version, call2_version: cur.call2?.version,
           single_call: !cur.call1 && !!cur.call2,
         });
       } else {
-        await atPatch(rec.id, {
+        const none = {
           "Live Status": "Not Published",
           "Live Info": `No live version of ${promptCode} in Supabase yet. Fill in the fields above, then tick Publish.`,
-        });
+        };
+        if (!sameLive(f, none)) await atPatch(rec.id, none);
       }
     } catch (err) {
       await atPatch(rec.id, {
