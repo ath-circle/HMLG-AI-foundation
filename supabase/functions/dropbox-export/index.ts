@@ -965,11 +965,17 @@ async function processOverstockFamily(accessToken: string, groupItems: Item[], p
     const lineDrawings = members.find((m) => m.media.lineDrawings.length)?.media.lineDrawings ?? [];
     anchorProductImages = isMultiVariant
       ? [...members.flatMap((m) => { const f = m.media.background ?? m.media.main; return f ? [f] : []; }), ...lineDrawings]
-      : [
-        ...(anchor.media.background ? [anchor.media.background] : []),
-        ...anchor.media.lineDrawings,
-        ...anchor.media.gallery.filter((f) => !(anchorIsMaster && anchor.media.main && f.path_lower === anchor.media.main.path_lower)),
-      ];
+      : (() => {
+        // First image: the room scene, or the Main when there is none. A master
+        // with a room scene leaves its own Main out (that's its Variation Image).
+        const first = anchor.media.background ?? anchor.media.main;
+        const skip = anchor.media.background && anchorIsMaster ? anchor.media.main : first;
+        return [
+          ...(first ? [first] : []),
+          ...anchor.media.lineDrawings,
+          ...anchor.media.gallery.filter((f) => !(skip && f.path_lower === skip.path_lower) && !(first && f.path_lower === first.path_lower)),
+        ];
+      })();
   } else if (!isMultiVariant) {
     anchorProductImages = anchor.media.gallery;
   } else if (anchorIsMaster) {
