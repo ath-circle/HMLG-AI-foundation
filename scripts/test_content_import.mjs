@@ -464,4 +464,33 @@ ok(/prompt\.system_prompt \+ STAGE_COPY_BATCH_ADDENDUM/.test(api) && /a fact abo
   ok(/if \(!unchanged\) await atPatch\(rec\.id, live\)/.test(syncSrc) && /if \(!sameLive\(f, none\)\) await atPatch\(rec\.id, none\)/.test(syncSrc), "sync-prompts only writes the refresh of rows that changed");
 }
 
+// Models of a round run three at a time; OpenAI rate limits are waited out.
+{
+  const { stripTypeScriptTypes } = await import("node:module");
+  const src = (from, to) => stripTypeScriptTypes(api.slice(api.indexOf(from), api.indexOf(to)));
+  const runPool = new Function(src("async function runPool", "async function callLLMWithRetries") + "\nreturn runPool;")();
+  let running = 0, peak = 0;
+  const done = [];
+  await runPool([1, 2, 3, 4, 5, 6, 7], 3, async (n) => { running++; peak = Math.max(peak, running); await new Promise((r) => setTimeout(r, 10)); running--; done.push(n); });
+  eq([peak, done.length], [3, 7], "at most three models at once, and every model is processed");
+  const finished = [];
+  let thrown = null;
+  try {
+    await runPool([1, 2, 3, 4], 2, async (n) => { await new Promise((r) => setTimeout(r, n === 1 ? 1 : 30)); if (n === 1) throw new Error("boom"); finished.push(n); });
+  } catch (e) { thrown = e.message; }
+  eq([thrown, finished.sort()], ["boom", [2, 3, 4]], "a failure is reported only after the other models in flight have finished (they must not be picked up twice by the next round)");
+
+  const fetchSrc = src("const OPENAI_RETRIES", "async function callLLM(");
+  const calls = [];
+  const build = (statuses) => new Function("fetch", "OPENAI_FETCH_TIMEOUT_MS", "AbortSignal", "console", fetchSrc + "\nreturn openAiFetch;")(
+    async () => { const st = statuses[calls.length]; calls.push(st); return new Response(st === 200 ? "{}" : "x", { status: st, headers: { "retry-after-ms": "10" } }); },
+    1000, AbortSignal, { warn() {} });
+  const r1 = await build([429, 200])({ method: "POST" });
+  eq([r1.status, calls.length], [200, 2], "a rate-limited call (429) is waited out and tried again");
+  calls.length = 0;
+  const r2 = await build([400, 200])({ method: "POST" });
+  eq([r2.status, calls.length], [400, 1], "an ordinary error (400) is not retried");
+  ok(/ITEM_CONCURRENCY = 3/.test(api) && /await runPool\(items, ITEM_CONCURRENCY, handleItem\)/.test(api) && /OPENAI_RETRIES = 3/.test(api), "three models at once, up to three retries on 429/5xx");
+}
+
 console.log(`\nContent import: ${passed} passed`);

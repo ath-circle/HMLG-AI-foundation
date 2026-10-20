@@ -91,7 +91,10 @@ const ST_DONE = "Completed";
 
 const MAX_MODELS_PER_BATCH = 100;
 const ROUND_BUDGET_MS = 25_000;
+// Models of one round are written at the same time, ITEM_CONCURRENCY at once (each model's own
+// Call 1 -> Call 2 stays in order). One at a time was ~30 s a model, 2 a minute.
 const ITEMS_PER_ROUND = 3;
+const ITEM_CONCURRENCY = 3;
 const MAX_CHAIN = 200;
 // A round that throws (a database call that timed out, a dropped connection) is retried by
 // starting the next round; after this many rounds in a row that failed, the chain stops and
@@ -389,6 +392,26 @@ async function fetchCompactImageDataUrl(url: string): Promise<string | null> {
 }
 
 // -------------------------------------------------------------
+// Models of a round now call OpenAI at the same time, so a rate limit (429) or a brief server
+// error (5xx) is expected now and then. Wait and try again (the longer of OpenAI's own
+// retry-after and 1.5 s, 3 s, 6 s, plus up to a second of jitter, never more than 20 s) instead of
+// failing the model. Timeouts are not retried here: callLLMWithRetries already tries twice.
+const OPENAI_RETRIES = 3;
+async function openAiFetch(init: RequestInit): Promise<Response> {
+  for (let attempt = 0; ; attempt++) {
+    const resp = await fetch("https://api.openai.com/v1/chat/completions", {
+      ...init,
+      signal: AbortSignal.timeout(OPENAI_FETCH_TIMEOUT_MS),
+    });
+    if (![429, 500, 502, 503, 504].includes(resp.status) || attempt >= OPENAI_RETRIES) return resp;
+    const asked = Number(resp.headers.get("retry-after-ms")) / 1000 || Number(resp.headers.get("retry-after")) || 0;
+    const waitS = Math.min(Math.max(asked, 1.5 * 2 ** attempt) + Math.random(), 20);
+    await resp.body?.cancel().catch(() => {});
+    console.warn(`[openai] ${resp.status}, waiting ${waitS.toFixed(1)}s before try ${attempt + 2}`);
+    await new Promise((r) => setTimeout(r, waitS * 1000));
+  }
+}
+
 async function callLLM(
   system: string, user: string, cfg: PromptModelConfig, outputSchema: unknown,
   imageUrl?: string | null,
@@ -439,11 +462,10 @@ async function callLLM(
   // runs again, and the batch just sits there forever with no trace of what
   // happened. This turns that into an ordinary thrown error, which the
   // existing per-item retry loop already knows how to handle.
-  const resp = await fetch("https://api.openai.com/v1/chat/completions", {
+  const resp = await openAiFetch({
     method: "POST",
     headers: { Authorization: `Bearer ${OPENAI_API_KEY}`, "Content-Type": "application/json" },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(OPENAI_FETCH_TIMEOUT_MS),
   });
   if (!resp.ok) throw new Error(`OpenAI: ${await resp.text()}`);
   const data = await resp.json();
@@ -479,6 +501,22 @@ function extractJson(text: string): Record<string, unknown> | null {
 // would otherwise poison every attempt identically; dropping it trades
 // visual grounding for at least getting a result instead of failing the
 // item outright.
+// Runs fn over items, at most `size` at once. Waits for every worker to finish before it
+// reports a failure: a round that threw while other models were still being written would let the
+// next round pick those models up a second time.
+async function runPool<T>(items: T[], size: number, fn: (item: T) => Promise<void>): Promise<void> {
+  let next = 0;
+  const errors: unknown[] = [];
+  const worker = async () => {
+    while (next < items.length) {
+      const item = items[next++];
+      try { await fn(item); } catch (err) { errors.push(err); }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(Math.max(size, 1), items.length) }, worker));
+  if (errors.length) throw errors[0];
+}
+
 async function callLLMWithRetries(
   system: string, user: string, cfg: PromptModelConfig, outputSchema: unknown,
   imageUrl?: string | null, imageAttempts = 2,
@@ -1363,14 +1401,14 @@ async function handleProcess(payload: ProcessPayload) {
       followerPass = true;
     }
 
-    for (const item of items) {
-      if (Date.now() - startedAt > ROUND_BUDGET_MS) break;
+    const handleItem = async (item: ItemCtx): Promise<void> => {
+      if (Date.now() - startedAt > ROUND_BUDGET_MS) return;
 
       if (followerPass) {
         const outcome = await processFollower(item, airtableBatchId, marketplace, createdBy);
         if (outcome === "generated") generated++;
         else if (outcome === "failed") failed++;
-        continue;
+        return;
       }
 
       // A WRITE template that references {content_plan} is declaring
@@ -1402,7 +1440,7 @@ async function handleProcess(payload: ProcessPayload) {
               });
           }
           failed++;
-          continue;
+          return;
         }
 
         const selUserMsg = renderTemplate(item.select_prompt.user_template, item.select_facts, item.select_attributes);
@@ -1445,7 +1483,7 @@ async function handleProcess(payload: ProcessPayload) {
               });
           }
           failed++;
-          continue;
+          return;
         }
 
         // Two-stage WRITE is driven by the Content Plan, not raw facts —
@@ -1530,7 +1568,7 @@ async function handleProcess(payload: ProcessPayload) {
             });
         }
         parsed ? generated++ : failed++;
-        continue;
+        return;
       }
 
       // -----------------------------------------------------------
@@ -1558,7 +1596,7 @@ async function handleProcess(payload: ProcessPayload) {
             });
         }
         failed++;
-        continue;
+        return;
       }
 
       // -----------------------------------------------------------
@@ -1583,7 +1621,7 @@ async function handleProcess(payload: ProcessPayload) {
             });
         }
         failed++;
-        continue;
+        return;
       }
 
       const userMsg = renderTemplate(item.write_prompt.user_template, item.facts, item.attributes);
@@ -1648,7 +1686,8 @@ async function handleProcess(payload: ProcessPayload) {
           });
       }
       parsed ? generated++ : failed++;
-    }
+    };
+    await runPool(items, ITEM_CONCURRENCY, handleItem);
   }
 
   // Models that never enter generation (not in the catalog) still need to be
