@@ -953,7 +953,8 @@ async function processOverstockFamily(accessToken: string, groupItems: Item[], p
   //       other members' main shots inserted right after the anchor's own.
   //     - color variants, single pieces: just each member's main shot.
   //   "folders" (the four live-listing screenshots):
-  //     - color variants: each member's room scene + the line drawing(s).
+  //     - color variants: each member's room scene (its Main if it has none)
+  //       + the line drawing(s).
   //     - one item: room scene, line drawing(s), then its gallery (a master
   //       leaves out its own full-set front shot, which is its Variation Image).
   const anchorIsMaster = anchor.supplierSku.includes("#");
@@ -963,7 +964,7 @@ async function processOverstockFamily(accessToken: string, groupItems: Item[], p
     // Line drawings: all of the first member that has any (a master can have 2-3).
     const lineDrawings = members.find((m) => m.media.lineDrawings.length)?.media.lineDrawings ?? [];
     anchorProductImages = isMultiVariant
-      ? [...members.flatMap((m) => (m.media.background ? [m.media.background] : [])), ...lineDrawings]
+      ? [...members.flatMap((m) => { const f = m.media.background ?? m.media.main; return f ? [f] : []; }), ...lineDrawings]
       : [
         ...(anchor.media.background ? [anchor.media.background] : []),
         ...anchor.media.lineDrawings,
