@@ -424,4 +424,14 @@ ok(/pf as materialized[\s\S]{0,200}any\(array\(select product_id from picked\)\)
   eq([cc("Primary focus"), cc("Selected points"), cc("Planned features")], ["Pull-out bed", "Pull-out bed -> Sleeps a guest", "USB ports -> Charge in place"], "the CSV reads the current content plan shape (description.story_beats, feature_bullets)");
 }
 
+// Call 0 in batches: 14 collections took ~2 minutes one by one (9 s each) before the first model started.
+ok(/STAGE_COPY_PER_CALL = 4/.test(api) && /STAGE_CALLS_AT_ONCE = 3/.test(api) && /STAGE_FETCH = STAGE_COPY_PER_CALL \* STAGE_CALLS_AT_ONCE/.test(api), "copy is written four collections per call, three calls at once");
+ok(/p_limit: STAGE_FETCH/.test(api) && /ready\.slice\(i, i \+ STAGE_COPY_PER_CALL\)/.test(api) && /await Promise\.all\(calls\)/.test(api), "a round takes 12 groups and runs their calls together");
+ok(/nameStageGroups\(prompt, unnamed, takenNames\)/.test(api) && /Every name in your answer must be different from all the others/.test(api), "every unnamed group is named in one call, asked to differ from each other");
+ok(/stageNameProblem\(name, takenNames\) \|\| used\.has\(name\.toLowerCase\(\)\)/.test(api), "a batched name is still checked: not 'Collection', not taken, not a repeat within the call");
+ok(/writeStageSingle\(prompt, g, takenNames\)/.test(api) && /if \(g\.catalog_name \|\| settled\.has\(g\.id\)\) continue/.test(api), "a group whose name could not be settled falls back to the one-at-a-time path");
+ok(/checkStageOutput\(\{ collection_name: c\.name, collection_copy: item\.collection_copy \}, \{ \.\.\.c\.g, catalog_name: c\.name \}, null\)/.test(api), "each collection in a batched answer is checked on its own (length, '!', name kept)");
+ok(/had no entry for this collection/.test(api) && /String\(a\?\.key\) === String\(i \+ 1\)/.test(api), "a collection missing from the batched answer fails alone, with a reason");
+ok(/prompt\.system_prompt \+ STAGE_COPY_BATCH_ADDENDUM/.test(api) && /a fact about one collection must never appear in another/.test(api), "the saved one-collection prompt is kept; the code adds the several-collections rules");
+
 console.log(`\nContent import: ${passed} passed`);

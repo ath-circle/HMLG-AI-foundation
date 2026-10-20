@@ -2711,45 +2711,195 @@ async function stageTakenNames(): Promise<Set<string>> {
   return new Set((names ?? []).map((n) => String(n).trim().toLowerCase()).filter(Boolean));
 }
 
+// ---- several collections per AI call --------------------------------------------------
+// One call per collection took ~9 s each (14 collections: 2 minutes before the first model
+// started). Now: the names of every unnamed group come from ONE call (the AI sees them all, so
+// it picks names that differ from each other), and the copy is written STAGE_COPY_PER_CALL
+// collections per call, STAGE_CALLS_AT_ONCE calls at a time. Each collection is still checked on
+// its own; one the batched answer gets wrong is recorded as a failed attempt (with the reason, fed
+// back next round) without touching the others. A group whose name could not be settled in the
+// batched call is written by the one-at-a-time path below.
+const STAGE_COPY_PER_CALL = 4;
+const STAGE_CALLS_AT_ONCE = 3;
+const STAGE_FETCH = STAGE_COPY_PER_CALL * STAGE_CALLS_AT_ONCE;
+const STAGE_BATCH_CONFIG: PromptModelConfig = { ...STAGE_MODEL_CONFIG, schema_name: "collection_stage_batch", max_completion_tokens: 6000 };
+const STAGE_NAMES_CONFIG: PromptModelConfig = { ...STAGE_MODEL_CONFIG, schema_name: "collection_stage_names" };
+const STAGE_COPY_BATCH_SCHEMA = {
+  type: "object",
+  properties: {
+    collections: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { key: { type: "string" }, collection_copy: { type: "string" } },
+        required: ["key", "collection_copy"], additionalProperties: false,
+      },
+    },
+  },
+  required: ["collections"], additionalProperties: false,
+};
+const STAGE_NAMES_SCHEMA = {
+  type: "object",
+  properties: {
+    names: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { key: { type: "string" }, collection_name: { type: "string" } },
+        required: ["key", "collection_name"], additionalProperties: false,
+      },
+    },
+  },
+  required: ["names"], additionalProperties: false,
+};
+// Added to the shared (editable) system prompt by the code, so the saved prompt stays a plain
+// one-collection prompt. These replace its OUTPUT section for the batched calls.
+const STAGE_COPY_BATCH_ADDENDUM = `
+
+# SEVERAL COLLECTIONS IN ONE REQUEST
+
+This request holds several collections, each under its own heading "COLLECTION n". Write each one on its own and follow every rule above for each. Use only the products listed under that heading: a fact about one collection must never appear in another. The collection name is given for each one; do not return it. Return JSON only (this replaces the OUTPUT section above): {"collections": [{"key": "n", "collection_copy": "..."}]} with exactly one object per collection, key being its number as text.`;
+const STAGE_NAMES_ADDENDUM = `
+
+# NAMES ONLY
+
+This request lists collections that have no catalog name, each under a heading "COLLECTION n" with its products. Do not write any copy. Give each one a name following the COLLECTION NAME rules above. Every name in your answer must be different from all the others. Return JSON only (this replaces the OUTPUT section above): {"names": [{"key": "n", "collection_name": "..."}]} with exactly one object per collection, key being its number as text.`;
+
+type StagePrompt = { system_prompt: string; user_template: string };
+
+function stageNameProblem(name: string, takenNames: Set<string> | null): string | null {
+  if (!name) return "the name is empty";
+  if (name.length > 40) return `the collection name "${name}" is too long; use one or two words.`;
+  const banned = bannedWordReason(name);
+  if (banned) return `the collection name "${name}" ${banned}.`;
+  if (takenNames?.has(name.toLowerCase())) return `the collection name "${name}" is already in use`;
+  return null;
+}
+
+// One call names every group that has no catalog name. Returns the names it could settle
+// (valid, unused, different from each other); the rest are written one at a time.
+async function nameStageGroups(
+  prompt: StagePrompt, groups: StageGroup[], takenNames: Set<string>,
+): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const user = groups.map((g, i) =>
+    `COLLECTION ${i + 1}\n` + renderStageTemplate(prompt.user_template, { ...g, last_error: null })).join("\n\n---\n\n");
+  const { parsed } = await callLLMWithRetries(
+    prompt.system_prompt + STAGE_NAMES_ADDENDUM, user, STAGE_NAMES_CONFIG, STAGE_NAMES_SCHEMA, null, 0,
+  );
+  const answers = Array.isArray(parsed?.names) ? parsed.names as Record<string, unknown>[] : [];
+  const used = new Set<string>();
+  groups.forEach((g, i) => {
+    const hit = answers.find((a) => String(a?.key) === String(i + 1));
+    const name = String(hit?.collection_name ?? "").replace(/\s+/g, " ").trim();
+    if (stageNameProblem(name, takenNames) || used.has(name.toLowerCase())) return;
+    used.add(name.toLowerCase());
+    out.set(g.id, name);
+  });
+  return out;
+}
+
+// The copy of up to STAGE_COPY_PER_CALL collections (names already settled) in one call.
+async function writeStageCopies(prompt: StagePrompt, chunk: { g: StageGroup; name: string }[]): Promise<void> {
+  const system = prompt.system_prompt + STAGE_COPY_BATCH_ADDENDUM;
+  const user = chunk.map((c, i) =>
+    `COLLECTION ${i + 1}\n` + renderStageTemplate(prompt.user_template, { ...c.g, catalog_name: c.name })).join("\n\n---\n\n");
+  const { raw, parsed } = await callLLMWithRetries(system, user, STAGE_BATCH_CONFIG, STAGE_COPY_BATCH_SCHEMA, null, 0);
+  const answers = Array.isArray(parsed?.collections) ? parsed.collections as Record<string, unknown>[] : [];
+  await Promise.all(chunk.map(async (c, i) => {
+    const item = answers.find((a) => String(a?.key) === String(i + 1));
+    const verdict = !parsed
+      ? { error: "the answer was not valid JSON." }
+      : !item
+        ? { error: "your answer had no entry for this collection; write one for every collection in the request." }
+        : checkStageOutput({ collection_name: c.name, collection_copy: item.collection_copy }, { ...c.g, catalog_name: c.name }, null);
+    const good = "error" in verdict ? null : verdict;
+    await rpc("wf2_write_collection", {
+      p_id: c.g.id, p_ok: good !== null,
+      p_name: good?.name ?? null, p_copy: good?.copy ?? null,
+      p_raw: raw.slice(0, 20_000), p_parsed: item ?? parsed,
+      p_sent_system: system, p_sent_user: user,
+      p_model_config: STAGE_BATCH_CONFIG, p_error: "error" in verdict ? verdict.error : null,
+    });
+  }));
+}
+
+// The one-at-a-time path: a group whose name the batched call could not settle.
+async function writeStageSingle(
+  prompt: StagePrompt, g: StageGroup, takenNames: Set<string> | null,
+): Promise<Set<string> | null> {
+  const userMsg = renderStageTemplate(prompt.user_template, g);
+  const { raw, parsed } = await callLLMWithRetries(
+    prompt.system_prompt, userMsg, STAGE_MODEL_CONFIG, STAGE_OUTPUT_SCHEMA, null, 0,
+  );
+
+  let verdict: { name: string | null; copy: string } | { error: string };
+  if (!parsed) {
+    verdict = { error: "the answer was not valid JSON." };
+  } else {
+    if (!g.catalog_name && !takenNames) takenNames = await stageTakenNames();
+    verdict = checkStageOutput(parsed, g, takenNames);
+    // the next group in this round must not pick the same name
+    if (!("error" in verdict) && !g.catalog_name && verdict.name) takenNames?.add(verdict.name.toLowerCase());
+  }
+  const failure = "error" in verdict ? verdict.error : null;
+  const good = "error" in verdict ? null : verdict;
+  await rpc("wf2_write_collection", {
+    p_id: g.id, p_ok: good !== null,
+    p_name: good?.name ?? null, p_copy: good?.copy ?? null,
+    p_raw: raw.slice(0, 20_000), p_parsed: parsed,
+    p_sent_system: prompt.system_prompt, p_sent_user: userMsg,
+    p_model_config: STAGE_MODEL_CONFIG, p_error: failure,
+  });
+  return takenNames;
+}
+
 // True when no group is left to write (or the stage is not available), so the models can
 // go ahead; false when the round ran out of time first.
 async function runCollectionStage(batchId: string, startedAt: number): Promise<boolean> {
   try {
     await rpc("wf2_prepare_collections", { p_batch_id: batchId });
-    const rows = await sbTable("collection_stage_prompt?id=eq.1&select=system_prompt,user_template") as
-      { system_prompt: string; user_template: string }[];
+    const rows = await sbTable("collection_stage_prompt?id=eq.1&select=system_prompt,user_template") as StagePrompt[];
     const prompt = rows[0];
     if (!prompt?.system_prompt?.trim() || !prompt.user_template.includes("{products}")) return true;
 
     let takenNames: Set<string> | null = null;
     do {
-      const groups = await rpc("wf2_next_collections", { p_batch_id: batchId, p_limit: 1 }) as StageGroup[];
+      const groups = await rpc("wf2_next_collections", { p_batch_id: batchId, p_limit: STAGE_FETCH }) as StageGroup[];
       if (!groups?.length) return true;
-      const g = groups[0];
 
-      const userMsg = renderStageTemplate(prompt.user_template, g);
-      const { raw, parsed } = await callLLMWithRetries(
-        prompt.system_prompt, userMsg, STAGE_MODEL_CONFIG, STAGE_OUTPUT_SCHEMA, null, 0,
-      );
-
-      let verdict: { name: string | null; copy: string } | { error: string };
-      if (!parsed) {
-        verdict = { error: "the answer was not valid JSON." };
-      } else {
-        if (!g.catalog_name && !takenNames) takenNames = await stageTakenNames();
-        verdict = checkStageOutput(parsed, g, takenNames);
-        // the next group in this round must not pick the same name
-        if (!("error" in verdict) && !g.catalog_name && verdict.name) takenNames?.add(verdict.name.toLowerCase());
+      // 1) one call names every group the catalog has no name for
+      const unnamed = groups.filter((g) => !g.catalog_name);
+      const settled = new Map<string, string>();
+      if (unnamed.length) {
+        takenNames ??= await stageTakenNames();
+        try {
+          for (const [id, name] of await nameStageGroups(prompt, unnamed, takenNames)) {
+            settled.set(id, name);
+            takenNames.add(name.toLowerCase());
+          }
+        } catch (err) {
+          console.error("collection stage names:", err); // those groups fall back to the one-at-a-time path
+        }
       }
-      const failure = "error" in verdict ? verdict.error : null;
-      const good = "error" in verdict ? null : verdict;
-      await rpc("wf2_write_collection", {
-        p_id: g.id, p_ok: good !== null,
-        p_name: good?.name ?? null, p_copy: good?.copy ?? null,
-        p_raw: raw.slice(0, 20_000), p_parsed: parsed,
-        p_sent_system: prompt.system_prompt, p_sent_user: userMsg,
-        p_model_config: STAGE_MODEL_CONFIG, p_error: failure,
-      });
+
+      // 2) the copy, four collections per call, a few calls at once
+      const ready = groups.filter((g) => g.catalog_name || settled.has(g.id))
+        .map((g) => ({ g, name: g.catalog_name ?? settled.get(g.id)! }));
+      const calls: Promise<void>[] = [];
+      for (let i = 0; i < ready.length; i += STAGE_COPY_PER_CALL) {
+        calls.push(writeStageCopies(prompt, ready.slice(i, i + STAGE_COPY_PER_CALL)).catch((err) => {
+          console.error("collection stage copy:", err); // nothing was recorded: those groups stay PENDING for the next round
+        }));
+      }
+      await Promise.all(calls);
+
+      // 3) a group whose name was not settled is written by itself, with the retry feedback
+      for (const g of groups) {
+        if (g.catalog_name || settled.has(g.id)) continue;
+        if (Date.now() - startedAt >= ROUND_BUDGET_MS - STAGE_NEXT_GROUP_MS) break;
+        takenNames = await writeStageSingle(prompt, g, takenNames);
+      }
     } while (Date.now() - startedAt < ROUND_BUDGET_MS - STAGE_NEXT_GROUP_MS);
 
     const prog = await rpc("wf2_collection_progress", { p_batch_id: batchId });
