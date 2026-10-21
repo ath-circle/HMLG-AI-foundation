@@ -207,6 +207,11 @@ function modelCandidate(parts: string[]): { kind: Kind; candidate: string } | nu
   return { kind, candidate: stemOf(name) };
 }
 
+// A name may list several model numbers separated by spaces ("8429-1 8429-2.mp4"):
+// the file is shared by all of them.
+const tokensOf = (cand: string) => [...new Set(cand.split(/\s+/).filter(Boolean))];
+const modelsOf = (cand: string, canon: Map<string, string>) => [...new Set(tokensOf(cand).map((t) => canon.get(t)!))];
+
 async function resolveModelNumbers(candidates: string[]): Promise<Map<string, string>> {
   const all = [...new Set(candidates.flatMap((c) => [c, c.toUpperCase()]))];
   const found = new Map<string, string>(); // candidate (as sent) -> model_number
@@ -237,16 +242,16 @@ async function checkFiles(files: { path: string; size: number }[], root: string)
     if (parts[0] !== root) return { path: f.path, ok: false, reason: { code: "root", detail: root } };
     if (!(f.size > 0) || f.size > MAX_BYTES[mc.kind]) return { path: f.path, ok: false, reason: { code: "toolarge", detail: MAX_LABEL[mc.kind] } };
     if (!mc.candidate) return { path: f.path, ok: false, reason: { code: "nomodel" } };
-    if (isTemplateExample(mc.candidate)) return { path: f.path, ok: false, reason: { code: "example", detail: mc.candidate } };
+    if (tokensOf(mc.candidate).some(isTemplateExample)) return { path: f.path, ok: false, reason: { code: "example", detail: mc.candidate } };
     return { path: f.path, parts, candidate: mc.candidate };
   });
 
-  const canon = await canonicalModels(out.flatMap((o) => ("parts" in o ? [o.candidate] : [])));
+  const canon = await canonicalModels(out.flatMap((o) => ("parts" in o ? tokensOf(o.candidate) : [])));
   const results: CheckedFile[] = [];
   for (const o of out) {
     if (!("parts" in o)) { results.push(o); continue; }
     const key = o.parts.join("/");
-    results.push({ path: o.path, ok: true, key, model_number: canon.get(o.candidate)!, url: await presign("PUT", key) });
+    results.push({ path: o.path, ok: true, key, model_number: modelsOf(o.candidate, canon).join(" "), url: await presign("PUT", key) });
   }
   return results;
 }
@@ -257,7 +262,7 @@ async function confirmUploads(userId: string, marketplace: string, root: string,
   const results: { key: string; ok: boolean; error?: string }[] = [];
   const good: Record<string, unknown>[] = [];
   const candOf = (k: string) => { const ps = cleanPath(k); return (ps && modelCandidate(ps)?.candidate) || ""; };
-  const canon = await canonicalModels([...new Set(files.map((f) => candOf(String(f.key ?? ""))).filter(Boolean))]);
+  const canon = await canonicalModels([...new Set(files.flatMap((f) => tokensOf(candOf(String(f.key ?? "")))))]);
   let next = 0;
   await Promise.all(Array.from({ length: 5 }, async () => {
     while (next < files.length) {
@@ -265,8 +270,9 @@ async function confirmUploads(userId: string, marketplace: string, root: string,
       const key = String(f.key ?? "");
       const parts = cleanPath(key);
       const cand = candOf(key);
-      const model = cand ? canon.get(cand) : undefined;
-      if (!parts || parts.join("/") !== key || parts[0] !== root || !model || model !== String(f.model_number ?? "") || isTemplateExample(cand) || !modelCandidate(parts)) {
+      const list = cand ? modelsOf(cand, canon) : [];
+      const model = list.join(" ");
+      if (!parts || parts.join("/") !== key || parts[0] !== root || !model || model !== String(f.model_number ?? "") || tokensOf(cand).some(isTemplateExample) || !modelCandidate(parts)) {
         results.push({ key, ok: false, error: "invalid key or model number" });
         continue;
       }
@@ -275,7 +281,7 @@ async function confirmUploads(userId: string, marketplace: string, root: string,
         if (!head.ok) { results.push({ key, ok: false, error: `not found in R2 (${head.status})` }); continue; }
         const size = Number(head.headers.get("content-length") ?? NaN);
         good.push({
-          r2_key: key, marketplace, batch_id: batchId, model_number: model, file_name: parts[parts.length - 1], size_bytes: size,
+          r2_key: key, marketplace, batch_id: batchId, model_number: model, model_numbers: list, file_name: parts[parts.length - 1], size_bytes: size,
           content_type: head.headers.get("content-type") || "application/octet-stream", uploaded_by: userId, uploaded_at: new Date().toISOString(),
         });
         results.push({ key, ok: true });
@@ -353,12 +359,17 @@ async function fetchAllRows(path: string): Promise<Record<string, string>[]> {
 
 // Links grouped per model number, each group in file-name order (numeric aware:
 // 9515_2 before 9515_10).
-function groupByModel(rows: Record<string, string>[]) {
+function groupByModel(rows: Record<string, unknown>[], only?: Set<string>) {
   const byModel = new Map<string, { key: string; file_name: string; url: string; kind: Kind }[]>();
   for (const x of rows) {
-    const list = byModel.get(x.model_number) ?? [];
-    list.push({ key: x.r2_key, file_name: x.file_name, url: urlFor(x.r2_key), kind: kindOfKey(x.r2_key) });
-    byModel.set(x.model_number, list);
+    const key = String(x.r2_key);
+    const models = (x.model_numbers as string[] | null) ?? [String(x.model_number)];
+    for (const m of models) {
+      if (only && !only.has(m)) continue;
+      const list = byModel.get(m) ?? [];
+      list.push({ key, file_name: String(x.file_name), url: urlFor(key), kind: kindOfKey(key) });
+      byModel.set(m, list);
+    }
   }
   const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
   return [...byModel.entries()]
@@ -368,7 +379,7 @@ function groupByModel(rows: Record<string, string>[]) {
 
 async function exportLinks(body: Record<string, unknown>) {
   if (!R2_PUBLIC_BASE) throw httpError(503, "R2_PUBLIC_BASE is not set, so there are no public links to export.");
-  const cols = "r2_key,model_number,file_name";
+  const cols = "r2_key,model_number,model_numbers,file_name";
   if (body.mode === "batch") {
     const id = Number(body.batch_id);
     if (!Number.isInteger(id) || id < 1) throw httpError(400, "batch_id is required.");
@@ -390,9 +401,9 @@ async function exportLinks(body: Record<string, unknown>) {
     const rows: Record<string, string>[] = [];
     for (let i = 0; i < models.length; i += 60) {
       const inList = models.slice(i, i + 60).map((m) => `"${m.replace(/"/g, '\\"')}"`).join(",");
-      rows.push(...await fetchAllRows(`r2_media_files?select=${cols}&marketplace=eq.${encodeURIComponent(mp)}&model_number=in.(${encodeURIComponent(inList)})&order=model_number,file_name`));
+      rows.push(...await fetchAllRows(`r2_media_files?select=${cols}&marketplace=eq.${encodeURIComponent(mp)}&model_numbers=ov.${encodeURIComponent("{" + inList + "}")}&order=model_number,file_name`));
     }
-    const groups = groupByModel(rows);
+    const groups = groupByModel(rows, new Set(models));
     const have = new Set(groups.map((g) => g.model_number));
     // Keep the order the user pasted; models with no uploaded photos are reported separately.
     const order = new Map(wanted.map((w, i) => [canon.get(w) ?? "", i]));
