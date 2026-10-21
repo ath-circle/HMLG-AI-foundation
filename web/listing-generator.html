@@ -195,10 +195,10 @@
   <div class="card hidden" id="signedOutCard" style="margin-top:26px" data-i18n="lg.signIn.body">Sign in at the top right to use the Listing Generator — every account (reviewer, editor, or admin) can generate copy; editor and admin get extra tabs.</div>
 
   <div class="tabs hidden" id="tabs">
+    <button class="tab-btn" id="tabCollections" type="button" data-i18n="lg.tab.collections">Collection Names</button>
     <button class="tab-btn active" id="tabGenerate" type="button" data-i18n="lg.tab.generate">Generate</button>
     <button class="tab-btn" id="tabAdmin" type="button" data-i18n="lg.tab.payload">Payload Viewer</button>
     <button class="tab-btn" id="tabUpload" type="button" data-i18n="lg.tab.upload">Upload Catalog</button>
-    <button class="tab-btn" id="tabCollections" type="button" data-i18n="lg.tab.collections">Collection Names</button>
   </div>
 
   <div class="card hidden" id="resumeCard" style="padding:10px 16px;margin-bottom:14px">
@@ -1141,7 +1141,7 @@ var tour = initTour({
       body: { zh: "用公司账号邮箱 + 密码登录。生成名字、生成文案这些会写入数据的操作都需要登录。", en: "Sign in with your company email and password. Anything that writes data — generating names or copy — needs you to be signed in." } },
     { target: "#tabs", enter: () => tourView("generate"),
       title: { zh: "功能标签", en: "The tabs" },
-      body: { zh: "<p><b>Generate</b>：生成 Listing 文案。</p><p><b>Payload Viewer</b>：查看每条实际发给 AI 的内容。</p><p><b>Upload Catalog</b>：导入产品目录。</p><p><b>Collection Names</b>：生成各平台的系列名。</p><p>先切到 Collection Names 看看。</p>", en: "<p><b>Generate</b> — write listing copy.</p><p><b>Payload Viewer</b> — see exactly what was sent to the AI per item.</p><p><b>Upload Catalog</b> — import the product catalog.</p><p><b>Collection Names</b> — generate per-marketplace collection names.</p><p>Let's open Collection Names first.</p>" } },
+      body: { zh: "<p><b>Collection Names</b>：生成各平台的系列名。</p><p><b>Generate</b>：生成 Listing 文案。</p><p><b>Payload Viewer</b>：查看每条实际发给 AI 的内容。</p><p><b>Upload Catalog</b>：导入产品目录。</p><p>先切到 Collection Names 看看。</p>", en: "<p><b>Collection Names</b> — generate per-marketplace collection names.</p><p><b>Generate</b> — write listing copy.</p><p><b>Payload Viewer</b> — see exactly what was sent to the AI per item.</p><p><b>Upload Catalog</b> — import the product catalog.</p><p>Let's open Collection Names first.</p>" } },
 
     // ---- Collection Names ----
     { target: "#tabCollections", enter: () => tourView("collections"), section: TOUR_SEC_COLLECTIONS,
