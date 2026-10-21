@@ -312,12 +312,16 @@ async function listFiles() {
   const [batch] = await recentBatches().then((b: Record<string, unknown>[]) => b.slice(0, 1));
   if (!batch) return { batch: null, rows: [] };
   const r = await fetch(
-    `${SB_URL}/rest/v1/r2_media_files?select=r2_key,marketplace,batch_id,model_number,file_name,size_bytes,uploaded_at&batch_id=eq.${batch.id}&order=model_number,file_name&limit=${MAX_LIST_ROWS}`,
+    `${SB_URL}/rest/v1/r2_media_files?select=r2_key,marketplace,batch_id,model_number,model_numbers,file_name,size_bytes,uploaded_at&batch_id=eq.${batch.id}&order=model_number,file_name&limit=${MAX_LIST_ROWS}`,
     { headers: { apikey: SB_SERVICE_ROLE_KEY, Authorization: `Bearer ${SB_SERVICE_ROLE_KEY}` } },
   );
   if (!r.ok) throw httpError(502, `Reading upload records failed: ${r.status}`);
   const rows = await r.json();
-  return { batch, rows: rows.map((x: Record<string, string>) => ({ ...x, url: R2_PUBLIC_BASE ? `${R2_PUBLIC_BASE}/${encodeKey(x.r2_key)}` : null })) };
+  // A file shared by several models ("6063-47RD 6063BRS.jpg") is listed once per model.
+  const out = rows.flatMap((x: Record<string, unknown>) =>
+    ((x.model_numbers as string[] | null) ?? [String(x.model_number)]).map((m) => ({ ...x, model_number: m, url: R2_PUBLIC_BASE ? `${R2_PUBLIC_BASE}/${encodeKey(String(x.r2_key))}` : null })));
+  out.sort((a: Record<string, unknown>, b: Record<string, unknown>) => String(a.model_number).localeCompare(String(b.model_number)) || String(a.file_name).localeCompare(String(b.file_name)));
+  return { batch, rows: out, shown_files: rows.length };
 }
 
 
