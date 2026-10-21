@@ -32,6 +32,8 @@
 //       walmart/ai/5909S.pdf -> 5909S
 //   - .mp4 (video): the file name is the model number
 //       walmart/videos/5909S.mp4 -> 5909S
+//   - .jpg directly inside walmart/videos/ (the video's thumbnail): file name
+//       walmart/videos/5909S.jpg -> 5909S
 // The name is NOT checked against product_info_master: it is taken as written
 // (upper-cased, or the system's own spelling when the model exists there) and
 // is what "export by model number" matches on. The one name that is refused is
@@ -67,10 +69,10 @@ function requireMarketplace(v: unknown): { root: string } {
 
 const MAX_FILES_PER_CALL = 300;
 // Per-file size caps by kind: photos are ~10 MB, so these only catch mistakes.
-const MAX_BYTES = { image: 50 * 1024 * 1024, ai: 100 * 1024 * 1024, video: 2 * 1024 * 1024 * 1024 } as const;
-const MAX_LABEL = { image: "50 MB", ai: "100 MB", video: "2 GB" } as const;
+const MAX_BYTES = { image: 50 * 1024 * 1024, thumb: 50 * 1024 * 1024, ai: 100 * 1024 * 1024, video: 2 * 1024 * 1024 * 1024 } as const;
+const MAX_LABEL = { image: "50 MB", thumb: "50 MB", ai: "100 MB", video: "2 GB" } as const;
 const PRESIGN_SECONDS = 3600;
-type Kind = "image" | "ai" | "video";
+type Kind = "image" | "thumb" | "ai" | "video";
 const KIND_BY_EXT: Record<string, Kind> = { jpg: "image", jpeg: "image", pdf: "ai", mp4: "video" };
 
 const CORS = {
@@ -172,6 +174,10 @@ function extOf(name: string): string {
 }
 
 const kindOf = (name: string): Kind | null => KIND_BY_EXT[extOf(name)] ?? null;
+const kindOfKey = (key: string): Kind => {
+  const ps = key.split("/");
+  return ps.length === 3 && ps[1] === "videos" && kindOf(ps[2]) === "image" ? "thumb" : kindOf(key) ?? "image";
+};
 
 // The template's example model numbers (0000AA-1, 0000AA-2 …) must be renamed.
 const isTemplateExample = (name: string) => /^0000AA/i.test(name);
@@ -189,10 +195,14 @@ async function canonicalModels(names: string[]): Promise<Map<string, string>> {
 // Where a path's model number comes from: the folder holding a photo, the file
 // name of a pdf / mp4. candidate is "" when the path has no such place (a photo
 // straight under the marketplace root).
+const isThumbPath = (parts: string[]) => parts.length === 3 && parts[1] === "videos" && kindOf(parts[2]) === "image";
+
 function modelCandidate(parts: string[]): { kind: Kind; candidate: string } | null {
   const name = parts[parts.length - 1];
   const kind = kindOf(name);
   if (!kind) return null;
+  // a .jpg straight inside <root>/videos/ is the video's thumbnail: the file name is the model number
+  if (kind === "image" && isThumbPath(parts)) return { kind: "thumb", candidate: stemOf(name) };
   if (kind === "image") return { kind, candidate: parts.length >= 3 ? parts[parts.length - 2] : "" };
   return { kind, candidate: stemOf(name) };
 }
@@ -347,7 +357,7 @@ function groupByModel(rows: Record<string, string>[]) {
   const byModel = new Map<string, { key: string; file_name: string; url: string; kind: Kind }[]>();
   for (const x of rows) {
     const list = byModel.get(x.model_number) ?? [];
-    list.push({ key: x.r2_key, file_name: x.file_name, url: urlFor(x.r2_key), kind: kindOf(x.file_name) ?? "image" });
+    list.push({ key: x.r2_key, file_name: x.file_name, url: urlFor(x.r2_key), kind: kindOfKey(x.r2_key) });
     byModel.set(x.model_number, list);
   }
   const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
