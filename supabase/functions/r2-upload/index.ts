@@ -22,7 +22,7 @@
 //      number, either for pasted model numbers or for one batch — the page
 //      turns that into a CSV.
 //
-// Path rule: the page picks a marketplace (only "walmart" for now) and the first
+// Path rule: the page picks a marketplace ("walmart" or "wholesale") and the first
 // folder must be exactly that lowercase name ("walmart/…") — nothing else may
 // sit at the bucket's root. Folders in between are anything. Three kinds of
 // file are accepted, and the model number comes from a different place for each:
@@ -58,10 +58,16 @@ const R2_PUBLIC_BASE = (Deno.env.get("R2_PUBLIC_BASE") ?? "").replace(/\/+$/, ""
 // Marketplaces that can be chosen on the page. The first folder of every
 // uploaded path must be exactly the marketplace's lowercase id, so nobody
 // scatters new folders across the bucket's root.
-const MARKETPLACES: Record<string, { root: string }> = {
+// resize: photos of this marketplace are handed out through Cloudflare image
+// resizing (long side at most that many pixels) instead of as the original file.
+// The links only change once the zone has Transformations on and the secret
+// R2_IMAGE_RESIZE is "1", so the exports never point at a URL that does not work yet.
+const MARKETPLACES: Record<string, { root: string; resize?: number }> = {
   walmart: { root: "walmart" },
+  wholesale: { root: "wholesale", resize: 1024 },
 };
-function requireMarketplace(v: unknown): { root: string } {
+const RESIZE_ON = Deno.env.get("R2_IMAGE_RESIZE") === "1";
+function requireMarketplace(v: unknown): { root: string; resize?: number } {
   const m = MARKETPLACES[String(v ?? "")];
   if (!m) throw httpError(400, `Pick a marketplace: ${Object.keys(MARKETPLACES).join(", ")}.`);
   return m;
@@ -202,9 +208,12 @@ function modelCandidate(parts: string[]): { kind: Kind; candidate: string } | nu
   const kind = kindOf(name);
   if (!kind) return null;
   // a .jpg straight inside <root>/videos/ is the video's thumbnail: the file name is the model number
-  if (kind === "image" && isThumbPath(parts)) return { kind: "thumb", candidate: stemOf(name) };
-  if (kind === "image") return { kind, candidate: parts.length >= 3 ? parts[parts.length - 2] : "" };
-  return { kind, candidate: stemOf(name) };
+  // "*" cannot be typed into a Windows folder / file name, so people write "#" for it
+  // (2560-1#4 -> 2560-1*4).
+  const star = (c: string) => c.replace(/#/g, "*");
+  if (kind === "image" && isThumbPath(parts)) return { kind: "thumb", candidate: star(stemOf(name)) };
+  if (kind === "image") return { kind, candidate: star(parts.length >= 3 ? parts[parts.length - 2] : "") };
+  return { kind, candidate: star(stemOf(name)) };
 }
 
 async function resolveModelNumbers(candidates: string[]): Promise<Map<string, string>> {
@@ -317,7 +326,12 @@ async function listFiles() {
 
 // ---------- batches + export ----------
 const sbHeaders = () => ({ apikey: SB_SERVICE_ROLE_KEY, Authorization: `Bearer ${SB_SERVICE_ROLE_KEY}` });
-const urlFor = (key: string) => `${R2_PUBLIC_BASE}/${encodeKey(key)}`;
+const urlFor = (key: string) => {
+  const size = MARKETPLACES[key.split("/")[0]]?.resize;
+  return RESIZE_ON && size && kindOf(key) === "image"
+    ? `${R2_PUBLIC_BASE}/cdn-cgi/image/width=${size},height=${size},fit=scale-down,format=jpeg/${encodeKey(key)}`
+    : `${R2_PUBLIC_BASE}/${encodeKey(key)}`;
+};
 
 async function startBatch(user: { id: string; email: string }, marketplace: string): Promise<number> {
   const r = await fetch(`${SB_URL}/rest/v1/r2_upload_batches`, {
@@ -378,7 +392,7 @@ async function exportLinks(body: Record<string, unknown>) {
   if (body.mode === "models") {
     const mp = String(body.marketplace ?? "");
     requireMarketplace(mp);
-    const wanted = [...new Set((Array.isArray(body.models) ? body.models : []).map((m: unknown) => String(m ?? "").trim()).filter(Boolean))] as string[];
+    const wanted = [...new Set((Array.isArray(body.models) ? body.models : []).map((m: unknown) => String(m ?? "").trim().replace(/#/g, "*")).filter(Boolean))] as string[];
     if (!wanted.length) throw httpError(400, "models is required (at least one model number).");
     if (wanted.length > 2000) throw httpError(400, "At most 2000 model numbers at once.");
     // Pasted text may differ in case from the stored model number: use the same
