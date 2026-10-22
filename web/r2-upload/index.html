@@ -422,9 +422,7 @@ function downloadTemplate() {
     `${mp}/0000/0000AA-1/0000AA-1_1.jpg`, `${mp}/0000/0000AA-1/0000AA-1_2.jpg`,
     `${mp}/0000/0000AA-2/0000AA-2_1.jpg`, `${mp}/0000/0000AA-2/0000AA-2_2.jpg`,
   ]
-  const files = [{ name: 'README.txt', data: new TextEncoder().encode(t('pg.tpl.readme', { mp }).split('
-').filter(l => mp !== 'wholesale' || !(l.includes('/ai/') || l.includes('/videos/'))).join('
-')) }, ...names.map(name => ({ name, data: none }))]
+  const files = [{ name: 'README.txt', data: new TextEncoder().encode(t('pg.tpl.readme', { mp }).split('\n').filter(l => mp !== 'wholesale' || !(l.includes('/ai/') || l.includes('/videos/'))).join('\n')) }, ...names.map(name => ({ name, data: none }))]
   const a = document.createElement('a')
   a.href = URL.createObjectURL(makeZip(files))
   a.download = `${mp}-upload-template.zip`
