@@ -23897,10 +23897,10 @@ $function$;
 -- first); null = never sent. wf2_next_items takes the best-ranked picture of the model;
 -- among equal ranks the one named after the model comes first, then sequence_no.
 --
---   1  nobg_front        (also the cut-off forms nobg_fro / nobg_fr / nobg_f)
---   2  nobgwpath         (nobgwpath_front)
---   3  nobg_angle
---   4  nobg_side         (nobg_sid / nobg_si / nobg_s, nobg_side1)
+--   1  nobg_side         (nobg_sid / nobg_si / nobg_s, nobg_side1)  <- first choice
+--   2  nobg_front        (also the cut-off forms nobg_fro / nobg_fr / nobg_f)
+--   3  nobgwpath         (nobgwpath_front)
+--   4  nobg_angle
 --   5  any other nobg    (back, open, top, ...)
 --   6  nob / no          (..._nob.jpg, ..._no.jpg)
 --   7  no_back_ground
@@ -23924,10 +23924,10 @@ as $$
   select case
     when f = '' then null
     when f ~ '(swatch|detail|pillow|finish|thumbnail|_det\.|_det_|_nobg_d\.|_nobg_d_)' then null
-    when f ~ '_nobg_(front|fro|fr|f)(_?[0-9]+)?\.'  then 1
-    when f ~ '_nobgwpath'                            then 2
-    when f ~ '_nobg_angle'                           then 3
-    when f ~ '_nobg_(side|sid|si|s)(_?[0-9]+)?\.'   then 4
+    when f ~ '_nobg_(side|sid|si|s)(_?[0-9]+)?\.'   then 1
+    when f ~ '_nobg_(front|fro|fr|f)(_?[0-9]+)?\.'  then 2
+    when f ~ '_nobgwpath'                            then 3
+    when f ~ '_nobg_angle'                           then 4
     when f ~ '_nobg(_|\.)'                          then 5
     when f ~ '_nob(_|\.)' or f ~ '_no\.'           then 6
     when f ~ 'no_back_ground'                        then 7
