@@ -254,6 +254,33 @@ function groupOverstockImagesByRole(files: DbxFile[], supplierSku: string, fuzzy
   return groups;
 }
 
+// A master's photos are not always numbered pieces (-1/-2/-3): a dining set
+// has components named in the file, "<sku>_TBL_1.jpg", "<sku>_CHR_41.jpg". The
+// number after the component name works like the plain shot codes (1 Main,
+// 2 Front ... 7 Line Drawing). Tables come first, then the other components
+// alphabetically.
+const COMPONENT_FIRST = ["TBL"];
+type ComponentShots = { comp: string; roles: RoleGroups };
+function groupOverstockComponents(files: DbxFile[], supplierSku: string, fuzzy = false): ComponentShots[] {
+  const byComp = new Map<string, RoleGroups>();
+  for (const file of sortedImages(files)) {
+    const ext = extOf(file.name);
+    const rest = skuRest(file.name.slice(0, file.name.length - ext.length - 1), supplierSku, fuzzy);
+    const m = rest?.toUpperCase().match(/^([A-Z]+)_(\d+)$/);
+    if (!m || m[1] === "NEWBG" || m[1] === "BG") continue;
+    const n = parseInt(m[2], 10);
+    const role = OVERSTOCK_ROLE_BY_LEADING_DIGIT[n < 10 ? n : Math.floor(n / 10)];
+    if (!role) continue;
+    const groups = byComp.get(m[1]) ?? {};
+    (groups[role] ??= []).push(file);
+    byComp.set(m[1], groups);
+  }
+  const rank = (c: string) => { const i = COMPONENT_FIRST.indexOf(c); return i < 0 ? COMPONENT_FIRST.length : i; };
+  return [...byComp.keys()]
+    .sort((x, y) => rank(x) - rank(y) || x.localeCompare(y))
+    .map((comp) => ({ comp, roles: byComp.get(comp)! }));
+}
+
 function dirOf(pathLower: string): string {
   return pathLower.slice(0, pathLower.lastIndexOf("/"));
 }
@@ -336,6 +363,9 @@ async function buildOverstockMedia(accessToken: string, sku: string, files: DbxF
   const own = ownImageFiles(files, sku);
   const parsed = parseMasterSku(sku);
   const roles = groupOverstockImagesByRole(own, sku, !!parsed);
+  const comps = groupOverstockComponents(own, sku, !!parsed);
+  const compShots = comps.flatMap((c) => OVERSTOCK_COMPONENT_ORDER.flatMap((r) => c.roles[r] ?? []));
+  const compLineDrawings = comps.flatMap((c) => c.roles.LineDrawing ?? []);
 
   let gallery: DbxFile[];
   let pieceLineDrawings: DbxFile[] = [];
@@ -359,15 +389,17 @@ async function buildOverstockMedia(accessToken: string, sku: string, files: DbxF
     gallery = [
       ...(roles.Main ?? []),
       ...pieceShots,
+      ...compShots,
       ...(["Front", "Side", "Back", "Open", "Detail", "Swatch"] as OverstockRole[]).flatMap((r) => roles[r] ?? []),
     ];
   } else {
     gallery = OVERSTOCK_GALLERY_ORDER.flatMap((r) => roles[r] ?? []);
+    if (compShots.length) gallery.splice((roles.Main ?? []).length, 0, ...compShots);
   }
 
   const seen = new Set<string>();
   gallery = gallery.filter((f) => { const k = f.name.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
-  const lineDrawings = (roles.LineDrawing ?? []).length ? roles.LineDrawing! : pieceLineDrawings;
+  const lineDrawings = (roles.LineDrawing ?? []).length ? roles.LineDrawing! : [...pieceLineDrawings, ...compLineDrawings];
   return { gallery, background: roles.Background?.[0] ?? null, lineDrawings, main: roles.Main?.[0] ?? null, fromNames };
 }
 
