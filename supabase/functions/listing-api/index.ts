@@ -374,10 +374,26 @@ const IMAGE_JPEG_QUALITY = 70;
 // down with it (see the fetch call below).
 const OPENAI_FETCH_TIMEOUT_MS = 120_000;
 
+// Product photos come from R2 through Cloudflare image resizing (long side 1024, JPEG), see
+// r2ResizeUrl() below. Those need no resizing here: the bytes go to OpenAI as they are.
+const R2_IMAGE_BASE = (Deno.env.get("R2_IMAGE_BASE") ?? "https://images.homelegance.work").replace(/\/+$/, "");
+const PHOTO_REQUIRED = Deno.env.get("PHOTO_REQUIRED") !== "0";
+function r2ResizeUrl(key: string): string {
+  return `${R2_IMAGE_BASE}/cdn-cgi/image/width=1024,height=1024,fit=scale-down,format=jpeg/${key.split("/").map(encodeURIComponent).join("/")}`;
+}
+
 async function fetchCompactImageDataUrl(url: string): Promise<string | null> {
   try {
     const resp = await fetch(url, { signal: AbortSignal.timeout(IMAGE_FETCH_TIMEOUT_MS) });
     if (!resp.ok) return null;
+    if (url.startsWith(R2_IMAGE_BASE)) {
+      const bytes = new Uint8Array(await resp.arrayBuffer());
+      if (bytes.length > 0 && bytes.length < 4_000_000) return `data:image/jpeg;base64,${encodeBase64(bytes)}`;
+      const big = await Image.decode(bytes);
+      const sc = IMAGE_MAX_DIMENSION / Math.max(big.width, big.height);
+      if (sc < 1) big.resize(Math.round(big.width * sc), Math.round(big.height * sc));
+      return `data:image/jpeg;base64,${encodeBase64(await big.encodeJPEG(IMAGE_JPEG_QUALITY))}`;
+    }
     const image = await Image.decode(new Uint8Array(await resp.arrayBuffer()));
     const scale = IMAGE_MAX_DIMENSION / Math.max(image.width, image.height);
     if (scale < 1) image.resize(Math.round(image.width * scale), Math.round(image.height * scale));
@@ -414,22 +430,29 @@ async function openAiFetch(init: RequestInit): Promise<Response> {
 
 async function callLLM(
   system: string, user: string, cfg: PromptModelConfig, outputSchema: unknown,
-  imageUrl?: string | null,
+  imageUrl?: string | string[] | null,
   // Targeted retry (see targetedRetry() below) asks for one rewritten
   // field as plain prose, not a full structured object — strict json_schema
   // mode would force it to invent the *other* fields too. Every existing
   // call site omits this and gets today's behavior unchanged.
   plainText = false,
+  // "Call 1 Photo = Always attach": a photo that cannot be downloaded is an error, not a silent text-only call.
+  strictImage = false,
 ): Promise<string> {
   // Vision input: the photo is a genuine additional fact source (see the
   // "PRODUCT TRUTH" / "SOURCE PRECEDENCE" sections of the system prompts),
   // not just a sanity check — so it's attached whenever one is available,
   // not gated behind a separate opt-in.
-  const imageDataUrl = imageUrl ? await fetchCompactImageDataUrl(imageUrl) : null;
-  const userContent = imageDataUrl
+  const urls = (Array.isArray(imageUrl) ? imageUrl : imageUrl ? [imageUrl] : []).filter(Boolean);
+  const fetched = await Promise.all(urls.map((u) => fetchCompactImageDataUrl(u)));
+  if (strictImage && urls.length > 0 && fetched.some((d) => !d)) {
+    throw new Error(`PHOTO_ERROR: could not download the product photo (${urls[fetched.findIndex((d) => !d)]})`);
+  }
+  const imageDataUrls = fetched.filter((d): d is string => !!d);
+  const userContent = imageDataUrls.length
     ? [
         { type: "text", text: user },
-        { type: "image_url", image_url: { url: imageDataUrl, detail: "low" } },
+        ...imageDataUrls.map((u) => ({ type: "image_url", image_url: { url: u, detail: "low" } })),
       ]
     : user;
   const body: Record<string, unknown> = {
@@ -519,13 +542,14 @@ async function runPool<T>(items: T[], size: number, fn: (item: T) => Promise<voi
 
 async function callLLMWithRetries(
   system: string, user: string, cfg: PromptModelConfig, outputSchema: unknown,
-  imageUrl?: string | null, imageAttempts = 2,
+  imageUrl?: string | string[] | null, imageAttempts = 2, strictImage = false,
 ): Promise<{ raw: string; parsed: Record<string, unknown> | null }> {
+  const hasImage = Array.isArray(imageUrl) ? imageUrl.length > 0 : !!imageUrl;
   let raw = "", parsed: Record<string, unknown> | null = null;
   for (let attempt = 0; attempt < 2 && parsed === null; attempt++) {
-    const useImage = imageUrl && attempt < imageAttempts;
+    const useImage = hasImage && attempt < imageAttempts;
     try {
-      raw = await callLLM(system, user, cfg, outputSchema, useImage ? imageUrl : null);
+      raw = await callLLM(system, user, cfg, outputSchema, useImage ? imageUrl : null, false, strictImage && !!useImage);
       parsed = extractJson(raw);
     } catch (err) {
       raw = String(err);
@@ -535,7 +559,7 @@ async function callLLMWithRetries(
   // Only relevant when every loop attempt above still had the photo
   // (imageAttempts >= 2) — otherwise the loop's second attempt already ran
   // without it, so there's nothing left to drop for a third try.
-  if (parsed === null && imageUrl && imageAttempts >= 2) {
+  if (parsed === null && hasImage && imageAttempts >= 2 && !strictImage) {
     try {
       raw = await callLLM(system, user, cfg, outputSchema, null);
       parsed = extractJson(raw);
@@ -1348,6 +1372,31 @@ async function handleResumeChain(payload: Record<string, unknown>) {
   return json({ resumed: true, pending: Number(st.pending) });
 }
 
+// Photos come from R2 (see sql/119). A model's own photo first, then one photo per piece of a set.
+function attachPhotos(item: ItemCtx): ItemCtx {
+  const urls: string[] = [], labels: string[] = [];
+  if (item.photo_key) { urls.push(r2ResizeUrl(item.photo_key)); labels.push(`${item.model_number} (the product itself)`); }
+  for (const c of item.component_photos ?? []) {
+    urls.push(r2ResizeUrl(c.key));
+    const name = String(c.description ?? "").replace(/^\s*\(\d+(?:\/\d+)?\)\s*/, "").trim();
+    labels.push(`${c.model_number}${name ? " " + name : ""} (one piece of the set${c.quantity && c.quantity > 1 ? ", x" + c.quantity : ""})`);
+  }
+  item.image_url = urls[0] ?? null;
+  item.image_urls = urls;
+  item.photo_labels = labels;
+  return item;
+}
+async function nextItems(args: Record<string, unknown>): Promise<ItemCtx[]> {
+  const items = await rpc("wf2_next_items", args) as ItemCtx[];
+  return (items ?? []).map(attachPhotos);
+}
+// With more than one photo the model needs to know which is which.
+function withPhotoLabels(msg: string, item: ItemCtx): string {
+  const labels = item.photo_labels ?? [];
+  if (labels.length < 2) return msg;
+  return `${msg}\n\nAttached product photos, in order:\n${labels.map((l, i) => `${i + 1}. ${l}`).join("\n")}`;
+}
+
 // -------------------------------------------------------------
 // action: process  (internal — one round of work on one batch)
 // -------------------------------------------------------------
@@ -1384,7 +1433,7 @@ async function handleProcess(payload: ProcessPayload) {
   const stageDone = marketplace === WHOLESALE_MARKETPLACE ? await runCollectionStage(batchId, startedAt) : true;
 
   while (stageDone && Date.now() - startedAt < ROUND_BUDGET_MS) {
-    let items = await rpc("wf2_next_items", {
+    let items = await nextItems({
       p_batch_id: batchId, p_limit: ITEMS_PER_ROUND,
     }) as ItemCtx[];
     let followerPass = false;
@@ -1394,7 +1443,7 @@ async function handleProcess(payload: ProcessPayload) {
       // the followers whose primary is generated are adapted from it.
       const released = Number(await rpc("wf2_release_followers", { p_batch_id: batchId }));
       if (released > 0) continue;
-      items = await rpc("wf2_next_items", {
+      items = await nextItems({
         p_batch_id: batchId, p_limit: ITEMS_PER_ROUND, p_followers: true,
       }) as ItemCtx[];
       if (!items || items.length === 0) break;
@@ -1443,7 +1492,32 @@ async function handleProcess(payload: ProcessPayload) {
           return;
         }
 
-        const selUserMsg = renderTemplate(item.select_prompt.user_template, item.select_facts, item.select_attributes);
+        // Call 1 Photo = "Always attach" (image_attempts >= 2): no photo for this model is an error,
+        // nothing is sent to the AI.
+        // Secret PHOTO_REQUIRED=0 switches the error off (then a missing photo just means a text-only call).
+        const alwaysPhoto = PHOTO_REQUIRED && (item.select_prompt.model_config?.image_attempts ?? 1) >= 2;
+        if (alwaysPhoto && (item.image_urls ?? []).length === 0) {
+          await rpc("wf2_write_result", {
+            p_batch_item_id: item.batch_item_id,
+            p_raw_text: "SKIPPED: no product photo in R2 and this prompt's Call 1 Photo is Always attach",
+            p_parsed: null,
+          });
+          if (airtableBatchId) {
+            await queueItem("recording a missing photo", {
+                "Model Number": item.model_number,
+                Batch: [airtableBatchId],
+                Marketplace: marketplace,
+                "Created By": createdBy,
+                Status: "Missing Info",
+                "Supabase Item ID": item.batch_item_id,
+                Notes: "No product photo in R2 (wholesale/) for this model, and this prompt is set to Always attach the photo, so nothing was sent to the AI. Upload the photo, then generate again.",
+              });
+          }
+          failed++;
+          return;
+        }
+
+        const selUserMsg = withPhotoLabels(renderTemplate(item.select_prompt.user_template, item.select_facts, item.select_attributes), item);
         // How many attempts still carry the photo is configurable per prompt
         // in Airtable ("Call 1 Photo") — defaults to 1 (first attempt only,
         // then a text-only retry) for rows published before that field
@@ -1451,7 +1525,7 @@ async function handleProcess(payload: ProcessPayload) {
         const { raw: selRaw, parsed: selParsed } = await callLLMWithRetries(
           item.select_prompt.system_prompt, selUserMsg,
           item.select_prompt.model_config ?? {}, item.select_prompt.output_schema,
-          item.image_url, item.select_prompt.model_config?.image_attempts ?? 1,
+          item.image_urls ?? [], item.select_prompt.model_config?.image_attempts ?? 1, alwaysPhoto,
         );
 
         if (selParsed === null) {
@@ -1479,7 +1553,9 @@ async function handleProcess(payload: ProcessPayload) {
                 "Call 1 Raw Outcome": selRaw.slice(0, 100_000),
                 "Prompt Used": `${baseCode(item.select_prompt!.prompt_code)} v${item.select_prompt!.version}`,
                 "Supabase Item ID": item.batch_item_id,
-                Notes: "The content-planning (SELECT) stage response could not be read as JSON, even after a retry. The writing (WRITE) stage did not run.",
+                Notes: /PHOTO_ERROR/.test(selRaw)
+                  ? "The product photo could not be downloaded from R2 and this prompt is set to Always attach it, so nothing was sent to the AI. Check the photo link, then generate again."
+                  : "The content-planning (SELECT) stage response could not be read as JSON, even after a retry. The writing (WRITE) stage did not run.",
               });
           }
           failed++;
@@ -1624,14 +1700,14 @@ async function handleProcess(payload: ProcessPayload) {
         return;
       }
 
-      const userMsg = renderTemplate(item.write_prompt.user_template, item.facts, item.attributes);
+      const userMsg = withPhotoLabels(renderTemplate(item.write_prompt.user_template, item.facts, item.attributes), item);
       // One retry with the photo, then (see callLLMWithRetries) one more
       // without it if that still fails. Strict mode makes a parse failure
       // unlikely, but the call itself can still time out or be rate limited.
       const writeOutcome = await callLLMWithRetries(
         item.write_prompt.system_prompt, userMsg,
         item.write_prompt.model_config ?? {}, item.write_prompt.output_schema,
-        item.image_url,
+        item.image_urls ?? [],
       );
       const raw = writeOutcome.raw;
       let parsed = writeOutcome.parsed;
@@ -3228,7 +3304,14 @@ interface ItemCtx {
   // Null when no SELECT prompt covers this item's scope (legacy path) or
   // when select_prompt itself doesn't resolve either.
   select_has_required_facts: boolean | null;
+  // Photo(s) from R2: photo_key / component_photos come from wf2_next_items (sql/119); nextItems()
+  // turns them into image_url (the model's own resized link), image_urls (own + a set's pieces)
+  // and photo_labels (what each attached photo shows, same order).
+  photo_key?: string | null;
+  component_photos?: { model_number: string; description: string | null; quantity: number | null; key: string }[];
   image_url: string | null;
+  image_urls?: string[];
+  photo_labels?: string[];
   selection_result: string | null;
   // Legacy/WRITE-side payload, scoped to write_prompt's own whitelist -
   // used by the single-stage fallback path.
