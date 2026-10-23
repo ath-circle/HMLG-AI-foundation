@@ -317,8 +317,17 @@ function renderResults(data) {
 // page never splits a family across two requests.
 function overstockFamilyKey(sku) {
   const up = sku.trim().toUpperCase()
-  const m = up.match(/^([A-Z0-9]*?\d)([A-Z]{1,6})([-#]\d+[A-Z0-9]*)$/)
-  return m ? m[1] + m[3] : 'single:' + up
+  // color code before the set marker: 194S9516BLK-1PWH, 194S9745TP#3
+  let m = up.match(/^([A-Z0-9]*?\d)([A-Z]{1,6})([-#]\d+[A-Z0-9]*)$/)
+  if (m) return m[1] + m[3]
+  // no color code before the marker: the SKU without a color (194S8429#2,
+  // 193D6022-36), or the color comes after it (193D6029-24BK)
+  m = up.match(/^([A-Z0-9]*?\d)([-#]\d+)([A-Z]{1,4})?$/)
+  if (m) return m[1] + m[2]
+  // no marker, ends in S: 193D6022S / 193D6022WHS
+  m = up.match(/^([A-Z0-9]*?\d)([A-Z]{0,6})S$/)
+  if (m) return m[1] + 'S'
+  return 'single:' + up
 }
 function autoFamilies(groups) {
   const out = []

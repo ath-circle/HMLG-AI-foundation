@@ -365,7 +365,6 @@ async function buildOverstockMedia(accessToken: string, sku: string, files: DbxF
   const roles = groupOverstockImagesByRole(own, sku, !!parsed);
   const comps = groupOverstockComponents(own, sku, !!parsed);
   const compShots = comps.flatMap((c) => OVERSTOCK_COMPONENT_ORDER.flatMap((r) => c.roles[r] ?? []));
-  const compLineDrawings = comps.flatMap((c) => c.roles.LineDrawing ?? []);
 
   let gallery: DbxFile[];
   let pieceLineDrawings: DbxFile[] = [];
@@ -389,7 +388,6 @@ async function buildOverstockMedia(accessToken: string, sku: string, files: DbxF
     gallery = [
       ...(roles.Main ?? []),
       ...pieceShots,
-      ...compShots,
       ...(["Front", "Side", "Back", "Open", "Detail", "Swatch"] as OverstockRole[]).flatMap((r) => roles[r] ?? []),
     ];
   } else {
@@ -399,7 +397,13 @@ async function buildOverstockMedia(accessToken: string, sku: string, files: DbxF
 
   const seen = new Set<string>();
   gallery = gallery.filter((f) => { const k = f.name.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
-  const lineDrawings = (roles.LineDrawing ?? []).length ? roles.LineDrawing! : [...pieceLineDrawings, ...compLineDrawings];
+  // A master named by component ("#5" = table + chairs) takes only the last
+  // component's line drawing (the chairs'), as in the real template; its
+  // component shots stay out of the gallery.
+  const lastCompDrawing = comps.length ? (comps[comps.length - 1].roles.LineDrawing ?? []).slice(0, 1) : [];
+  const lineDrawings = (roles.LineDrawing ?? []).length ? roles.LineDrawing!
+    : parsed ? (pieceLineDrawings.length ? pieceLineDrawings : lastCompDrawing)
+    : [];
   return { gallery, background: roles.Background?.[0] ?? null, lineDrawings, main: roles.Main?.[0] ?? null, fromNames };
 }
 
@@ -888,9 +892,18 @@ async function saveMediaLinks(marketplace: string, supplierSku: string, modelNum
 // model numbers ("9745TP#3"). A blank line in the pasted list still forces a
 // split: each pasted block is only ever split further, never merged.
 function overstockFamilyKey(sku: string): string {
-  const up = sku.trim().toUpperCase();
-  const m = up.match(/^([A-Z0-9]*?\d)([A-Z]{1,6})([-#]\d+[A-Z0-9]*)$/);
-  return m ? m[1] + m[3] : "single:" + up;
+  const up = sku.trim().toUpperCase()
+  // color code before the set marker: 194S9516BLK-1PWH, 194S9745TP#3
+  let m: RegExpMatchArray | null = up.match(/^([A-Z0-9]*?\d)([A-Z]{1,6})([-#]\d+[A-Z0-9]*)$/)
+  if (m) return m[1] + m[3]
+  // no color code before the marker: the SKU without a color (194S8429#2,
+  // 193D6022-36), or the color comes after it (193D6029-24BK)
+  m = up.match(/^([A-Z0-9]*?\d)([-#]\d+)([A-Z]{1,4})?$/)
+  if (m) return m[1] + m[2]
+  // no marker, ends in S: 193D6022S / 193D6022WHS
+  m = up.match(/^([A-Z0-9]*?\d)([A-Z]{0,6})S$/)
+  if (m) return m[1] + 'S'
+  return 'single:' + up
 }
 function autoOverstockFamilies(groups: string[][]): string[][] {
   const out: string[][] = [];
