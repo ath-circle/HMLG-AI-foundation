@@ -2271,6 +2271,25 @@ async function handleCreateBundleMasters(payload: { model_numbers?: string[] }) 
   return json(await rpc("wf0_create_bundle_master", { p_master_model_numbers: models }));
 }
 
+// After a catalog upload: build the sets the export does not carry (Seating *3, Bedroom *3, sql/120).
+// A call builds at most a few dozen so it stays well inside the request time; the page calls again while
+// "remaining" is above 0 and something was created.
+async function handleCreateMissingSets() {
+  const list = await rpc("wf0_missing_set_masters", {}) as { master_model: string; kind: string }[];
+  const todo = (list ?? []).slice(0, 40);
+  const created: string[] = [];
+  const notCreated: { model_number: string; status: string; detail?: unknown }[] = [];
+  for (let i = 0; i < todo.length; i += 10) {
+    const chunk = todo.slice(i, i + 10).map((x) => x.master_model);
+    const out = await rpc("wf0_create_bundle_master", { p_master_model_numbers: chunk }) as { results: Record<string, unknown>[] };
+    for (const r of out?.results ?? []) {
+      if (r.status === "created") created.push(String(r.model_number));
+      else notCreated.push({ model_number: String(r.model_number), status: String(r.status), detail: r.missing ?? r.detail });
+    }
+  }
+  return json({ found: (list ?? []).length, created: created.length, created_models: created, not_created: notCreated, remaining: Math.max(0, (list ?? []).length - todo.length) });
+}
+
 async function handleResolveCollections(payload: { model_numbers?: string[]; marketplace?: string }) {
   const models = [...new Set(
     (Array.isArray(payload.model_numbers) ? payload.model_numbers : [])
@@ -3187,6 +3206,10 @@ Deno.serve(async (req) => {
     if (action === "create_bundle_masters") {
       await requireExportRole(req);
       return await handleCreateBundleMasters(payload as { model_numbers?: string[] });
+    }
+    if (action === "create_missing_sets") {
+      await requireExportRole(req);
+      return await handleCreateMissingSets();
     }
     // Collection Names tab. resolve/generate/confirm need a real signed-in
     // account (any role — reviewer has full access here), same bar as

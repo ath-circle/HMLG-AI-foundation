@@ -671,6 +671,7 @@ addStrings({
     'lg.u.sumTail': '，来自“{file}”。目前还没有写入任何内容。',
     'lg.u.writing': '正在写入 {kind}（{n} 行）…',
     'lg.u.done': '完成。',
+    'lg.u.sets': '正在补建目录里没有的套装（Seating *3、Bedroom *3）…',
 
     'lg.cb.title': '按规则创建套装（Set）',
     'lg.cb.note': '给还没有出现在目录里的 master（比如 <code>9646DV*3</code>），按固定规则找到对应的单品并创建。规则固定，不能改：<code>*2</code> = <code>-2</code> + <code>-3</code>；<code>*3</code> = <code>-1</code> + <code>-2</code> + <code>-3</code>；<code>*2PW</code> / <code>*3PW</code> 同理带 PW 后缀。单品必须已经在目录里，且类目（部门）要一致，否则不会创建。',
@@ -870,6 +871,7 @@ addStrings({
     'lg.u.sumTail': ', from "{file}". Nothing has been written yet.',
     'lg.u.writing': 'Writing {kind} ({n} row(s))…',
     'lg.u.done': 'Done.',
+    'lg.u.sets': 'Building the sets the export does not carry (Seating *3, Bedroom *3)…',
 
     'lg.cb.title': 'Create a Set from the naming rule',
     'lg.cb.note': 'For a master that isn\'t in the catalog at all yet (e.g. <code>9646DV*3</code>) — finds its components from a fixed rule and creates it. The rule is fixed, not editable here: <code>*2</code> = <code>-2</code> + <code>-3</code>; <code>*3</code> = <code>-1</code> + <code>-2</code> + <code>-3</code>; <code>*2PW</code> / <code>*3PW</code> the same with a PW suffix. Every component must already be in the catalog, and they must all agree on department — otherwise nothing is created.',
@@ -2137,6 +2139,22 @@ async function runFullImport(sample) {
       $("uploadLine").textContent = t("lg.u.writing", { kind, n: rows.length });
       const data = await runImportKind(kind, rows);
       summaries.push(`<strong>${kind}:</strong> ${summarizeImportResult(data)}`);
+    }
+    // The export does not carry the Seating *3 / Bedroom *3 sets: build them from the components now in
+    // the catalog (skipped for the 25-row sample). Failing here does not undo the import.
+    if (!sample) {
+      try {
+        $("uploadLine").textContent = t("lg.u.sets");
+        let made = 0, skipped = 0, guard = 0;
+        for (;;) {
+          const r = await call({ action: "create_missing_sets" });
+          made += r.created || 0; skipped += (r.not_created || []).length;
+          if (!r.created || !r.remaining || ++guard > 20) break;
+        }
+        summaries.push(`<strong>sets:</strong> ${made} created${skipped ? " &middot; " + skipped + " not created" : ""}`);
+      } catch (e) {
+        summaries.push(`<strong>sets:</strong> not checked (${e.message})`);
+      }
     }
     $("uploadBarFill").style.width = "100%";
     $("uploadLine").textContent = t("lg.u.done");
