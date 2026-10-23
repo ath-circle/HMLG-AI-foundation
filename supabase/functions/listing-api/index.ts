@@ -988,9 +988,14 @@ function validationNote(trace: ValidationTrace | null): string | undefined {
 // re-checks without incrementing retries first, so this always terminates
 // in at most MAX_RETRIES+1 validation passes regardless of how the model
 // responds.
+// Secret WORD_VALIDATION=0 switches the word/character-count check (and its retries) off for every
+// prompt; anything else (or unset) leaves it on. Nothing in Airtable has to change.
+const WORD_VALIDATION = Deno.env.get("WORD_VALIDATION") !== "0";
+
 async function runValidationWithRetries(
   writePrompt: PromptCtx, writeUserMsg: string, parsed: Record<string, unknown>,
 ): Promise<{ parsed: Record<string, unknown>; trace: ValidationTrace }> {
+  if (!WORD_VALIDATION) return { parsed, trace: { valid: true, errors: [], retries: 0 } };
   const config = writePrompt.validation_config ?? {};
   let current = parsed;
   let validation = validateListingOutput(current, config);
