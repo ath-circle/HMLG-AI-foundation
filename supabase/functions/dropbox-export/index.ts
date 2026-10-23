@@ -565,6 +565,23 @@ async function resolveSupplierSkusViaIdentifiers(modelNumbers: string[], marketp
   return map;
 }
 
+// product_info_master.internal_item_type of one model number ("Dining Room
+// Chairs"), or null when unknown. Best effort: a lookup failure is "unknown".
+async function itemTypeOf(modelNumber: string | null): Promise<string | null> {
+  if (!modelNumber) return null;
+  try {
+    const r = await fetch(
+      `${SB_URL}/rest/v1/product_info_master?model_number=eq.${encodeURIComponent(modelNumber)}&select=internal_item_type&limit=1`,
+      { headers: { apikey: SB_SERVICE_ROLE_KEY, Authorization: `Bearer ${SB_SERVICE_ROLE_KEY}` } },
+    );
+    if (!r.ok) return null;
+    const rows: { internal_item_type: string | null }[] = await r.json();
+    return rows[0]?.internal_item_type ?? null;
+  } catch {
+    return null;
+  }
+}
+
 async function resolveModelNumbersViaIdentifiers(supplierSkus: string[], marketplace: string): Promise<Map<string, string | null>> {
   const marketplaceCode = MARKETPLACE_CODE[marketplace] ?? marketplace;
   const r = await fetch(`${SB_URL}/rest/v1/rpc/wf_resolve_model_numbers`, {
@@ -1049,6 +1066,10 @@ async function processOverstockFamily(accessToken: string, groupItems: Item[], p
   }
   const pdfUrl = pdf ? await directLinkFor(accessToken, pdf.path_lower, "raw") : null;
 
+  // A single dining chair without color variants has no Variation Image in
+  // the real templates (the other single pieces carry their Main there).
+  const noVariationImage = !isMultiVariant && !anchorIsMaster && (await itemTypeOf(anchor.modelNumber)) === "Dining Room Chairs";
+
   for (const member of members) {
     try {
       const isAnchor = member === anchor;
@@ -1059,7 +1080,7 @@ async function processOverstockFamily(accessToken: string, groupItems: Item[], p
       // except that, under the "sample" rules, a master's Variation Image is
       // its whole gallery too.
       const wholeGallery = isMultiVariant || (OVERSTOCK_RULES === "sample" && member.supplierSku.includes("#"));
-      const variationImages = (wholeGallery ? member.media.gallery : member.media.main ? [member.media.main] : []).slice(0, 20);
+      const variationImages = noVariationImage ? [] : (wholeGallery ? member.media.gallery : member.media.main ? [member.media.main] : []).slice(0, 20);
 
       const [productUrls, variationUrls] = await Promise.all([
         mapLimit(productImages, 5, (f) => directLinkFor(accessToken, f.path_lower, "raw")),
