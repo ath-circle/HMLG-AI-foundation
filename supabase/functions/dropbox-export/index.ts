@@ -210,6 +210,8 @@ function skuRest(base: string, sku: string, fuzzy = false): string | null {
   const hay = base.toLowerCase();
   if (hay === needle) return "";
   if (hay.startsWith(needle + "_") || hay.startsWith(needle + "-")) return base.slice(sku.length + 1);
+  // a stray "#" after the piece number: "194S8429-1#_71"
+  if (hay.startsWith(needle + "#_")) return base.slice(sku.length + 2);
   if (fuzzy) {
     const target = collapseDup(needle);
     for (let i = hay.indexOf("_"); i >= 0; i = hay.indexOf("_", i + 1)) {
@@ -392,7 +394,11 @@ async function buildOverstockMedia(accessToken: string, sku: string, files: DbxF
     ];
   } else {
     gallery = OVERSTOCK_GALLERY_ORDER.flatMap((r) => roles[r] ?? []);
-    if (compShots.length) gallery.splice((roles.Main ?? []).length, 0, ...compShots);
+    // component shots go after the SKU's own Main..Open, before Detail / Swatch
+    if (compShots.length) {
+      const own = (["Main", "Front", "Side", "Back", "Open"] as OverstockRole[]).reduce((n, r) => n + (roles[r]?.length ?? 0), 0);
+      gallery.splice(own, 0, ...compShots);
+    }
   }
 
   const seen = new Set<string>();
