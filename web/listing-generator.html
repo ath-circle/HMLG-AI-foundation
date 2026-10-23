@@ -475,7 +475,8 @@
     </div>
 
     <div id="collPromptAdmin" class="hidden" style="margin-top:30px;padding-top:20px;border-top:1px solid var(--line)">
-      <p class="kicker" data-i18n="lg.coll.promptKicker">Admin</p>
+      <details id="collPromptDetails">
+      <summary class="kicker" data-i18n="lg.coll.promptKicker" style="cursor:pointer">Admin</summary>
       <label for="collPromptSystem" data-i18n="lg.coll.promptSystem">Shared System Prompt</label>
       <textarea id="collPromptSystem" style="min-height:90px"></textarea>
       <label for="collPromptUser" style="margin-top:10px" data-i18n="lg.coll.promptUser">Shared User Template <span class="hint" data-i18n="lg.coll.promptUserHint">— must include {collection_name} and {marketplace}</span></label>
@@ -484,6 +485,7 @@
         <button id="saveCollPrompt" type="button" data-i18n="lg.coll.promptSave">Save prompt</button>
       </div>
       <div class="hint" id="collPromptLine" style="margin-top:8px"></div>
+      </details>
     </div>
   </div>
 
