@@ -72,18 +72,18 @@
 
     <div id="tab-export" hidden>
       <div class="seg" id="methodSeg" style="margin-bottom:12px">
-        <button class="on" data-m="models" data-i18n="pg.ex.byModels">按型号</button>
-        <button data-m="batch" data-i18n="pg.ex.byBatch">按 batch</button>
+        <button class="on" data-m="batch" data-i18n="pg.ex.byBatch">按 batch</button>
+        <button data-m="models" data-i18n="pg.ex.byModels">按型号</button>
       </div>
 
-      <div id="pane-models">
-        <textarea id="models" rows="7" style="width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font:13px ui-monospace,Consolas,monospace"></textarea>
-        <div class="bar" style="margin-top:8px"><button class="btn" id="exportModels" data-i18n="pg.ex.run">导出链接</button></div>
-      </div>
-
-      <div id="pane-batch" hidden>
+      <div id="pane-batch">
         <div class="bar"><button class="btn" id="refreshBatches" data-i18n="pg.saved.refresh">刷新</button></div>
         <div id="batches"></div>
+      </div>
+
+      <div id="pane-models" hidden>
+        <textarea id="models" rows="7" style="width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font:13px ui-monospace,Consolas,monospace"></textarea>
+        <div class="bar" style="margin-top:8px"><button class="btn" id="exportModels" data-i18n="pg.ex.run">导出链接</button></div>
       </div>
 
       <div id="exportResult" style="margin-top:14px"></div>
@@ -239,7 +239,7 @@ let busy = false
 let MP = ''          // marketplace the current check/upload belongs to
 let BATCH_ID = null  // batch of the current upload (kept for retries)
 let TAB = 'upload'
-let METHOD = 'models'
+let METHOD = 'batch'
 
 async function handleFiles(list) {
   if (busy) return
@@ -556,15 +556,15 @@ initTour({
     { target: '#savedTitle',
       title: { zh: '最近上传的照片', en: 'Last uploaded photos' },
       body: { zh: '<p>只显示<b>最新一个 batch</b>：上面一行写着它的编号、平台、时间、上传人和数量，下面是这次传的图片。点路径可以打开图片。</p>', en: '<p>Only the <b>newest batch</b> is shown: the line above gives its number, marketplace, time, uploader and counts, and the table lists what was uploaded in it. Click a path to open the image.</p>' } },
-    { target: '#methodSeg', enter: () => { showTab('export'); showMethod('models') },
+    { target: '#methodSeg', enter: () => { showTab('export'); showMethod('batch') },
       title: { zh: '导出链接的两种方法', en: 'Two ways to export' },
-      body: { zh: '<p><b>按型号</b>：粘一列内部型号，导出这些型号已上传照片的链接。</p><p><b>按 batch</b>：选最近 10 次上传中的一次，导出那一次传的所有照片的链接。</p>', en: '<p><b>By model numbers</b>: paste internal model numbers and get the links of their uploaded photos.</p><p><b>By batch</b>: pick one of the last 10 uploads and get the links of everything in it.</p>' } },
-    { target: '#models', enter: () => { showTab('export'); showMethod('models') },
-      title: { zh: '按型号', en: 'By model numbers' },
-      body: { zh: '<p>每行一个内部型号，用上面选的平台。点<b>导出链接</b>后可以<b>下载 CSV</b>，每个型号一行，图片链接按文件名顺序排在后面的列里，再后面是 Video、Video Thumbnail 和 Assembly Instruction。</p><p>没有已上传照片的型号会单独列出来。</p>', en: '<p>One internal model number per line, for the marketplace picked above. After <b>Export links</b> you can <b>Download CSV</b>: one row per model number, image links in file-name order across the columns, then Video, Video Thumbnail and Assembly Instruction.</p><p>Model numbers without uploaded photos are listed separately.</p>' } },
+      body: { zh: '<p><b>按 batch</b>：选最近 10 次上传中的一次，导出那一次传的所有照片的链接。</p><p><b>按型号</b>：粘一列内部型号，导出这些型号已上传照片的链接。</p>', en: '<p><b>By batch</b>: pick one of the last 10 uploads and get the links of everything in it.</p><p><b>By model numbers</b>: paste internal model numbers and get the links of their uploaded photos.</p>' } },
     { target: '#pane-batch', enter: () => { showTab('export'); showMethod('batch') },
       title: { zh: '按 batch', en: 'By batch' },
       body: { zh: '<p>每次点上传算一个 batch，列出最近 10 个：编号、平台、上传时间、上传人、型号数量。点 <b>导出 CSV</b> 直接下载那一次的链接。</p>', en: '<p>Each click on upload is one batch. The last 10 are listed with number, marketplace, upload time, uploader and model count. Click <b>Export CSV</b> to download that upload\'s links right away.</p>' } },
+    { target: '#models', enter: () => { showTab('export'); showMethod('models') },
+      title: { zh: '按型号', en: 'By model numbers' },
+      body: { zh: '<p>每行一个内部型号，用上面选的平台。点<b>导出链接</b>后可以<b>下载 CSV</b>，每个型号一行，图片链接按文件名顺序排在后面的列里，再后面是 Video、Video Thumbnail 和 Assembly Instruction。</p><p>没有已上传照片的型号会单独列出来。</p>', en: '<p>One internal model number per line, for the marketplace picked above. After <b>Export links</b> you can <b>Download CSV</b>: one row per model number, image links in file-name order across the columns, then Video, Video Thumbnail and Assembly Instruction.</p><p>Model numbers without uploaded photos are listed separately.</p>' } },
   ],
 })
 </script>
