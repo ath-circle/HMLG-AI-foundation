@@ -89,7 +89,7 @@ const PUSH_COLLECTION_NAMES_TO_AIRTABLE = false;
 const ST_RUNNING = "Processing";
 const ST_DONE = "Completed";
 
-const MAX_MODELS_PER_BATCH = 100;
+const MAX_MODELS_PER_BATCH = 150;
 const ROUND_BUDGET_MS = 25_000;
 // Models of one round are written at the same time, ITEM_CONCURRENCY at once (each model's own
 // Call 1 -> Call 2 stays in order). One at a time was ~30 s a model, 2 a minute.

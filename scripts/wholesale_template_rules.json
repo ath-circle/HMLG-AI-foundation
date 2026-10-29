@@ -1,0 +1,309 @@
+{
+ "source": "2026-10 new template (Casegood, Seating, Values)",
+ "required": [
+  {
+   "sheet": "Casegood",
+   "col": 1,
+   "category": "bedroom/youth",
+   "attr": "style",
+   "slot": "style 1",
+   "itemTypes": null
+  },
+  {
+   "sheet": "Casegood",
+   "col": 4,
+   "category": "bedroom/youth",
+   "attr": "color",
+   "slot": "color 1",
+   "itemTypes": null
+  },
+  {
+   "sheet": "Casegood",
+   "col": 7,
+   "category": "bedroom/youth",
+   "attr": "bed type",
+   "slot": "bed type 1",
+   "itemTypes": [
+    "beds",
+    "bedroom set"
+   ]
+  },
+  {
+   "sheet": "Casegood",
+   "col": 12,
+   "category": "bedroom/youth",
+   "attr": "bed size",
+   "slot": "bed size",
+   "itemTypes": [
+    "beds"
+   ]
+  },
+  {
+   "sheet": "Casegood",
+   "col": 19,
+   "category": "dining",
+   "attr": "style",
+   "slot": "style 1",
+   "itemTypes": null
+  },
+  {
+   "sheet": "Casegood",
+   "col": 22,
+   "category": "dining",
+   "attr": "color",
+   "slot": "color 1",
+   "itemTypes": null
+  },
+  {
+   "sheet": "Casegood",
+   "col": 26,
+   "category": "dining",
+   "attr": "table type",
+   "slot": "table shape",
+   "itemTypes": [
+    "dining room tables",
+    "counter & bar height tables",
+    "dining sets"
+   ]
+  },
+  {
+   "sheet": "Casegood",
+   "col": 27,
+   "category": "dining",
+   "attr": "table type",
+   "slot": "table base type",
+   "itemTypes": [
+    "dining room tables",
+    "counter & bar height tables",
+    "dining sets"
+   ]
+  },
+  {
+   "sheet": "Casegood",
+   "col": 28,
+   "category": "dining",
+   "attr": "seating capacity",
+   "slot": "seating capacity",
+   "itemTypes": null
+  },
+  {
+   "sheet": "Casegood",
+   "col": 34,
+   "category": "occasional",
+   "attr": "style",
+   "slot": "style 1",
+   "itemTypes": null
+  },
+  {
+   "sheet": "Casegood",
+   "col": 37,
+   "category": "occasional",
+   "attr": "color",
+   "slot": "color 1",
+   "itemTypes": null
+  },
+  {
+   "sheet": "Casegood",
+   "col": 46,
+   "category": "office",
+   "attr": "style",
+   "slot": "style 1",
+   "itemTypes": null
+  },
+  {
+   "sheet": "Casegood",
+   "col": 49,
+   "category": "office",
+   "attr": "color",
+   "slot": "color 1",
+   "itemTypes": null
+  },
+  {
+   "sheet": "Casegood",
+   "col": 58,
+   "category": "accent",
+   "attr": "style",
+   "slot": "style 1",
+   "itemTypes": null
+  },
+  {
+   "sheet": "Casegood",
+   "col": 61,
+   "category": "accent",
+   "attr": "color",
+   "slot": "color 1",
+   "itemTypes": null
+  },
+  {
+   "sheet": "Casegood",
+   "col": 70,
+   "category": "media",
+   "attr": "style",
+   "slot": "style 1",
+   "itemTypes": null
+  },
+  {
+   "sheet": "Casegood",
+   "col": 73,
+   "category": "media",
+   "attr": "color",
+   "slot": "color 1",
+   "itemTypes": null
+  },
+  {
+   "sheet": "Casegood",
+   "col": 82,
+   "category": "lighting",
+   "attr": "style",
+   "slot": "style 1",
+   "itemTypes": null
+  },
+  {
+   "sheet": "Casegood",
+   "col": 85,
+   "category": "lighting",
+   "attr": "color",
+   "slot": "color 1",
+   "itemTypes": null
+  },
+  {
+   "sheet": "Seating",
+   "col": 1,
+   "category": "seating",
+   "attr": "style",
+   "slot": "style 1",
+   "itemTypes": null
+  },
+  {
+   "sheet": "Seating",
+   "col": 4,
+   "category": "seating",
+   "attr": "color",
+   "slot": "color 1",
+   "itemTypes": null
+  },
+  {
+   "sheet": "Seating",
+   "col": 7,
+   "category": "seating",
+   "attr": "upholstery material",
+   "slot": "fabric type",
+   "itemTypes": null
+  },
+  {
+   "sheet": "Seating",
+   "col": 8,
+   "category": "seating",
+   "attr": "type",
+   "slot": "reclining type",
+   "itemTypes": null
+  }
+ ],
+ "exclusive": [
+  {
+   "category": "dining",
+   "attr": "other features",
+   "values": [
+    "bar height",
+    "counter height"
+   ]
+  },
+  {
+   "category": "dining",
+   "attr": "other features",
+   "values": [
+    "faux marble top",
+    "glass top",
+    "marble top",
+    "sintered stone top"
+   ]
+  },
+  {
+   "category": "dining",
+   "attr": "other features",
+   "values": [
+    "butterfly leaf",
+    "drop leaf",
+    "self-storing leaf",
+    "take-out leaf"
+   ]
+  },
+  {
+   "category": "dining",
+   "attr": "other features",
+   "values": [
+    "armless",
+    "with arms"
+   ]
+  },
+  {
+   "category": "dining",
+   "attr": "other features",
+   "values": [
+    "drawer & storage",
+    "sliverware storage",
+    "wine bottle storage",
+    "wine glass storage",
+    "storage"
+   ]
+  },
+  {
+   "category": "dining",
+   "attr": "other features",
+   "values": [
+    "set of 1",
+    "set of 2",
+    "set of 4"
+   ]
+  },
+  {
+   "category": "seating",
+   "attr": "other features",
+   "values": [
+    "armless",
+    "curved arm",
+    "flared arm",
+    "open arm",
+    "padded/pillowed arm",
+    "rolled arm",
+    "saddle arm",
+    "scrolled arm",
+    "sloped arm",
+    "storage arm",
+    "track arm",
+    "tuxedo arm"
+   ]
+  },
+  {
+   "category": "seating",
+   "attr": "other features",
+   "values": [
+    "attached pillow back",
+    "loose pillow back",
+    "loose & reversible back pillow",
+    "tight back"
+   ]
+  },
+  {
+   "category": "seating",
+   "attr": "other features",
+   "values": [
+    "manual headrest",
+    "power headrest"
+   ]
+  },
+  {
+   "category": "occasional",
+   "attr": "other features",
+   "values": [
+    "artificial stone top",
+    "faux marble top",
+    "glass top",
+    "lift-top",
+    "marble top",
+    "nesting",
+    "sintered stone top"
+   ]
+  }
+ ]
+}

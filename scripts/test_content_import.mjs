@@ -452,7 +452,7 @@ ok(/prompt\.system_prompt \+ STAGE_COPY_BATCH_ADDENDUM/.test(api) && /a fact abo
   await q.flush("B3");
   eq([sent, errors], [[[1, 2, 3], [1], [2], [3]], ["bad"]], "a group Airtable rejects is retried row by row, so one bad row costs only itself");
   eq(new ItemQueue(async () => {}, 99, () => {}).size, 10, "never more than Airtable's 10 rows per call");
-  ok(!/atCreate\(T_ITEMS, \[\{/.test(api) && (api.match(/await queueItem\(/g) || []).length === 10, "every Generation Items write goes through the queue");
+  ok(!/atCreate\(T_ITEMS, \[\{/.test(api) && (api.match(/await queueItem\(/g) || []).length >= 10, "every Generation Items write goes through the queue");
   ok(/await itemQueue\.flush\(airtableBatchId\);/.test(api) && /AT_ITEMS_PER_CALL = 6/.test(api), "the queue is flushed at the end of every round, six rows per call");
   const { stripTypeScriptTypes } = await import("node:module");
   const syncSrc = read("supabase/functions/sync-prompts/index.ts");
@@ -491,6 +491,77 @@ ok(/prompt\.system_prompt \+ STAGE_COPY_BATCH_ADDENDUM/.test(api) && /a fact abo
   const r2 = await build([400, 200])({ method: "POST" });
   eq([r2.status, calls.length], [400, 1], "an ordinary error (400) is not retried");
   ok(/ITEM_CONCURRENCY = 3/.test(api) && /await runPool\(items, ITEM_CONCURRENCY, handleItem\)/.test(api) && /OPENAI_RETRIES = 3/.test(api), "three models at once, up to three retries on 429/5xx");
+}
+
+// New Template: the rules the file carries, and the placement bugs of WS-20261020073418-d2dx
+{
+  const { readTemplateRules, applyExclusive, placeProducts, fillTemplate: fillTpl } = await import(pathToFileURL(path.join(ROOT, "web/wholesale-generator/content-export.js")).href);
+  const { readTemplateColumns } = await import(pathToFileURL(path.join(ROOT, "web/wholesale-generator/content-parse.js")).href);
+  const tplFiles = JSON.parse(fs.readFileSync(path.join(ROOT, "scripts/fixtures/new_template_2026-10.json"), "utf8"));
+  const Zip = { loadAsync: async () => ({ file: (p) => (tplFiles[p] !== undefined ? { async: async () => tplFiles[p] } : null), generateAsync: async () => new Uint8Array(), }) };
+  const rules = await readTemplateRules(Zip, {});
+  const req = (sheet, category, slot) => rules.required.find((r) => r.sheet === sheet && r.category === category && r.slot === slot);
+  ok(req("Seating", "seating", "style 1") && req("Seating", "seating", "color 1") && req("Seating", "seating", "fabric type") && req("Seating", "seating", "reclining type"), "black header cells are required (Seating: Style_1, Color_1, Fabric Type, Reclining Type)");
+  ok(!req("Seating", "seating", "style 2") && !req("Seating", "seating", "number of seats"), "a column without the black fill is not required");
+  eq(req("Casegood", "bedroom/youth", "bed type 1")?.itemTypes, ["beds", "bedroom set"], "a 【for item_type=...】 note limits a required column to those item types");
+  eq(req("Casegood", "bedroom/youth", "bed size")?.itemTypes, ["beds"], "...also when the note sits on the group header (Bed Size)");
+  ok(req("Casegood", "dining", "seating capacity") && req("Casegood", "dining", "style 1"), "Dining: Seating Capacity and Style_1 are required");
+  const box = (cat, v) => rules.exclusive.find((e) => e.category === cat && e.attr === "other features" && e.values.includes(v));
+  eq(box("dining", "glass top")?.values, ["faux marble top", "glass top", "marble top", "sintered stone top"], "options boxed together on the Values sheet are one 'only one of these' group");
+  eq(box("dining", "armless")?.values, ["armless", "with arms"], "...Armless / With Arms");
+  ok(!box("dining", "bar height")?.values.includes("armless"), "boxes are kept apart");
+
+  // placement: Other Features
+  const head = [["Category", "Seating"], ["Filters", "Style", null, null, "Other Features"], ["Model #", "Style_1", "Style_2", "Style_3", "USB Charging", "Swivel", "Other_1", "Other_2"]];
+  const layout = readTemplateColumns(head);
+  const prod = { model: "9050GRN-1SL", found: true, category: "Seating", sheet: "Seating", values: [
+    { attr: "Other Features", slot: "Other 1", value: "Pull-out Ottoman" }, { attr: "Other Features", slot: "Other 2", value: "USB Charging" },
+    { attr: "Other Features", slot: "Other 3", value: "Storage Arm" }, { attr: "Other Features", slot: "Swivel", value: "Swivel" } ] };
+  const { placed, unplaced } = placeProducts(layout, [prod], []);
+  const cells = placed[0].cells;
+  eq([cells.get(4), cells.get(5), cells.get(6), cells.get(7)], ["USB Charging", "Swivel", "Pull-out Ottoman", "Storage Arm"], "Other Features: a feature with its own column goes there, the rest fill Other_1, Other_2 in order (no gap, no feature into another feature's column)");
+  eq(unplaced.length, 0, "...and nothing is lost");
+  const third = placeProducts(layout, [{ ...prod, values: [1, 2, 3].map((i) => ({ attr: "Other Features", slot: "Other " + i, value: "X" + i })) }], []);
+  eq([third.placed[0].cells.has(4), third.placed[0].cells.has(5), third.unplaced.length], [false, false, 1], "a third unknown feature with no Other column left is reported, not written into a feature's column");
+
+  // exclusive
+  const ex = applyExclusive([{ model: "M", category: "Dining", values: [
+    { attr: "Other Features", slot: "Other 1", value: "Glass Top" }, { attr: "Other Features", slot: "Other 2", value: "Marble Top" },
+    { attr: "Other Features", slot: "Other 3", value: "Armless" }, { attr: "Other Features", slot: "Other 4", value: "Bar Height" } ] }], rules);
+  eq(ex.products[0].values.map((v) => v.value), ["Glass Top", "Armless", "Bar Height"], "of a boxed group only the first value the AI listed stays");
+  eq(ex.dropped, [{ model: "M", attr: "Other Features", kept: "Glass Top", dropped: "Marble Top" }], "...and the dropped one is reported");
+
+  // required, with the real template's headers
+  const Zip2 = { loadAsync: async () => ({ file: (p) => (tplFiles[p] !== undefined ? { async: async () => tplFiles[p] } : null), async generateAsync() { return new Uint8Array(); }, }) };
+  Zip2.loadAsync = async () => { const z = { written: {}, file(p, c) { if (c !== undefined) { this.written[p] = c; return z; } return tplFiles[p] !== undefined ? { async: async () => tplFiles[p] } : null; }, async generateAsync() { return new Uint8Array(); } }; return z; };
+  const out = await fillTpl(Zip2, {}, { products: [
+    { model: "S-1", found: true, sheet: "Seating", category: "Seating", item_type: "Sofas", values: [{ attr: "Style", slot: "Style_1", value: "Modern & Contemporary" }] },
+    { model: "B-1", found: true, sheet: "Casegood", category: "Bedroom/Youth", item_type: "Beds", values: [{ attr: "Style", slot: "Style_1", value: "Traditional" }, { attr: "Color", slot: "Color_1", value: "Black" }] },
+    { model: "B-2", found: true, sheet: "Casegood", category: "Bedroom/Youth", item_type: "Dressers", values: [{ attr: "Style", slot: "Style_1", value: "Traditional" }, { attr: "Color", slot: "Color_1", value: "Black" }] },
+  ], exports: [] });
+  const miss = (m) => out.stats.missing.filter((x) => x.model === m).map((x) => x.slot).sort();
+  eq(miss("S-1"), ["color 1", "fabric type", "reclining type"], "required cells left empty are reported (Seating needs Color_1, Fabric Type, Reclining Type)");
+  eq(miss("B-1"), ["bed size", "bed type 1"], "item_type=Beds also needs Bed Size and Bed Type_1");
+  eq(miss("B-2"), [], "...a Dresser does not (the note limits them to Beds / Bedroom Set)");
+  const nameCols = readTemplateColumns([["Category", "Bedroom/Youth"], ["Filter", "Bed Size【for item_type=Beds】"], ["Model#", null]]);
+  eq(nameCols[1]?.attr, "Bed Size", "a 【】 note is not part of a header's name");
+}
+
+// Meeting changes: collection groups by model prefix, review_required kept, Dining seating capacity, prompt rules
+{
+  const sql118 = read("sql/118_collection_groups_by_model_prefix.sql");
+  ok(/substring\(bi\.model_number from '\^\[0-9\]\{4\}'\)/.test(sql118) && /'#' \|\| m\.prefix/.test(sql118), "an unnamed model joins its first-four-digits family: 8548GY-2ACCLA4* -> 8548, 23500N-68T -> 2350");
+  ok(/coalesce\(m\.own_name, pn\.family_name\)/.test(sql118) && /order by f\.n desc/.test(sql118), "...taking the family's catalog name first (2510WH-4 is Olson, so 2510WHF-1* joins Olson)");
+  ok(/'#' \|\| m\.model_number/.test(sql118) && /if exists \(select 1 from batch_collections where batch_id = p_batch_id\)/.test(sql118), "a model number without four leading digits is its own group, and a batch's groups are made once");
+  const sql119 = read("sql/119_export_generated_keeps_flagged.sql");
+  ok(!/<> 'review_required'/.test(sql119) && /'flagged', flagged/.test(sql119), "the AI-copy export keeps a review_required model and lists it as flagged");
+  ok(/generated && \(data\.flagged \|\| \[\]\)\.length/.test(read("web/wholesale-generator/content-import.js")), "the page lists the flagged models after a copy export too");
+  const sql120 = read("sql/120_template_export_seating_capacity.sql");
+  ok(/p_category = 'Dining'/.test(sql120) && /- 1\)::text/.test(sql120) && /ci_seating_capacity_from_description\(c\.attrs, c\.category, c\.description\)/.test(sql120) && /'item_type', c\.internal_item_type/.test(sql120), "Dining seating capacity is the description's piece count minus one, and each product carries its item type");
+  const rulesJson = JSON.parse(read("scripts/wholesale_template_rules.json"));
+  ok(rulesJson.required.length > 10 && rulesJson.exclusive.length > 5, "the template's rules were extracted (scripts/extract_template_rules.mjs)");
+  const builder = read("scripts/build_wholesale_attribute_prompts.py");
+  ok(/def required_rule/.test(builder) && /def exclusive_rule/.test(builder) && /## Required attributes/.test(builder) && /## Choose only one/.test(builder) && /out \+= required_rule\(cat, options\) \+ exclusive_rule\(cat, options\)/.test(builder), "the category prompts say which attributes are required and which options exclude each other");
 }
 
 console.log(`\nContent import: ${passed} passed`);

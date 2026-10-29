@@ -114,6 +114,10 @@ export function parseNewArrival(aoa) {
 // ---------------------------------------------------------------
 // New Template
 // ---------------------------------------------------------------
+// A header may carry a note in 【】: "Bed Size【for item_type=Beds】", "Bed Type_1 【for item_type=Beds,
+// Bedroom Set】". The note says when the column is required; it is not part of the name.
+const headerName = (v) => clean(String(v ?? "").replace(/【[^】]*】/g, ""));
+
 // Reads the three header rows of Casegood / Seating into one entry per column.
 export function readTemplateColumns(aoa) {
   const catRow = aoa[0] || [], grpRow = aoa[1] || [], slotRow = aoa[2] || [];
@@ -121,19 +125,19 @@ export function readTemplateColumns(aoa) {
   const cols = [];
   let cat = "", grp = "";
   for (let c = 1; c < width; c++) {
-    const catCell = clean(catRow[c]);
+    const catCell = headerName(catRow[c]);
     if (catCell && catCell !== cat) { cat = catCell; grp = ""; }
-    const grpCell = clean(grpRow[c]);
+    const grpCell = headerName(grpRow[c]);
     if (grpCell) grp = grpCell;
     if (!cat || !grp) continue;
-    cols[c] = { category: cat, attr: grp, slot: clean(slotRow[c]) || grp };
+    cols[c] = { category: cat, attr: grp, slot: headerName(slotRow[c]) || grp };
   }
   return cols;
 }
 
 // Values headers carry a category prefix in some blocks ("Occ Style",
 // "Lighting Color", "Accent Style"); "Other" is the template's "Other Features".
-function valuesAttribute(header, category, known) {
+export function valuesAttribute(header, category, known) {
   const catLower = category.toLowerCase();
   const full = clean(header);
   // The whole header first ("Bed Size", "Seating Capacity" are real attribute names that

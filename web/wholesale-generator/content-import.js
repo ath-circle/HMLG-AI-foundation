@@ -127,6 +127,8 @@ addStrings({
     "ci.exNothingUsable": "这个批次里没有可用的 AI 文案可以导出。",
     "ci.exNotFound": "{n} 个型号不在产品库里，已跳过：{list}",
     "ci.exUnplaced": "{n} 个值在这份模板里找不到对应的列，没有写入：{list}",
+    "ci.exMissingReq": "{n} 个必填格子是空的（模板里黑色表头的列，【】里写了适用的 item type 就只查那些）：{list}",
+    "ci.exDropped": "{n} 个值被去掉了：模板里框在一起的选项只能选一个，保留了 AI 排在前面的那个：{list}",
     "ci.exMissingSheets": "这份模板里没有 {list} 表，对应的型号没有写入。",
     "ci.err.tplx.notXlsx": "这不是有效的 .xlsx 文件。",
     "ci.err.tplx.noHeader": "{sheet} 表看起来不是模板（A3 应该是 Model#）。",
@@ -246,6 +248,8 @@ addStrings({
     "ci.exNothingUsable": "This batch has no usable AI copy to export.",
     "ci.exNotFound": "{n} model(s) are not in the catalog and were left out: {list}",
     "ci.exUnplaced": "{n} value(s) found no column in this template and were not written: {list}",
+    "ci.exMissingReq": "{n} required cell(s) are empty (the template's black-header columns; a 【】 note limits one to those item types): {list}",
+    "ci.exDropped": "{n} value(s) were dropped: options boxed together in the template allow only one, so the one the AI listed first was kept: {list}",
     "ci.exMissingSheets": "This template has no {list} sheet; those models were not written.",
     "ci.err.tplx.notXlsx": "That file is not a valid .xlsx.",
     "ci.err.tplx.noHeader": "The {sheet} sheet does not look like a template (cell A3 should be \"Model#\").",
@@ -523,7 +527,7 @@ export function initContentImport({ root, exportRoot, url, token, onViewBatch })
         : generated ? await api("export_generated", { batch_id: batchId })
         : await api("export", { kind, ...(batchId ? { batch_id: batchId } : { models }) });
       const lines = [];
-      let name, bytes, count, notFound = [], unplaced = [], missingSheets = null, tplNote = "";
+      let name, bytes, count, notFound = [], unplaced = [], missingReq = [], dropped = [], missingSheets = null, tplNote = "";
       if (generated && !(data.products || []).length) {
         showErr(t(kind === "GENERATED_TEMPLATE" ? "ci.exNothingUsableAttrs" : "ci.exNothingUsable"));
         if ((data.skipped || []).length) lines.push(esc(t(kind === "GENERATED_TEMPLATE" ? "ci.exSkippedAttrs" : "ci.exSkipped", { n: data.skipped.length, list: cut(data.skipped.map(skippedLabel)) })));
@@ -557,18 +561,20 @@ export function initContentImport({ root, exportRoot, url, token, onViewBatch })
           }
         }
         const out = await fillTemplate(window.JSZip, tplBytes, data);
-        bytes = out.bytes; count = out.stats.products; notFound = out.stats.notFound; unplaced = out.stats.unplaced;
+        bytes = out.bytes; count = out.stats.products; notFound = out.stats.notFound; unplaced = out.stats.unplaced; missingReq = out.stats.missing; dropped = out.stats.dropped;
         missingSheets = out.stats.missingSheets;
         name = tplName.replace(/\.xlsx$/i, "") + (kind === "GENERATED_TEMPLATE" ? ` - AI attributes ${data.batch_code}.xlsx` : " - export.xlsx");
       }
       download(bytes, name);
       lines.push(`<b>${esc(t("ci.exDone", { n: count, file: name }))}</b>`);
       if (generated && (data.skipped || []).length) lines.push(esc(t(kind === "GENERATED_TEMPLATE" ? "ci.exSkippedAttrs" : "ci.exSkipped", { n: data.skipped.length, list: cut(data.skipped.map(skippedLabel), 12) })));
-      if (kind === "GENERATED_TEMPLATE" && (data.flagged || []).length) lines.push(esc(t("ci.exFlagged", { n: data.flagged.length, list: cut(data.flagged.map((f) => f.model), 12) })));
+      if (generated && (data.flagged || []).length) lines.push(esc(t("ci.exFlagged", { n: data.flagged.length, list: cut(data.flagged.map((f) => f.model), 12) })));
       if (generated && (data.collections_missing || []).length) {
         lines.push(esc(t("ci.exCollMissing", { n: data.collections_missing.length, list: cut(data.collections_missing.map((c) => c.name || (c.models || []).join("/")), 12) })));
       }
       if (notFound.length) lines.push(esc(t("ci.exNotFound", { n: notFound.length, list: cut(notFound) })));
+      if (missingReq.length) lines.push(esc(t("ci.exMissingReq", { n: missingReq.length, list: cut(missingReq.map((m) => `${m.model} · ${m.slot}`)) })));
+      if (dropped.length) lines.push(esc(t("ci.exDropped", { n: dropped.length, list: cut(dropped.map((d) => `${d.model} · ${d.dropped} (kept ${d.kept})`)) })));
       if (unplaced.length) lines.push(esc(t("ci.exUnplaced", { n: unplaced.length, list: cut(unplaced.map((u) => `${u.model} · ${u.attr} / ${u.slot}`)) })));
       if (missingSheets) lines.push(esc(t("ci.exMissingSheets", { list: missingSheets.join(", ") })));
       if (tplNote) lines.push(esc(tplNote));

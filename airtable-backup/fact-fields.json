@@ -83,6 +83,9 @@
         "id":  "recCmqnHMaxXng9tq",
         "createdTime":  "2026-10-13T06:51:47.000Z",
         "fields":  {
+                       "Used in Fact for AI":  [
+                                                   "recheHEPU7GIp2yWM"
+                                               ],
                        "Field Name":  "selling_features"
                    }
     },

@@ -23888,6 +23888,95 @@ $function$;
 
 
 -- =============================================================
+-- FILE: 118_collection_groups_by_model_prefix.sql
+-- =============================================================
+-- sql/118: Call 0 collection groups follow the model number's first four digits.
+--
+-- Before: a model with no Collection Name in the catalog was a group of its own, so one family
+-- (WS-20261020073418-d2dx: 2510*, and 8548* before the catalog was filled in) was split into dozens
+-- of one-model "collections", each named by the AI, and a family's loose models were left
+-- outside the catalog-named collection they belong to.
+--
+-- Now a model's group is, in this order:
+--   1. its own catalog Collection Name;
+--   2. else the catalog name that the other models of the SAME batch with the same first four digits
+--      have (the most common one): 2510WH-4 is "Olson", so 2510WHF-1* joins Olson;
+--   3. else every model of the batch with that first four digits is one group (the AI names it):
+--      8548GY-2ACCLA4* -> 8548, 23500N-68T -> 2350;
+--   4. else (the model number does not start with four digits, e.g. MT-G10ET) a group of its own.
+-- A group that gets its name from step 1 or 2 keeps it as catalog_name, so the AI is not asked.
+--
+-- Safe to call every round: a batch that already has groups is left alone, so deploying this while a
+-- batch is running cannot add a second set of groups.
+
+create or replace function wf2_prepare_collections(p_batch_id uuid)
+returns int
+language plpgsql as $$
+declare n int;
+begin
+  if not exists (
+    select 1 from batches b join marketplaces m on m.id = b.marketplace_id
+    where b.id = p_batch_id and m.marketplace_code = 'website-wholesale'
+  ) then
+    return 0;
+  end if;
+
+  if exists (select 1 from batch_collections where batch_id = p_batch_id) then
+    return 0;
+  end if;
+
+  insert into batch_collections (batch_id, position, group_key, catalog_name, members)
+  select p_batch_id,
+         row_number() over (order by g.first_pos nulls last, g.group_key),
+         g.group_key, g.catalog_name, g.members
+  from (
+    select x.group_key,
+           max(x.group_name)                                                       as catalog_name,
+           array_agg(x.model_number order by x.input_position nulls last, x.model_number) as members,
+           min(x.input_position)                                                   as first_pos
+    from (
+      select m.model_number, m.input_position, m.own_name, m.prefix,
+             coalesce(m.own_name, pn.family_name)                                  as group_name,
+             case when coalesce(m.own_name, pn.family_name) is not null then lower(coalesce(m.own_name, pn.family_name))
+                  when m.prefix is not null then '#' || m.prefix
+                  else '#' || m.model_number end                                   as group_key
+      from (
+        select bi.model_number, bi.input_position,
+               nullif(btrim(p.collection_name), '')                                as own_name,
+               substring(bi.model_number from '^[0-9]{4}')                         as prefix
+        from batch_items bi
+        join product_info_master p on p.model_number = bi.model_number
+        where bi.batch_id = p_batch_id
+      ) m
+      left join lateral (                                                          -- the family's catalog name
+        select f.own_name as family_name
+        from (
+          select nullif(btrim(p2.collection_name), '') as own_name, count(*) as n
+          from batch_items bi2
+          join product_info_master p2 on p2.model_number = bi2.model_number
+          where bi2.batch_id = p_batch_id and m.prefix is not null
+            and substring(bi2.model_number from '^[0-9]{4}') = m.prefix
+            and nullif(btrim(p2.collection_name), '') is not null
+          group by 1
+        ) f
+        order by f.n desc, f.own_name
+        limit 1
+      ) pn on m.own_name is null
+    ) x
+    group by x.group_key
+  ) g
+  on conflict (batch_id, group_key) do nothing;
+
+  get diagnostics n = row_count;
+  return n;
+end;
+$$;
+
+revoke all on function wf2_prepare_collections(uuid) from public, anon, authenticated;
+grant execute on function wf2_prepare_collections(uuid) to service_role;
+
+
+-- =============================================================
 -- FILE: 118_photo_priority.sql
 -- =============================================================
 -- =============================================================
@@ -24209,6 +24298,135 @@ $function$;
 
 revoke all on function wf2_next_items(uuid, integer, boolean) from public, anon, authenticated;
 grant execute on function wf2_next_items(uuid, integer, boolean) to service_role;
+
+
+-- =============================================================
+-- FILE: 119_export_generated_keeps_flagged.sql
+-- =============================================================
+-- sql/119: the AI-copy export keeps a model whose content plan is review_required.
+--
+-- review_required is the AI's own flag; nothing in the pipeline stops on it and Call 2 still wrote the
+-- copy. Leaving those models out dropped MT-G10ET (a Twin XL mattress the AI misread as the split
+-- Eastern King) from WS-20261020073418-d2dx's file. They are now in the file, and listed in `flagged`
+-- so the page tells the person which ones to check (the attributes export already worked this way).
+-- A model with no copy at all is still left out and reported in `skipped`.
+--
+-- Same function as sql/111's ci_export_generated, minus the review_required filter, plus `flagged`.
+
+create or replace function ci_export_generated(p_batch_id uuid)
+returns jsonb
+language plpgsql stable as $$
+declare
+  b          batches%rowtype;
+  models     text[];
+  base       jsonb;
+  gen        jsonb;
+  skipped    jsonb;
+  has_groups boolean;
+  missing    jsonb := '[]'::jsonb;
+  flagged    jsonb;
+begin
+  select * into b from batches where id = p_batch_id;
+  if not found then raise exception 'batch not found: %', p_batch_id; end if;
+  if not exists (select 1 from marketplaces m where m.id = b.marketplace_id and m.marketplace_code = 'website-wholesale') then
+    raise exception 'batch % is not a Wholesale batch', b.batch_code;
+  end if;
+
+  with src as (
+    select i.model_number, i.input_position,
+           coalesce(i.ai_responses -> 'last_parsed' ->> 'product_description',
+                    i.ai_responses -> 'last_parsed' ->> 'romance_copy') as descr,
+           i.ai_responses -> 'last_parsed' -> 'feature_bullets' as bullets,
+           i.ai_responses -> 'last_selection_parsed' -> 'attributes' as attrs
+    from batch_items i
+    where i.batch_id = p_batch_id
+      and i.workflow2_status = 'GENERATED'
+  )
+  select coalesce(array_agg(model_number order by input_position nulls last, model_number), '{}'),
+         coalesce(jsonb_object_agg(model_number, jsonb_build_object(
+           'descr', descr,
+           'attrs', attrs,
+           'bullets', case jsonb_typeof(bullets)
+                        when 'array'  then bullets
+                        when 'string' then (select coalesce(jsonb_agg(to_jsonb(btrim(l))), '[]'::jsonb)
+                                            from unnest(string_to_array(bullets #>> '{}', E'\n')) l where btrim(l) <> '')
+                        else '[]'::jsonb end)), '{}'::jsonb)
+    into models, gen
+  from src;
+
+  base := ci_export('NEW_ARRIVAL', models, null);
+  has_groups := exists (select 1 from batch_collections where batch_id = p_batch_id);
+
+  base := jsonb_set(base, '{products}', coalesce((
+    select jsonb_agg(
+             p || jsonb_build_object('product_copy', g -> 'descr', 'selling_features', g -> 'bullets')
+               || case when has_groups
+                       then jsonb_build_object('collection_copy', (
+                              select to_jsonb(c.collection_copy) from batch_collections c
+                              where c.batch_id = p_batch_id and c.status = 'GENERATED'
+                                and (p ->> 'model') = any (c.members)
+                              limit 1))
+                       else '{}'::jsonb end
+               -- the AI's Style / Color replace the catalog's, but only when the AI gave attributes
+               || case when jsonb_typeof(g -> 'attrs') = 'object'
+                       then jsonb_build_object(
+                              'style', (select coalesce(jsonb_agg(jsonb_build_object('slot', v ->> 'slot', 'value', v ->> 'value')), '[]'::jsonb)
+                                         from jsonb_array_elements(ci_attr_values(g -> 'attrs', null)) v where v ->> 'attr' = 'Style'),
+                              'color', (select coalesce(jsonb_agg(jsonb_build_object('slot', v ->> 'slot', 'value', v ->> 'value')), '[]'::jsonb)
+                                         from jsonb_array_elements(ci_attr_values(g -> 'attrs', null)) v where v ->> 'attr' = 'Color'))
+                       else '{}'::jsonb end
+             order by o)
+    from jsonb_array_elements(base -> 'products') with ordinality as t(p, o)
+    cross join lateral (select gen -> (p ->> 'model') as g) x
+  ), '[]'::jsonb));
+
+  if has_groups then
+    base := jsonb_set(base, '{blocks}', coalesce((
+      select jsonb_agg(jsonb_build_object('name', coalesce(c.catalog_name, c.generated_name), 'models', u.ms) order by c.position)
+      from batch_collections c
+      cross join lateral (
+        select to_jsonb(coalesce(array_agg(t.m order by t.o), '{}')) as ms
+        from unnest(c.members) with ordinality as t(m, o) where t.m = any (models)
+      ) u
+      where c.batch_id = p_batch_id and jsonb_array_length(u.ms) > 0
+    ), '[]'::jsonb));
+
+    select coalesce(jsonb_agg(jsonb_build_object(
+             'name', coalesce(c.catalog_name, c.generated_name), 'models', to_jsonb(c.members),
+             'status', c.status, 'error', c.error) order by c.position), '[]'::jsonb)
+      into missing
+    from batch_collections c
+    where c.batch_id = p_batch_id and c.status <> 'GENERATED'
+      and exists (select 1 from unnest(c.members) m where m = any (models));
+  end if;
+
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'model', i.model_number,
+           'status', case when i.ai_responses -> 'last_selection_parsed' ->> 'status' = 'review_required' then 'REVIEW_REQUIRED'
+                          else i.workflow2_status end,
+           'reason', i.ai_responses -> 'last_selection_parsed' -> 'review_flags' ->> 0
+         ) order by i.input_position nulls last, i.model_number), '[]'::jsonb)
+    into skipped
+  from batch_items i
+  where i.batch_id = p_batch_id
+    and not (i.model_number = any (models));
+
+  -- in the file, but the AI marked the content plan review_required: check these models
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'model', i.model_number,
+           'reason', i.ai_responses -> 'last_selection_parsed' -> 'review_flags' ->> 0
+         ) order by i.input_position nulls last, i.model_number), '[]'::jsonb)
+    into flagged
+  from batch_items i
+  where i.batch_id = p_batch_id and i.workflow2_status = 'GENERATED'
+    and i.ai_responses -> 'last_selection_parsed' ->> 'status' = 'review_required';
+
+  return base || jsonb_build_object('batch_code', b.batch_code, 'skipped', skipped, 'flagged', flagged, 'collections_missing', missing);
+end;
+$$;
+
+revoke all on function ci_export_generated(uuid) from public, anon, authenticated;
+grant execute on function ci_export_generated(uuid) to service_role;
 
 
 -- =============================================================
@@ -24711,5 +24929,125 @@ $$;
 
 revoke all on function wf0_missing_set_masters() from public, anon, authenticated;
 grant execute on function wf0_missing_set_masters() to service_role;
+
+
+-- =============================================================
+-- FILE: 120_template_export_seating_capacity.sql
+-- =============================================================
+-- sql/120: New Template export -- Dining seating capacity from the description, and the item type.
+--
+--  * Seating Capacity (Dining) is the number in the description minus one: "5pc Set (TB+4S)" -> 4,
+--    "7pc Set (TB+6S)" -> 6, "9pc Set (TB+2A+6S)" -> 8 (the table is one of the pieces). The rule is the
+--    template's own note on that column. It replaces whatever the AI picked, and only applies when the
+--    result is one of the allowed options.
+--  * Each product carries its `item_type`, so the page can check the template's required columns that
+--    apply to certain item types only ("Bed Type_1 【for item_type=Beds, Bedroom Set】").
+--
+-- Same function as sql/111's ci_export_generated_template plus those two changes.
+
+create or replace function ci_seating_capacity_from_description(p_attrs jsonb, p_category text, p_description text)
+returns jsonb language sql stable as $$
+  select case
+    when p_category = 'Dining'
+         and p_description ~ '^\s*[0-9]+\s*pc'
+         and exists (select 1 from attribute_options o
+                     where o.active and o.category = 'Dining' and o.attribute = 'Seating Capacity'
+                       and o.value = (substring(p_description from '^\s*([0-9]+)')::int - 1)::text)
+    then coalesce(p_attrs, '{}'::jsonb)
+         || jsonb_build_object('seating_capacity', jsonb_build_array((substring(p_description from '^\s*([0-9]+)')::int - 1)::text))
+    else p_attrs
+  end;
+$$;
+
+create or replace function ci_export_generated_template(p_batch_id uuid)
+returns jsonb
+language plpgsql stable as $$
+declare
+  b        batches%rowtype;
+  prods    jsonb;
+  skipped  jsonb;
+  flagged  jsonb;
+begin
+  select * into b from batches where id = p_batch_id;
+  if not found then raise exception 'batch not found: %', p_batch_id; end if;
+  if not exists (select 1 from marketplaces m where m.id = b.marketplace_id and m.marketplace_code = 'website-wholesale') then
+    raise exception 'batch % is not a Wholesale batch', b.batch_code;
+  end if;
+
+  with slotmap as materialized (   -- materialized: referenced inside a per-value subquery, it would otherwise be rebuilt for every value
+    -- which template column an Other Features value went to when a person filled the earlier files (the
+    -- Seating sheet has a column per feature: Swivel, Pull-out Bed, Arm Style...), most common column first
+    select distinct on (cat, attr, val) cat, attr, val, slot
+    from (
+      select r ->> 'category' as cat, v ->> 'attr' as attr, ci_norm(v ->> 'value') as val, v ->> 'slot' as slot, count(*) as n
+      from content_import_batches cib,
+           jsonb_array_elements(cib.payload -> 'rows') r,
+           jsonb_array_elements(r -> 'values') v
+      where cib.kind = 'NEW_TEMPLATE' and cib.status = 'APPLIED' and v ->> 'attr' = 'Other Features'
+      group by 1, 2, 3, 4
+    ) q
+    order by cat, attr, val, n desc
+  ), it as (
+    select i.model_number, i.input_position,
+           i.ai_responses -> 'last_selection_parsed' -> 'attributes' as attrs,
+           p.id as pid, p.internal_category, p.internal_item_type, p.description
+    from batch_items i
+    left join product_info_master p on p.model_number = i.model_number
+    where i.batch_id = p_batch_id
+      and i.workflow2_status = 'GENERATED'
+      and jsonb_typeof(i.ai_responses -> 'last_selection_parsed' -> 'attributes') = 'object'
+  ), cat as materialized (   -- materialized: ci_attr_category is slow and would otherwise run again for every row it is joined with
+    select it.*,
+           coalesce(ci_attr_category((select array_agg(k) from jsonb_object_keys(it.attrs) k)),
+                    case when it.internal_category in ('Bedroom', 'Youth') then 'Bedroom/Youth' else it.internal_category end) as category
+    from it
+  )
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'model', c.model_number, 'found', c.pid is not null,
+           'sheet', case when c.internal_category = 'Seating' then 'Seating' else 'Casegood' end,
+           'category', c.category,
+           'item_type', c.internal_item_type,
+           'values', (
+             select coalesce(jsonb_agg(jsonb_build_object('attr', v ->> 'attr',
+                      'slot', coalesce(sm.slot, v ->> 'slot'), 'value', v ->> 'value') order by v_ord), '[]'::jsonb)
+             from jsonb_array_elements(ci_attr_values(ci_seating_capacity_from_description(c.attrs, c.category, c.description), c.category)) with ordinality as t(v, v_ord)
+             left join slotmap sm on sm.cat = c.category and sm.attr = 'Other Features' and sm.attr = v ->> 'attr' and sm.val = ci_norm(v ->> 'value')
+           )) order by c.input_position nulls last, c.model_number), '[]'::jsonb)
+    into prods
+  from cat c;
+
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'model', i.model_number,
+           'status', case when coalesce(i.workflow2_status, '') = 'GENERATED' then 'NO_ATTRIBUTES' else i.workflow2_status end,
+           'reason', i.ai_responses -> 'last_selection_parsed' -> 'review_flags' ->> 0
+         ) order by i.input_position nulls last, i.model_number), '[]'::jsonb)
+    into skipped
+  from batch_items i
+  where i.batch_id = p_batch_id
+    and not (coalesce(i.workflow2_status, '') = 'GENERATED'
+             and coalesce(jsonb_typeof(i.ai_responses -> 'last_selection_parsed' -> 'attributes'), '') = 'object');
+
+  -- in the file, but the AI flagged the content plan (facts that disagree): check these values
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'model', i.model_number,
+           'reason', i.ai_responses -> 'last_selection_parsed' -> 'review_flags' ->> 0
+         ) order by i.input_position nulls last, i.model_number), '[]'::jsonb)
+    into flagged
+  from batch_items i
+  where i.batch_id = p_batch_id and i.workflow2_status = 'GENERATED'
+    and i.ai_responses -> 'last_selection_parsed' ->> 'status' = 'review_required'
+    and jsonb_typeof(i.ai_responses -> 'last_selection_parsed' -> 'attributes') = 'object';
+
+  return jsonb_build_object(
+    'kind', 'NEW_TEMPLATE', 'batch_code', b.batch_code, 'products', prods, 'skipped', skipped, 'flagged', flagged,
+    'exports', coalesce((select jsonb_agg(jsonb_build_object('category', category, 'attribute', attribute, 'value', value, 'export_value', export_value))
+                           from attribute_options where export_value is not null), '[]'::jsonb));
+end;
+$$;
+
+revoke all on function ci_seating_capacity_from_description(jsonb, text, text) from public, anon, authenticated;
+revoke all on function ci_export_generated_template(uuid) from public, anon, authenticated;
+grant execute on function ci_seating_capacity_from_description(jsonb, text, text) to service_role;
+grant execute on function ci_export_generated_template(uuid) to service_role;
 
 

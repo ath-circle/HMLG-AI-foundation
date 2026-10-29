@@ -342,6 +342,96 @@
                            "id":  "fld9saYh41VwHj3yP",
                            "name":  "Overstock Description (HTML)",
                            "description":  "[Formula, view-mapping only] Rebuilds Overstock\u0027s Description cell from Product Description + Feature Bullets. Verified against all 15 real Overstock Description samples (not just 2-3): \u003cbr/\u003e\u003cbr/\u003e separator + Buyer disclaimer block + the 2 trailing Care Instruction lines are word-for-word identical in every sample, hardcoded here. Still has [FILL: ...] placeholders for 3 pieces Airtable has no data source for: Collection Name (banner), Product Dimension section, and the Fabric Cleaning Code line — for that last one, the 15 samples only ever used 2 known variants (leather items use S, fabric items use X), spelled out inline so you just pick one instead of writing it from scratch. Only populates for Marketplace = Overstock. Does NOT touch the AI-generated schema."
+                       },
+                       {
+                           "type":  "formula",
+                           "options":  {
+                                           "isValid":  true,
+                                           "formula":  "REGEX_REPLACE({fldxqK6f5LPeQIvRQ}, \"^([^:]+:)\", \"\u003cstrong\u003e$1\u003c/strong\u003e\")",
+                                           "referencedFieldIds":  [
+                                                                      "fldxqK6f5LPeQIvRQ"
+                                                                  ],
+                                           "result":  {
+                                                          "type":  "singleLineText"
+                                                      }
+                                       },
+                           "id":  "fldwQ3m4ZNcIU7Hos",
+                           "name":  "html feature 1"
+                       },
+                       {
+                           "type":  "formula",
+                           "options":  {
+                                           "isValid":  true,
+                                           "formula":  "REGEX_REPLACE({fldvtMg1quVI8UBGe}, \"^([^:]+:)\", \"\u003cstrong\u003e$1\u003c/strong\u003e\")",
+                                           "referencedFieldIds":  [
+                                                                      "fldvtMg1quVI8UBGe"
+                                                                  ],
+                                           "result":  {
+                                                          "type":  "singleLineText"
+                                                      }
+                                       },
+                           "id":  "fld4H1lPDJHcjXbkB",
+                           "name":  "html feature 2"
+                       },
+                       {
+                           "type":  "formula",
+                           "options":  {
+                                           "isValid":  true,
+                                           "formula":  "REGEX_REPLACE({fldzy8mRgu7lkMy6r}, \"^([^:]+:)\", \"\u003cstrong\u003e$1\u003c/strong\u003e\")",
+                                           "referencedFieldIds":  [
+                                                                      "fldzy8mRgu7lkMy6r"
+                                                                  ],
+                                           "result":  {
+                                                          "type":  "singleLineText"
+                                                      }
+                                       },
+                           "id":  "fldsZ5o3hvaxrvUrt",
+                           "name":  "html feature 3"
+                       },
+                       {
+                           "type":  "formula",
+                           "options":  {
+                                           "isValid":  true,
+                                           "formula":  "REGEX_REPLACE({fldyajemaV26Wo837}, \"^([^:]+:)\", \"\u003cstrong\u003e$1\u003c/strong\u003e\")",
+                                           "referencedFieldIds":  [
+                                                                      "fldyajemaV26Wo837"
+                                                                  ],
+                                           "result":  {
+                                                          "type":  "singleLineText"
+                                                      }
+                                       },
+                           "id":  "fldJNepyZlvCG593L",
+                           "name":  "html feature 4"
+                       },
+                       {
+                           "type":  "formula",
+                           "options":  {
+                                           "isValid":  true,
+                                           "formula":  "REGEX_REPLACE({fldVF3sp0TO8A4mI8}, \"^([^:]+:)\", \"\u003cstrong\u003e$1\u003c/strong\u003e\")",
+                                           "referencedFieldIds":  [
+                                                                      "fldVF3sp0TO8A4mI8"
+                                                                  ],
+                                           "result":  {
+                                                          "type":  "singleLineText"
+                                                      }
+                                       },
+                           "id":  "fldNA4e1bzbaH8Sl4",
+                           "name":  "html feature 5"
+                       },
+                       {
+                           "type":  "formula",
+                           "options":  {
+                                           "isValid":  true,
+                                           "formula":  "REGEX_REPLACE({fldQK7us9xnpzLVTJ}, \"^([^:]+:)\", \"\u003cstrong\u003e$1\u003c/strong\u003e\")",
+                                           "referencedFieldIds":  [
+                                                                      "fldQK7us9xnpzLVTJ"
+                                                                  ],
+                                           "result":  {
+                                                          "type":  "singleLineText"
+                                                      }
+                                       },
+                           "id":  "fldcX9vX1MysH3L8b",
+                           "name":  "html feature 6"
                        }
                    ],
         "views":  [
@@ -351,9 +441,59 @@
                           "type":  "grid"
                       },
                       {
+                          "id":  "viwdB2LlTckblUL15",
+                          "name":  "Wayfair",
+                          "type":  "grid"
+                      },
+                      {
+                          "id":  "viwqyr5RkFxGBVW6H",
+                          "name":  "THD",
+                          "type":  "grid"
+                      },
+                      {
+                          "id":  "viwn2iAOPUvlST3AB",
+                          "name":  "Amazon",
+                          "type":  "grid"
+                      },
+                      {
+                          "id":  "viwNrkNWV4BMQodHc",
+                          "name":  "Overstock",
+                          "type":  "grid"
+                      },
+                      {
                           "id":  "viwU3gY62TJn8CotT",
                           "name":  "Walmart",
                           "type":  "grid"
+                      },
+                      {
+                          "id":  "viwuBrd4kno2MFgEo",
+                          "name":  "LL - overstock",
+                          "type":  "grid"
+                      },
+                      {
+                          "id":  "viwfMrw911gjVDHQ3",
+                          "name":  "ALL",
+                          "type":  "grid"
+                      },
+                      {
+                          "id":  "viwbsMOUDfs5Hd1EM",
+                          "name":  "Xingyuan",
+                          "type":  "grid"
+                      },
+                      {
+                          "id":  "viw31BKLEkmJ0EQln",
+                          "name":  "Grid 10",
+                          "type":  "grid"
+                      },
+                      {
+                          "id":  "viwNuKkiTznK704Tn",
+                          "name":  "LL - website",
+                          "type":  "grid"
+                      },
+                      {
+                          "id":  "viwLYoIFjPDVnI7e0",
+                          "name":  "Wayfair cards",
+                          "type":  "gallery"
                       },
                       {
                           "id":  "viwd9CeQhrBLB4gwJ",
