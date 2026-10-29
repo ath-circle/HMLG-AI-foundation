@@ -245,6 +245,17 @@ A fourth function, `generate-listing-batch`, existed as an earlier
 orchestrator (predating `listing-api`) and was deleted 2026-09-04 — see §7
 if you find a reference to it in something older than that date.
 
+**Where the prompt rows live (2026-10-29).** The Prompt Manager rows are kept in Supabase now: `prompt_rows` plus the
+reference lists `prompt_ref_taxonomy` / `prompt_ref_fact_fields` / `prompt_ref_attribute_fields` (sql/121). The switch is
+`prompt_settings` key `prompt_source` (sql/122): `supabase` (current) or `airtable` (the old way, kept so it can be
+flipped back with one `update`; run `scripts/import_prompt_rows.py` first so the rows match). Everything follows it:
+`sync-prompts` (no `source` in the body = the switch), the Prompt Assistant (`prompt-assistant/sbstore.ts`), and
+`scripts/build_wholesale_attribute_prompts.py`. Publishing from Supabase = set `publish` on a row (the Assistant does it)
+and call `sync-prompts`; the result is in the row's `last_publish_result`. Backup: `airtable-backup/prompt-rows.json`
+(`scripts/export_prompt_rows.py`, part of "update backup"; `--restore` puts it back without publishing). The Airtable
+Prompt Manager table is no longer edited; it is a stale copy from the day of the switch. Generation Items / Batches are
+still Airtable.
+
 **Ticking "Publish" in Airtable does not, by itself, do anything** — it's a
 flag `sync-prompts` reads on its next invocation, and nothing invokes
 `sync-prompts` on a timer. If a prompt edit isn't showing up, the fix is

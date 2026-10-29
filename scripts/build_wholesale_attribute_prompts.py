@@ -92,6 +92,93 @@ def at_all(table):
             return out
 
 
+# ---------------- where the prompt rows live ----------------
+# prompt_settings.prompt_source (sql/122) says whether the rows are in Airtable's Prompt Manager or in Supabase's
+# prompt_rows. Either way the rest of this script sees Airtable-shaped records: { id, fields }, linked fields as lists
+# of ids (in Supabase an id is the name itself).
+FIELD_COLS = {
+    "Prompt Name": "name", "Marketplace": "marketplace", "Scope": "scopes",
+    "Call 1 System Prompt": "call1_system_prompt", "Call 1 Optimization Preferences": "call1_optimization_preferences",
+    "Call 1 User Template": "call1_user_template", "Call 1 Fact for AI": "call1_fact_for_ai",
+    "Call 1 Attributes for AI": "call1_attributes_for_ai", "Call 1 Required Any Of": "call1_required_any_of",
+    "Call 1 Output Schema": "call1_output_schema", "Call 1 Photo": "call1_photo", "Call 1 Model": "call1_model",
+    "Call 2 System Prompt": "call2_system_prompt", "Call 2 User Template": "call2_user_template",
+    "Call 2 Output Schema": "call2_output_schema", "Call 2 Validation Rules": "call2_validation_rules", "Call 2 Model": "call2_model",
+}
+
+
+def prompt_source():
+    try:
+        rows = sql("select value from prompt_settings where key = 'prompt_source'")
+        return rows[0]["value"] if rows else "airtable"
+    except Exception:
+        return "airtable"
+
+
+def sql_literal(obj):
+    text = json.dumps(obj, ensure_ascii=False)
+    assert "$bld$" not in text
+    return "$bld$" + text + "$bld$::jsonb"
+
+
+class AirtableRows:
+    name = "Airtable"
+
+    def rows(self):
+        return at_all(T_PROMPTS)
+
+    def facts(self):
+        return {r["fields"].get("Field Name"): r["id"] for r in at_all(T_FACTS)}
+
+    def taxonomy(self):
+        return at_all(T_TAXONOMY)
+
+    def save(self, fields, existing):
+        if existing:
+            at("PATCH", f"{T_PROMPTS}/{existing['id']}", {"fields": fields})
+            return "updated the existing row (still unpublished unless it was already ticked)"
+        out = at("POST", T_PROMPTS, {"fields": fields})
+        return f"created {out['id']} Prompt Code {out['fields'].get('Prompt Code')}"
+
+
+class SupabaseRows:
+    name = "Supabase"
+
+    def rows(self):
+        out = []
+        for r in sql("select * from prompt_rows order by prompt_code::int"):
+            f = {"Prompt Code": int(r["prompt_code"])}
+            for k, c in FIELD_COLS.items():
+                f[k] = r[c] if r[c] is not None else ("" if not isinstance(r[c], list) else [])
+            out.append({"id": r["airtable_id"] or "recSb" + str(r["prompt_code"]).zfill(11), "fields": f})
+        return out
+
+    def facts(self):
+        return {r["name"]: r["name"] for r in sql("select name from prompt_ref_fact_fields")}
+
+    def taxonomy(self):
+        return [{"id": r["scope"], "fields": {"Level": r["level"], "Category": r["category"], "Item Type": r["item_type"]}}
+                for r in sql("select * from prompt_ref_taxonomy")]
+
+    def save(self, fields, existing):
+        cols = {FIELD_COLS[k]: v for k, v in fields.items() if k in FIELD_COLS}
+        cols["updated_by"] = "build_wholesale_attribute_prompts.py"
+        if existing:
+            code = str(existing["fields"]["Prompt Code"])
+            sets = ", ".join(f"{c} = x.{c}" for c in cols)
+            sql(f"update prompt_rows p set {sets} from jsonb_populate_record(null::prompt_rows, {sql_literal(cols)}) x where p.prompt_code = '{code}'")
+            return f"updated the row (Prompt Code {code}, publish flag untouched)"
+        nxt = sql("select coalesce(max(prompt_code::int), 0) + 1 as n from prompt_rows")[0]["n"]
+        cols["prompt_code"] = str(nxt)
+        names = ", ".join(cols)
+        sql(f"insert into prompt_rows ({names}) select {names} from jsonb_populate_record(null::prompt_rows, {sql_literal(cols)})")
+        return f"created Prompt Code {nxt}"
+
+
+def row_store():
+    return SupabaseRows() if prompt_source() == "supabase" else AirtableRows()
+
+
 def norm(s):
     return re.sub(r"\s+", " ", str(s).replace(" ", " ")).strip().lower()
 
@@ -324,18 +411,20 @@ def derive_call1(base, cat, truth, facts, options, caps, name=None):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True, help="folder for the drafts")
-    ap.add_argument("--push", action="store_true", help="create / update the (unpublished) rows in Airtable")
+    ap.add_argument("--push", action="store_true", help="create / update the (unpublished) rows, in Airtable or Supabase, whichever holds them")
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
 
     truth, options = load_truth(), load_options()
     caps = caps_from_truth(truth, options)
     facts = facts_for(list(truth))
-    base_rows = {r["fields"].get("Prompt Code"): r for r in at_all(T_PROMPTS) if r["fields"].get("Marketplace") == MARKETPLACE}
-    fact_ids = {r["fields"].get("Field Name"): r["id"] for r in at_all(T_FACTS)}
-    tax = at_all(T_TAXONOMY)
-    existing = {r["fields"].get("Prompt Name"): r for r in base_rows.values()}
-    existing.update({r["fields"].get("Prompt Name"): r for r in at_all(T_PROMPTS) if r["fields"].get("Marketplace") == MARKETPLACE})
+    store = row_store()
+    print("prompt rows are read from and written to:", store.name)
+    wholesale = [r for r in store.rows() if r["fields"].get("Marketplace") == MARKETPLACE]
+    base_rows = {r["fields"].get("Prompt Code"): r for r in wholesale}
+    fact_ids = store.facts()
+    tax = store.taxonomy()
+    existing = {r["fields"].get("Prompt Name"): r for r in wholesale}
 
     def scope_id(level, cat, item):
         for r in tax:
@@ -364,12 +453,7 @@ def main():
         json.dump(fields, open(os.path.join(args.out, name + ".json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
         print(f"{name:30} base={code:2d} category={cat:14} system={len(system):6d} chars  scopes={len(scopes)}  attributes={len(options[cat])}")
         if args.push:
-            if name in existing:
-                at("PATCH", f"{T_PROMPTS}/{existing[name]['id']}", {"fields": fields})
-                print("   updated the existing row (still unpublished unless it was already ticked)")
-            else:
-                out = at("POST", T_PROMPTS, {"fields": fields})
-                print("   created", out["id"], "Prompt Code", out["fields"].get("Prompt Code"))
+            print("  ", store.save(fields, existing.get(name)))
 
 
 if __name__ == "__main__":

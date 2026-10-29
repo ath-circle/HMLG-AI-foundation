@@ -349,6 +349,13 @@ function publishArgs(row: PromptRow, mpCode: string, scopes: { category: string 
   };
 }
 
+async function promptSource(): Promise<"airtable" | "supabase"> {
+  try {
+    const rows = await sbRest("prompt_settings?key=eq.prompt_source&select=value") as { value: string }[];
+    return rows?.[0]?.value === "supabase" ? "supabase" : "airtable";
+  } catch { return "airtable"; }
+}
+
 async function syncFromSupabase(payload: Record<string, unknown>): Promise<Response> {
   const onlyMarketplace = typeof payload.marketplace === "string" && payload.marketplace ? payload.marketplace : null;
   const dryRun = payload.dry_run === true;
@@ -428,7 +435,10 @@ Deno.serve(async (req) => {
   // behaviour, still used when this is called with nothing.
   let payload: Record<string, unknown> = {};
   try { payload = await req.json(); } catch { /* no body */ }
-  if (payload.source === "supabase") return await syncFromSupabase(payload);
+  // Where the prompt rows live (prompt_settings, sql/122) unless the caller says: every caller (Generate tab, Prompt Assistant,
+  // curl) follows the switch. Trouble reading it means Airtable, as before.
+  const source = payload.source === "airtable" || payload.source === "supabase" ? payload.source : await promptSource();
+  if (source === "supabase") return await syncFromSupabase(payload);
   const onlyMarketplace = typeof payload.marketplace === "string" && payload.marketplace
     ? payload.marketplace
     : null;

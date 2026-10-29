@@ -572,13 +572,24 @@ ok(/prompt\.system_prompt \+ STAGE_COPY_BATCH_ADDENDUM/.test(api) && /a fact abo
   }
   ok(/call1_fact_for_ai\s+text\[\]/.test(sql121) && /call2_validation_rules/.test(sql121) && /publish\s+boolean/.test(sql121), "a row holds every Prompt Manager field, linked records as names");
   const syncSrc2 = read("supabase/functions/sync-prompts/index.ts");
-  ok(/payload\.source === "supabase"\) return await syncFromSupabase\(payload\)/.test(syncSrc2), "sync-prompts publishes from Supabase when asked ({\"source\": \"supabase\"})");
+  ok(/source === "supabase"\) return await syncFromSupabase\(payload\)/.test(syncSrc2), "sync-prompts publishes from Supabase when asked ({\"source\": \"supabase\"})");
   const fnBody = syncSrc2.slice(syncSrc2.indexOf("async function syncFromSupabase"), syncSrc2.indexOf("Deno.serve("));
   ok(!/atFetch|atPatch/.test(fnBody), "the Supabase path makes no Airtable request");
   ok(/prompt_publish_pair/.test(fnBody) && /prompt_retire_pair/.test(fnBody) && /dry_run/.test(fnBody), "it uses the same publish / retire functions and has a dry run");
   ok(/if \(!dryRun && row\.publish !== true\) continue/.test(fnBody) && /publish: false/.test(fnBody), "only rows with the publish flag are published, and the flag is cleared");
   const imp = read("scripts/import_prompt_rows.py");
   ok(/on conflict \(prompt_code\) do update/.test(imp) && !/"publish"/.test(imp), "the import overwrites rows by Prompt Code and never ticks publish");
+}
+
+// Phase 3: everything follows the prompt_settings switch
+{
+  const syncSrc3 = read("supabase/functions/sync-prompts/index.ts");
+  ok(/async function promptSource\(\)/.test(syncSrc3) && /payload\.source === "airtable" \|\| payload\.source === "supabase" \? payload\.source : await promptSource\(\)/.test(syncSrc3), "sync-prompts follows the switch unless the caller names a source (the Generate tab, curl and the Assistant all end up in the right place)");
+  const builder3 = read("scripts/build_wholesale_attribute_prompts.py");
+  ok(/class SupabaseRows/.test(builder3) && /class AirtableRows/.test(builder3) && /def prompt_source\(\)/.test(builder3) && /store = row_store\(\)/.test(builder3) && !/at_all\(T_PROMPTS\)/.test(builder3.slice(builder3.indexOf("def main()"))), "the prompt builder reads and writes whichever store the switch names");
+  const exp = read("scripts/export_prompt_rows.py");
+  ok(/airtable-backup", "prompt-rows\.json"/.test(exp) && /--restore/.test(exp) && /publish=False/.test(exp), "the prompt rows have a backup and a restore that publishes nothing");
+  ok(/export_prompt_rows\.py/.test(read("scripts/export_airtable_config.ps1")), "'update backup' includes the prompt rows");
 }
 
 console.log(`\nContent import: ${passed} passed`);
