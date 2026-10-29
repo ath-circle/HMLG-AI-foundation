@@ -34,6 +34,7 @@ import { Image } from "https://deno.land/x/imagescript@1.2.17/mod.ts";
 import { encodeBase64 } from "https://deno.land/std@0.224.0/encoding/base64.ts";
 import { MARKETPLACE_CODE, resolveMarketplaceCode, batchCodePrefix } from "../_shared/marketplaces.ts";
 import { ItemQueue } from "../_shared/item-queue.ts";
+import { airtableIds, batchRow, itemRows } from "../_shared/gen-mirror.ts";
 
 const AIRTABLE_API_KEY = Deno.env.get("AIRTABLE_API_KEY")!;
 const AIRTABLE_BASE_ID = Deno.env.get("AIRTABLE_BASE_ID")!;
@@ -146,8 +147,33 @@ const atCreate = (table: string, records: Record<string, unknown>[]) =>
 // 1,000-calls-a-month allowance (a 78-model batch was 78 calls). Rows queue per Airtable batch
 // and go AT_ITEMS_PER_CALL at a time; guardedProcess() flushes at the end of every round.
 const AT_ITEMS_PER_CALL = 6;
+// Everything written to Airtable's Generation Items / Batches is also written to Supabase (generation_items /
+// generation_batches, sql/123), so the day Airtable is dropped these tables already hold it. The Supabase write comes
+// first and never blocks: a failure is logged and the batch goes on (and the Airtable write is still tried).
+async function mirror(what: string, fn: () => Promise<unknown>): Promise<void> {
+  try { await fn(); } catch (err) { console.error(`[mirror] ${what}:`, err instanceof Error ? err.message : err); }
+}
+const mirrorItems = (rows: Record<string, unknown>[]) => mirror("generation_items", async () => {
+  const body = itemRows(rows);
+  if (body.length) await sbTable("generation_items?on_conflict=batch_item_id", { method: "POST", body: JSON.stringify(body), prefer: "resolution=merge-duplicates,return=minimal" });
+});
+const mirrorBatch = (batchId: string, fields: Record<string, unknown>, airtableRecordId?: string) => mirror("generation_batches", async () => {
+  const row = batchRow(batchId, fields);
+  if (airtableRecordId) row.airtable_record_id = airtableRecordId;
+  await sbTable("generation_batches?on_conflict=batch_id", { method: "POST", body: JSON.stringify(row), prefer: "resolution=merge-duplicates,return=minimal" });
+});
+async function sendItems(rows: Record<string, unknown>[]) {
+  await mirrorItems(rows);
+  const created = await atCreate(T_ITEMS, rows);
+  const ids = airtableIds(rows, (created as { records?: { id?: string }[] })?.records ?? []);
+  if (ids.length) {
+    await mirror("generation_items airtable ids", () => Promise.all(ids.map((x) =>
+      sbTable(`generation_items?batch_item_id=eq.${x.batch_item_id}`, { method: "PATCH", body: JSON.stringify({ airtable_record_id: x.airtable_record_id }) }))));
+  }
+  return created;
+}
 const itemQueue = new ItemQueue(
-  (rows) => atCreate(T_ITEMS, rows),
+  (rows) => sendItems(rows),
   AT_ITEMS_PER_CALL,
   (what, err) => tryAirtable(what, () => Promise.reject(err)),
 );
@@ -1116,19 +1142,21 @@ async function handleStart(payload: StartPayload) {
     }
   }
 
-  // Mirror the batch into Airtable so results have something to hang off.
-  // If this fails the run still goes ahead — see tryAirtable above.
-  const created = await tryAirtable("creating the batch row", () =>
-    atCreate(T_BATCHES, [{
-      "Batch Code": batchCode,
-      Marketplace: marketplace,
-      "Model Numbers Input": models.join("\n"),
-      Status: ST_RUNNING,
-      "Item Count": models.length,
-      "Supabase Batch ID": batchId,
-      "Progress Log": `Submitted from the web form. Working on ${models.length} model number(s).`,
-    }]));
+  // Mirror the batch into Airtable so results have something to hang off (and into generation_batches, sql/123).
+  // If either fails the run still goes ahead — see tryAirtable above.
+  const batchFields = {
+    "Batch Code": batchCode,
+    Marketplace: marketplace,
+    "Model Numbers Input": models.join("\n"),
+    Status: ST_RUNNING,
+    "Item Count": models.length,
+    "Supabase Batch ID": batchId,
+    "Progress Log": `Submitted from the web form. Working on ${models.length} model number(s).`,
+  };
+  await mirrorBatch(batchId, batchFields);
+  const created = await tryAirtable("creating the batch row", () => atCreate(T_BATCHES, [batchFields]));
   const airtableBatchId = (created?.records?.[0]?.id as string) ?? "";
+  if (airtableBatchId) await mirrorBatch(batchId, {}, airtableBatchId);
 
   spawnRound(batchId, airtableBatchId, marketplace, 0, createdBy);
 
@@ -1803,12 +1831,13 @@ async function handleProcess(payload: ProcessPayload) {
   // (handleStart, already "Processing") and updated here once it is finished (or in
   // handleCancel). Progress is not mirrored round by round; the web page reads it from
   // Supabase.
-  if (airtableBatchId && done) {
-    await tryAirtable("updating the batch status", () =>
-      atPatch(T_BATCHES, airtableBatchId, {
-        Status: ST_DONE,
-        "Progress Log": `Finished. ${st.generated} generated, ${st.failed} could not be generated. Review and edit the results in Generation Items.`,
-      }));
+  if (done) {
+    const finished = {
+      Status: ST_DONE,
+      "Progress Log": `Finished. ${st.generated} generated, ${st.failed} could not be generated. Review and edit the results in Generation Items.`,
+    };
+    await mirrorBatch(batchId, finished);
+    if (airtableBatchId) await tryAirtable("updating the batch status", () => atPatch(T_BATCHES, airtableBatchId, finished));
   }
 
   if (!done) spawnRound(batchId, airtableBatchId, marketplace, chain, createdBy, { lease: payload.lease });
@@ -2058,12 +2087,13 @@ async function handleProcessWebsite(payload: ProcessPayload) {
   // (handleStart, already "Processing") and updated here once it is finished (or in
   // handleCancel). Progress is not mirrored round by round; the web page reads it from
   // Supabase.
-  if (airtableBatchId && done) {
-    await tryAirtable("updating the batch status", () =>
-      atPatch(T_BATCHES, airtableBatchId, {
-        Status: ST_DONE,
-        "Progress Log": `Finished. ${st.generated} generated, ${st.failed} could not be generated. Review and edit the results in Generation Items.`,
-      }));
+  if (done) {
+    const finished = {
+      Status: ST_DONE,
+      "Progress Log": `Finished. ${st.generated} generated, ${st.failed} could not be generated. Review and edit the results in Generation Items.`,
+    };
+    await mirrorBatch(batchId, finished);
+    if (airtableBatchId) await tryAirtable("updating the batch status", () => atPatch(T_BATCHES, airtableBatchId, finished));
   }
 
   // Should not normally fire (one pass covers a whole batch), but kept as
@@ -2093,15 +2123,14 @@ async function handleCancel(payload: CancelPayload) {
     { cancelled: number; generated: number; total: number };
 
   const airtableBatchId = String(payload.airtable_batch_id ?? "");
-  if (airtableBatchId) {
-    await tryAirtable("marking the batch cancelled", () =>
-      atPatch(T_BATCHES, airtableBatchId, {
-        Status: ST_DONE,
-        "Progress Log":
-          `Cancelled by user. ${result.generated} generated before stopping, ` +
-          `${result.cancelled} not attempted (of ${result.total} total).`,
-      }));
-  }
+  const cancelled = {
+    Status: ST_DONE,
+    "Progress Log":
+      `Cancelled by user. ${result.generated} generated before stopping, ` +
+      `${result.cancelled} not attempted (of ${result.total} total).`,
+  };
+  await mirrorBatch(batchId, cancelled);
+  if (airtableBatchId) await tryAirtable("marking the batch cancelled", () => atPatch(T_BATCHES, airtableBatchId, cancelled));
 
   return json({ batch_id: batchId, ...result });
 }
@@ -2154,6 +2183,10 @@ async function handleSaveReviewed(payload: { marketplace?: string }) {
   // marketplace's next Save click re-fetches (and harmlessly re-upserts,
   // since wf3_save_reviewed_listings is keyed on airtable_record_id) the
   // same rows.
+  const itemIds = records.map((r) => String(r.fields["Supabase Item ID"] ?? "")).filter((id) => /^[0-9a-f-]{36}$/i.test(id));
+  if (itemIds.length) {
+    await mirror("generation_items exported", () => sbTable(`generation_items?batch_item_id=in.(${itemIds.join(",")})`, { method: "PATCH", body: JSON.stringify({ status: "Exported" }) }));
+  }
   await tryAirtable("marking records exported", () =>
     Promise.all(records.map((r) => atPatch(T_ITEMS, r.id, { Status: "Exported" }))));
 

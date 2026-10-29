@@ -592,4 +592,24 @@ ok(/prompt\.system_prompt \+ STAGE_COPY_BATCH_ADDENDUM/.test(api) && /a fact abo
   ok(/export_prompt_rows\.py/.test(read("scripts/export_airtable_config.ps1")), "'update backup' includes the prompt rows");
 }
 
+// Generation Items / Batches are also written to Supabase (generation_items / generation_batches)
+{
+  const { itemRow, itemRows, batchRow, airtableIds } = await import(pathToFileURL(path.join(ROOT, "supabase/functions/_shared/gen-mirror.ts")).href);
+  const id1 = "11111111-1111-4111-8111-111111111111", id2 = "22222222-2222-4222-8222-222222222222";
+  const row = itemRow({ "Model Number": "A-1", Batch: ["recX"], Marketplace: "Wayfair", "Created By": "me", Status: "Needs Review", "Product Description": "d", "Feature Bullets": "b", "Supabase Item ID": id1, Notes: "" });
+  eq([row.batch_item_id, row.model_number, row.status, row.product_description, row.notes, row.raw_ai_output], [id1, "A-1", "Needs Review", "d", null, null], "an Airtable item becomes a generation_items row; empty cells are null, every column is present");
+  eq(Object.keys(itemRow({ "Supabase Item ID": id1 })).length, Object.keys(row).length, "a record with few fields still has every column (a bulk upsert must not null the others by leaving them out)");
+  eq(itemRow({ "Model Number": "A-1" }), null, "a record with no Supabase item is not mirrored");
+  eq(itemRows([{ "Supabase Item ID": id1, Status: "Error" }, { "Supabase Item ID": id1, Status: "Needs Review" }, { "Supabase Item ID": id2 }]).map((r) => [r.batch_item_id, r.status]), [[id1, "Needs Review"], [id2, null]], "two writes for one item in a group: the last wins");
+  eq(batchRow("B", { Status: "Completed", "Progress Log": "x" }), { batch_id: "B", status: "Completed", progress_log: "x" }, "a later batch write carries only what changed");
+  eq(batchRow("B", { "Batch Code": "WS-1", "Item Count": 3 }), { batch_id: "B", batch_code: "WS-1", item_count: 3 }, "the batch row at start");
+  eq(airtableIds([{ "Supabase Item ID": id1 }, { "Model Number": "x" }, { "Supabase Item ID": id2 }], [{ id: "rec1" }, { id: "rec2" }, { id: "rec3" }]), [{ batch_item_id: id1, airtable_record_id: "rec1" }, { batch_item_id: id2, airtable_record_id: "rec3" }], "Airtable's new record ids are paired with the Supabase items");
+  ok(/async function sendItems/.test(api) && /await mirrorItems\(rows\);\s*const created = await atCreate\(T_ITEMS, rows\)/.test(api), "an item group goes to Supabase first, then to Airtable");
+  ok((api.match(/await mirrorBatch\(/g) || []).length >= 5, "the batch row is mirrored at start, when finished (both paths) and when cancelled");
+  ok(/generation_items\?batch_item_id=in\./.test(api), "'Exported' is mirrored too");
+  ok(/catch \(err\) \{ console\.error\(`\[mirror\]/.test(api), "a failed Supabase mirror is logged and never stops the batch");
+  const sql123 = read("sql/123_generation_mirror.sql");
+  ok(/batch_item_id\s+uuid primary key references batch_items\(id\)/.test(sql123) && /batch_id\s+uuid primary key references batches\(id\)/.test(sql123) && /revoke all on generation_items, generation_batches/.test(sql123), "sql/123: the two tables are keyed by the Supabase ids and closed to anon / authenticated");
+}
+
 console.log(`\nContent import: ${passed} passed`);
