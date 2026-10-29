@@ -28,8 +28,8 @@
 // file are accepted, and the model number comes from a different place for each:
 //   - .jpg / .jpeg (image): the folder that DIRECTLY holds it is the model number
 //       walmart/9717/9717DBR-1SW/210S9717DBR-1SW_1.jpg -> 9717DBR-1SW
-//   - wholesale .jpg: straight under wholesale/, the file name is 210S<model>_<n>.jpg
-//       wholesale/210S8429BE-1_1.jpg -> 8429BE-1
+//   - wholesale .jpg: straight under wholesale/, the file name is <model>_<n>.jpg
+//       wholesale/8429BE-1_1.jpg -> 8429BE-1 (a leading 210S is still tolerated and dropped)
 //   - .pdf (assembly instruction, "ai"): the file name is the model number
 //       walmart/ai/5909S.pdf -> 5909S
 //   - .mp4 (video): the file name is the model number
@@ -214,7 +214,7 @@ function modelCandidate(parts: string[]): { kind: Kind; candidate: string } | nu
   // (2560-1#4 -> 2560-1*4).
   const star = (c: string) => c.replace(/#/g, "*");
   // wholesale photos sit straight in wholesale/ and the file name carries the model:
-  // 210S8429BE-1_1.jpg -> 8429BE-1 (the 210S prefix and the _<n> photo number are dropped)
+  // 8429BE-1_1.jpg -> 8429BE-1 (the _<n> photo number is dropped; an old-style 210S prefix is too)
   if (kind === "image" && parts[0] === "wholesale") return { kind, candidate: star(stemOf(name).replace(/^210S/i, "").replace(/_\d+$/, "")) };
   if (kind === "image" && isThumbPath(parts)) return { kind: "thumb", candidate: star(stemOf(name)) };
   if (kind === "image") return { kind, candidate: star(parts.length >= 3 ? parts[parts.length - 2] : "") };
