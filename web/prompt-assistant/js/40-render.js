@@ -626,7 +626,7 @@ function modelSection(T, stage) {
   const sel = (id, val, list, extra) => `<label class="fld"><span>${id}</span><select class="sel" data-ch="model" data-stage="${stage}" data-f="${extra}">${list.map(o => `<option${o === val ? ' selected' : ''}>${esc(o)}</option>`).join('')}${list.includes(val) ? '' : `<option selected>${esc(val || tr('（未设置）', '(not set)'))}</option>`}</select></label>`;
   const body = `<div class="row2">${sel(stage === 'c1' && T.calls === 2 ? 'Call 1 Model' : stage === 'c1' ? 'Model' : 'Call 2 Model', c.model, mopts, 'model')}
     ${stage === 'c1' ? sel('Photo', c.photo, DATA.options.photo, 'photo') : ''}</div>
-    <div class="mut sm">${tr('最大输出 token 由模型自动决定（gpt-6-sol / gpt-6-luna / gpt-6.1-sol = 10000，gpt-5.4-mini = 5000）。', 'The maximum output tokens are decided by the model automatically (gpt-6-sol / gpt-6-luna / gpt-6.1-sol = 10000, gpt-5.4-mini = 5000). ')}${stage === 'c1' ? tr('Photo = 这个 prompt 的几次尝试里还会带着产品图。', 'Photo = the product photo is also sent in some attempts of this prompt.') : ''}</div>`;
+    <div class="mut sm">${tr('最大输出 token 由模型自动决定（gpt-6.1-terra / gpt-6-luna = 10000）。', 'The maximum output tokens are decided by the model automatically (gpt-6.1-terra / gpt-6-luna = 10000). ')}${stage === 'c1' ? tr('Photo = 这个 prompt 的几次尝试里还会带着产品图。', 'Photo = the product photo is also sent in some attempts of this prompt.') : ''}</div>`;
   return secWrap(key, T.calls === 1 ? tr('模型与 Photo', 'Model and Photo') : stage === 'c1' ? tr('Call 1 模型与 Photo', 'Call 1 model and Photo') : tr('Call 2 模型', 'Call 2 model'), c.model || '', body, '');
 }
 

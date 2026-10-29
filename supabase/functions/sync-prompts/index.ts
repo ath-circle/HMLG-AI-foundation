@@ -90,9 +90,7 @@ const RETIRE_MARKER = "REMOVE — retire this prompt (no new version)";
 // budget rather than risking a repeat of that failure.
 const DEFAULT_MAX_COMPLETION_TOKENS = 8000;
 const MAX_COMPLETION_TOKENS_BY_MODEL: Record<string, number> = {
-  "gpt-5.4-mini": 5000,
-  "gpt-6-sol": 10000,
-  "gpt-6.1-sol": 10000,
+  "gpt-6.1-terra": 10000,
   "gpt-6-luna": 10000,
 };
 
@@ -341,7 +339,7 @@ function publishArgs(row: PromptRow, mpCode: string, scopes: { category: string 
     p_call2_system_prompt: String(row.call2_system_prompt ?? ""),
     p_call2_user_template: String(row.call2_user_template ?? ""),
     p_call2_output_schema: parseJsonOr(row.call2_output_schema, {}),
-    p_model_config: buildModelConfig(String(row.call1_model || "gpt-5.4-mini")),
+    p_model_config: buildModelConfig(String(row.call1_model || "gpt-6.1-terra")),
     p_call2_model_config: call2Model ? buildModelConfig(call2Model) : null,
     p_notes: "Published from Supabase",
     p_call2_validation_config: parseJsonOr(row.call2_validation_rules, {}),
@@ -559,7 +557,7 @@ Deno.serve(async (req) => {
           // photo, so it just ignores this) - see CALL1_PHOTO_ATTEMPTS above.
           image_attempts: CALL1_PHOTO_ATTEMPTS[String(f["Call 1 Photo"] ?? "")] ?? DEFAULT_CALL1_PHOTO_ATTEMPTS,
         });
-        const call1Model = String(f["Call 1 Model"] ?? "gpt-5.4-mini");
+        const call1Model = String(f["Call 1 Model"] ?? "gpt-6.1-terra");
         const call2Model = String(f["Call 2 Model"] ?? "").trim();
         const modelConfig = buildModelConfig(call1Model);
         const call2ModelConfig = call2Model ? buildModelConfig(call2Model) : null;

@@ -33,7 +33,7 @@ const LISTS: Record<string, string> = {
   "Call 1 Required Any Of": "call1_required_any_of", "Scope": "scopes",
 };
 const PHOTO_CHOICES = ["Always attach", "First attempt only", "Never attach"];
-const KNOWN_MODELS = ["gpt-5.4-mini", "gpt-6-sol", "gpt-6.1-sol", "gpt-6-luna"];
+const KNOWN_MODELS = ["gpt-6.1-terra", "gpt-6-luna"];
 
 export const SB_PREFIX = "recSb";
 export const recordIdOfRow = (row: Record<string, any>): string =>
