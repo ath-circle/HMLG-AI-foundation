@@ -191,9 +191,10 @@ function blockProblems(b) {
 // The prompts in a block's scope (its marketplace, or its group) that do not use it yet, and what applying it would
 // do to each: 'same' (their cell already reads exactly like the block), 'diff' (it reads differently: the block
 // would replace it), 'none' (they have no such cell: one is added), 'other' (that cell is another shared block: left alone).
-function applyCandidates(b) {
+function applyCandidates(b, only) {
   const out = [];
   for (const U of S.tpls) {
+    if (only && U !== only) continue;
     if (U.retired || !blockApplies(b, U)) continue;
     if (b.stage === 'c2' && U.calls !== 2) continue;
     let used = false;
@@ -289,6 +290,17 @@ function viaDonors(T, b) {
   L[b.stage] = L[b.stage] || {};
   for (const { key, val } of add) L[b.stage][key] = clone(val);
   return Object.assign({}, T, { L });
+}
+// After a pull from Airtable every cell is plain text again (the fields only hold expanded text). Put each shared
+// block that applies to the prompt back where a cell of the same title holds exactly the block's text. Nothing a
+// person wrote changes (a cell that differs stays as it is) and no cell is added. Returns how many cells were linked.
+function relinkBlocks(T) {
+  let n = 0;
+  for (const b of S.blocks) {
+    if (!blockApplies(b, T)) continue;
+    n += applyBlockTo(b, applyCandidates(b, T).filter(c => c.state === 'same'));
+  }
+  return n;
 }
 // every block of a group into every member where that changes nothing a person wrote ('same' or 'none')
 function applyGroupBlocks(g) {

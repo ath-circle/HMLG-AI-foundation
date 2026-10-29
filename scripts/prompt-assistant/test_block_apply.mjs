@@ -102,4 +102,32 @@ const roleCell = (t) => t.c1.system.find((c) => c.title.trim().toUpperCase() ===
   T.eq(F.c1.schema, "⟦" + b.name + "⟧", "...and then holds the reference");
 }
 
+{
+  T.section("a pull from Airtable links the shared blocks again");
+  const { X, S, by } = await setup();
+  const W = by(10), THD = by(11);
+  const text = roleCell(W).text;
+  roleCell(THD).text = text;
+  const m = X.shareState(W, "c1", "system", roleCell(W), { kind: "group", groupName: "Prod", groupSlug: "prod" });
+  m.pick = {};
+  X.applyShareFromModal(m);
+  const g = S.groups[0], b = S.blocks[0];
+  g.members.push(THD.id);
+  const tok = "⟦" + b.name + "⟧";
+  // Airtable holds the expanded text
+  S.at[W.id] = X.toAirtable(W);
+  S.at[THD.id] = X.toAirtable(THD);
+  const pushed = X.toAirtable(W)["Call 1 System Prompt"];
+  T.eq(X.pullFromSnapshot(W), 1, "pulling a prompt reports one block linked");
+  T.eq(roleCell(W).text, tok, "the ROLE cell is the reference again, not plain text");
+  T.eq(X.toAirtable(W)["Call 1 System Prompt"], pushed, "...and the row still reads exactly what Airtable holds");
+  // somebody changed that cell in Airtable: it is NOT linked
+  const row = X.toAirtable(THD);
+  row["Call 1 System Prompt"] = row["Call 1 System Prompt"].replace(text.slice(0, 20), "CHANGED IN AIRTABLE");
+  S.at[THD.id] = row;
+  T.eq(X.pullFromSnapshot(THD), 0, "a cell that no longer matches the block stays plain text");
+  T.ok(!roleCell(THD).text.includes("⟦@"), "...nothing a person wrote is replaced");
+  T.ok(roleCell(THD).text.includes("CHANGED IN AIRTABLE"), "...it holds Airtable's text");
+}
+
 process.exitCode = T.done() ? 1 : 0;

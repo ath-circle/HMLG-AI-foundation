@@ -175,6 +175,7 @@ function pullFromSnapshot(T) {
   T.L = newLimits();
   T.last = clone(snap);
   S.open = new Set();
+  return relinkBlocks(T);   // the pulled cells are plain text: link the shared blocks again
 }
 function saveTheme() { try { localStorage.setItem('theme', S.theme); } catch (e) { /* private mode */ } }   // same key as the other tool pages
 

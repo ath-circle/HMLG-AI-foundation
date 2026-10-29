@@ -125,10 +125,10 @@ ACT['pullat-go'] = () => {
   const m = S.modal;
   if (!m || m.phase !== 'review') return;
   const todo = m.items.filter(d => m.sel.has(d.T.id));
-  todo.forEach(d => pullFromSnapshot(d.T));
+  const linked = todo.reduce((n, d) => n + (pullFromSnapshot(d.T) || 0), 0);
   S.modal = null;
   renderAll();
-  toast(tr('已从 Airtable 拉回 ' + todo.length + ' 个 prompt（Ctrl+Z 可以撤销）', 'Pulled ' + todo.length + ' ' + plural(todo.length, 'prompt', 'prompts') + ' in from Airtable (Ctrl+Z undoes it)'));
+  toast(tr('已从 Airtable 拉回 ' + todo.length + ' 个 prompt' + (linked ? '，并自动关联了 ' + linked + ' 个共享块' : '') + '（Ctrl+Z 可以撤销）', 'Pulled ' + todo.length + ' ' + plural(todo.length, 'prompt', 'prompts') + ' in from Airtable' + (linked ? ' and linked ' + linked + ' shared ' + plural(linked, 'block', 'blocks') : '') + ' (Ctrl+Z undoes it)'));
 };
 
 // one row, fresh: used right before a push, so "someone edited it in Airtable" is noticed
