@@ -289,6 +289,7 @@
     </div>
     <p>运行时（sync-prompts、生成流程）从来不读第 ① 层的草稿，它只认 Airtable 里的普通文字。所以在这个工具里怎么拆格子、用不用变量，都不影响线上，直到你推送并 Publish。</p>
 
+    <div class="callout"><b>Prompt 行存在哪里</b>：下面写的“Airtable”指 Prompt Manager 表。这些行也可以存在 Supabase 里（管理员在数据库里切换一个开关）：切过去以后，页面左下角会显示“Supabase”，所有读取、推送、发布都直接用 Supabase 里的行，不再经过 Airtable，也不再需要同步一步；页面上的文字会自动写成“Supabase”。其余用法不变。</div>
     <div class="callout"><b>谁能用</b>：admin 可以做一切修改。editor 能打开页面、看所有 prompt、预览、检查结果和共享库，但页面顶部会显示「只读」，所有会改东西的按钮和输入框都是灰的。reviewer 和被停用的账号看不到入口，打不开页面。就算绕过页面直接调用，后台函数也只接受 admin 的修改，并且不给 reviewer 任何内容。</div>
   </section>
 
@@ -618,6 +619,7 @@
     </div>
     <p>The runtime (sync-prompts, the generation flow) never reads the draft in layer ①; it only knows the plain text in Airtable. So how you cut cells or whether you use variables in this tool does not affect production until you push and Publish.</p>
 
+    <div class="callout"><b>Where the prompt rows are kept</b>: below, “Airtable” means the Prompt Manager table. The rows can also be kept in Supabase (an admin flips a switch in the database): after that the bottom left of the page says “Supabase”, and every read, push and publish uses the rows in Supabase directly, with no Airtable and no sync step; the texts on the page then say “Supabase”. Everything else works the same.</div>
     <div class="callout"><b>Who can use it</b>: admins can change everything. Editors can open the page and look at every prompt, the preview, the checks and the library, but the top of the page says “Read-only” and every control that would change something is greyed out. Reviewers and deactivated accounts do not see the entry and cannot open the page. Even if someone bypasses the page and calls the back end directly, the function only accepts changes from admins and gives reviewers nothing.</div>
   </section>
 

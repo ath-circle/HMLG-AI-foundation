@@ -209,6 +209,7 @@ function loadWorkspace(boot) {
   setData(buildData(boot));
   S.me = boot.me || null;
   S.caps = boot.capabilities || { createOptions: false };
+  ROW_SOURCE = boot.source === 'supabase' ? 'supabase' : 'airtable';
   S.opts = { pm: new Set(DATA.options.pm), gi: new Set(DATA.options.gi) };
   S.tpls = []; S.at = {}; S.blocks = []; S.groups = []; histClear();
   S.sb = { docs: {}, base: {}, auto: true, saving: false, last: null, err: '', conflictNote: '' };

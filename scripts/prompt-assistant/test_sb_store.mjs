@@ -5,6 +5,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { handle } from "../../supabase/functions/prompt-assistant/handler.ts";
+import { bootClient } from "./harness.mjs";
 import { FakeWorld, RETIRE, readBackup } from "./fakes.mjs";
 import { makeKit } from "./testkit.mjs";
 
@@ -94,7 +95,7 @@ function setup(source = "supabase") {
     const res = await handle(req, { env: (k) => world.env[k], fetch });
     return { status: res.status, body: await res.json() };
   };
-  return { world, db, call, sbCalls, airtableCalls };
+  return { world, db, call, sbCalls, airtableCalls, fetch };
 }
 const fieldsOf = (row, over = {}) => ({
   "Prompt Name": row.name, "Marketplace": row.marketplace, "Scope": row.scopes,
@@ -192,6 +193,21 @@ const fieldsOf = (row, over = {}) => ({
   const row = db.rows[0];
   T.eq((await call("load", {}, "tok-editor")).status, 200, "an editor can look");
   T.eq((await call("push", { recordId: row.airtable_id, fields: fieldsOf(row) }, "tok-editor")).status, 403, "...but not write");
+}
+
+{
+  T.section("the page says Supabase when the rows are there");
+  const sb = setup();
+  const X = await bootClient({ world: sb.world, fetch: sb.fetch });
+  T.eq(X.ROW_SOURCE, "supabase", "the page knows where the rows are");
+  T.eq(X.tr("推到 Airtable", "Push to Airtable"), "推到 Supabase", "the texts say Supabase");
+  T.eq(X.tr("刷新 Airtable", "Refresh Airtable"), "刷新 Supabase", "...every one of them");
+  T.ok(X.tr("在 Airtable 的 Generation Items 里加选项", "Add the option in Airtable's Generation Items").includes("Airtable"), "a text about Generation Items still says Airtable (it still lives there)");
+  T.eq(X.tr("正在读取 Airtable 和 Supabase…", "Reading Airtable and Supabase…"), "正在读取 Supabase…", "a sentence that named both is reworded, not doubled");
+  T.ok(!/Airtable/.test(X.tr("删掉 Airtable 的那一行和 Supabase 里的源", "x")), "the delete sentence reads right");
+  T.ok(X.S.tpls.length > 0 && sb.airtableCalls.length === 0, "the prompts load from Supabase on the page itself, without a single Airtable request");
+  const at = await bootClient({ world: setup("airtable").world });
+  T.eq([at.ROW_SOURCE, at.tr("推到 Airtable", "Push to Airtable")], ["airtable", "推到 Airtable"], "with the rows in Airtable nothing changes");
 }
 
 process.exitCode = T.done() ? 1 : 0;

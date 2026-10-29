@@ -20,7 +20,23 @@ try {
 } catch { /* private mode */ }
 if (LANG !== 'en') LANG = 'zh';
 
-const tr = (zh, en) => (LANG === 'en' ? en : zh);
+// Where the prompt rows live: 'airtable' (the default) or 'supabase' (sql/122, boot.source). The texts below were written for
+// Airtable; with the rows in Supabase every "Airtable" reads "Supabase", except in a text about Generation Items (still
+// Airtable) and the few sentences that name both, which are reworded first.
+let ROW_SOURCE = 'airtable';
+const SOURCE_REWRITES = [
+  ['Airtable 的行和 Supabase 里的源', '这一行和它在 Supabase 里的源'], ['The Airtable row and the source in Supabase', 'The row and its source in Supabase'],
+  ['删掉 Airtable 的那一行和 Supabase 里的源', '删掉这一行和它在 Supabase 里的源'], ['before the Airtable row and the Supabase source are removed', 'before the row and its source in Supabase are removed'],
+  ['直接删掉 Airtable 的行', '直接删掉这一行'], ['Deleting the Airtable row directly', 'Deleting the row directly'],
+  ['Airtable 和 Supabase', 'Supabase'], ['Airtable and Supabase', 'Supabase'],
+  ['已从 Airtable 导入', '已导入'], ['from Airtable; saving to Supabase', '; saving the source to Supabase'],
+];
+const srcText = s => {
+  if (ROW_SOURCE !== 'supabase' || typeof s !== 'string' || !s.includes('Airtable') || /Generation Items/.test(s)) return s;
+  for (const [a, b] of SOURCE_REWRITES) s = s.split(a).join(b);
+  return s.replace(/Airtable/g, 'Supabase');
+};
+const tr = (zh, en) => srcText(LANG === 'en' ? en : zh);
 // a count with its unit: "3 个字段" / "3 fields"
 const nOf = (n, zh, enOne, enMany) => (LANG === 'en' ? n + ' ' + (n === 1 ? enOne : (enMany || enOne + 's')) : n + ' ' + zh);
 

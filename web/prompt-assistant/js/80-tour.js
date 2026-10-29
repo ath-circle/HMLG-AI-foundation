@@ -235,7 +235,10 @@ async function setupTour() {
   _tourLoading = true;
   try {
     const { initTour } = await import('/export-template/tour.js');
-    _tour = initTour({ id: 'prompt-assistant', steps: TOUR_STEPS, onStart: tourBegin, onEnd: tourEnd });
+    // the steps were written for Airtable: with the rows in Supabase they say Supabase (srcText, 01-i18n.js)
+    const swap = t => (t && typeof t === 'object' ? { ...t, zh: srcText(t.zh), en: srcText(t.en) } : srcText(t));
+    const steps = TOUR_STEPS.map(st => ({ ...st, title: swap(st.title), body: swap(st.body) }));
+    _tour = initTour({ id: 'prompt-assistant', steps, onStart: tourBegin, onEnd: tourEnd });
     const btn = $('#tourbtn');
     if (btn) btn.hidden = false;
   } catch (e) {
