@@ -264,8 +264,8 @@ CH['push-gibt'] = el => { S.modal.giBt = el.checked; renderModal(); };
 function applyPushResult(T, res) {
   const row = rowFromRecord(res.record, DATA.lk);
   if (row) { attachRow(T, row); T.last = clone(S.at[T.id]); }
-  const key = { 'Prompt Manager': 'pm', 'Generation Items': 'gi' };
-  for (const o of res.optionsCreated || []) if (key[o.table]) S.opts[key[o.table]].add(o.value);
+  const key = { 'Generation Items': 'gi' };   // (the Prompt Manager's own Marketplace option is no longer tracked here)
+  for (const o of res.optionsCreated || []) if (key[o.table] && S.opts[key[o.table]]) S.opts[key[o.table]].add(o.value);
 }
 
 async function runPush() {

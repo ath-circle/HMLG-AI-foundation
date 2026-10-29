@@ -97,22 +97,22 @@ async function refs(rest: Rest) {
   };
 }
 
-function optionsOf(rows: Record<string, any>[]) {
+function optionsOf(rows: Record<string, any>[], gi?: string[] | null) {
   const mp = new Set<string>([...Object.keys(MARKETPLACE_CODE), ...PERMANENT_MARKETPLACES, ...rows.map((r) => String(r.marketplace || "")).filter(Boolean)]);
   const models = new Set<string>(KNOWN_MODELS);
   for (const r of rows) for (const k of ["call1_model", "call2_model"]) if (r[k]) models.add(String(r[k]));
   const sorted = (s: Set<string>) => [...s].sort();
-  // Generation Items still lives in Airtable; listing-api tells a person clearly when a batch starts for a marketplace
-  // it does not know there, so it is not second-guessed here
-  return { pm: sorted(mp), gi: sorted(mp), c1model: sorted(models), c2model: sorted(models), photo: PHOTO_CHOICES };
+  // gi: the Marketplace options of Airtable's Generation Items (still Airtable), read by the handler; when Airtable cannot be
+  // reached the known marketplaces stand in, and listing-api tells a person clearly when a batch starts for one it does not know
+  return { pm: sorted(mp), gi: gi ?? sorted(mp), c1model: sorted(models), c2model: sorted(models), photo: PHOTO_CHOICES };
 }
 
 // what the page loads (same shape as airtablePayload in handler.ts)
-export async function sbPayload(rest: Rest) {
+export async function sbPayload(rest: Rest, gi?: string[] | null) {
   const [rows, live, r] = await Promise.all([listRows(rest), liveVersions(rest), refs(rest)]);
   return {
     prompts: rows.map((row) => compactRecord(toRecord(row, live))),
-    facts: r.facts, attrs: r.attrs, taxonomy: r.taxonomy, options: optionsOf(rows),
+    facts: r.facts, attrs: r.attrs, taxonomy: r.taxonomy, options: optionsOf(rows, gi),
   };
 }
 

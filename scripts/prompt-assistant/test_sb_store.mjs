@@ -15,7 +15,7 @@ const T = makeKit("prompt-assistant API on Supabase rows");
 const resp = (body, status = 200) => new Response(body == null ? "" : JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const clone = (o) => JSON.parse(JSON.stringify(o));
 
-function setup(source = "supabase") {
+function setup(source = "supabase", { airtable = false } = {}) {
   const world = new FakeWorld({ backup });
   const nameOf = (tableId, id) => world.table(tableId).records.find((r) => r.id === id)?.fields;
   const links = (ids, tableId, field) => (ids ?? []).map((id) => nameOf(tableId, id)[field]);
@@ -55,7 +55,7 @@ function setup(source = "supabase") {
     const url = new URL(String(input));
     const method = (init.method ?? "GET").toUpperCase();
     const body = init.body ? JSON.parse(init.body) : undefined;
-    if (url.origin === "https://api.airtable.com") { airtableCalls.push(url.href); return resp({ error: "Airtable must not be used" }, 500); }
+    if (url.origin === "https://api.airtable.com") { airtableCalls.push(url.href); return airtable ? world.fetch(input, init) : resp({ error: "Airtable is not reachable in this test" }, 500); }
     if (url.origin === world.sbUrl) {
       const p = url.pathname;
       sbCalls.push(`${method} ${p}${url.search}`);
@@ -114,9 +114,9 @@ const fieldsOf = (row, over = {}) => ({
   const { call, db, airtableCalls, sbCalls } = setup();
   const r = await call("load");
   T.eq([r.status, r.body.source], [200, "supabase"], "with the switch on 'supabase' the page loads from Supabase");
-  T.eq(airtableCalls, [], "...and no Airtable request is made");
+  T.ok(airtableCalls.every((u) => u.includes("/meta/bases/")), "...and the only Airtable request is the options of Generation Items (the Prompt Manager is not touched)");
   T.eq(r.body.airtable.prompts.length, db.rows.length, "every prompt row is there");
-  T.ok(r.body.capabilities.createOptions, "a new marketplace needs no schema token");
+  T.eq(r.body.capabilities.createOptions, false, "creating the Generation Items option needs the schema token, as before");
   const rec = r.body.airtable.prompts.find((x) => x.fields["Prompt Code"] === 10);
   T.ok(rec && rec.id === db.rows.find((x) => x.prompt_code === "10").airtable_id, "a row keeps the Airtable record id it came with (documents keep pointing at it)");
   const f = rec.fields;
@@ -145,7 +145,7 @@ const fieldsOf = (row, over = {}) => ({
   T.eq(created.marketplace, "Brand New Marketplace", "a marketplace nobody used before is accepted");
   const again = await call("record", { recordId: made.body.record.id });
   T.eq(again.body.record.fields["Prompt Name"], "Brand new", "the new row can be read again by its id");
-  T.eq(airtableCalls, [], "no Airtable request");
+  T.ok(airtableCalls.every((u) => !u.includes("Prompt%20Manager") && !u.includes("tbl4mFSMBApAyUI5x")), "the Prompt Manager is not touched");
 }
 
 {
@@ -167,7 +167,7 @@ const fieldsOf = (row, over = {}) => ({
   const ret = await call("retire", { recordId: row.airtable_id });
   T.eq([ret.status, ret.body.ok, ret.body.status], [200, true, "Not Published"], "retiring takes it off");
   T.ok(!world.active.some((a) => a.prompt_code.startsWith("10-")), "nothing of it is live any more");
-  T.eq(airtableCalls, [], "no Airtable request");
+  T.ok(airtableCalls.every((u) => !u.includes("Prompt%20Manager") && !u.includes("tbl4mFSMBApAyUI5x")), "the Prompt Manager is not touched");
 }
 
 {
@@ -205,9 +205,28 @@ const fieldsOf = (row, over = {}) => ({
   T.ok(X.tr("在 Airtable 的 Generation Items 里加选项", "Add the option in Airtable's Generation Items").includes("Airtable"), "a text about Generation Items still says Airtable (it still lives there)");
   T.eq(X.tr("正在读取 Airtable 和 Supabase…", "Reading Airtable and Supabase…"), "正在读取 Supabase…", "a sentence that named both is reworded, not doubled");
   T.ok(!/Airtable/.test(X.tr("删掉 Airtable 的那一行和 Supabase 里的源", "x")), "the delete sentence reads right");
-  T.ok(X.S.tpls.length > 0 && sb.airtableCalls.length === 0, "the prompts load from Supabase on the page itself, without a single Airtable request");
+  T.ok(X.S.tpls.length > 0 && sb.airtableCalls.every((u) => u.includes("/meta/bases/")), "the prompts load from Supabase on the page itself; Airtable is only asked for the Generation Items options");
   const at = await bootClient({ world: setup("airtable").world });
   T.eq([at.ROW_SOURCE, at.tr("推到 Airtable", "Push to Airtable")], ["airtable", "推到 Airtable"], "with the rows in Airtable nothing changes");
+}
+
+{
+  T.section("Generation Items still needs its Marketplace option (Airtable)");
+  const { call, db, world, airtableCalls } = setup("supabase", { airtable: true });
+  const gi = world.table("Generation Items").meta.fields.find((f) => f.name === "Marketplace").options.choices.map((c) => c.name);
+  const r = await call("load");
+  T.eq([...r.body.airtable.options.gi].sort(), [...gi].sort(), "the page is told which Marketplace options Generation Items has");
+  const row = db.rows.find((x) => x.prompt_code === "10");
+  const fields = { "Prompt Name": "GI test", Marketplace: "Wayfair-gi9", "Call 1 System Prompt": "x", "Scope": [], "Call 1 Fact for AI": [], "Call 1 Attributes for AI": [], "Call 1 Required Any Of": [], "Call 1 Photo": "", "Call 1 Model": "", "Call 2 Model": "" };
+  void row;
+  const plain = await call("push", { recordId: null, fields });
+  T.eq([plain.status, plain.body.missingOptions.map((m) => m.table)], [200, ["Generation Items"]], "a push saves the row and says Generation Items has no option for the new marketplace");
+  T.ok(!gi.includes("Wayfair-gi9") && world.table("Generation Items").meta.fields.find((f) => f.name === "Marketplace").options.choices.every((c) => c.name !== "Wayfair-gi9"), "...without creating it unasked");
+  world.env.AIRTABLE_SCHEMA_TOKEN = "at-schema";
+  const made = await call("push", { recordId: null, fields: { ...fields, "Prompt Name": "GI test 2" }, createOptions: ["gi"] });
+  T.eq([made.status, made.body.optionsCreated.map((o) => o.table), made.body.missingOptions], [200, ["Generation Items"], []], "asked, and with the schema token, it creates the option there");
+  T.ok(world.table("Generation Items").meta.fields.find((f) => f.name === "Marketplace").options.choices.some((c) => c.name === "Wayfair-gi9"), "the option exists in Generation Items now");
+  T.ok(airtableCalls.every((u) => !u.includes("tbl4mFSMBApAyUI5x") && !u.includes("Prompt%20Manager")), "the Prompt Manager table is never touched");
 }
 
 process.exitCode = T.done() ? 1 : 0;

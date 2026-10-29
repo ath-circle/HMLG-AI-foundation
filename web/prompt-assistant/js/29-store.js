@@ -210,7 +210,7 @@ function loadWorkspace(boot) {
   S.me = boot.me || null;
   S.caps = boot.capabilities || { createOptions: false };
   ROW_SOURCE = boot.source === 'supabase' ? 'supabase' : 'airtable';
-  S.opts = { pm: new Set(DATA.options.pm), gi: new Set(DATA.options.gi) };
+  S.opts = { gi: new Set(DATA.options.gi) };
   S.tpls = []; S.at = {}; S.blocks = []; S.groups = []; histClear();
   S.sb = { docs: {}, base: {}, auto: true, saving: false, last: null, err: '', conflictNote: '' };
   for (const d of boot.docs || []) {
@@ -241,7 +241,7 @@ function loadWorkspace(boot) {
 function applyAirtable(boot) {
   const lkOld = DATA.lk;
   setData(buildData(boot));
-  S.opts = { pm: new Set(DATA.options.pm), gi: new Set(DATA.options.gi) };
+  S.opts = { gi: new Set(DATA.options.gi) };
   const byRecord = new Map(DATA.rows.map(r => [r.id, r]));
   const known = new Set();
   let vanished = 0;

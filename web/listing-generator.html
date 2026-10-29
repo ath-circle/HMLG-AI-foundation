@@ -273,7 +273,7 @@
   <div class="card hidden" id="adminCard">
     <div id="syncBox" style="margin-bottom:22px;padding-bottom:20px;border-bottom:1px solid var(--line)">
       <label data-i18n="lg.sync.label">Sync Prompts</label>
-      <div class="hint" style="margin-bottom:10px" data-i18n="lg.sync.hint">Publishes whatever is ticked "Publish" in Airtable for the marketplaces below — nothing takes effect on its own.</div>
+      <div class="hint" style="margin-bottom:10px" data-i18n="lg.sync.hint">Publishes the prompt rows of the marketplaces below that are marked to publish but have not gone out yet. The Prompt Assistant's Publish button already publishes at once, so this is only a back-up.</div>
       <div class="mp-list" id="syncMpList"></div>
       <input type="text" id="syncOther" class="hidden" style="margin-top:8px;max-width:420px">
       <div style="margin-top:12px"><button id="syncPrompts" type="button" data-i18n="lg.syncPrompts">Sync Prompts</button></div>
@@ -525,7 +525,7 @@ addStrings({
     'lg.syncing': '同步中…',
     'lg.retrying': '重试中…',
     'lg.sync.label': '同步提示词',
-    'lg.sync.hint': '把下面勾选的平台在 Airtable 里已勾「Publish」的改动发布生效——不勾这里不会自动生效。',
+    'lg.sync.hint': '把下面勾选的平台里「已标记发布、但还没发出去」的 Prompt 行发出去。Prompt 助手里点「发布」本来就会立刻发布，这个按钮只是兜底。',
     'lg.viewTable': '查看表格 ↗',
     'lg.cancel': '取消',
     'lg.cancelling': '取消中…',
@@ -724,7 +724,7 @@ addStrings({
     'lg.syncPrompts': 'Sync Prompts',
     'lg.syncing': 'Syncing…',
     'lg.sync.label': 'Sync Prompts',
-    'lg.sync.hint': 'Publishes whatever is ticked "Publish" in Airtable for the marketplaces below — nothing takes effect on its own.',
+    'lg.sync.hint': 'Publishes the prompt rows of the marketplaces below that are marked to publish but have not gone out yet. The Prompt Assistant\'s Publish button already publishes at once, so this is only a back-up.',
     'lg.retrying': 'Retrying…',
     'lg.viewTable': 'View Table ↗',
     'lg.cancel': 'Cancel',

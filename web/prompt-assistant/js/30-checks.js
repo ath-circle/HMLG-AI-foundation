@@ -9,7 +9,7 @@
 const ALIAS = { existing_features: 'features', existing_long_description: 'long_description' };
 const BUNDLE_EXCL = new Set(['features', 'long_description']);
 const SLOT_KEYWORDS = new Set(['attributes', 'additional_verified_facts', 'content_plan']);
-const TABLE_NAME = { pm: 'Prompt Manager', gi: 'Generation Items' };
+const TABLE_NAME = { gi: 'Generation Items' };
 
 const stripDouble = t => String(t).replace(/\{\{[^}\n]*\}\}/g, '');
 const slotsIn = t => Array.from(stripDouble(t).matchAll(/\{(\w+)\}/g), m => m[1]);
@@ -79,7 +79,8 @@ function schemaKeySet(T, stage) {
   return s;
 }
 
-const missingOptions = T => ['pm', 'gi'].filter(k => !S.opts[k].has(T.marketplace));
+// The prompt rows take any Marketplace name; only Generation Items (still Airtable) has a list of options a batch needs.
+const missingOptions = T => (S.opts.gi.has(T.marketplace) ? [] : ['gi']);
 
 // is this variable something the tool can fill in?
 const tokenResolves = (name, T, stage) => resolveToken(name, T, stage) != null;
@@ -360,9 +361,9 @@ function runChecks(T) {
   }
   const miss = missingOptions(T);
   if (miss.length) {
-    add('info', 'opts', tr('Airtable 里还没有 Marketplace 选项「' + T.marketplace + '」', 'Airtable does not have the Marketplace option "' + T.marketplace + '" yet'),
-      tr('缺在：' + miss.map(k => TABLE_NAME[k]).join('、') + '。推送时会自动创建。', 'Missing in: ' + miss.map(k => TABLE_NAME[k]).join(', ') + '. A push creates it automatically.'), null);
-  } else ok.push(tr('Marketplace 选项在 2 张 Airtable 表里都已存在', 'The Marketplace option exists in both Airtable tables'));
+    add('info', 'opts', tr('Generation Items 里还没有 Marketplace 选项「' + T.marketplace + '」', 'Generation Items does not have the Marketplace option "' + T.marketplace + '" yet'),
+      tr('用这个名字开 batch 之前，要先在 Airtable 的 Generation Items 里加上这个选项（推送时可以勾选自动创建）。', 'Before a batch can start under this name, the option has to exist in the Airtable Generation Items (a push can create it if you tick the box).'), null);
+  } else ok.push(tr('Marketplace 选项在 Generation Items 里已存在', 'The Marketplace option exists in Generation Items'));
 
   const off = allCells(T).filter(x => !x.cell.enabled).length;
   if (off) add('info', 'off', tr(off + ' 个格子处于停用状态', off + ' ' + plural(off, 'cell is', 'cells are') + ' turned off'), tr('停用的格子不会出现在推送的内容里。', 'Cells that are turned off are left out of the push.'), null);

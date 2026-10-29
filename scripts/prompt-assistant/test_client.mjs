@@ -152,9 +152,9 @@ async function push(X, t, { publish = false, confirm = "", ack = false, giBt } =
   const fork = X.forkTemplate(wf, "zz9", false);
   X.S.tpls.push(fork);
   let m = await push(X, fork);
-  T.eq(m.phase, "review", "without the schema token the push dialog stays on the review page");
-  T.ok(!X.canPush(m), "...and cannot go ahead: Prompt Manager has no option 'Wayfair-zz9'");
-  T.ok(/没有/.test(X.MODALS.push(m).body) && !world.calls.some((c) => c.method === "POST" && c.url.includes("Prompt%20Manager")), "nothing was written to Airtable");
+  T.eq(m.phase, "error", "without the schema token the server refuses a Marketplace that Prompt Manager has no option for (the page no longer checks it itself)");
+  T.eq(m.error && m.error.code, "OPTION_MISSING", "...with the reason the server gives");
+  T.ok(!world.calls.some((c) => c.method === "POST" && c.url.includes("Prompt%20Manager")), "nothing was written to Airtable");
   X.S.modal = null;
   // the admin configures the schema token
   env.AIRTABLE_SCHEMA_TOKEN = "at-schema";
@@ -171,7 +171,7 @@ async function push(X, t, { publish = false, confirm = "", ack = false, giBt } =
   T.ok(!world.table("Batches").meta.fields.find((f) => f.name === "Marketplace").options.choices.some((c) => c.name === "Wayfair-zz9"), "and Batches is left alone");
   T.eq([world.table("Generation Items").records.length, world.table("Batches").records.length], [0, 0], "the throwaway records are gone");
   T.ok(fork2.live && fork2.live.c2 > 0, "published: live versions " + JSON.stringify(fork2.live));
-  T.ok(X.S.opts.pm.has("Wayfair-zz9") && X.S.opts.gi.has("Wayfair-zz9"), "the page's option lists are updated");
+  T.ok(X.S.opts.gi.has("Wayfair-zz9"), "the page's Generation Items option list is updated");
   await X.sbFlush();
   const Y = await bootClient({ world, env });
   const again = Y.S.tpls.find((t) => t.airtableId === fork2.airtableId);
@@ -216,7 +216,7 @@ async function push(X, t, { publish = false, confirm = "", ack = false, giBt } =
   const m = await push(X, wf);
   T.eq(m.phase, "error", "the push fails");
   T.eq(m.error.code, "FIELD_NOT_WRITABLE", "...saying which kind of problem");
-  T.ok(X.errorHint(m.error).includes("Call 1 Model"), "...and which field");
+  T.eq(m.error.body && m.error.body.field, "Call 1 Model", "...and which field (the server says it; the page no longer words a hint for it)");
   T.ok(m.steps.some((s) => s.st === "err"), "the failing step is marked");
 }
 

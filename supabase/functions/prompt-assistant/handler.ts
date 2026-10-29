@@ -187,6 +187,36 @@ function choiceSets(tables: MetaTable[]) {
   };
 }
 
+// Generation Items still lives in Airtable, and a batch cannot start under a Marketplace that has no option there. With the
+// prompt rows in Supabase this is the one thing the Prompt Assistant still asks Airtable: the options of that field (null
+// when Airtable cannot be reached).
+async function giOptions(d: Deps): Promise<string[] | null> {
+  try { return choiceSets(await airtableFor(d).metaTables()).gi; } catch { return null; }
+}
+
+// The Marketplace option in Generation Items: created (only when asked, and only with the schema token) by writing a blank
+// record that uses it and deleting that record again, else reported as missing.
+async function ensureGiOption(d: Deps, mp: string, wanted: string[], have: string[]) {
+  const optionsCreated: { table: string; value: string }[] = [];
+  const missing: { table: string; value: string }[] = [];
+  const warnings: string[] = [];
+  if (have.includes(mp)) return { optionsCreated, missing, warnings };
+  const schemaToken = d.env("AIRTABLE_SCHEMA_TOKEN") ?? null;
+  if (!wanted.includes("gi") || !schemaToken) { missing.push({ table: T_ITEMS, value: mp }); return { optionsCreated, missing, warnings }; }
+  const sat = airtableFor(d).withToken(schemaToken);
+  let tmp: AirtableRecord | null = null;
+  try {
+    tmp = await sat.create(T_ITEMS, { Marketplace: mp }, true);
+    optionsCreated.push({ table: T_ITEMS, value: mp });
+  } catch (e) {
+    warnings.push(`没能在「${T_ITEMS}」里创建 Marketplace 选项「${mp}」：${e instanceof Error ? e.message : String(e)}`);
+    missing.push({ table: T_ITEMS, value: mp });
+  } finally {
+    if (tmp) { try { await sat.remove(T_ITEMS, tmp.id); } catch (e) { warnings.push(`临时记录 ${tmp.id}（${T_ITEMS}）没删掉，请手动删除：${e instanceof Error ? e.message : String(e)}`); } }
+  }
+  return { optionsCreated, missing, warnings };
+}
+
 // Everything the page needs from Airtable in one go. Linked fields come back as
 // record ids; the page resolves them against facts / attrs / taxonomy.
 async function airtablePayload(at: Airtable) {
@@ -253,13 +283,13 @@ function writeError(e: unknown): Error {
 // -------------------------------------------------------------
 async function actionLoad(d: Deps, admin: Admin) {
   const sb = await usesSupabase(d);
-  const [docs, airtable] = await Promise.all([loadDocs(d), sb ? sbPayload(restFor(d)) : airtablePayload(airtableFor(d))]);
+  const [docs, airtable] = await Promise.all([loadDocs(d), sb ? sbPayload(restFor(d), await giOptions(d)) : airtablePayload(airtableFor(d))]);
   return {
     me: { userId: admin.user_id, displayName: admin.display_name, email: admin.email, role: admin.role },
     docs,
     airtable,
     marketplaces: [...Object.keys(MARKETPLACE_CODE), ...PERMANENT_MARKETPLACES],   // the production marketplaces
-    capabilities: { createOptions: sb || !!d.env("AIRTABLE_SCHEMA_TOKEN") },
+    capabilities: { createOptions: !!d.env("AIRTABLE_SCHEMA_TOKEN") },
     source: sb ? "supabase" : "airtable",
   };
 }
@@ -288,7 +318,11 @@ async function actionPush(d: Deps, p: any, admin: Admin) {
   if (await usesSupabase(d)) {
     try {
       const r = await sbPush(restFor(d), recordId, p.fields, admin.display_name || admin.user_id);
-      return { record: compactRecord(r.record), optionsCreated: [], missingOptions: [], warnings: [] };
+      // the row is saved; the only Airtable thing left is the option a batch needs in Generation Items
+      const gi = await giOptions(d);
+      const g = gi ? await ensureGiOption(d, String(r.record.fields["Marketplace"] ?? ""), Array.isArray(p.createOptions) ? p.createOptions : [], gi)
+        : { optionsCreated: [], missing: [], warnings: [] };
+      return { record: compactRecord(r.record), optionsCreated: g.optionsCreated, missingOptions: g.missing, warnings: g.warnings };
     } catch (e) {
       if (e instanceof SbError) throw new HttpError(e.status, e.message, e.code, e.extra);
       throw e;
@@ -325,30 +359,12 @@ async function actionPush(d: Deps, p: any, admin: Admin) {
     throw writeError(e);
   }
 
-  // Generation Items also needs the option before a batch can start for
-  // this marketplace (listing-api checks). (Batches is not checked: its
-  // Marketplace column is plain text.) The only way to create a select
-  // option is to write a record that uses it, so: write a throwaway record and
-  // delete it. Opt-in, and only with the schema token.
-  const mp = String(w.fields["Marketplace"]);
-  const wanted: string[] = Array.isArray(p.createOptions) ? p.createOptions : [];
-  const o = choiceSets(tables);
-  const missing: { table: string; value: string }[] = [];
-  for (const [key, table, have] of [["gi", T_ITEMS, o.gi]] as [string, string, string[]][]) {
-    if (have.includes(mp)) continue;
-    if (!wanted.includes(key) || !schemaToken) { missing.push({ table, value: mp }); continue; }
-    const sat = at.withToken(schemaToken);
-    let tmp: AirtableRecord | null = null;
-    try {
-      tmp = await sat.create(table, { Marketplace: mp }, true);
-      optionsCreated.push({ table, value: mp });
-    } catch (e) {
-      warnings.push(`没能在「${table}」里创建 Marketplace 选项「${mp}」：${e instanceof Error ? e.message : String(e)}`);
-      missing.push({ table, value: mp });
-    } finally {
-      if (tmp) { try { await sat.remove(table, tmp.id); } catch (e) { warnings.push(`临时记录 ${tmp.id}（${table}）没删掉，请手动删除：${e instanceof Error ? e.message : String(e)}`); } }
-    }
-  }
+  // Generation Items also needs the option before a batch can start for this marketplace (listing-api checks).
+  // (Batches is not checked: its Marketplace column is plain text.)
+  const g = await ensureGiOption(d, String(w.fields["Marketplace"]), Array.isArray(p.createOptions) ? p.createOptions : [], choiceSets(tables).gi);
+  optionsCreated.push(...g.optionsCreated);
+  warnings.push(...g.warnings);
+  const missing = g.missing;
   return { record: compactRecord(rec), optionsCreated, missingOptions: missing, warnings };
 }
 
@@ -496,7 +512,7 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
     switch (p?.action) {
       case "load": return json(await actionLoad(d, admin));
       case "docs": return json({ docs: await loadDocs(d) });
-      case "airtable": return json({ airtable: (await usesSupabase(d)) ? await sbPayload(restFor(d)) : await airtablePayload(airtableFor(d)) });
+      case "airtable": return json({ airtable: (await usesSupabase(d)) ? await sbPayload(restFor(d), await giOptions(d)) : await airtablePayload(airtableFor(d)) });
       case "record": return json({ record: compactRecord(await rowFor(d, recordIdOf(p.recordId))) });
       case "save": return json(await actionSave(d, admin, p));
       case "delete_doc": return json(await actionDeleteDoc(d, p));

@@ -243,7 +243,7 @@ function pushState(T, m) {
   const newRow = !T.airtableId || T.orphan;      // the row does not exist in Airtable (yet): pushing creates it
   const keys = snap && !newRow ? changedKeys(mine, snap) : AT_FIELDS.filter(k => String(mine[k]).trim());
   const r = runChecks(T);
-  const miss = missingOptions(T);                // which of pm / gi do not have this marketplace yet
+  const miss = missingOptions(T);                // ['gi'] when Generation Items has no option for this marketplace yet
   const prod = isProd(T.marketplace);
   const drift = !!(snap && !newRow && T.last && changedKeys(snap, T.last).length);
   const sbBad = sbBlockers(T);
@@ -256,7 +256,6 @@ function canPush(m) {
   const p = pushState(T, m);
   if (p.r.err) return false;
   if (p.sbBad.length) return false;
-  if (p.miss.includes('pm') && !S.caps.createOptions) return false;   // Airtable cannot create the option without the schema token
   if (p.drift && !m.ack) return false;
   if (p.prod && m.publish && m.confirm.trim() !== T.marketplace) return false;
   return true;
@@ -266,8 +265,6 @@ function canPush(m) {
 function errorHint(e) {
   const b = (e && e.body) || {};
   switch (e && e.code) {
-    case 'OPTION_MISSING': return tr('Airtable 的 API 不能给下拉字段加选项。到 Airtable 的 Prompt Manager 里，给 Marketplace 手动加上选项（任意一格输入新值，选 Create），再回来推送；或者让管理员给函数配置 AIRTABLE_SCHEMA_TOKEN，以后就能自动创建。', 'The Airtable API cannot add options to a dropdown field. In the Airtable Prompt Manager, add the Marketplace option by hand (type the new value into any cell and choose Create), then push again; or have an admin set AIRTABLE_SCHEMA_TOKEN on the function so it can be created automatically from then on.');
-    case 'FIELD_NOT_WRITABLE': return tr('这个字段在 Airtable 里设了编辑权限，函数用的 token 写不了。到 Airtable 里放开「' + (b.field || '') + '」的编辑权限（谁可以编辑），或换一个有权限的 token。', 'This field has edit permissions in Airtable and the function\'s token cannot write it. In Airtable open up the edit permission of “' + (b.field || '') + '” (who can edit), or use a token that has access.');
     case 'RECORD_GONE': return tr('Airtable 里已经没有这一行了。刷新 Airtable 后，这个 prompt 会标成「Airtable 里已没有这一行」；再推送会新建一行。', 'This row is no longer in Airtable. After you refresh Airtable this prompt will be marked “No longer in Airtable”; pushing again creates a new row.');
     case 'OTHERS_PENDING': return tr('同一个 marketplace 里这几行还勾着 Publish：' + ((b.rows || []).map(r => r.name).join('、')) + '。sync-prompts 会把它们一起发布，所以先让对应的人处理（或在 Airtable 里取消勾选），再试。', 'These rows in the same marketplace still have Publish ticked: ' + ((b.rows || []).map(r => r.name).join(', ')) + '. sync-prompts would publish them too, so ask the people who own them to deal with it first (or untick them in Airtable), then try again.');
     case 'INVALID': return (b.details || []).join(tr('；', '; '));
@@ -616,18 +613,17 @@ const MODALS = {
             <div class="mut">Prompt Code #${esc(T.code)}${r.verify ? ' · ' + esc(r.verify) : ''}</div></div></div>
           ${pushStepsHTML(m)}
           ${(r.warnings || []).map(w => `<div class="errline warn">${ic('warn')}${esc(w)}</div>`).join('')}
-          ${(r.missing || []).length ? `<div class="mnote">${tr(esc(r.missing.map(x => x.table).join('、')) + ' 里还没有 Marketplace 选项「' + esc(T.marketplace) + '」：用这个名字开 batch 之前，要先在那里加上（在 Airtable 里任意一格输入新值并选 Create）。', 'The Marketplace option “' + esc(T.marketplace) + '” is still missing in ' + esc(r.missing.map(x => x.table).join(', ')) + ': before you start a batch with this name, add it there (type the new value into any cell in Airtable and choose Create).')}</div>` : ''}
+          ${(r.missing || []).length ? `<div class="mnote">${tr(esc(r.missing.map(x => x.table).join('、')) + ' 里还没有 Marketplace 选项「' + esc(T.marketplace) + '」：用这个名字开 batch 之前，要先在那里加上（Generation Items 在 Airtable 里，任意一格输入新值并选 Create）。', 'The Marketplace option “' + esc(T.marketplace) + '” is still missing in ' + esc(r.missing.map(x => x.table).join(', ')) + ': before you start a batch with this name, add it there (Generation Items is in Airtable: type the new value into any cell and choose Create).')}</div>` : ''}
           ${m.publish && T.liveSummary ? `<div class="pv-label">${tr('Airtable 里读回的 Live Info（开头）', 'Live Info read back from Airtable (beginning)')}</div><pre class="liveinfo">${esc(T.liveSummary)}</pre>` : ''}`,
         foot: '<button class="btn primary" data-act="modal-close">' + tr('关闭', 'Close') + '</button>',
       };
     }
     const p = pushState(T, m);
     const can = S.caps.createOptions;
-    const rows = ['pm', 'gi'].map(k => {
+    const rows = ['gi'].map(k => {
       const has = S.opts[k].has(T.marketplace);
       const note = has ? '<span class="okt">✓ ' + tr('已有选项', 'option exists') + '</span>'
-        : !can ? '<span class="badt">✗ ' + tr('还没有，要先在 Airtable 里手动加', 'missing; add it by hand in Airtable first') + '</span>'
-        : k === 'pm' ? `<span class="addt">+ ${tr('写这一行时自动创建「' + esc(T.marketplace) + '」', 'created automatically when this row is written: “' + esc(T.marketplace) + '”')}</span>`
+        : !can ? '<span class="badt">✗ ' + tr('还没有，要先在 Airtable 的 Generation Items 里手动加', 'missing; add it by hand in the Airtable Generation Items first') + '</span>'
         : m.giBt ? '<span class="addt">+ ' + tr('将创建（临时新建并删掉一条空记录）', 'will be created (a blank record is created and deleted again)') + '</span>' : '<span class="mut">— ' + tr('不创建', 'not created') + '</span>';
       return `<div class="orow2"><span>${TABLE_NAME[k]}</span>${note}</div>`;
     }).join('');
@@ -639,9 +635,9 @@ const MODALS = {
         <div>${p.newRow ? tr('在 Airtable Prompt Manager <b>新建一行</b>（Prompt Code 由 Airtable 自动分配）', 'Create <b>a new row</b> in the Airtable Prompt Manager (Airtable assigns the Prompt Code)') : tr('更新 Airtable Prompt Manager 的 <b>#' + T.code + '</b> 行 — <b>' + p.keys.length + '</b> 个字段有改动', 'Update row <b>#' + T.code + '</b> of the Airtable Prompt Manager — <b>' + p.keys.length + '</b> ' + plural(p.keys.length, 'field', 'fields') + ' changed')}</div>
         <div class="chiprow tight">${p.keys.length ? p.keys.map(k => `<span class="badge">${esc(k)}</span>`).join('') : '<span class="mut">' + tr('没有字段变化 —— 仍可以重新推送 / Publish。', 'No field changed — you can still push / Publish again.') + '</span>'}</div>
         <div class="mut sm">${tr('工具里的变量会先展开成最终文字再写进 Airtable，Airtable 里看到的是普通文本。Live Status / Live Info 这些由 sync-prompts 写的字段不会被碰。', 'Variables in the tool are expanded into the final text before they are written to Airtable, so Airtable shows plain text. Fields written by sync-prompts, such as Live Status / Live Info, are not touched.')}</div></div>
-      <div class="pblock"><div class="pb-h">${ic('list')}${tr('Marketplace 选项（Airtable 的 2 张表）', 'Marketplace option (the 2 Airtable tables)')}</div>${rows}
-        ${p.miss.length && !can ? `<div class="mut sm">${tr('Airtable 的 API 不能给下拉字段加选项，现在的 token 也没有「创建选项」的权限。到 Airtable 里手动加一次（任意一格输入新值，选 Create）。', 'The Airtable API cannot add options to a dropdown field, and the current token has no permission to create options. Add it by hand in Airtable once (type the new value into any cell and choose Create).')}${p.miss.includes('pm') ? tr('<b>Prompt Manager 里缺选项时不能推送。</b>', ' <b>A push is not possible while the option is missing in the Prompt Manager.</b>') : tr('Generation Items 里缺的只影响之后用这个名字开 batch。', ' A missing option in Generation Items only affects starting a batch with this name later.')}</div>` : ''}
-        ${p.miss.some(k => k !== 'pm') && can ? `<label class="chk"><input type="checkbox" data-ch="push-gibt" ${m.giBt ? 'checked' : ''}>${tr('也在 Generation Items 里创建（那里的选项只能靠写一条记录来建：会临时新建再立刻删掉）', 'Also create it in Generation Items (options there can only be made by writing a record: one is created and deleted straight away)')}</label>` : ''}</div>
+      <div class="pblock"><div class="pb-h">${ic('list')}${tr('Marketplace 选项（Airtable 的 Generation Items）', 'Marketplace option (Airtable Generation Items)')}</div>${rows}
+        ${p.miss.length && !can ? `<div class="mut sm">${tr('Generation Items 在 Airtable 里：它的 API 不能给下拉字段加选项，现在的 token 也没有「创建选项」的权限。到 Airtable 的 Generation Items 里手动加一次（任意一格输入新值，选 Create）。', 'Generation Items lives in Airtable: its API cannot add options to a dropdown field, and the current token has no permission to create options. Add it by hand in the Airtable Generation Items once (type the new value into any cell and choose Create).')}${p.miss.includes('pm') ? tr('<b>Prompt Manager 里缺选项时不能推送。</b>', ' <b>A push is not possible while the option is missing in the Prompt Manager.</b>') : tr('Generation Items 里缺的只影响之后用这个名字开 batch。', ' A missing option in Generation Items only affects starting a batch with this name later.')}</div>` : ''}
+        ${p.miss.length && can ? `<label class="chk"><input type="checkbox" data-ch="push-gibt" ${m.giBt ? 'checked' : ''}>${tr('也在 Generation Items 里创建（那里的选项只能靠写一条记录来建：会临时新建再立刻删掉）', 'Also create it in Generation Items (options there can only be made by writing a record: one is created and deleted straight away)')}</label>` : ''}</div>
       <div class="pblock"><div class="pb-h">${ic('check')}${tr('检查', 'Checks')}</div>
         ${errs.length ? errs.map(e => `<div class="lint error compact"><span class="lint-i">${ic('err')}</span><div class="lint-b"><div class="lint-t">${esc(e.title)}</div></div></div>`).join('') + '<div class="badt">' + tr('有错误，先修好再推送。', 'There are errors; fix them before pushing.') + '</div>' : `<div><span class="okt">${tr('0 个错误', '0 errors')}</span>${nWarn ? ` · <span class="badt2">${tr(nWarn + ' 个警告（不阻止推送）', nWarn + ' ' + plural(nWarn, 'warning', 'warnings') + ' (do not block the push)')}</span>` : ''}</div>`}</div>
       <div class="pblock${p.sbBad.length ? ' warnb' : ''}"><div class="pb-h">${ic('db')}${tr('源（Supabase）', 'Source (Supabase)')}</div>
