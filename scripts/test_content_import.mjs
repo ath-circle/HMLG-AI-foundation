@@ -564,4 +564,21 @@ ok(/prompt\.system_prompt \+ STAGE_COPY_BATCH_ADDENDUM/.test(api) && /a fact abo
   ok(/def required_bullet/.test(builder) && !/def exclusive_bullet/.test(builder) && !/## Required attributes/.test(builder) && /RULES_HEAD\.format\(cat=cat\) \+ required_bullet\(cat, options\)/.test(builder), "the category prompts get the required attributes as one short bullet in General; the 'only one' boxes are enforced at export, not in the prompt");
 }
 
+// Phase 1 of moving prompt editing off Airtable: prompt_rows in Supabase, sync-prompts can publish from them
+{
+  const sql121 = read("sql/121_prompt_rows.sql");
+  for (const t of ["prompt_rows", "prompt_ref_taxonomy", "prompt_ref_fact_fields", "prompt_ref_attribute_fields"]) {
+    ok(new RegExp(`create table if not exists ${t}\\b`).test(sql121) && new RegExp(`alter table ${t}\\s+enable row level security`).test(sql121), `${t} exists and is closed to anon / authenticated`);
+  }
+  ok(/call1_fact_for_ai\s+text\[\]/.test(sql121) && /call2_validation_rules/.test(sql121) && /publish\s+boolean/.test(sql121), "a row holds every Prompt Manager field, linked records as names");
+  const syncSrc2 = read("supabase/functions/sync-prompts/index.ts");
+  ok(/payload\.source === "supabase"\) return await syncFromSupabase\(payload\)/.test(syncSrc2), "sync-prompts publishes from Supabase when asked ({\"source\": \"supabase\"})");
+  const fnBody = syncSrc2.slice(syncSrc2.indexOf("async function syncFromSupabase"), syncSrc2.indexOf("Deno.serve("));
+  ok(!/atFetch|atPatch/.test(fnBody), "the Supabase path makes no Airtable request");
+  ok(/prompt_publish_pair/.test(fnBody) && /prompt_retire_pair/.test(fnBody) && /dry_run/.test(fnBody), "it uses the same publish / retire functions and has a dry run");
+  ok(/if \(!dryRun && row\.publish !== true\) continue/.test(fnBody) && /publish: false/.test(fnBody), "only rows with the publish flag are published, and the flag is cleared");
+  const imp = read("scripts/import_prompt_rows.py");
+  ok(/on conflict \(prompt_code\) do update/.test(imp) && !/"publish"/.test(imp), "the import overwrites rows by Prompt Code and never ticks publish");
+}
+
 console.log(`\nContent import: ${passed} passed`);

@@ -297,6 +297,128 @@ async function currentPair(promptCode: string): Promise<{ call1: PromptCurrent |
 }
 
 // -------------------------------------------------------------
+// {"source": "supabase"}: publish from the prompt_rows table (sql/121) instead of Airtable.
+//
+// Same publish call (prompt_publish_pair / prompt_retire_pair) with the same arguments the Airtable path builds;
+// the row just comes from Supabase, so no Airtable request is made. A row is published when its `publish` flag is
+// set (the flag is cleared afterwards, the result is kept in last_publish_result). Optional body fields:
+//   marketplace  only that marketplace's rows (as in the Airtable path)
+//   dry_run      publish nothing: return the arguments each row WOULD be published with
+// -------------------------------------------------------------
+async function sbRest(path: string, init: RequestInit = {}) {
+  const resp = await fetch(`${SB_URL}/rest/v1/${path}`, {
+    ...init,
+    headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "Content-Type": "application/json", ...(init.headers ?? {}) },
+  });
+  const text = await resp.text();
+  if (!resp.ok) throw new Error(`${path}: ${text}`);
+  return text ? JSON.parse(text) : null;
+}
+
+type PromptRow = Record<string, any>;
+
+function publishArgs(row: PromptRow, mpCode: string, scopes: { category: string | null; item_type: string | null }[], by: string | null) {
+  const buildModelConfig = (modelName: string) => ({
+    provider: "openai",
+    model: modelName,
+    max_completion_tokens: MAX_COMPLETION_TOKENS_BY_MODEL[modelName] ?? DEFAULT_MAX_COMPLETION_TOKENS,
+    response_format: "json_schema",
+    schema_name: "listing_content",
+    image_attempts: CALL1_PHOTO_ATTEMPTS[String(row.call1_photo ?? "")] ?? DEFAULT_CALL1_PHOTO_ATTEMPTS,
+  });
+  const call2Model = String(row.call2_model ?? "").trim();
+  return {
+    p_prompt_code: String(row.prompt_code),
+    p_marketplace_code: mpCode,
+    p_scopes: scopes,
+    p_call1_system_prompt: String(row.call1_system_prompt ?? ""),
+    p_call1_optimization_preferences: String(row.call1_optimization_preferences ?? ""),
+    p_call1_user_template: String(row.call1_user_template ?? ""),
+    p_call1_fact_whitelist: row.call1_fact_for_ai ?? [],
+    p_call1_attribute_whitelist: row.call1_attributes_for_ai ?? [],
+    p_call1_required_any_of: row.call1_required_any_of ?? [],
+    p_call1_output_schema: parseJsonOr(row.call1_output_schema, {}),
+    p_call2_system_prompt: String(row.call2_system_prompt ?? ""),
+    p_call2_user_template: String(row.call2_user_template ?? ""),
+    p_call2_output_schema: parseJsonOr(row.call2_output_schema, {}),
+    p_model_config: buildModelConfig(String(row.call1_model || "gpt-5.4-mini")),
+    p_call2_model_config: call2Model ? buildModelConfig(call2Model) : null,
+    p_notes: "Published from Supabase",
+    p_call2_validation_config: parseJsonOr(row.call2_validation_rules, {}),
+    p_created_by: by,
+  };
+}
+
+async function syncFromSupabase(payload: Record<string, unknown>): Promise<Response> {
+  const onlyMarketplace = typeof payload.marketplace === "string" && payload.marketplace ? payload.marketplace : null;
+  const dryRun = payload.dry_run === true;
+  const by = typeof payload.published_by_user_id === "string" && payload.published_by_user_id ? payload.published_by_user_id : null;
+  const byName = typeof payload.published_by_name === "string" && payload.published_by_name.trim() ? payload.published_by_name.trim() : null;
+
+  const rows = await sbRest("prompt_rows?select=*&order=prompt_code") as PromptRow[];
+  const tax = new Map((await sbRest("prompt_ref_taxonomy?select=*") as PromptRow[]).map((t) => [String(t.scope), t]));
+  const seenCodes = new Set<string>(rows.map((r) => String(r.prompt_code)));
+  const report: Record<string, unknown>[] = [];
+
+  const record = (code: string, fields: Record<string, unknown>) =>
+    sbRest(`prompt_rows?prompt_code=eq.${encodeURIComponent(code)}`, { method: "PATCH", body: JSON.stringify(fields) });
+
+  for (const row of rows) {
+    const promptCode = String(row.prompt_code);
+    const marketplace = String(row.marketplace || "Wayfair");
+    if (onlyMarketplace && marketplace !== onlyMarketplace) continue;
+    if (!dryRun && row.publish !== true) continue;
+    try {
+      const mpCode = resolveMarketplaceCode(marketplace);
+      if (!dryRun && !(marketplace in MARKETPLACE_CODE)) {
+        await rpc("wf0_ensure_marketplace", { p_marketplace_code: mpCode, p_marketplace_name: marketplace });
+      }
+      const scopes: { category: string | null; item_type: string | null }[] = [];
+      let retire = false;
+      for (const name of row.scopes ?? []) {
+        if (name === RETIRE_MARKER) { retire = true; break; }
+        const t = tax.get(name);
+        if (!t) throw new Error(`Unknown scope "${name}" (not in prompt_ref_taxonomy)`);
+        scopes.push(String(t.level ?? "").trim() === "All"
+          ? { category: null, item_type: null }
+          : { category: t.category || null, item_type: t.item_type || null });
+      }
+      if (retire) {
+        if (dryRun) { report.push({ promptCode, action: "retire" }); continue; }
+        const ret = await rpc("prompt_retire_pair", { p_prompt_code: promptCode });
+        await record(promptCode, { publish: false, last_published_at: new Date().toISOString(),
+          last_publish_result: `Retired. Call 1: ${ret.call1?.error ?? `v${ret.call1?.version}`} · Call 2: ${ret.call2?.error ?? `v${ret.call2?.version}`}` });
+        report.push({ promptCode, action: "retire" });
+        continue;
+      }
+      const args = publishArgs(row, mpCode, scopes, by);
+      if (dryRun) { report.push({ promptCode, action: "dry_run", args }); continue; }
+      const res = await rpc("prompt_publish_pair", args);
+      const summary = res.single_call
+        ? `Published · single call v${res.call2?.version} · ${res.call2?.scope_count ?? 0} scope(s)`
+        : `Published · Call 1 v${res.call1?.version} / Call 2 v${res.call2?.version} · ${res.call1?.scope_count ?? 0} scope(s)`;
+      await record(promptCode, { publish: false, last_published_at: new Date().toISOString(),
+        last_publish_result: summary + (byName ? ` · by ${byName}` : "") });
+      report.push({ promptCode, action: "publish", call1_version: res.call1?.version, call2_version: res.call2?.version, single_call: !!res.single_call });
+    } catch (err) {
+      const message = String(err instanceof Error ? err.message : err);
+      if (!dryRun) await record(promptCode, { publish: false, last_publish_result: `Publish failed. The live version is unchanged. ${message}`.slice(0, 5000) }).catch(() => {});
+      report.push({ promptCode, action: "error", error: message });
+    }
+  }
+
+  const activeMpCode = onlyMarketplace ? resolveMarketplaceCode(onlyMarketplace) : null;
+  const active = await rpc("prompt_active_scopes", { p_marketplace_code: activeMpCode }) as
+    { prompt_code: string; marketplace_code: string; version: number; scope: string }[];
+  const orphans = (active ?? [])
+    .filter((a) => !seenCodes.has(a.prompt_code.replace(/-(select|write)$/, "")))
+    .map((a) => ({ prompt_code: a.prompt_code, marketplace_code: a.marketplace_code, version: a.version, scope: a.scope }));
+  return new Response(JSON.stringify({ source: "supabase", dry_run: dryRun, prompts: report, orphans }, null, 2), {
+    headers: { "content-type": "application/json" },
+  });
+}
+
+// -------------------------------------------------------------
 Deno.serve(async (req) => {
  try {
   // Optional filter: only touch rows for one marketplace (the web form's
@@ -306,6 +428,7 @@ Deno.serve(async (req) => {
   // behaviour, still used when this is called with nothing.
   let payload: Record<string, unknown> = {};
   try { payload = await req.json(); } catch { /* no body */ }
+  if (payload.source === "supabase") return await syncFromSupabase(payload);
   const onlyMarketplace = typeof payload.marketplace === "string" && payload.marketplace
     ? payload.marketplace
     : null;
