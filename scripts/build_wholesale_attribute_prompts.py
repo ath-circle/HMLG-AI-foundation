@@ -209,24 +209,11 @@ SET_RULE = """
 - For a set (a description such as "5pc Set (QB+NS+DR+MR+CH)" or a piece list), answer for the set as a whole."""
 # worked hints, only for the attributes a category really has (keys are the schema names)
 SINGLE_HINTS = {"bed_size": 'a Queen Bed is Queen', "number_of_drawers": '"3 drawers" is 3'}
-# ... and the ones that hold for one category only: a Dining set's seating capacity is its piece count minus one
-CATEGORY_HINTS = {("Dining", "seating_capacity"): 'for a set described as "5pc Set (TB+4S)" it is the piece count minus one: 4'}
-
 # What the New Template file itself says (scripts/extract_template_rules.mjs reads it from the workbook):
 # black-header columns are required, and options boxed together on the Values sheet are alternatives.
+# Each becomes ONE short bullet inside a section the prompt already has (General / Other Features),
+# not a section of its own: the prompts are long enough.
 RULES_FILE = os.path.join(ROOT, "scripts", "wholesale_template_rules.json")
-REQUIRED_RULE = """
-
-## Required attributes
-
-- {always} must always have a value: the website template does not accept an empty cell. Use the facts and the closest allowed option (for example Upholstery Material from the fabric text, Style from the design details) instead of leaving it empty. Only when the facts give nothing at all, leave it empty and add a short reason to `review_flags`.
-{conditional}"""
-EXCLUSIVE_RULE = """
-
-## Choose only one
-
-- These options exclude each other. From each group below return at most one value, the best supported one:
-{groups}"""
 
 
 def load_template_rules():
@@ -237,8 +224,8 @@ def load_template_rules():
         return {"required": [], "exclusive": []}
 
 
-def required_rule(cat, options):
-    """The always-required attributes and those required for certain item types, for this category's own attributes."""
+def required_bullet(cat, options):
+    """One bullet for the General section: the attributes the template requires (some only for certain item types)."""
     names = {a.lower(): a for a in options[cat]}
     always, cond = [], {}
     for r in load_template_rules()["required"]:
@@ -251,38 +238,38 @@ def required_rule(cat, options):
             always.append(label)
     if not always and not cond:
         return ""
-    lines = "".join(f"- {a} is required for these product types only: {', '.join(sorted(t))}." + NL for a, t in cond.items())
-    return REQUIRED_RULE.format(always=", ".join(always) if always else "A required attribute", conditional=lines.rstrip(NL)).rstrip(NL)
+    parts = [", ".join(always)] if always else []
+    parts += [f"{a} for {', '.join(sorted(t))} only" for a, t in cond.items()]
+    return (NL + NL + "- Required, never leave empty (use the closest allowed option; if the facts give nothing, say why in `review_flags`): "
+            + "; ".join(parts) + ".")
 
 
-def exclusive_rule(cat, options):
-    """Groups of options of which at most one may be returned, spelled as this category's options spell them."""
-    spell = {a.lower(): {v.lower(): v for v in vals} for a, vals in options[cat].items()}
+def exclusive_bullet(cat, options):
+    """One bullet for the Other Features section: groups of options of which at most one may be returned."""
+    spell = {v.lower(): v for v in options[cat].get("Other Features", [])}
     groups = []
     for e in load_template_rules()["exclusive"]:
-        if e["category"] != cat.lower() or e["attr"] not in spell:
+        if e["category"] != cat.lower() or e["attr"] != "other features":
             continue
-        vals = [spell[e["attr"]][v] for v in e["values"] if v in spell[e["attr"]]]
+        vals = [spell[v] for v in e["values"] if v in spell]
         if len(vals) > 1:
-            groups.append(f"  - {' / '.join(vals)}")
-    return EXCLUSIVE_RULE.format(groups=NL.join(groups)) if groups else ""
+            groups.append(" / ".join(vals))
+    return (NL + NL + "- At most one value from each of these groups: " + "; ".join(groups) + ".") if groups else ""
 
 
 def attributes_module(cat, options, caps, is_set=False):
     """The attribute rules, with a section only for the attributes this category has (a Media prompt says nothing about beds)."""
     singles = [a for a in options[cat] if a not in ("Style", "Color", "Other Features")]
     hints = [SINGLE_HINTS[snake(a)] for a in singles if snake(a) in SINGLE_HINTS]
-    hints += [CATEGORY_HINTS[(cat, snake(a))] for a in singles if (cat, snake(a)) in CATEGORY_HINTS]
-    out = RULES_HEAD.format(cat=cat)
+    out = RULES_HEAD.format(cat=cat) + required_bullet(cat, options)
     if "Style" in options[cat]:
         out += STYLE_RULE.format(style_cap=caps[cat].get("Style", 3))
     if "Color" in options[cat]:
         out += COLOR_RULE.format(color_cap=caps[cat].get("Color", 3))
     if "Other Features" in options[cat]:
-        out += OTHER_FEATURES_RULE
+        out += OTHER_FEATURES_RULE + exclusive_bullet(cat, options)
     if singles:
         out += SINGLE_RULE.format(names=", ".join(singles), hint=" (" + "; ".join(hints) + ")" if hints else "")
-    out += required_rule(cat, options) + exclusive_rule(cat, options)
     if is_set:
         out += SET_RULE
     return out
