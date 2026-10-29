@@ -211,8 +211,8 @@ SET_RULE = """
 SINGLE_HINTS = {"bed_size": 'a Queen Bed is Queen', "number_of_drawers": '"3 drawers" is 3'}
 # What the New Template file itself says (scripts/extract_template_rules.mjs reads it from the workbook):
 # black-header columns are required, and options boxed together on the Values sheet are alternatives.
-# Each becomes ONE short bullet inside a section the prompt already has (General / Other Features),
-# not a section of its own: the prompts are long enough.
+# The required ones become ONE short bullet in the General section. The "only one" boxes are NOT in the
+# prompt: the Export tab keeps one value per box (applyExclusive), so a prompt line would only add length.
 RULES_FILE = os.path.join(ROOT, "scripts", "wholesale_template_rules.json")
 
 
@@ -239,22 +239,8 @@ def required_bullet(cat, options):
     if not always and not cond:
         return ""
     parts = [", ".join(always)] if always else []
-    parts += [f"{a} for {', '.join(sorted(t))} only" for a, t in cond.items()]
-    return (NL + NL + "- Required, never leave empty (use the closest allowed option; if the facts give nothing, say why in `review_flags`): "
-            + "; ".join(parts) + ".")
-
-
-def exclusive_bullet(cat, options):
-    """One bullet for the Other Features section: groups of options of which at most one may be returned."""
-    spell = {v.lower(): v for v in options[cat].get("Other Features", [])}
-    groups = []
-    for e in load_template_rules()["exclusive"]:
-        if e["category"] != cat.lower() or e["attr"] != "other features":
-            continue
-        vals = [spell[v] for v in e["values"] if v in spell]
-        if len(vals) > 1:
-            groups.append(" / ".join(vals))
-    return (NL + NL + "- At most one value from each of these groups: " + "; ".join(groups) + ".") if groups else ""
+    parts += [f"{a} ({', '.join(sorted(t))})" for a, t in cond.items()]
+    return NL + NL + "- Required (never empty; if no facts, note it in `review_flags`): " + "; ".join(parts) + "."
 
 
 def attributes_module(cat, options, caps, is_set=False):
@@ -267,7 +253,7 @@ def attributes_module(cat, options, caps, is_set=False):
     if "Color" in options[cat]:
         out += COLOR_RULE.format(color_cap=caps[cat].get("Color", 3))
     if "Other Features" in options[cat]:
-        out += OTHER_FEATURES_RULE + exclusive_bullet(cat, options)
+        out += OTHER_FEATURES_RULE
     if singles:
         out += SINGLE_RULE.format(names=", ".join(singles), hint=" (" + "; ".join(hints) + ")" if hints else "")
     if is_set:

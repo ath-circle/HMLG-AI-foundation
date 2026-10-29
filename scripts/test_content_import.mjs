@@ -561,7 +561,7 @@ ok(/prompt\.system_prompt \+ STAGE_COPY_BATCH_ADDENDUM/.test(api) && /a fact abo
   const rulesJson = JSON.parse(read("scripts/wholesale_template_rules.json"));
   ok(rulesJson.required.length > 10 && rulesJson.exclusive.length > 5, "the template's rules were extracted (scripts/extract_template_rules.mjs)");
   const builder = read("scripts/build_wholesale_attribute_prompts.py");
-  ok(/def required_bullet/.test(builder) && /def exclusive_bullet/.test(builder) && !/## Required attributes/.test(builder) && !/## Choose only one/.test(builder) && /RULES_HEAD\.format\(cat=cat\) \+ required_bullet\(cat, options\)/.test(builder) && /OTHER_FEATURES_RULE \+ exclusive_bullet\(cat, options\)/.test(builder), "the category prompts get the required / only-one rules as one bullet inside General / Other Features, not as sections of their own");
+  ok(/def required_bullet/.test(builder) && !/def exclusive_bullet/.test(builder) && !/## Required attributes/.test(builder) && /RULES_HEAD\.format\(cat=cat\) \+ required_bullet\(cat, options\)/.test(builder), "the category prompts get the required attributes as one short bullet in General; the 'only one' boxes are enforced at export, not in the prompt");
 }
 
 console.log(`\nContent import: ${passed} passed`);
