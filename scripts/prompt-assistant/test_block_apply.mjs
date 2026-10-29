@@ -130,4 +130,35 @@ const roleCell = (t) => t.c1.system.find((c) => c.title.trim().toUpperCase() ===
   T.ok(roleCell(THD).text.includes("CHANGED IN AIRTABLE"), "...it holds Airtable's text");
 }
 
+{
+  T.section("a pull also makes shared blocks of cells that prompts of one marketplace hold word for word");
+  const { X, S, by } = await setup();
+  const W = by(10), THD = by(11), AMZ = by(12);
+  // two prompts of one marketplace say the same thing in ROLE; a third (another marketplace) too, but it must not join
+  THD.base = W.base; THD.marketplace = W.marketplace;
+  const text = roleCell(W).text;
+  roleCell(THD).text = text;
+  roleCell(AMZ).text = text;
+  T.eq(S.blocks.length, 0, "no shared block yet");
+  S.at[W.id] = X.toAirtable(W);
+  const pushedBefore = X.toAirtable(W)["Call 1 System Prompt"];
+  X.pullFromSnapshot(W);
+  const auto = X.autoShareBlocks([W]);
+  const role = S.blocks.find((b) => b.pos === "system" && b.stage === "c1" && /role/.test(b.name));
+  T.ok(auto.made >= 1 && !!role, "the pull made a shared block of the ROLE cell (" + auto.made + " new, " + auto.linked + " references)");
+  T.eq(roleCell(W).text, "⟦" + role.name + "⟧", "the pulled prompt references it");
+  T.eq(roleCell(THD).text, "⟦" + role.name + "⟧", "...and so does the other prompt of the marketplace with the same words");
+  T.ok(!roleCell(AMZ).text.includes("⟦@"), "a prompt of another marketplace is left alone");
+  T.eq(X.toAirtable(W)["Call 1 System Prompt"], pushedBefore, "what would be pushed is unchanged");
+  const again = X.autoShareBlocks([W]);
+  T.eq(again.made, 0, "a second pull makes nothing new");
+  // a cell that differs is never touched
+  roleCell(THD).text = "A different role.";
+  S.at[THD.id] = X.toAirtable(THD);
+  const before = S.blocks.length;
+  X.pullFromSnapshot(THD);
+  X.autoShareBlocks([THD]);
+  T.ok(roleCell(THD).text === "A different role." && S.blocks.length >= before, "a cell that differs stays plain text");
+}
+
 process.exitCode = T.done() ? 1 : 0;

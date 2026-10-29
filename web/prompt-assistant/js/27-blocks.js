@@ -302,6 +302,35 @@ function relinkBlocks(T) {
   }
   return n;
 }
+// After a pull, make a shared block of every cell that a pulled prompt holds word for word with another prompt of the SAME
+// marketplace and that no existing block covers (relinkBlocks has just put the existing blocks back). Same steps as the
+// Share dialog with its defaults (name, the prompts whose text is identical); a cell that differs is never touched.
+// Returns { made, linked }: new blocks, and prompts that now reference them.
+function autoShareBlocks(pulled) {
+  const ids = new Set((pulled || []).map(T => T.id));
+  const done = new Set();
+  let made = 0, linked = 0;
+  for (let guard = 0; guard < 500; guard++) {
+    // the next (cell text, pulled prompt) not looked at yet; the suggestions are worked out again each time, the cells change
+    let step = null;
+    for (const s of shareSuggestions()) {
+      for (const u of s.users) {
+        if (!ids.has(u.T.id)) continue;
+        const k = JSON.stringify([s.stage, s.pos, s.title, s.text, u.T.base]);
+        if (!done.has(k)) { step = { s, u, k }; break; }
+      }
+      if (step) break;
+    }
+    if (!step) break;
+    done.add(step.k);
+    const m = shareState(step.u.T, step.s.stage, step.s.pos, step.u.cell, { kind: 'mp' });   // sharing within the prompt's own marketplace
+    if (shareProblem(m)) continue;
+    if (!shareCandidates(m).some(c => c.same && !c.already)) continue;                       // nobody else of that marketplace says the same
+    const r = applyShareFromModal(m);
+    made++; linked += r.n;
+  }
+  return { made, linked };
+}
 // every block of a group into every member where that changes nothing a person wrote ('same' or 'none')
 function applyGroupBlocks(g) {
   let applied = 0, skipped = 0;

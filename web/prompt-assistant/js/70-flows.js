@@ -125,11 +125,20 @@ ACT['pullat-go'] = () => {
   const m = S.modal;
   if (!m || m.phase !== 'review') return;
   const todo = m.items.filter(d => m.sel.has(d.T.id));
-  const linked = todo.reduce((n, d) => n + (pullFromSnapshot(d.T) || 0), 0);
+  const relinked = todo.reduce((n, d) => n + (pullFromSnapshot(d.T) || 0), 0);
+  const auto = autoShareBlocks(todo.map(d => d.T));       // cells the pulled prompts hold word for word with their marketplace's others
   S.modal = null;
   renderAll();
-  toast(tr('已从 Airtable 拉回 ' + todo.length + ' 个 prompt' + (linked ? '，并自动关联了 ' + linked + ' 个共享块' : '') + '（Ctrl+Z 可以撤销）', 'Pulled ' + todo.length + ' ' + plural(todo.length, 'prompt', 'prompts') + ' in from Airtable' + (linked ? ' and linked ' + linked + ' shared ' + plural(linked, 'block', 'blocks') : '') + ' (Ctrl+Z undoes it)'));
+  toast(tr('已从 Airtable 拉回 ' + todo.length + ' 个 prompt' + shareNote(relinked, auto, true) + '（Ctrl+Z 可以撤销）', 'Pulled ' + todo.length + ' ' + plural(todo.length, 'prompt', 'prompts') + ' in from Airtable' + shareNote(relinked, auto, false) + ' (Ctrl+Z undoes it)'));
 };
+
+// what a pull did about shared blocks, for the toast: put back ones that existed, made new ones
+function shareNote(relinked, auto, zh) {
+  const parts = [];
+  if (relinked) parts.push(zh ? '关联了 ' + relinked + ' 个已有的共享块' : 'linked ' + relinked + ' existing shared ' + plural(relinked, 'block', 'blocks'));
+  if (auto.made) parts.push(zh ? '新建了 ' + auto.made + ' 个共享块（' + auto.linked + ' 处引用）' : 'made ' + auto.made + ' new shared ' + plural(auto.made, 'block', 'blocks') + ' (' + auto.linked + ' ' + plural(auto.linked, 'reference', 'references') + ')');
+  return parts.length ? (zh ? '，并' + parts.join('、') : ' and ' + parts.join(', ')) : '';
+}
 
 // one row, fresh: used right before a push, so "someone edited it in Airtable" is noticed
 async function refreshRecord(T) {

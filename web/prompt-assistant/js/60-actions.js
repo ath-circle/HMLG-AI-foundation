@@ -641,9 +641,10 @@ ACT['pv-stage'] = el => { S.pvStage = el.dataset.s; renderSide(); };
 ACT['diff-vs'] = el => { S.diffVs = el.dataset.v; renderSide(); };
 ACT['diff-pull'] = () => {
   const T = cur();
-  pullFromSnapshot(T);
+  const relinked = pullFromSnapshot(T) || 0;
+  const auto = autoShareBlocks([T]);
   renderAll();
-  toast(tr('已拉回 Airtable 的版本，格子已按它重新拆开', 'Pulled in the Airtable version; the cells were split again from it'));
+  toast(tr('已拉回 Airtable 的版本，格子已按它重新拆开' + shareNote(relinked, auto, true), 'Pulled in the Airtable version; the cells were split again from it' + shareNote(relinked, auto, false)));
 };
 ACT['diff-keep'] = () => {
   const T = cur();
