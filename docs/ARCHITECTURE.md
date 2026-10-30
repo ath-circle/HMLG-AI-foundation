@@ -160,6 +160,19 @@ web/
                                 Reuses export-template's shared.js/tool.css
                                 for auth, i18n, and the
                                 theme toggle.
+  listing-requirements/        Listing Requirements (any signed-in user): a
+                                marketplace account manager fills in what a
+                                listing must look like — marketplace,
+                                taxonomies, voice, unit preferences, final
+                                format, and per section (title / description /
+                                bullets / added ones) a format, examples, info
+                                for AI, things to avoid and a length range.
+                                Sheets can be forked and exported as CSV (one
+                                row per section). No Edge Function: the page
+                                talks to Supabase directly (sql/124: table +
+                                RLS, listing_req_options(),
+                                listing_req_example()). model.js is pure and
+                                tested by scripts/test_listing_requirements.mjs.
   prompt-assistant/            Prompt Assistant (admin only): split a Prompt
                                 Manager row into cells, shared blocks and
                                 variables (lengths, field lists, Call 1 → Call 2
