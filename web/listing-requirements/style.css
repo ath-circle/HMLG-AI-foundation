@@ -227,6 +227,10 @@
 .fmt-box .fmt-add3 .col + .col{border-left:1px solid var(--line)}
 @media (max-width:760px){.fmt-box .fmt-add3 .col + .col{border-left:0;border-top:1px solid var(--line)}}
 
+/* bullets amount and note, under the length row */
+.sec-extra{display:grid;grid-template-columns:1fr 2fr;gap:14px}
+@media (max-width:760px){.sec-extra{grid-template-columns:1fr}}
+
 /* info for AI and avoid: the two boxes end at the same line, whatever sits under avoid */
 .two > div{display:flex;flex-direction:column}
 .two > div > .zone{flex:1}

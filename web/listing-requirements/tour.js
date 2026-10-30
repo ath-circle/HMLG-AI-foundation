@@ -61,8 +61,8 @@ export function makeSteps({ edit }) {
       section: SEC.list, target: '.lr-list tbody tr:first-child .act',
       title: { zh: '每一行能做什么', en: 'What you can do with a row' },
       body: {
-        zh: '<ul><li><b>编辑</b>打开这张表。只有填表人和 admin 能改，别人的表显示「查看」。</li><li><b>Fork</b>把它复制成一张新草稿，改完再保存。</li><li><b>归档</b>把它从列表里拿走。</li></ul>',
-        en: '<ul><li><b>Edit</b> opens the sheet. Only its author and admins can change it; for anyone else it says View.</li><li><b>Fork</b> copies it into a new draft that you can change and save.</li><li><b>Archive</b> takes it off the list.</li></ul>',
+        zh: '<ul><li><b>编辑</b>打开这张表。任何登录的人都能改，所以改之前最好和填表人说一声。</li><li><b>Fork</b>把它复制成一张新草稿，改完再保存。</li><li><b>归档</b>把它从列表里拿走。</li></ul>',
+        en: '<ul><li><b>Edit</b> opens the sheet. Anyone signed in can change it, so it is worth telling the author before you do.</li><li><b>Fork</b> copies it into a new draft that you can change and save.</li><li><b>Archive</b> takes it off the list.</li></ul>',
       },
     },
     {
@@ -171,6 +171,14 @@ export function makeSteps({ edit }) {
       body: {
         zh: '<p>选按字符数还是按单词数，再填最少和最多。两个都可以空着。</p>',
         en: '<p>Choose characters or words, then a minimum and a maximum. Either can be left empty.</p>',
+      },
+    },
+    {
+      section: SEC.s2, target: '.sec .sec-extra', demo: true, enter: () => edit(2, 'info'),
+      title: { zh: 'Bullet 数量和备注（选填）', en: 'Bullets amount and note (optional)' },
+      body: {
+        zh: '<p>Feature Bullets 这类 section 可以写要几条 bullet。备注里写上面没覆盖到的要求。两项都不是必填。</p>',
+        en: '<p>For a section like Feature Bullets, say how many bullets it needs. Use the note for anything the boxes above do not cover. Neither is required.</p>',
       },
     },
     {

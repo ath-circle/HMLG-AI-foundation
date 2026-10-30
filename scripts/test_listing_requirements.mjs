@@ -56,6 +56,19 @@ test('problems lists what is missing and is empty when complete', () => {
   assert.ok(problems(t).some(p => p.includes('needs a name')))
 })
 
+test('bullets amount and note are optional, and a bad bullets amount is a problem', () => {
+  const s = filled()
+  assert.deepEqual(problems(s), [])
+  s.sections[2].bullets = '5'; s.sections[2].note = 'x'
+  assert.deepEqual(problems(s), [])
+  for (const bad of ['0', '2.5', '-1', 'abc']) {
+    s.sections[2].bullets = bad
+    assert.ok(problems(s).some(p => p.includes('bullets amount')), bad)
+  }
+  assert.equal(normalizeSheet({ sections: [{ name: 'old' }] }).sections[0].bullets, '')
+  assert.equal(forkSheet({ ...filled(), id: 'x', sections: [{ ...blankSection('B'), bullets: '4', note: 'n' }] }).sections[0].bullets, '4')
+})
+
 test('fork copies content, new ids, a draft, remembers the source', () => {
   const src = { ...filled(), id: 'abc', status: 'submitted', created_by: 'u1', created_by_name: 'Pat', updated_at: 't' }
   const f = forkSheet(src)
@@ -73,6 +86,7 @@ test('fork copies content, new ids, a draft, remembers the source', () => {
 test('csv: one row per section, header width, multi-value cells', () => {
   const a = { ...filled(), id: 'a1', created_by_name: 'Pat', updated_at: '2026-10-30' }
   a.sections[0].examples = ['one', 'two']
+  a.sections[0].bullets = '5'; a.sections[0].note = 'first bullet: material'
   const rows = csvRows([a, { ...filled(), id: 'b2', title: 'Other' }])
   assert.equal(rows[0], CSV_HEADER)
   assert.equal(rows.length, 1 + 6)
@@ -87,6 +101,8 @@ test('csv: one row per section, header width, multi-value cells', () => {
   assert.equal(first[CSV_HEADER.indexOf('Avoid: Facts')], '')
   assert.equal(first[CSV_HEADER.indexOf('Avoid: Attributes')], '')
   assert.equal(first[CSV_HEADER.indexOf('Created by')], 'Pat')
+  assert.equal(first[CSV_HEADER.indexOf('Bullets amount')], '5')
+  assert.equal(first[CSV_HEADER.indexOf('Section notes')], 'first bullet: material')
 })
 
 test('csv: a sheet with no sections still gets a row', () => {

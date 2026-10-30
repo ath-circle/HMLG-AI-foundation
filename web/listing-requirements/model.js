@@ -60,7 +60,7 @@ let seq = 0
 export const newId = () => 's' + Date.now().toString(36) + (seq++).toString(36) + Math.random().toString(36).slice(2, 6)
 
 export function blankSection(name = '') {
-  return { id: newId(), name, format: [], examples: [''], info: [], avoid: [], length: { unit: 'characters', min: '', max: '' } }
+  return { id: newId(), name, format: [], examples: [''], info: [], avoid: [], length: { unit: 'characters', min: '', max: '' }, bullets: '', note: '' }
 }
 
 export function blankSheet() {
@@ -174,6 +174,7 @@ export function problemItems(sheet) {
     if (!s.examples.some(e => e.trim())) add(2, `${n}: add at least one example`)
     const { min, max } = s.length
     if (min !== '' && max !== '' && Number(min) > Number(max)) add(2, `${n}: the minimum is larger than the maximum`)
+    if (s.bullets !== '' && !(Number.isInteger(Number(s.bullets)) && Number(s.bullets) >= 1)) add(2, `${n}: the bullets amount must be a whole number`)
   })
   return out
 }
@@ -187,7 +188,7 @@ export const CSV_HEADER = [
   'Final format', 'Final format notes', 'Final format example',
   'Section', 'Format', 'Examples',
   'Info for AI: Facts', 'Info for AI: Attributes', 'Avoid: Facts', 'Avoid: Attributes', 'Avoid: Words',
-  'Length unit', 'Min length', 'Max length',
+  'Length unit', 'Min length', 'Max length', 'Bullets amount', 'Section notes',
   'Created by', 'Updated',
 ]
 
@@ -213,7 +214,7 @@ export function csvRows(rows) {
         ...head, sec.name, formatText(sec.format), numberedList(sec.examples),
         itemsText(sec.info, 'fact'), itemsText(sec.info, 'attr'),
         itemsText(sec.avoid, 'fact'), itemsText(sec.avoid, 'attr'), itemsText(sec.avoid, 'custom'),
-        sec.length.unit, sec.length.min, sec.length.max,
+        sec.length.unit, sec.length.min, sec.length.max, sec.bullets, sec.note,
         ...tail,
       ])
     }

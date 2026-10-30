@@ -28,8 +28,8 @@ const S = {
 }
 
 const ARCHIVE_DAYS = 30
-const canEdit = () => !S.meta?.archived_at && (!S.id || S.meta?.created_by === S.uid || S.isAdmin)
-const isMine = r => r.created_by === S.uid || S.isAdmin
+// Any signed-in user can change any sheet (sql/126); only an archived sheet is read-only until it is restored.
+const canEdit = () => !S.meta?.archived_at
 const daysLeft = r => Math.max(0, ARCHIVE_DAYS - Math.floor((Date.now() - new Date(r.archived_at)) / 864e5))
 const groupLabel = k => { const g = FIELD_GROUPS.find(x => x.key === k); return tr(g.zh, g.en) }
 const sec = sid => S.sheet.sections.find(s => s.id === sid)
@@ -253,7 +253,6 @@ function listHTML() {
       <th>${tr('标题', 'Title')}</th><th>${tr('平台', 'Marketplace')}</th><th>${tr('类目', 'Taxonomy')}</th>
       <th>${tr('Section', 'Sections')}</th><th>${tr('状态', 'Status')}</th><th>${tr('填表人', 'By')}</th><th>${arch ? tr('删除倒计时', 'Deleted in') : tr('更新', 'Updated')}</th><th></th></tr></thead><tbody>
       ${rows.map(r => {
-        const mine = isMine(r)
         return `<tr>
         <td><input type="checkbox" data-act="sel" data-id="${r.id}"${S.sel.has(r.id) ? ' checked' : ''}></td>
         <td class="t">${esc(r.title || tr('（未命名）', '(untitled)'))}${r.forked_from ? ` <span class="muted" title="${tr('从另一张 fork 来', 'forked from another sheet')}">⑂</span>` : ''}</td>
@@ -263,10 +262,10 @@ function listHTML() {
         <td><span class="pill ${r.status === 'submitted' ? 'done' : 'draft'}">${r.status === 'submitted' ? tr('已提交', 'Submitted') : tr('草稿', 'Draft')}</span></td>
         <td>${esc(r.created_by_name)}</td>
         <td class="muted">${arch ? tr(`${daysLeft(r)} 天`, `${daysLeft(r)} days`) : esc((r.updated_at ?? '').slice(0, 10))}</td>
-        <td class="act"><button class="ibtn" data-act="open" data-id="${r.id}">${mine && !arch ? tr('编辑', 'Edit') : tr('查看', 'View')}</button>
+        <td class="act"><button class="ibtn" data-act="open" data-id="${r.id}">${arch ? tr('查看', 'View') : tr('编辑', 'Edit')}</button>
           <button class="ibtn" data-act="fork" data-id="${r.id}">Fork</button>
-          ${mine ? (arch ? `<button class="ibtn" data-act="restore" data-id="${r.id}">${tr('恢复', 'Restore')}</button>`
-            : `<button class="ibtn danger" data-act="archive" data-id="${r.id}">${tr('归档', 'Archive')}</button>`) : ''}</td></tr>`
+          ${arch ? `<button class="ibtn" data-act="restore" data-id="${r.id}">${tr('恢复', 'Restore')}</button>`
+            : `<button class="ibtn danger" data-act="archive" data-id="${r.id}">${tr('归档', 'Archive')}</button>`}</td></tr>`
       }).join('')}</tbody></table>`
       : `<div class="lr-empty">${S.rows.length ? tr('没有符合的需求单', 'No sheets match') : tr('还没有需求单，点右上角「新需求单」开始。', 'No sheets yet. Start with "New sheet".')}</div>`}
   </div>`
@@ -296,7 +295,7 @@ function editHTML() {
       <span class="muted" style="font-size:12px">${S.dirty ? tr('有未保存的改动', 'Unsaved changes') : ''}</span>
     </div>
     ${S.meta?.archived_at ? `<div class="lr-ro">${tr(`这张表已归档，${daysLeft(S.meta)} 天后自动删除。恢复后才能修改。`, `This sheet is archived and will be deleted in ${daysLeft(S.meta)} days. Restore it to edit.`)}
-      ${isMine(S.meta) ? `<button class="ibtn" style="margin-left:8px" data-act="restore-cur">${tr('恢复', 'Restore')}</button>` : ''}</div>` : !ed ? `<div class="lr-ro">${tr('这是别人填的，你只能查看。想改请点 Fork，会复制一份给你。', 'Someone else wrote this one, so it is read-only for you. Use Fork to get your own copy to edit.')}</div>` : ''}
+      <button class="ibtn" style="margin-left:8px" data-act="restore-cur">${tr('恢复', 'Restore')}</button></div>` : ''}
     ${probs.length ? `<div class="lr-problems"><b>${tr('提交前还差这些：', 'Before this can be submitted:')}</b><ul>${probs.map(p => `<li><a href="#" data-act="step" data-n="${p.step}">${tr('第', 'Step ')}${p.step}${tr(' 步', '')}</a> · ${esc(p.text)}</li>`).join('')}</ul></div>` : ''}
 
     ${stepperHTML()}
@@ -450,6 +449,13 @@ function sectionHTML(s, i, ed) {
           <span>${tr('最少', 'min')}</span><input type="number" min="0" data-sid="${s.id}" data-sf="len.min" value="${esc(s.length.min)}"${D}>
           <span>${tr('最多', 'max')}</span><input type="number" min="0" data-sid="${s.id}" data-sf="len.max" value="${esc(s.length.max)}"${D}>
         </div></div>
+
+      <div class="sec-extra">
+        <div><label class="f">${tr('BULLETS AMOUNT · 要几条 bullet（选填）', 'BULLETS AMOUNT (optional)')}</label>
+          <input type="number" min="1" step="1" class="w" data-sid="${s.id}" data-sf="bullets" placeholder="${tr('例如 5', 'e.g. 5')}" value="${esc(s.bullets)}"${D}></div>
+        <div class="span2"><label class="f">${tr('NOTE · 备注（选填）', 'NOTE (optional)')}</label>
+          <textarea class="w" rows="2" data-sid="${s.id}" data-sf="note" placeholder="${tr('这一部分还有什么要交代的，例如：第一条 bullet 一定要写材质', 'Anything else about this section, e.g. the first bullet must be about the material')}"${D}>${esc(s.note)}</textarea></div>
+      </div>
     </div>
   </div>`
 }
@@ -567,6 +573,8 @@ function setSectionField(sid, f, k, val) {
   else if (f === 'len.unit') s.length.unit = val
   else if (f === 'len.min') s.length.min = val
   else if (f === 'len.max') s.length.max = val
+  else if (f === 'bullets') s.bullets = val
+  else if (f === 'note') s.note = val
   mark()
 }
 
