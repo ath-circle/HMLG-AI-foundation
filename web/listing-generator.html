@@ -410,15 +410,17 @@
           <div>
             <label for="collMapInternal" data-i18n="lg.coll.mapInternal">Internal collection name column</label>
             <select id="collMapInternal"></select>
-            <select id="collMapKind" style="margin-top:6px">
-              <option value="name" data-i18n="lg.coll.kindName">The column holds the internal collection name</option>
-              <option value="master" data-i18n="lg.coll.kindMaster">The column holds the model master (first 4 digits)</option>
-            </select>
           </div>
           <div>
             <label for="collMapMp" data-i18n="lg.coll.mapMp">This marketplace's name column</label>
             <select id="collMapMp"></select>
           </div>
+        </div>
+        <div style="margin-top:10px">
+          <select id="collMapKind">
+            <option value="name" data-i18n="lg.coll.kindName">The column holds the internal collection name</option>
+            <option value="master" data-i18n="lg.coll.kindMaster">The column holds the model master (first 4 digits)</option>
+          </select>
         </div>
         <div id="collMapWarn" class="err hidden" style="margin-top:10px"></div>
         <div id="collMapPreview" class="hint" style="margin-top:10px"></div>
@@ -2539,6 +2541,12 @@ async function saveCollItems(items) {
 const COLL_UPLOAD_HEADER_HINTS = { "Home Depot": ["homedepot"] };
 const normHeader = (h) => String(h ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const cleanCell = (v) => String(v ?? "").replace(/\u00a0/g, " ").trim();
+// Which column to preselect for the internal key: a "collection" header for names, "model" / "lookup" for a model master.
+function pickInternalCol(header, kind, fallback) {
+  const re = kind === "master" ? /^(model|lookupvalue|modelnumber|master)$/ : /collection/;
+  const i = header.findIndex((h) => re.test(normHeader(h)));
+  return i >= 0 ? i : fallback;
+}
 let collParsed = null; // { header: string[], rows: any[][] } from the last Read Excel
 
 const collFail = (msg) => { $("collErr").textContent = msg; $("collErr").classList.remove("hidden"); };
@@ -2576,7 +2584,10 @@ function paintCollMapPreview() {
 }
 
 $("collMapInternal").addEventListener("change", paintCollMapPreview);
-$("collMapKind").addEventListener("change", paintCollMapPreview);
+$("collMapKind").addEventListener("change", () => {
+  if (collParsed) $("collMapInternal").value = String(pickInternalCol(collParsed.header, $("collMapKind").value, collParsed.header.findIndex(Boolean)));
+  paintCollMapPreview();
+});
 $("collMapMp").addEventListener("change", paintCollMapPreview);
 
 $("parseCollFile").addEventListener("click", async () => {
@@ -2602,7 +2613,7 @@ $("parseCollFile").addEventListener("click", async () => {
       header.map((h, i) => (h ? `<option value="${i}">${esc(h)}</option>` : "")).join("");
     $("collMapInternal").innerHTML = opts;
     $("collMapMp").innerHTML = opts;
-    $("collMapInternal").value = String(firstIdx);
+    $("collMapInternal").value = String(pickInternalCol(header, $("collMapKind").value, firstIdx));
     $("collMapMp").value = mpIdx >= 0 ? String(mpIdx) : "";
     $("collMapBox").classList.remove("hidden");
     paintCollMapPreview();
