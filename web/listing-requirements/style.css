@@ -203,3 +203,6 @@
 .lr-steps .bad{background:var(--bad);color:#fff;border-radius:10px;padding:0 6px;font-size:11px;line-height:17px}
 .lr-stepnav{display:flex;justify-content:space-between;gap:10px;margin-top:6px}
 .lr-problems a{color:var(--accent-text);font-weight:600}
+
+/* the topbar has a Tour button; the engine's floating one would sit on top of the field panel */
+.tour-fab{display:none!important}

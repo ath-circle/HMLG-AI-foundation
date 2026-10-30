@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Listing Requirements Guide</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;600;700&family=Noto+Sans+SC:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+  :root{
+    --bg:#f5eee6; --surface:#fffbf6; --sidebar:#2e2016; --ink:#2b1d12; --muted:#7a6553;
+    --line:#e3d3c2; --line-strong:#d3bea8;
+    --accent:#c57535; --accent-text:#9a531d; --accent-ink:#ffffff; --accent-soft:#f6e1cf;
+    --warn:#8a6d1f; --warn-soft:#f5efdd;
+    --code-bg:#f1e6d9;
+    --side-ink:#f1eee3; --side-muted:#a89e88; --side-line:#4a3626;
+    --radius:14px;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#120b06; --surface:#1c130c; --sidebar:#0c0704; --ink:#f0e6da; --muted:#b3a08e;
+      --line:#3b2e23; --line-strong:#54402f;
+      --accent:#e08f50; --accent-text:#e08f50; --accent-ink:#1f1108; --accent-soft:#3a2616;
+      --warn:#d4b25c; --warn-soft:#332c17;
+      --code-bg:#2f2318;
+      --side-ink:#eee8db; --side-muted:#a08c78; --side-line:#33261c;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#120b06; --surface:#1c130c; --sidebar:#0c0704; --ink:#f0e6da; --muted:#b3a08e;
+    --line:#3b2e23; --line-strong:#54402f;
+    --accent:#e08f50; --accent-text:#e08f50; --accent-ink:#1f1108; --accent-soft:#3a2616;
+    --warn:#d4b25c; --warn-soft:#332c17;
+    --code-bg:#2f2318;
+    --side-ink:#eee8db; --side-muted:#a08c78; --side-line:#33261c;
+    color-scheme: dark;
+  }
+
+  *{box-sizing:border-box}
+  html[lang="zh"] body{font-family:"Noto Sans SC","Source Sans 3",-apple-system,"Segoe UI",sans-serif}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Source Sans 3",-apple-system,"Segoe UI",sans-serif;
+    font-size:16px; line-height:1.6;
+  }
+
+  .layout{display:flex; min-height:100vh; align-items:flex-start}
+
+  .rail{
+    flex:none; width:230px; background:var(--sidebar); color:var(--side-ink);
+    position:sticky; top:0; height:100vh; overflow-y:auto;
+    padding:28px 20px; display:flex; flex-direction:column; gap:18px;
+  }
+  .rail-brand .kicker{color:#8fb894; margin-bottom:6px}
+  .rail-brand strong{
+    font-family:"Fraunces",Georgia,serif; font-weight:600; font-size:19px;
+    display:block; line-height:1.2; text-wrap:balance;
+  }
+  html[lang="zh"] .rail-brand strong{font-family:"Noto Sans SC",sans-serif}
+  .rail-top{display:flex; align-items:center; justify-content:space-between; gap:10px}
+  .lang-toggle{
+    flex:none; display:inline-flex; border:1px solid var(--side-line); border-radius:20px;
+    overflow:hidden; font-family:"JetBrains Mono",monospace; font-size:11px; font-weight:500;
+  }
+  .lang-toggle button{
+    border:0; background:transparent; color:var(--side-muted); padding:5px 9px; cursor:pointer;
+    font:inherit;
+  }
+  .lang-toggle button.on{background:rgba(224,143,80,.24); color:var(--side-ink)}
+  .rail-back{
+    display:inline-flex; align-items:center; gap:6px; font-size:12.5px; font-weight:600;
+    color:var(--side-muted); text-decoration:none;
+  }
+  .rail-back:hover{color:var(--side-ink)}
+  .rail nav{display:flex; flex-direction:column; gap:2px}
+  .rail nav a{
+    display:flex; align-items:center; gap:10px; padding:9px 10px; border-radius:8px;
+    color:var(--side-muted); text-decoration:none; font-size:14px; font-weight:600;
+    border-left:2px solid transparent;
+  }
+  .rail nav a .n{
+    font-family:"JetBrains Mono",monospace; font-size:11px; font-weight:500;
+    color:var(--side-muted); width:18px;
+  }
+  .rail nav a.active{color:var(--side-ink); background:rgba(224,143,80,.16); border-left-color:#e08f50}
+  .rail nav a.active .n{color:#8fb894}
+  .rail nav a:hover:not(.active){color:var(--side-ink)}
+  .rail-foot{margin-top:auto; font-size:11.5px; color:var(--side-muted); line-height:1.55; border-top:1px solid var(--side-line); padding-top:16px}
+
+  .main{flex:1; min-width:0; padding:56px 40px 90px}
+  .page{max-width:720px; margin:0 auto}
+
+  .kicker{
+    font-family:"JetBrains Mono",ui-monospace,monospace; font-size:12px;
+    text-transform:uppercase; letter-spacing:.11em; color:var(--accent-text);
+    font-weight:500; margin:0 0 14px;
+  }
+  h1{
+    font-family:"Fraunces",Georgia,serif; font-weight:600;
+    font-size:clamp(28px,4vw,38px); line-height:1.1; letter-spacing:-.01em;
+    margin:0 0 16px; text-wrap:balance;
+  }
+  html[lang="zh"] h1, html[lang="zh"] h2, html[lang="zh"] .chapter-num, html[lang="zh"] .rail-brand strong{
+    font-family:"Noto Sans SC",sans-serif;
+  }
+  .lede{color:var(--muted); font-size:17px; max-width:56ch; margin:0 0 48px}
+  .lede b{color:var(--ink); font-weight:600}
+
+  section.chapter{margin-bottom:64px; scroll-margin-top:24px}
+  section.chapter:last-of-type{margin-bottom:32px}
+
+  .chapter-head{display:flex; align-items:baseline; gap:14px; margin-bottom:6px}
+  .chapter-num{font-family:"Fraunces",serif; font-weight:600; font-size:15px; color:var(--accent-text); flex:none}
+  h2{font-family:"Fraunces",Georgia,serif; font-weight:600; font-size:25px; margin:0; letter-spacing:-.005em; text-wrap:balance}
+  .chapter-sub{color:var(--muted); font-size:14.5px; margin:10px 0 26px; max-width:60ch}
+
+  ol.steps{list-style:none; margin:0 0 26px; padding:0}
+  ol.steps > li{
+    display:flex; align-items:flex-start; gap:14px;
+    padding:12px 0; border-top:1px solid var(--line);
+    font-size:15px;
+  }
+  ol.steps > li:first-child{border-top:none}
+  ol.steps > li > .n{
+    flex:none; width:26px; height:26px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center; margin-top:1px;
+    font-family:"JetBrains Mono",monospace; font-size:13px; font-weight:500;
+    color:var(--accent-text); background:var(--accent-soft);
+  }
+  ol.steps > li > .t{flex:1; min-width:0}
+  ol.steps code, p code{
+    font-family:"JetBrains Mono",monospace; font-size:.86em;
+    background:var(--code-bg); padding:.1em .42em; border-radius:5px;
+  }
+
+  .callout{
+    background:var(--warn-soft); border:1px solid color-mix(in srgb, var(--warn) 40%, transparent);
+    border-radius:10px; padding:14px 16px; font-size:14px; color:var(--ink);
+    margin:0 0 26px;
+  }
+  .callout b{color:var(--warn)}
+
+  .screen-frame{
+    border-radius:var(--radius); overflow:hidden;
+    border:1px solid var(--line); box-shadow:0 1px 2px rgba(0,0,0,.04);
+    margin:0 0 28px;
+  }
+  .screen-chrome{display:flex; align-items:center; gap:6px; padding:9px 12px; background:var(--surface); border-bottom:1px solid var(--line)}
+  .screen-chrome i{width:9px;height:9px;border-radius:50%;background:var(--line-strong)}
+  .screen-chrome span{margin-left:8px; font-family:"JetBrains Mono",monospace; font-size:11px; color:var(--muted)}
+  .screen-body{padding:26px 24px}
+  .app{
+    --a-bg:#f5eee6; --a-panel:#fffbf6; --a-ink:#2b1d12; --a-muted:#7a6553;
+    --a-line:#e3d3c2; --a-accent:#c57535; --a-accent-ink:#fff;
+    background:var(--a-bg); color:var(--a-ink);
+    font:15px/1.55 ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  @media (prefers-color-scheme: dark){
+    .app{
+      --a-bg:#120b06; --a-panel:#1c130c; --a-ink:#f0e6da; --a-muted:#b3a08e; --a-line:#3b2e23;
+      --a-accent:#e08f50; --a-accent-ink:#1f1108;
+    }
+  }
+  .app h3{font-size:18px;margin:0 0 4px;letter-spacing:-.01em;font-weight:700}
+  .app .a-sub{color:var(--a-muted);font-size:13px;margin:0 0 20px}
+  .app .a-card{background:var(--a-panel);border:1px solid var(--a-line);border-radius:10px;padding:18px}
+  .app label{display:block;font-weight:600;font-size:12.5px;margin-bottom:6px}
+  .app .a-select,.app .a-textarea,.app .a-input{
+    padding:9px 11px; font-size:14px; color:var(--a-ink);
+    background:var(--a-bg); border:1px solid var(--a-line); border-radius:7px;
+  }
+  .app .a-select{display:inline-block}
+  .app .a-row{display:flex;gap:12px;align-items:flex-end;margin-bottom:16px;flex-wrap:wrap}
+  .app .a-btn{font-weight:600;font-size:14px;padding:9px 18px;border:0;border-radius:7px;background:var(--a-accent);color:var(--a-accent-ink);display:inline-block}
+
+  hr.div{border:none; border-top:1px solid var(--line); margin:0 0 52px}
+  footer{color:var(--muted); font-size:13px; margin-top:8px}
+
+  @media (max-width:820px){
+    .layout{flex-direction:column}
+    .rail{position:relative; width:100%; height:auto; flex-direction:row; flex-wrap:wrap; align-items:center}
+    .rail-brand{margin-right:auto}
+    .rail-top{width:100%}
+    .rail nav{flex-direction:row; flex-wrap:wrap}
+    .rail-foot{display:none}
+    .main{padding:36px 20px 70px}
+  }
+</style>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/bg.css">
+</head>
+<body>
+<div class="layout">
+
+  <aside class="rail">
+    <div class="rail-top">
+      <div class="rail-brand">
+        <p class="kicker" data-zh="使用说明">Guide</p>
+        <strong data-zh="Listing 需求单">Listing Requirements</strong>
+      </div>
+      <div class="lang-toggle">
+        <button type="button" id="langEn" class="on">EN</button>
+        <button type="button" id="langZh">中文</button>
+      </div>
+    </div>
+    <div class="lang-toggle" id="themeToggle" style="align-self:flex-start">
+      <button type="button" id="themeLight">Light</button>
+      <button type="button" id="themeDark">Dark</button>
+    </div>
+    <a class="rail-back" href="/listing-requirements/"><span>&larr;</span><span data-zh="返回 Listing 需求单">Back to Listing Requirements</span></a>
+    <nav>
+      <a href="#overview" class="active"><span class="n">01</span><span data-zh="先看这一页">The short version</span></a>
+      <a href="#basics"><span class="n">02</span><span data-zh="Step 1：基本信息">Step 1: Basics</span></a>
+      <a href="#rules"><span class="n">03</span><span data-zh="Step 2：Format 规则">Step 2: Format rules</span></a>
+      <a href="#final"><span class="n">04</span><span data-zh="Step 3：Final format">Step 3: Final format</span></a>
+      <a href="#share"><span class="n">05</span><span data-zh="提交、Fork、归档、导出">Submit, fork, archive, export</span></a>
+      <a href="#notes"><span class="n">06</span><span data-zh="几件小事">Good to know</span></a>
+    </nav>
+    <p class="rail-foot" data-zh="内容按 2026-10-30 的页面整理。如果页面有变动，以实际界面为准。">Reflects the page as of 2026-10-30. If the page looks different, trust what is on screen over this guide.</p>
+  </aside>
+
+  <div class="main">
+  <div class="page">
+
+  <p class="kicker" data-zh="给 account manager">For account managers</p>
+  <h1 data-zh="把 listing 要求一次说清楚">Tell us exactly what a listing must look like</h1>
+  <p class="lede" data-zh="每个平台、每组类目填一张表。做 prompt 的人直接照着做，所以每一项写得越具体，来回追问就越少。">Fill in one sheet per marketplace and set of categories. The person building the prompts works straight from it, so the more concrete each answer is, the fewer follow-up questions there are.</p>
+
+  <section class="chapter" id="overview">
+    <div class="chapter-head"><span class="chapter-num">01</span><h2 data-zh="先看这一页">The short version</h2></div>
+    <p class="chapter-sub" data-zh="分三步填，边填边存，必填项都填完再提交。">Fill the sheet in three steps, save it as you go, submit it when the required fields are done.</p>
+<ol class="steps">
+  <li><span class="n">1</span><span class="t" data-zh="在首页打开 <b>Listing 需求单</b>，登录。任何启用的账号都能用。">Open <b>Listing Requirements</b> from the home page and sign in. Any active account can use it.</span></li>
+  <li><span class="n">2</span><span class="t" data-zh="点 <code>新需求单</code>。顶上有三个 step：<b>基本信息</b>、<b>Format 规则</b>、<b>Final format</b>。想点哪个都行，来回切换不会丢内容。">Press <code>New sheet</code>. The sheet has three steps along the top: <b>Basics</b>, <b>Format rules</b> and <b>Final format</b>. Click any of them whenever you like. Nothing is lost when you switch.</span></li>
+  <li><span class="n">3</span><span class="t" data-zh="随时点 <code>保存草稿</code>。带 <b>*</b> 的是提交前必填。">Press <code>Save draft</code> as you go. A <b>*</b> marks what is required before you can submit.</span></li>
+  <li><span class="n">4</span><span class="t" data-zh="填完点 <code>提交</code>。还缺什么会列出来，点一下就跳到对应的 step。">Press <code>Submit</code> when you are done. It lists anything still missing and takes you to the right step.</span></li>
+  <li><span class="n">5</span><span class="t" data-zh="想复用一张填好的表，或者改别人的表，用 <code>Fork</code>。想去掉一张，用 <code>归档</code>。想把数据拿出来，用 <code>导出 CSV</code>。">To reuse a finished sheet or change someone else&#39;s, use <code>Fork</code>. To remove one, use <code>Archive</code>. To get the data out, use <code>Export CSV</code>.</span></li>
+</ol>
+<div class="callout" data-zh="<b>谁能改什么</b>：自己填的表自己能改，admin 能改所有人的。登录的人都能看所有表、都能 Fork。还没有账号的话，请 admin 在 <a href=&quot;/admin&quot;>Accounts 页面</a>建一个。"><b>Who can change what</b>: you can edit your own sheets, and admins can edit any. Everyone signed in can read every sheet and fork it. No account yet? Ask an admin to create one on the <a href="/admin">Accounts page</a>.</div>
+  </section>
+  <section class="chapter" id="basics">
+    <div class="chapter-head"><span class="chapter-num">02</span><h2 data-zh="Step 1：基本信息">Step 1: Basics</h2></div>
+    <p class="chapter-sub" data-zh="这些规则用于哪个平台、哪些类目，用什么口吻，单位怎么写。">Which marketplace and categories the rules are for, the voice, and unit habits.</p>
+<ol class="steps">
+  <li><span class="n">1</span><span class="t" data-zh="在最上面给这张表起个<b>标题</b>，例如 <code>Wayfair Seating 2026</code>。">Give the sheet a <b>title</b> at the top, for example <code>Wayfair Seating 2026</code>.</span></li>
+  <li><span class="n">2</span><span class="t" data-zh="<b>Marketplace</b> 选一个。<b>Taxonomy</b> 在右边搜索，想选几个勾几个。大类（如 <code>Seating</code>）和具体类型（如 <code>Seating | Sofas</code>）是分开的，要哪个勾哪个。已选的会列在平台下面，<code>×</code> 可以去掉。"><b>Marketplace</b>: pick one. <b>Taxonomy</b>: search the list on the right and tick as many as the rules apply to. A category such as <code>Seating</code> and an item type such as <code>Seating | Sofas</code> are separate choices, so tick the ones you mean. What you picked is listed under the marketplace; <code>×</code> removes one.</span></li>
+  <li><span class="n">3</span><span class="t" data-zh="<b>Brand voice</b>：几句话写口吻，以及绝对不能出现的词。"><b>Brand voice</b>: a few lines on tone, and any words that must never appear.</span></li>
+  <li><span class="n">4</span><span class="t" data-zh="<b>单位与符号偏好</b>：英寸怎么写、重量怎么写、<code>20 x 30</code> 里用什么符号，数字用小数还是分数。别的（度数、百分比等）写在说明里。"><b>Unit and symbol preference</b>: how to write inches, weight, the sign in <code>20 x 30</code>, and whether numbers use decimals or fractions. The note box is for anything else, such as degrees or percentages.</span></li>
+</ol>
+<div class="callout" data-zh="每一块的标题都可以点一下收起或展开。">Every card has a heading you can click to collapse or expand it.</div>
+  </section>
+  <section class="chapter" id="rules">
+    <div class="chapter-head"><span class="chapter-num">03</span><h2 data-zh="Step 2：Format 规则">Step 2: Format rules</h2></div>
+    <p class="chapter-sub" data-zh="listing 的每一部分一块。默认有 Product Title、Description、Feature Bullets。">One block per part of a listing. Product Title, Description and Feature Bullets are there to start with.</p>
+    <p data-zh="改名、用 <code>↑</code> <code>↓</code> 换顺序、删除，或者点最下面的 <code>+ 添加 section</code>。section 左边的小箭头可以把它收起来。每个 section 都有下面五部分。">Rename a section, move it with <code>↑</code> <code>↓</code>, remove it, or press <code>+ Add section</code> at the bottom. The arrow on the left of a section collapses it. Each section has the same five parts.</p>
+<ol class="steps">
+  <li><span class="n">1</span><span class="t" data-zh="<b>Format</b>：按顺序排列的一行块，三种加法并排在下面。<code>{attribute}</code> 选一个字段，会被产品的真实值替换。<b>固定文字</b>原样输出：标签、逗号、圆点。框里 <code>Enter</code> 是换行，写多行 bullet 很方便，点 <code>加入</code> 或按 <code>Ctrl+Enter</code> 才会加进去。<code>[AI generated]</code> 把这一段交给 AI，可以写备注说明写什么。块可以拖动换顺序，<code>×</code> 删除。固定文字里直接打 <code>{seat_width}</code> 也会变成 attribute 块。"><b>Format</b>: a row of blocks in order. There are three ways to add one, side by side under the row. <code>{attribute}</code> picks a field, and the product&#39;s real value replaces it. <b>Fixed text</b> is printed exactly as written: labels, commas, bullet marks. <code>Enter</code> starts a new line inside the box, which suits multi-line bullets, and <code>Add</code> or <code>Ctrl+Enter</code> puts it in. <code>[AI generated]</code> leaves that part to the AI, with an optional note on what to write. Drag blocks to reorder them; <code>×</code> removes one. If you type <code>{seat_width}</code> inside fixed text, it becomes an attribute block.</span></li>
+  <li><span class="n">2</span><span class="t" data-zh="<b>Example</b>：至少一个符合格式的完整例子。可以点 <code>+ 再加一个例子</code> 多写几个。"><b>Example</b>: at least one complete example that follows the format. Add more with <code>+ Add another example</code>.</span></li>
+  <li><span class="n">3</span><span class="t" data-zh="<b>Info for AI</b>：这一段可以用到的字段。点一下这个框，右边打开字段栏，所有 fact 和 attribute 在同一个列表里。每个字段下面是示例产品上的值，能看出它长什么样。拖进框里，或者点一下加入。栏上方的分类按钮（尺寸、材质与颜色……）和搜索框可以缩小范围。"><b>Info for AI</b>: the fields this section may use. Click the box and the field panel opens on the right, with every fact and attribute in one list. Under each field is its value on an example product, so you can see what it looks like. Drag a field into the box, or click it. The buttons at the top of the panel (Dimensions, Material &amp; color and so on) and the search box narrow the list.</span></li>
+  <li><span class="n">4</span><span class="t" data-zh="<b>Avoid info / words</b>：不能出现的字段、词或短语。用法和 Info for AI 一样，也可以自己打字写词，回车加入。"><b>Avoid info / words</b>: fields, words or phrases that must not appear. It works like Info for AI, and you can also type your own word or phrase and press <code>Enter</code>.</span></li>
+  <li><span class="n">5</span><span class="t" data-zh="<b>Words / characters</b>：选字符数或单词数，再填最少和最多，两个都可以空着。"><b>Words / characters</b>: choose characters or words, then a minimum and a maximum. Either can stay empty.</span></li>
+</ol>
+<div class="callout" data-zh="<b>左边的预览</b>会用示例产品的真实值把每个 format 填出来。绿色是真实值，黄色虚线表示这个产品没有这个值，斜体是 AI 写的部分。字数超出你设的范围会变红。想看别的产品，在字段栏里输入型号点 <code>载入</code>。预览需要宽一点的窗口，窗口窄时会自动隐藏。"><b>The preview on the left</b> fills each format with an example product&#39;s real values. Green is a real value, a dotted yellow name means this product has none, and italics mark the part the AI writes. The count turns red when it falls outside your range. To see another product, type its model number in the field panel and press <code>Load</code>. The preview needs a wide window and hides itself on a narrow one.</div>
+<div class="callout" data-zh="<b>Fact 和 Attribute</b>：fact 是产品档案里的字段（<code>model_number</code>、<code>description</code>、<code>fabric_color</code>），attribute 是尺寸或筛选值（<code>seat_width</code>、<code>filter_style</code>）。页面上合成一个列表，每个字段有个小标签。导出的 CSV 里仍然分成两列。"><b>Facts and attributes</b>: a fact is a field of the product record (<code>model_number</code>, <code>description</code>, <code>fabric_color</code>), and an attribute is a measurement or filter value (<code>seat_width</code>, <code>filter_style</code>). The page shows them as one list with a small tag. The exported CSV keeps them in separate columns.</div>
+  </section>
+  <section class="chapter" id="final">
+    <div class="chapter-head"><span class="chapter-num">04</span><h2 data-zh="Step 3：Final format">Step 3: Final format</h2></div>
+    <p class="chapter-sub" data-zh="最后交付的文字是什么格式。">How the finished text is delivered.</p>
+<ol class="steps">
+  <li><span class="n">1</span><span class="t" data-zh="<b>格式</b>（必填）：纯文本、HTML、Markdown 或其他。"><b>Format</b> (required): plain text, HTML, Markdown or other.</span></li>
+  <li><span class="n">2</span><span class="t" data-zh="<b>说明</b>：允许哪些标签、换行怎么处理、每条 bullet 占一行等。"><b>Notes</b>: which tags are allowed, how line breaks work, one bullet per line.</span></li>
+  <li><span class="n">3</span><span class="t" data-zh="<b>Example</b>：贴一段最终交付出来的样子，带上标签，这样不用猜。"><b>Example</b>: paste what the finished text looks like, tags included, so nobody has to guess.</span></li>
+</ol>
+  </section>
+  <section class="chapter" id="share">
+    <div class="chapter-head"><span class="chapter-num">05</span><h2 data-zh="提交、Fork、归档、导出">Submit, fork, archive, export</h2></div>
+    <p class="chapter-sub" data-zh="一张表顶部和列表页上的按钮分别做什么。">What the buttons at the top of a sheet and on the list do.</p>
+<ol class="steps">
+  <li><span class="n">1</span><span class="t" data-zh="<b>保存草稿</b>原样存下。<b>提交</b>会先检查必填项。缺什么会列出来并写明在第几步，那一步的按钮上出现红色数字，点 <code>第 N 步</code> 直接跳过去。"><b>Save draft</b> stores the sheet as it is. <b>Submit</b> checks the required fields first. If something is missing, the list says which step it is in, a red number appears on that step&#39;s button, and clicking <code>Step N</code> jumps there.</span></li>
+  <li><span class="n">2</span><span class="t" data-zh="<b>Fork</b> 把一张表（自己的或别人的）复制成一张叫 <code>……(copy)</code> 的新草稿。保存之后才真正存在，所以可以先放心改。"><b>Fork</b> copies a sheet, yours or anyone&#39;s, into a new draft called <code>… (copy)</code>. It exists once you save it, so you can change it freely first.</span></li>
+  <li><span class="n">3</span><span class="t" data-zh="<b>归档</b>把一张表从列表里拿走，放进<code>已归档</code>标签。30 天后自动删除，标签里会显示还剩几天。期间点 <code>恢复</code> 能拿回来。归档的表只读。"><b>Archive</b> takes a sheet off the list and puts it in the <code>Archived</code> tab. It is deleted automatically after 30 days, and the tab shows how many days are left. Until then <code>Restore</code> brings it back. An archived sheet is read-only.</span></li>
+  <li><span class="n">4</span><span class="t" data-zh="在一张表里点 <b>导出 CSV</b> 导出这一张。在列表页勾几行点 <code>导出所选</code>，多张表合成一个 CSV；点 <code>导出当前列表</code> 则导出列表现在显示的全部。"><b>Export CSV</b> on a sheet exports that sheet. On the list, tick several rows and press <code>Export selected</code> to get one CSV, or press <code>Export shown</code> for everything the list currently shows.</span></li>
+</ol>
+<div class="callout" data-zh="<b>CSV 里有什么</b>：每个 section 一行，整张表层面的答案在每一行重复。Info for AI 和 Avoid 各有一列放 fact、一列放 attribute，手写的词放在 <code>Avoid: Words</code>。同一格里的多个例子会编号，format 里的换行保留为换行。"><b>What is in the CSV</b>: one row per section, with the sheet-level answers repeated on each row. Info for AI and Avoid each have a column for facts and one for attributes, and words typed by hand go in <code>Avoid: Words</code>. Several examples in one cell are numbered, and line breaks inside a format stay as line breaks.</div>
+  </section>
+  <section class="chapter" id="notes">
+    <div class="chapter-head"><span class="chapter-num">06</span><h2 data-zh="几件小事">Good to know</h2></div>
+    <p class="chapter-sub" data-zh="常被问到的几件事。">Things that tend to come up.</p>
+<ol class="steps">
+  <li><span class="n">1</span><span class="t" data-zh="有没保存的改动就离开，页面会先问你。保存草稿之后还可以继续改。">Leaving a sheet with unsaved changes asks you first. Saving draft does not stop you from editing afterwards.</span></li>
+  <li><span class="n">2</span><span class="t" data-zh="语言和深浅色开关在右上角。<code>导览</code> 按钮可以重新看一遍页面的简短介绍。">The language switch and light or dark mode are at the top right. The <code>Tour</code> button replays a short walkthrough of the page.</span></li>
+  <li><span class="n">3</span><span class="t" data-zh="别人写的表打开是只读的，点 <code>Fork</code> 就得到一份自己的拷贝。">A sheet written by someone else opens read-only. Press <code>Fork</code> to get a copy of your own.</span></li>
+  <li><span class="n">4</span><span class="t" data-zh="字段栏里的示例产品只是让你看看值长什么样，不会改动你的表。">The example product in the field panel is only there to show what values look like. It does not change anything in your sheet.</span></li>
+</ol>
+  </section>
+
+  <hr class="div">
+  <footer data-zh="内容按 2026-10-30 的页面整理；如有变动，以实际界面为准。">Reflects the page as of 2026-10-30; if it has changed since, trust what is on screen over this guide.</footer>
+
+  </div>
+  </div>
+</div>
+
+<script>
+  function setLang(zh) {
+    document.querySelectorAll('[data-zh]').forEach((el) => {
+      if (el.dataset.en === undefined) el.dataset.en = el.innerHTML;
+      el.innerHTML = zh ? el.dataset.zh : el.dataset.en;
+    });
+    document.documentElement.lang = zh ? 'zh' : 'en';
+    document.getElementById('langEn').classList.toggle('on', !zh);
+    document.getElementById('langZh').classList.toggle('on', zh);
+    try { localStorage.setItem('guide_lang', zh ? 'zh' : 'en'); } catch { /* private mode */ }
+  }
+  document.getElementById('langEn').addEventListener('click', () => setLang(false));
+  document.getElementById('langZh').addEventListener('click', () => setLang(true));
+  let saved = '';
+  try { saved = localStorage.getItem('guide_lang') || ''; } catch { /* private mode */ }
+  if (saved === 'zh') setLang(true);
+
+  function setTheme(dark) {
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    document.getElementById('themeLight').classList.toggle('on', !dark);
+    document.getElementById('themeDark').classList.toggle('on', dark);
+    try { localStorage.setItem('guide_theme', dark ? 'dark' : 'light'); } catch { /* private mode */ }
+  }
+  document.getElementById('themeLight').addEventListener('click', () => setTheme(false));
+  document.getElementById('themeDark').addEventListener('click', () => setTheme(true));
+  let savedTheme = '';
+  try { savedTheme = localStorage.getItem('guide_theme') || ''; } catch { /* private mode */ }
+  const systemPrefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  setTheme(savedTheme ? savedTheme === 'dark' : systemPrefersDark);
+</script>
+<script src="/switch.js"></script>
+</body>
+</html>

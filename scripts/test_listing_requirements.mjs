@@ -3,6 +3,7 @@
 // the "what is missing" check, and the CSV.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import { makeSteps, demoSheet } from '../web/listing-requirements/tour.js'
 import {
   blankSheet, blankSection, normalizeSheet, forkSheet, parseFormat, formatText, renderFormat, measure, fieldGroup, FIELD_GROUPS, problems, csvRows, csvFileName, CSV_HEADER,
 } from '../web/listing-requirements/model.js'
@@ -131,6 +132,30 @@ test('every fact and attribute name in the Airtable backup has a group', () => {
   assert.ok(FIELD_GROUPS.every(g => g.zh && g.en))
   assert.equal(fieldGroup('filter_new_thing'), 'filter')
   assert.equal(fieldGroup('totally_new'), 'other')
+})
+
+test('the tour: every step has both languages, and the sample sheet is complete', () => {
+  const steps = makeSteps({ edit: () => {} })
+  assert.ok(steps.length >= 15)
+  for (const st of steps) {
+    assert.ok(st.target, 'target')
+    for (const k of ['title', 'body']) {
+      assert.ok(st[k].zh && st[k].en, `${k} needs zh and en`)
+      assert.ok(!/[一-鿿]/.test(st[k].en), `${k}: the English text has Chinese in it`)
+      if (k === 'body') assert.ok(/[一-鿿]/.test(st[k].zh), 'body: the Chinese text has no Chinese in it')
+    }
+  }
+  assert.deepEqual(problems(demoSheet()), [])
+})
+
+test('the guide: same chapters in the nav and the page, English text has no Chinese', () => {
+  const html = fs.readFileSync(new URL('../web/listing-requirements/guide.html', import.meta.url), 'utf8')
+  const nav = [...html.matchAll(/<nav>([\s\S]*?)<\/nav>/g)][0][1]
+  const ids = [...nav.matchAll(/href="#([a-z]+)"/g)].map(m => m[1])
+  assert.ok(ids.length >= 6)
+  for (const id of ids) assert.ok(html.includes(`id="${id}"`), id)
+  const body = html.slice(html.indexOf('<div class="main">')).replace(/ data-zh="[^"]*"/g, '')
+  assert.ok(!/[一-鿿]/.test(body), 'Chinese text outside data-zh')
 })
 
 test('blankSection ids are unique', () => {

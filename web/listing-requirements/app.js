@@ -9,6 +9,7 @@ import {
   UNIT_CHOICES, FINAL_FORMATS, LENGTH_UNITS, blankSheet, blankSection, normalizeSheet, forkSheet,
   parseFormat, formatText, renderFormat, measure, fieldGroup, FIELD_GROUPS, STEPS, problemItems, csvRows, csvFileName,
 } from './model.js'
+import { makeSteps, demoSheet } from './tour.js'
 
 const tr = (zh, en) => lang() === 'zh' ? zh : en
 
@@ -36,7 +37,7 @@ const mark = () => { S.dirty = true }
 const REQ = `<span class="req" title="${tr('必填', 'Required')}">*</span>`
 const keepScroll = fn => { const m = $('main'); const y = m.scrollTop; fn(); m.scrollTop = y }
 
-initPrefs(() => { $('ttl').textContent = tr('Listing 需求单', 'Listing Requirements'); render() })
+initPrefs(() => { paintTop(); _tour?.refresh(); render() })
 initAuth(async session => {
   const was = S.session?.user?.id
   S.session = session
@@ -44,7 +45,14 @@ initAuth(async session => {
   if (session && was !== S.uid) setTimeout(loadAll, 0)   // not inside onAuthStateChange: supabase-js holds a lock there
   if (!session) render()
 })
-$('ttl').textContent = tr('Listing 需求单', 'Listing Requirements')
+function paintTop() {
+  $('ttl').textContent = tr('Listing 需求单', 'Listing Requirements')
+  $('tourbtn').textContent = tr('导览', 'Tour')
+  $('tourbtn').title = tr('按步骤带你认识这个页面', 'A guided walk through this page')
+  $('guidelink').textContent = tr('使用说明', 'Guide')
+  $('guidelink').title = tr('完整的使用说明', 'The full guide')
+}
+paintTop()
 window.addEventListener('beforeunload', e => { if (S.dirty) { e.preventDefault(); e.returnValue = '' } })
 
 // ---------------------------------------------------------------- data
@@ -66,6 +74,7 @@ async function loadAll() {
   S.isAdmin = !!(me.data?.active && me.data.role === 'admin')
   S.userName = me.data?.display_name || S.session.user.email
   render()
+  setupTour()
 }
 
 // Facts and attributes are one list on the page; the kind is kept only so the CSV can put them in two columns.
@@ -136,6 +145,48 @@ async function archiveCur() {
 }
 async function restoreCur() {
   if (await setArchived(S.id, false)) { S.meta = S.rows.find(r => r.id === S.id) ?? S.meta; render() }
+}
+
+// ---------------------------------------------------------------- guided tour
+// tour.js has the steps. The tour may open a sample sheet in the editor; this puts the page back afterwards.
+// The engine is loaded only once there is something on screen; if it cannot load, nothing else changes.
+let _tour = null, _tourLoading = false, _tourSnap = null
+async function setupTour() {
+  if (_tour || _tourLoading) return
+  _tourLoading = true
+  try {
+    const { initTour } = await import('/export-template/tour.js')
+    _tour = initTour({ id: 'listing-requirements', steps: makeSteps({ edit: tourEdit }), onStart: tourBegin, onEnd: tourEnd })
+    $('tourbtn').classList.remove('hidden')
+  } catch (e) {
+    console.warn('The tour could not load (the page works without it):', e)
+  } finally {
+    _tourLoading = false
+  }
+}
+$('tourbtn').addEventListener('click', () => _tour?.start())
+
+const TOUR_KEYS = ['view', 'id', 'meta', 'sheet', 'dirty', 'step', 'zone', 'tab', 'showProblems']
+function tourBegin() { _tourSnap = Object.fromEntries(TOUR_KEYS.map(k => [k, S[k]])) }
+function tourEnd() {
+  if (_tourSnap) Object.assign(S, _tourSnap)
+  _tourSnap = null
+  render()
+}
+
+// Put the editor on a step. From the list this opens a sample sheet (nothing is saved); the engine calls this
+// on every redraw of a step, so it only re-renders when something actually changes.
+function tourEdit(step, zone) {
+  const opening = S.view !== 'edit'
+  if (opening) {
+    S.id = null; S.meta = null; S.sheet = demoSheet(); S.view = 'edit'; S.dirty = false; S.showProblems = false
+    if (!S.example) loadExample(null)
+  }
+  const sid = S.sheet.sections[0]?.id
+  const want = zone && sid ? { sid, kind: zone } : null
+  if (!opening && S.step === step && JSON.stringify(S.zone) === JSON.stringify(want)) return
+  S.step = step; S.zone = want
+  render()
 }
 
 // ---------------------------------------------------------------- navigation
