@@ -410,6 +410,10 @@
           <div>
             <label for="collMapInternal" data-i18n="lg.coll.mapInternal">Internal collection name column</label>
             <select id="collMapInternal"></select>
+            <select id="collMapKind" style="margin-top:6px">
+              <option value="name" data-i18n="lg.coll.kindName">The column holds the internal collection name</option>
+              <option value="master" data-i18n="lg.coll.kindMaster">The column holds the model master (first 4 digits)</option>
+            </select>
           </div>
           <div>
             <label for="collMapMp" data-i18n="lg.coll.mapMp">This marketplace's name column</label>
@@ -596,6 +600,9 @@ addStrings({
     'lg.coll.uploadHint': '— 使用上面选的平台；读取后你再确认要用哪两列',
     'lg.coll.mapTitle': '确认列',
     'lg.coll.mapInternal': '内部 Collection 名称所在列',
+    'lg.coll.kindName': '这一列是内部 Collection 名称',
+    'lg.coll.kindMaster': '这一列是 Model Master（型号前 4 位）',
+    'lg.coll.masterUnmatched': '目录里找不到这些 Model Master，已跳过：{list}。',
     'lg.coll.mapMp': '这个平台的名称所在列',
     'lg.coll.mapGo': '载入名称',
     'lg.coll.mapSame': '两个下拉选了同一列，请重新选。',
@@ -796,6 +803,9 @@ addStrings({
     'lg.coll.uploadHint': '— uses the Marketplace chosen above; you\'ll confirm which columns to read next',
     'lg.coll.mapTitle': 'Match the columns',
     'lg.coll.mapInternal': 'Internal collection name column',
+    'lg.coll.kindName': 'The column holds the internal collection name',
+    'lg.coll.kindMaster': 'The column holds the model master (first 4 digits)',
+    'lg.coll.masterUnmatched': 'These model masters are not in the catalog and were skipped: {list}.',
     'lg.coll.mapMp': 'This marketplace\'s name column',
     'lg.coll.mapGo': 'Load names',
     'lg.coll.mapSame': 'Both dropdowns point at the same column - pick again.',
@@ -2539,9 +2549,13 @@ function collMapItems() {
   let blank = 0;
   const items = [];
   for (const row of collParsed.rows) {
-    const collection_name = cleanCell(row[Number(hi)]);
+    let collection_name = cleanCell(row[Number(hi)]);
     const name = cleanCell(row[Number(mi)]);
     if (!collection_name) continue;
+    if ($("collMapKind").value === "master") {
+      collection_name = String(collection_name).replace(/\D/g, "").slice(0, 4);
+      if (collection_name.length < 4) continue;
+    }
     if (!name) { blank++; continue; }
     items.push({ collection_name, name });
   }
@@ -2562,6 +2576,7 @@ function paintCollMapPreview() {
 }
 
 $("collMapInternal").addEventListener("change", paintCollMapPreview);
+$("collMapKind").addEventListener("change", paintCollMapPreview);
 $("collMapMp").addEventListener("change", paintCollMapPreview);
 
 $("parseCollFile").addEventListener("click", async () => {
@@ -2608,12 +2623,13 @@ $("collMapGo").addEventListener("click", async () => {
   $("collMapGo").disabled = true;
   $("collMapGo").textContent = t("lg.coll.staging");
   try {
-    const data = await call({ action: "stage_collection_upload", marketplace, items: m.items, created_by: createdByName() });
+    const data = await call({ action: "stage_collection_upload", marketplace, items: m.items, created_by: createdByName(), key_kind: $("collMapKind").value });
     collResolved = { marketplace, marketplace_id: data.results[0]?.marketplace_id ?? null, collections: [], unresolved: [] };
     collRows = data.results;
     renderCollRows();
     $("collResultsWrap").classList.remove("hidden");
-    $("collUploadSummary").textContent = t("lg.coll.uploadSummary", { n: data.results.length, blank: m.blank });
+    $("collUploadSummary").textContent = t("lg.coll.uploadSummary", { n: data.results.length, blank: m.blank }) +
+      ((data.unmatched_masters || []).length ? " " + t("lg.coll.masterUnmatched", { list: data.unmatched_masters.slice(0, 12).join(", ") }) : "");
     $("collUploadSummary").classList.remove("hidden");
   } catch (e) {
     collFail(e.message);

@@ -2593,21 +2593,48 @@ async function handleGenerateCollectionNames(
 // rejectedReason) so the person can edit it in the table instead of losing
 // the row.
 async function handleStageCollectionUpload(
-  payload: { items?: Array<{ collection_name?: string; name?: string }>; marketplace?: string; created_by?: string },
+  payload: { items?: Array<{ collection_name?: string; name?: string }>; marketplace?: string; created_by?: string; key_kind?: string },
   req: Request,
 ) {
   const marketplace = String(payload.marketplace ?? "").trim();
   if (!marketplace) return json({ error: "marketplace is required" }, 400);
+  let rawItems = Array.isArray(payload.items) ? payload.items : [];
+  // key_kind "master": the first column holds the model master (first 4 digits of the model number)
+  // instead of the collection name. Turn each prefix into its collection name first (sql/121); after that
+  // everything is the same as a normal upload. Prefixes the catalog does not know are reported back.
+  const unmatchedMasters: string[] = [];
+  if (payload.key_kind === "master") {
+    const prefixes = [...new Set(rawItems.map((it) => String(it.collection_name ?? "").trim().slice(0, 4)).filter((p) => /^[0-9]{4}$/.test(p)))];
+    const found = new Map<string, string>();
+    for (let i = 0; i < prefixes.length; i += 300) {
+      const rows = await rpc("wf_collections_for_prefixes", { p_prefixes: prefixes.slice(i, i + 300) }) as { prefix: string; collection_name: string }[];
+      for (const r of rows ?? []) found.set(r.prefix, r.collection_name);
+    }
+    const mapped: { collection_name?: string; name?: string }[] = [];
+    for (const it of rawItems) {
+      const key = String(it.collection_name ?? "").trim().slice(0, 4);
+      const coll = found.get(key);
+      if (coll) mapped.push({ collection_name: coll, name: it.name });
+      else if (key && !unmatchedMasters.includes(key)) unmatchedMasters.push(key);
+    }
+    rawItems = mapped;
+  }
   const seen = new Set<string>();
   const items: { collection_name: string; name: string }[] = [];
-  for (const it of Array.isArray(payload.items) ? payload.items : []) {
+  for (const it of rawItems) {
     const collection_name = String(it.collection_name ?? "").trim();
     const name = String(it.name ?? "").replace(/ /g, " ").trim();
     if (!collection_name || !name || seen.has(collection_name)) continue;
     seen.add(collection_name);
     items.push({ collection_name, name });
   }
-  if (!items.length) return json({ error: "items (collection_name + name) is required" }, 400);
+  if (!items.length) {
+    return json({
+      error: unmatchedMasters.length
+        ? `None of the model masters (${unmatchedMasters.slice(0, 8).join(", ")}) is in the catalog yet, so there is no collection to attach a name to.`
+        : "items (collection_name + name) is required",
+    }, 400);
+  }
   const createdBy = String(payload.created_by ?? "").trim();
   const createdByEmail = await callerEmail(req);
 
@@ -2663,7 +2690,7 @@ async function handleStageCollectionUpload(
       ...(!unchanged && rejectedReason ? { rejectedReason } : {}),
     };
   });
-  return json({ results });
+  return json({ results, unmatched_masters: unmatchedMasters });
 }
 
 async function handleConfirmCollectionNames(
