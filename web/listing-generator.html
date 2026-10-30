@@ -2569,6 +2569,7 @@ function findHeaderRow(raw) {
   }
   return best;
 }
+let collParsed = null; // { header: string[], rows: any[][] } from the last Read Excel
 let collWb = null; // the workbook from the last Read Excel
 // Reads the chosen sheet: finds the column-name row, fills both column pickers with its headers.
 function loadCollSheet() {
