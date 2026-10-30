@@ -406,6 +406,10 @@
       <div style="margin-top:10px"><button id="parseCollFile" type="button" data-i18n="lg.coll.parseFile">Read Excel</button></div>
       <div id="collMapBox" class="hidden" style="margin-top:14px;padding-top:14px;border-top:1px solid var(--line)">
         <p class="kicker" data-i18n="lg.coll.mapTitle">Match the columns</p>
+        <div style="margin-bottom:10px">
+          <label for="collSheet" data-i18n="lg.coll.sheet">Sheet</label>
+          <select id="collSheet"></select>
+        </div>
         <div class="row">
           <div>
             <label for="collMapInternal" data-i18n="lg.coll.mapInternal">Internal collection name column</label>
@@ -602,6 +606,7 @@ addStrings({
     'lg.coll.uploadHint': '— 使用上面选的平台；读取后你再确认要用哪两列',
     'lg.coll.mapTitle': '确认列',
     'lg.coll.mapInternal': '内部 Collection 名称所在列',
+    'lg.coll.sheet': '工作表',
     'lg.coll.kindName': '这一列是内部 Collection 名称',
     'lg.coll.kindMaster': '这一列是 Model Master（型号前 4 位）',
     'lg.coll.masterUnmatched': '目录里找不到这些 Model Master，已跳过：{list}。',
@@ -805,6 +810,7 @@ addStrings({
     'lg.coll.uploadHint': '— uses the Marketplace chosen above; you\'ll confirm which columns to read next',
     'lg.coll.mapTitle': 'Match the columns',
     'lg.coll.mapInternal': 'Internal collection name column',
+    'lg.coll.sheet': 'Sheet',
     'lg.coll.kindName': 'The column holds the internal collection name',
     'lg.coll.kindMaster': 'The column holds the model master (first 4 digits)',
     'lg.coll.masterUnmatched': 'These model masters are not in the catalog and were skipped: {list}.',
@@ -2543,11 +2549,52 @@ const normHeader = (h) => String(h ?? "").toLowerCase().replace(/[^a-z0-9]/g, ""
 const cleanCell = (v) => String(v ?? "").replace(/\u00a0/g, " ").trim();
 // Which column to preselect for the internal key: a "collection" header for names, "model" / "lookup" for a model master.
 function pickInternalCol(header, kind, fallback) {
-  const re = kind === "master" ? /^(model|lookupvalue|modelnumber|master)$/ : /collection/;
-  const i = header.findIndex((h) => re.test(normHeader(h)));
-  return i >= 0 ? i : fallback;
+  const hs = header.map(normHeader);
+  // master: "Collection #" (normalises to plain "collection"), then the ERP model, lookup value, model.
+  // name: a "Collection Name" column.
+  const order = kind === "master"
+    ? ["collection", "collectionno", "collectionnumber", "erpvalue", "lookupvalue", "model", "modelnumber", "master"]
+    : ["collectionname", "internalcollectionname"];
+  for (const k of order) { const i = hs.indexOf(k); if (i >= 0) return i; }
+  if (kind !== "master") { const i = hs.findIndex((h) => h.includes("collection")); if (i >= 0) return i; }
+  return fallback;
 }
-let collParsed = null; // { header: string[], rows: any[][] } from the last Read Excel
+// The row that holds the column names is not always the first (a sheet can start with a title line):
+// of the first few rows, take the one with the most filled cells.
+function findHeaderRow(raw) {
+  let best = 0, bestN = -1;
+  for (let i = 0; i < Math.min(raw.length, 6); i++) {
+    const n = (raw[i] ?? []).filter((c) => String(c ?? "").trim() !== "").length;
+    if (n > bestN) { best = i; bestN = n; }
+  }
+  return best;
+}
+let collWb = null; // the workbook from the last Read Excel
+// Reads the chosen sheet: finds the column-name row, fills both column pickers with its headers.
+function loadCollSheet() {
+  $("collErr").classList.add("hidden");
+  $("collMapBox").classList.add("hidden");
+  const ws = collWb.Sheets[collWb.SheetNames[Number($("collSheet").value) || 0]];
+  const raw = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null, blankrows: false });
+  if (!raw.length) return collFail(t("lg.coll.uploadNone"));
+  const h = findHeaderRow(raw);
+  const header = (raw[h] ?? []).map((x) => String(x ?? "").replace(/\s+/g, " ").trim());
+  if (!header.some(Boolean) || raw.length < h + 2) return collFail(t("lg.coll.uploadNone"));
+  collParsed = { header, rows: raw.slice(h + 1) };
+  const keys = COLL_UPLOAD_HEADER_HINTS[$("collMarketplace").value] ?? [];
+  const firstIdx = header.findIndex(Boolean);
+  const opts = `<option value="">${esc(t("lg.coll.modalChoose"))}</option>` +
+    header.map((x, i) => (x ? `<option value="${i}">${esc(x)}</option>` : "")).join("");
+  $("collMapInternal").innerHTML = opts;
+  $("collMapMp").innerHTML = opts;
+  $("collMapInternal").value = String(pickInternalCol(header, $("collMapKind").value, firstIdx));
+  let mpIdx = keys.length ? header.findIndex((x) => keys.some((k) => normHeader(x).includes(k))) : -1;
+  if (mpIdx < 0) mpIdx = header.findIndex((x) => normHeader(x) === "collectionname"); // a plain "Collection Name" column
+  $("collMapMp").value = mpIdx >= 0 && String(mpIdx) !== $("collMapInternal").value ? String(mpIdx) : "";
+  $("collMapBox").classList.remove("hidden");
+  paintCollMapPreview();
+}
+$("collSheet").addEventListener("change", () => { if (collWb) loadCollSheet(); }); // { header: string[], rows: any[][] } from the last Read Excel
 
 const collFail = (msg) => { $("collErr").textContent = msg; $("collErr").classList.remove("hidden"); };
 
@@ -2600,23 +2647,9 @@ $("parseCollFile").addEventListener("click", async () => {
   $("parseCollFile").disabled = true;
   $("parseCollFile").textContent = t("lg.coll.reading");
   try {
-    const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
-    const raw = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: null, blankrows: false });
-    const header = (raw[0] ?? []).map((h) => String(h ?? "").replace(/\s+/g, " ").trim());
-    if (!header.some(Boolean) || raw.length < 2) throw new Error(t("lg.coll.uploadNone"));
-    collParsed = { header, rows: raw.slice(1) };
-
-    const keys = COLL_UPLOAD_HEADER_HINTS[$("collMarketplace").value] ?? [];
-    const firstIdx = header.findIndex(Boolean);
-    const mpIdx = keys.length ? header.findIndex((h) => keys.some((k) => normHeader(h).includes(k))) : -1;
-    const opts = `<option value="">${esc(t("lg.coll.modalChoose"))}</option>` +
-      header.map((h, i) => (h ? `<option value="${i}">${esc(h)}</option>` : "")).join("");
-    $("collMapInternal").innerHTML = opts;
-    $("collMapMp").innerHTML = opts;
-    $("collMapInternal").value = String(pickInternalCol(header, $("collMapKind").value, firstIdx));
-    $("collMapMp").value = mpIdx >= 0 ? String(mpIdx) : "";
-    $("collMapBox").classList.remove("hidden");
-    paintCollMapPreview();
+    collWb = XLSX.read(await file.arrayBuffer(), { type: "array" });
+    $("collSheet").innerHTML = collWb.SheetNames.map((n, i) => `<option value="${i}">${esc(n)}</option>`).join("");
+    loadCollSheet();
   } catch (e) {
     collFail(e.message);
   } finally {
