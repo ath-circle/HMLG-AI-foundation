@@ -2,8 +2,9 @@
 // Tests the pure logic of web/listing-requirements/model.js: blank sheet, fork, format parsing,
 // the "what is missing" check, and the CSV.
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
 import {
-  blankSheet, blankSection, normalizeSheet, forkSheet, parseFormat, formatText, problems, csvRows, csvFileName, CSV_HEADER,
+  blankSheet, blankSection, normalizeSheet, forkSheet, parseFormat, formatText, renderFormat, measure, fieldGroup, FIELD_GROUPS, problems, csvRows, csvFileName, CSV_HEADER,
 } from '../web/listing-requirements/model.js'
 
 let n = 0
@@ -38,7 +39,7 @@ test('normalizeSheet fills in what an older row lacks', () => {
 
 const filled = () => {
   const s = blankSheet()
-  s.title = 'Wayfair Seating'; s.marketplace = 'Wayfair'; s.taxonomies = ['Seating', 'Seating | Sofas']
+  s.title = 'Wayfair Seating'; s.marketplace = 'Wayfair'; s.final_format.type = 'HTML'; s.taxonomies = ['Seating', 'Seating | Sofas']
   for (const sec of s.sections) { sec.format = parseFormat('{seat_width} wide'); sec.examples = ['20 wide'] }
   s.sections[0].avoid = [{ kind: 'custom', name: 'perfect' }]
   s.sections[0].info = [{ kind: 'attr', name: 'seat_width' }, { kind: 'fact', name: 'fabric_color' }]
@@ -79,8 +80,11 @@ test('csv: one row per section, header width, multi-value cells', () => {
   assert.equal(first[CSV_HEADER.indexOf('Taxonomy')], 'Seating; Seating | Sofas')
   assert.equal(first[CSV_HEADER.indexOf('Format')], '{seat_width} wide')
   assert.equal(first[CSV_HEADER.indexOf('Examples')], '1) one\n2) two')
-  assert.equal(first[CSV_HEADER.indexOf('Info for AI')], '{seat_width}; {fabric_color}')
-  assert.equal(first[CSV_HEADER.indexOf('Avoid')], '"perfect"')
+  assert.equal(first[CSV_HEADER.indexOf('Info for AI: Attributes')], '{seat_width}')
+  assert.equal(first[CSV_HEADER.indexOf('Info for AI: Facts')], '{fabric_color}')
+  assert.equal(first[CSV_HEADER.indexOf('Avoid: Words')], '"perfect"')
+  assert.equal(first[CSV_HEADER.indexOf('Avoid: Facts')], '')
+  assert.equal(first[CSV_HEADER.indexOf('Avoid: Attributes')], '')
   assert.equal(first[CSV_HEADER.indexOf('Created by')], 'Pat')
 })
 
@@ -95,6 +99,38 @@ test('csv file name is safe', () => {
   assert.equal(csvFileName([{ title: 'Wayfair / Seating: 2026?' }]), 'Wayfair-Seating-2026.csv')
   assert.equal(csvFileName([{ title: 'a' }, { title: 'b' }]), 'requirements-2-sheets.csv')
   assert.equal(csvFileName([{ title: '' }]), 'requirements.csv')
+})
+
+test('renderFormat fills values and flags missing ones and AI parts', () => {
+  const r = renderFormat(parseFormat('Seat {seat_width} x {seat_depth}, [AI generated: tone]'), { seat_width: '21 in', seat_depth: null })
+  assert.deepEqual(r.parts.map(p => p.k), ['text', 'val', 'text', 'miss', 'text', 'ai'])
+  assert.equal(r.text, 'Seat 21 in x , ')
+  assert.ok(r.hasAi)
+  assert.equal(renderFormat([{ t: 'attr', v: 'f' }], { f: ['a', 'b'] }).text, 'a, b')
+  assert.equal(measure('one two  three', 'words'), 3)
+  assert.equal(measure('', 'words'), 0)
+  assert.equal(measure('abc', 'characters'), 3)
+})
+
+test('a missing final format is a problem', () => {
+  const s = filled(); s.final_format.type = ''
+  assert.deepEqual(problems(s), ['Pick a final format'])
+})
+
+test('a line break in fixed text survives parsing and the CSV format column', () => {
+  const tokens = parseFormat('• {seat_width}\n• {seat_depth}')
+  assert.equal(formatText(tokens), '• {seat_width}\n• {seat_depth}')
+  assert.equal(tokens.filter(t => t.t === 'attr').length, 2)
+})
+
+test('every fact and attribute name in the Airtable backup has a group', () => {
+  const names = ['fact-fields', 'attribute-fields'].flatMap(f =>
+    JSON.parse(fs.readFileSync(new URL(`../airtable-backup/${f}.json`, import.meta.url), 'utf8')).map(r => r.fields['Field Name']))
+  assert.ok(names.length >= 60)
+  assert.deepEqual(names.filter(n => fieldGroup(n) === 'other'), [])
+  assert.ok(FIELD_GROUPS.every(g => g.zh && g.en))
+  assert.equal(fieldGroup('filter_new_thing'), 'filter')
+  assert.equal(fieldGroup('totally_new'), 'other')
 })
 
 test('blankSection ids are unique', () => {

@@ -9,6 +9,35 @@
 // format  = list of tokens: { t:'attr', v:'seat_width' } | { t:'text', v:'Seat height: ' } | { t:'ai', v:'one sentence on comfort' }
 // info/avoid = list of { kind:'fact'|'attr'|'custom', name }
 
+// Facts and attributes are shown as one list of fields; these groups are what lets an account manager narrow
+// 65 names down. A name that is in no group (a field added later) lands in 'other' until it is added here.
+export const FIELD_GROUPS = [
+  { key: 'identity', zh: '身份与分类', en: 'Identity & category' },
+  { key: 'copy', zh: '文案与描述', en: 'Copy & descriptions' },
+  { key: 'dims', zh: '尺寸', en: 'Dimensions' },
+  { key: 'weight', zh: '重量、包装与产地', en: 'Weight, packing & origin' },
+  { key: 'material', zh: '材质与颜色', en: 'Material & color' },
+  { key: 'function', zh: '功能与特性', en: 'Function & features' },
+  { key: 'filter', zh: '平台筛选属性', en: 'Filter attributes' },
+  { key: 'other', zh: '其他', en: 'Other' },
+]
+
+const GROUP_MEMBERS = {
+  identity: ['model_number', 'collection_name', 'marketplace_collection_name', 'product_type', 'product_style',
+    'internal_category_code', 'mbs_type', 'variant_group_key', 'sellable_standalone', 'bundle_components'],
+  copy: ['description', 'long_description', 'features', 'selling_features', 'collection_marketing_copy'],
+  dims: ['setup_size_raw', 'carton_dimension_raw', 'cbf', 'seat_width', 'seat_height', 'seat_depth', 'arm_height', 'arm_width',
+    'leg_height', 'headboard_height', 'headboard_width', 'footboard_height', 'footboard_width', 'pillow_dimension',
+    'doorway_width', 'distance_between_legs', 'fully_reclined_height', 'fully_reclined_length', 'required_back_clearance',
+    'rail_to_floor', 'length_of_leaf', 'shelf_interior', 'drawer_interior'],
+  weight: ['net_weight', 'gross_weight', 'pieces_per_carton', 'case_pack', 'weight_capacity', 'country_of_origin'],
+  material: ['fabric_color', 'fabric_content', 'fabric_type', 'fabric_cleaning_code', 'filter_color', 'filter_upholstery_material'],
+  function: ['swivel', 'assembly_required'],
+}
+const GROUP_OF = Object.fromEntries(Object.entries(GROUP_MEMBERS).flatMap(([g, names]) => names.map(n => [n, g])))
+
+export const fieldGroup = name => GROUP_OF[name] ?? (name.startsWith('filter_') ? 'filter' : 'other')
+
 export const DEFAULT_SECTIONS = ['Product Title', 'Description', 'Feature Bullets']
 
 export const UNIT_CHOICES = {
@@ -33,7 +62,7 @@ export function blankSheet() {
   return {
     title: '', marketplace: '', taxonomies: [], brand_voice: '',
     unit_pref: { dim: '', weight: '', sep: '', num: '', note: '' },
-    final_format: { type: '', note: '' },
+    final_format: { type: '', note: '', example: '' },
     sections: DEFAULT_SECTIONS.map(blankSection),
     status: 'draft',
   }
@@ -95,7 +124,26 @@ export function parseFormat(text) {
   return out
 }
 
-export const itemText = it => it.name
+// A format filled in with one product's values, for the live preview.
+// values: field name -> value (strings, numbers, arrays or objects are all fine).
+// Returns parts [{ k: 'text'|'val'|'miss'|'ai', v }], the text length without the AI parts, and whether there are AI parts.
+export function renderFormat(tokens, values = {}) {
+  const parts = []
+  let text = ''
+  let hasAi = false
+  for (const tk of tokens ?? []) {
+    if (tk.t === 'ai') { hasAi = true; parts.push({ k: 'ai', v: tk.v }); continue }
+    if (tk.t === 'text') { parts.push({ k: 'text', v: tk.v }); text += tk.v; continue }
+    const raw = values[tk.v]
+    const v = raw == null || raw === '' ? null : Array.isArray(raw) ? raw.join(', ') : typeof raw === 'object' ? JSON.stringify(raw) : String(raw)
+    if (v == null) parts.push({ k: 'miss', v: `{${tk.v}}` })
+    else { parts.push({ k: 'val', v }); text += v }
+  }
+  return { parts, text, hasAi }
+}
+
+// How long a piece of text is, in the unit the section uses.
+export const measure = (text, unit) => unit === 'words' ? (text.trim() ? text.trim().split(/\s+/).length : 0) : text.length
 
 // What is still missing before the sheet can be sent on. Returns plain English lines.
 export function problems(sheet) {
@@ -103,6 +151,7 @@ export function problems(sheet) {
   if (!sheet.title.trim()) out.push('Give the sheet a title')
   if (!sheet.marketplace) out.push('Pick a marketplace')
   if (!sheet.taxonomies.length) out.push('Pick at least one taxonomy')
+  if (!sheet.final_format.type) out.push('Pick a final format')
   if (!sheet.sections.length) out.push('Add at least one section')
   sheet.sections.forEach((s, i) => {
     const n = s.name.trim() || `Section ${i + 1}`
@@ -119,12 +168,16 @@ export function problems(sheet) {
 export const CSV_HEADER = [
   'Sheet ID', 'Title', 'Status', 'Marketplace', 'Taxonomy', 'Brand voice',
   'Dimension unit', 'Weight unit', 'Dimension separator', 'Number style', 'Unit notes',
-  'Final format', 'Final format notes',
-  'Section', 'Format', 'Examples', 'Info for AI', 'Avoid', 'Length unit', 'Min length', 'Max length',
+  'Final format', 'Final format notes', 'Final format example',
+  'Section', 'Format', 'Examples',
+  'Info for AI: Facts', 'Info for AI: Attributes', 'Avoid: Facts', 'Avoid: Attributes', 'Avoid: Words',
+  'Length unit', 'Min length', 'Max length',
   'Created by', 'Updated',
 ]
 
-const itemsText = items => (items ?? []).map(it => it.kind === 'custom' ? `"${it.name}"` : `{${it.name}}`).join('; ')
+// kind: 'fact' | 'attr' | 'custom' (a word the account manager typed)
+const itemsText = (items, kind) => (items ?? []).filter(it => it.kind === kind)
+  .map(it => kind === 'custom' ? `"${it.name}"` : `{${it.name}}`).join('; ')
 const numberedList = list => list.filter(x => x.trim()).map((x, i) => `${i + 1}) ${x.trim()}`).join('\n')
 
 // One row per section; a sheet with no sections still gets one row so it is not lost from the file.
@@ -135,14 +188,16 @@ export function csvRows(rows) {
     const head = [
       raw.id ?? '', s.title, s.status, s.marketplace, s.taxonomies.join('; '), s.brand_voice,
       s.unit_pref.dim, s.unit_pref.weight, s.unit_pref.sep, s.unit_pref.num, s.unit_pref.note,
-      s.final_format.type, s.final_format.note,
+      s.final_format.type, s.final_format.note, s.final_format.example,
     ]
     const tail = [raw.created_by_name ?? '', raw.updated_at ?? '']
-    if (!s.sections.length) out.push([...head, '', '', '', '', '', '', '', '', ...tail])
+    if (!s.sections.length) out.push([...head, ...Array(CSV_HEADER.length - head.length - tail.length).fill(''), ...tail])
     for (const sec of s.sections) {
       out.push([
         ...head, sec.name, formatText(sec.format), numberedList(sec.examples),
-        itemsText(sec.info), itemsText(sec.avoid), sec.length.unit, sec.length.min, sec.length.max,
+        itemsText(sec.info, 'fact'), itemsText(sec.info, 'attr'),
+        itemsText(sec.avoid, 'fact'), itemsText(sec.avoid, 'attr'), itemsText(sec.avoid, 'custom'),
+        sec.length.unit, sec.length.min, sec.length.max,
         ...tail,
       ])
     }
