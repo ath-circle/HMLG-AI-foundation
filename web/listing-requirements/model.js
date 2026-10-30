@@ -146,23 +146,34 @@ export function renderFormat(tokens, values = {}) {
 export const measure = (text, unit) => unit === 'words' ? (text.trim() ? text.trim().split(/\s+/).length : 0) : text.length
 
 // What is still missing before the sheet can be sent on. Returns plain English lines.
-export function problems(sheet) {
+// The form has three steps: 1 basics (title, marketplace, taxonomy, voice, units), 2 format rules (sections),
+// 3 final format. Each problem says which step it is fixed in.
+export const STEPS = [
+  { n: 1, zh: '基本信息', en: 'Basics' },
+  { n: 2, zh: 'Format 规则', en: 'Format rules' },
+  { n: 3, zh: 'Final format', en: 'Final format' },
+]
+
+export function problemItems(sheet) {
   const out = []
-  if (!sheet.title.trim()) out.push('Give the sheet a title')
-  if (!sheet.marketplace) out.push('Pick a marketplace')
-  if (!sheet.taxonomies.length) out.push('Pick at least one taxonomy')
-  if (!sheet.final_format.type) out.push('Pick a final format')
-  if (!sheet.sections.length) out.push('Add at least one section')
+  const add = (step, text) => out.push({ step, text })
+  if (!sheet.title.trim()) add(1, 'Give the sheet a title')
+  if (!sheet.marketplace) add(1, 'Pick a marketplace')
+  if (!sheet.taxonomies.length) add(1, 'Pick at least one taxonomy')
+  if (!sheet.final_format.type) add(3, 'Pick a final format')
+  if (!sheet.sections.length) add(2, 'Add at least one section')
   sheet.sections.forEach((s, i) => {
     const n = s.name.trim() || `Section ${i + 1}`
-    if (!s.name.trim()) out.push(`Section ${i + 1} needs a name`)
-    if (!s.format.length) out.push(`${n}: write the format`)
-    if (!s.examples.some(e => e.trim())) out.push(`${n}: add at least one example`)
+    if (!s.name.trim()) add(2, `Section ${i + 1} needs a name`)
+    if (!s.format.length) add(2, `${n}: write the format`)
+    if (!s.examples.some(e => e.trim())) add(2, `${n}: add at least one example`)
     const { min, max } = s.length
-    if (min !== '' && max !== '' && Number(min) > Number(max)) out.push(`${n}: the minimum is larger than the maximum`)
+    if (min !== '' && max !== '' && Number(min) > Number(max)) add(2, `${n}: the minimum is larger than the maximum`)
   })
   return out
 }
+
+export const problems = sheet => problemItems(sheet).map(p => p.text)
 
 // ----- CSV -----
 export const CSV_HEADER = [

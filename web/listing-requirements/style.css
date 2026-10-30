@@ -190,3 +190,16 @@
 .lr-side .gh{margin:10px 2px 3px;font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
 .lr-side .fi .nr{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .lr-side .fi .tag{font-size:10px;color:var(--muted);border:1px solid var(--line);border-radius:10px;padding:0 6px;white-space:nowrap}
+
+/* three steps; people can jump between them freely */
+.lr-steps{display:flex;gap:6px;margin:0 0 14px;border-bottom:1px solid var(--line);padding-bottom:10px;flex-wrap:wrap}
+.lr-steps button{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--panel);color:var(--muted);
+  border-radius:20px;padding:6px 14px 6px 7px;cursor:pointer;font:inherit;font-size:13px;font-weight:600}
+.lr-steps button:hover{color:var(--ink)}
+.lr-steps button.on{background:var(--bg);border-color:var(--accent);color:var(--ink)}
+.lr-steps .num{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;
+  background:var(--line);color:var(--ink);font-size:12px}
+.lr-steps button.on .num{background:var(--accent);color:var(--accent-ink)}
+.lr-steps .bad{background:var(--bad);color:#fff;border-radius:10px;padding:0 6px;font-size:11px;line-height:17px}
+.lr-stepnav{display:flex;justify-content:space-between;gap:10px;margin-top:6px}
+.lr-problems a{color:var(--accent-text);font-weight:600}

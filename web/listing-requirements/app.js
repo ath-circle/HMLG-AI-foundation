@@ -7,7 +7,7 @@
 import { sb, $, esc, lang, initPrefs, initAuth, toast, downloadCsv } from '/export-template/shared.js'
 import {
   UNIT_CHOICES, FINAL_FORMATS, LENGTH_UNITS, blankSheet, blankSection, normalizeSheet, forkSheet,
-  parseFormat, formatText, renderFormat, measure, fieldGroup, FIELD_GROUPS, problems, csvRows, csvFileName,
+  parseFormat, formatText, renderFormat, measure, fieldGroup, FIELD_GROUPS, STEPS, problemItems, csvRows, csvFileName,
 } from './model.js'
 
 const tr = (zh, en) => lang() === 'zh' ? zh : en
@@ -23,6 +23,7 @@ const S = {
   tab: 'active',       // list: active | archived
   fields: [],          // every fact + attribute as { n, kind, g }, in group order
   fold: new Set(),     // keys of collapsed cards / sections
+  step: 1,             // editor: 1 basics | 2 format rules | 3 final format
 }
 
 const ARCHIVE_DAYS = 30
@@ -33,7 +34,6 @@ const groupLabel = k => { const g = FIELD_GROUPS.find(x => x.key === k); return 
 const sec = sid => S.sheet.sections.find(s => s.id === sid)
 const mark = () => { S.dirty = true }
 const REQ = `<span class="req" title="${tr('必填', 'Required')}">*</span>`
-const FOLD_CARDS = ['c1', 'c2', 'c3', 'c4']
 const keepScroll = fn => { const m = $('main'); const y = m.scrollTop; fn(); m.scrollTop = y }
 
 initPrefs(() => { $('ttl').textContent = tr('Listing 需求单', 'Listing Requirements'); render() })
@@ -96,7 +96,7 @@ async function refreshRows() {
 async function save(status) {
   const sh = S.sheet
   if (status === 'submitted') {
-    const p = problems(sh)
+    const p = problemItems(sh)
     if (p.length) { S.showProblems = true; render(); window.scrollTo(0, 0); $('main').scrollTop = 0; return }
   }
   S.saving = true; render()
@@ -143,7 +143,7 @@ function openSheet(row, { fork = false } = {}) {
   if (fork) { S.id = null; S.meta = null; S.sheet = forkSheet(row); S.dirty = true }
   else if (row) { S.id = row.id; S.meta = row; S.sheet = normalizeSheet(row); S.dirty = false }
   else { S.id = null; S.meta = null; S.sheet = blankSheet(); S.dirty = false }
-  S.view = 'edit'; S.zone = null; S.showProblems = false; S.txq = ''
+  S.view = 'edit'; S.step = 1; S.zone = null; S.showProblems = false; S.txq = ''
   if (!S.example) loadExample(null)
   render(); $('main').scrollTop = 0
 }
@@ -229,7 +229,8 @@ function selectOpts(list, cur, blank) {
 function editHTML() {
   const sh = S.sheet, ed = canEdit(), D = ed ? '' : ' disabled'
   const mps = S.opts.marketplaces
-  const probs = S.showProblems ? problems(sh) : []
+  const probs = S.showProblems ? problemItems(sh) : []
+  const stepProbs = n => probs.filter(p => p.step === n).length
   return `<div class="lr-wrap">
     <div class="lr-head">
       <button class="btn ghost" data-act="back">← ${tr('列表', 'Sheets')}</button>
@@ -246,11 +247,14 @@ function editHTML() {
     </div>
     ${S.meta?.archived_at ? `<div class="lr-ro">${tr(`这张表已归档，${daysLeft(S.meta)} 天后自动删除。恢复后才能修改。`, `This sheet is archived and will be deleted in ${daysLeft(S.meta)} days. Restore it to edit.`)}
       ${isMine(S.meta) ? `<button class="ibtn" style="margin-left:8px" data-act="restore-cur">${tr('恢复', 'Restore')}</button>` : ''}</div>` : !ed ? `<div class="lr-ro">${tr('这是别人填的，你只能查看。想改请点 Fork，会复制一份给你。', 'Someone else wrote this one, so it is read-only for you. Use Fork to get your own copy to edit.')}</div>` : ''}
-    ${probs.length ? `<div class="lr-problems"><b>${tr('提交前还差这些：', 'Before this can be submitted:')}</b><ul>${probs.map(p => `<li>${esc(p)}</li>`).join('')}</ul></div>` : ''}
+    ${probs.length ? `<div class="lr-problems"><b>${tr('提交前还差这些：', 'Before this can be submitted:')}</b><ul>${probs.map(p => `<li><a href="#" data-act="step" data-n="${p.step}">${tr('第', 'Step ')}${p.step}${tr(' 步', '')}</a> · ${esc(p.text)}</li>`).join('')}</ul></div>` : ''}
+
+    <div class="lr-steps">${STEPS.map(st => `<button class="${S.step === st.n ? 'on' : ''}" data-act="step" data-n="${st.n}"><span class="num">${st.n}</span>${esc(tr(st.zh, st.en))}${stepProbs(st.n) ? `<span class="bad" title="${tr('这一步还有必填没填', 'Required fields are missing in this step')}">${stepProbs(st.n)}</span>` : ''}</button>`).join('')}</div>
 
     <p class="lr-sub">${REQ} ${tr('= 提交前必填。每一块都可以点标题收起 / 展开。', '= required to submit. Click any heading to collapse or expand it.')}</p>
 
-    ${foldCard('c1', tr('1 · 平台与类目', '1 · Marketplace and taxonomy'), '', `
+    ${S.step === 1 ? `
+    ${foldCard('c1', tr('平台与类目', 'Marketplace and taxonomy'), '', `
       <div class="lr-grid">
         <div><label class="f">${tr('Marketplace（单选）', 'Marketplace (pick one)')} ${REQ}</label>
           <select class="w" data-f="marketplace"${D}>${selectOpts(mps, sh.marketplace, tr('选一个平台…', 'Pick a marketplace…'))}</select>
@@ -261,18 +265,20 @@ function editHTML() {
           <div class="tx-list" id="txlist"></div></div></div>
       </div>`)}
 
-    ${foldCard('c2', '2 · Brand voice', '', `
+    ${foldCard('c2', 'Brand voice', '', `
       <textarea class="w" data-f="brand_voice" rows="3" placeholder="${tr('用什么口吻？例如：温暖、克制，不夸张；不用感叹号；不说 “perfect”。', 'What should it sound like? e.g. warm and restrained, no exclamation marks, never says “perfect”.')}"${D}>${esc(sh.brand_voice)}</textarea>`)}
 
-    ${foldCard('c3', tr('3 · 单位与符号偏好', '3 · Unit and symbol preference'), '', `
+    ${foldCard('c3', tr('单位与符号偏好', 'Unit and symbol preference'), '', `
       <div class="lr-grid">
         ${[['dim', tr('尺寸单位', 'Dimension unit')], ['weight', tr('重量单位', 'Weight unit')], ['sep', tr('尺寸分隔符（如 20 x 30）', 'Dimension separator (20 x 30)')], ['num', tr('数字写法', 'Number style')]]
           .map(([k, label]) => `<div><label class="f">${label}</label><select class="w" data-f="unit.${k}"${D}>${selectOpts(UNIT_CHOICES[k], sh.unit_pref[k], tr('不限', 'No preference'))}</select></div>`).join('')}
       </div>
       <label class="f" style="margin-top:12px">${tr('其他说明', 'Anything else')}</label>
       <textarea class="w" data-f="unit.note" rows="2" placeholder="${tr('例如：度数写 “°”，百分比不留空格…', 'e.g. write degrees as “°”, no space before %…')}"${D}>${esc(sh.unit_pref.note)}</textarea>`)}
+    ${stepNav()}` : ''}
 
-    ${foldCard('c4', '4 · Final format', tr('最后交付的文字是什么格式', 'How the finished text is delivered'), `
+    ${S.step === 3 ? `
+    ${foldCard('c4', 'Final format', tr('最后交付的文字是什么格式', 'How the finished text is delivered'), `
       <div class="lr-grid">
         <div><label class="f">${tr('格式', 'Format')} ${REQ}</label>
           <select class="w" data-f="final.type"${D}>${selectOpts(FINAL_FORMATS, sh.final_format.type, tr('选一个…', 'Pick one…'))}</select></div>
@@ -281,12 +287,22 @@ function editHTML() {
       </div>
       <label class="f" style="margin-top:12px">${tr('EXAMPLE · 例子', 'EXAMPLE')}</label>
       <textarea class="w" data-f="final.example" rows="4" placeholder="${tr('贴一段最终交付出来的样子，例如带 HTML 标签的完整 description', 'Paste what the finished text looks like, e.g. a full description with its HTML tags')}"${D}>${esc(sh.final_format.example)}</textarea>`)}
+    ${stepNav()}` : ''}
 
-    <div class="lr-card" style="padding-bottom:12px"><div class="lr-head" style="margin:0"><h2 style="margin:0;flex:1">${tr('5 · Format rules', '5 · Format rules')}<small>${tr('每个 section 写一份规则，可以增减', 'one block per section; add or remove as needed')}</small></h2>
+    ${S.step === 2 ? `
+    <div class="lr-card" style="padding-bottom:12px"><div class="lr-head" style="margin:0"><h2 style="margin:0;flex:1">${tr('Format rules', 'Format rules')}<small>${tr('每个 section 写一份规则，可以增减', 'one block per section; add or remove as needed')}</small></h2>
       <button class="ibtn" data-act="fold-all">${tr('全部收起 / 展开', 'Collapse / expand all')}</button></div></div>
     ${sh.sections.map((s, i) => sectionHTML(s, i, ed)).join('')}
     ${ed ? `<button class="btn ghost" data-act="add-sec">${tr('+ 添加 section', '+ Add section')}</button>` : ''}
+    ${stepNav()}` : ''}
   </div>`
+}
+
+// back / next at the bottom of each step; the step bar at the top lets people jump anywhere
+function stepNav() {
+  const prev = STEPS.find(x => x.n === S.step - 1), next = STEPS.find(x => x.n === S.step + 1)
+  return `<div class="lr-stepnav">${prev ? `<button class="btn ghost" data-act="step" data-n="${prev.n}">← ${esc(tr(prev.zh, prev.en))}</button>` : '<span></span>'}
+    ${next ? `<button class="btn" data-act="step" data-n="${next.n}">${esc(tr(next.zh, next.en))} →</button>` : ''}</div>`
 }
 
 function foldCard(key, head, small, body) {
@@ -378,7 +394,7 @@ function secRender(sid) {
 // ---------------------------------------------------------------- live preview (left)
 function paintPrev() {
   const el = $('prev')
-  if (S.view !== 'edit') return el.classList.add('hidden')
+  if (S.view !== 'edit' || S.step !== 2) return el.classList.add('hidden')
   el.classList.remove('hidden')
   const ex = S.example
   const vals = { ...(ex?.facts ?? {}), ...(ex?.attributes ?? {}) }
@@ -412,7 +428,7 @@ function paintTx() {
 // ---------------------------------------------------------------- field side panel
 function paintSide() {
   const side = $('side')
-  if (S.view !== 'edit' || !S.zone || !canEdit()) { side.classList.add('hidden'); return }
+  if (S.view !== 'edit' || S.step !== 2 || !S.zone || !canEdit()) { side.classList.add('hidden'); return }
   side.classList.remove('hidden')
   const sc = sec(S.zone.sid)
   const kindLabel = { format: 'FORMAT', info: 'INFO FOR AI', avoid: 'AVOID' }[S.zone.kind]
@@ -518,6 +534,11 @@ main.addEventListener('click', async e => {
   if (act === 'new') return openSheet(null)
   if (act === 'open') return openSheet(S.rows.find(r => r.id === id))
   if (act === 'fork') { openSheet(S.rows.find(r => r.id === id), { fork: true }); return toast(tr('已复制成新草稿，保存后才会生效', 'Copied to a new draft; it exists once you save')) }
+  if (act === 'step') {
+    e.preventDefault()
+    S.step = Number(t.dataset.n); S.zone = null
+    render(); return main.scrollTo({ top: 0 })
+  }
   if (act === 'tab') { S.tab = t.dataset.tab; S.mp = ''; return render() }
   if (act === 'archive') { if (await setArchived(id, true)) render(); return }
   if (act === 'restore') { if (await setArchived(id, false)) render(); return }
@@ -549,7 +570,7 @@ main.addEventListener('click', async e => {
     return t.closest('[data-fold], [data-sec]').classList.toggle('collapsed', S.fold.has(key))
   }
   if (act === 'fold-all') {
-    const keys = [...FOLD_CARDS, ...S.sheet.sections.map(x => x.id)]
+    const keys = S.sheet.sections.map(x => x.id)
     const collapse = keys.some(x => !S.fold.has(x))
     keys.forEach(x => collapse ? S.fold.add(x) : S.fold.delete(x))
     return document.querySelectorAll('[data-fold], [data-sec]').forEach(el => el.classList.toggle('collapsed', S.fold.has(el.dataset.fold ?? el.dataset.sec)))
