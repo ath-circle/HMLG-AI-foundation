@@ -33,7 +33,7 @@ const isMine = r => r.created_by === S.uid || S.isAdmin
 const daysLeft = r => Math.max(0, ARCHIVE_DAYS - Math.floor((Date.now() - new Date(r.archived_at)) / 864e5))
 const groupLabel = k => { const g = FIELD_GROUPS.find(x => x.key === k); return tr(g.zh, g.en) }
 const sec = sid => S.sheet.sections.find(s => s.id === sid)
-const mark = () => { S.dirty = true }
+const mark = () => { S.dirty = true; refreshStepper() }
 const REQ = `<span class="req" title="${tr('必填', 'Required')}">*</span>`
 const keepScroll = fn => { const m = $('main'); const y = m.scrollTop; fn(); m.scrollTop = y }
 
@@ -281,11 +281,10 @@ function editHTML() {
   const sh = S.sheet, ed = canEdit(), D = ed ? '' : ' disabled'
   const mps = S.opts.marketplaces
   const probs = S.showProblems ? problemItems(sh) : []
-  const stepProbs = n => probs.filter(p => p.step === n).length
   return `<div class="lr-wrap">
     <div class="lr-head">
       <button class="btn ghost" data-act="back">← ${tr('列表', 'Sheets')}</button>
-      <input type="text" class="title" data-f="title" placeholder="${tr('这张需求单叫什么，例如 Wayfair Seating 2026', 'Name this sheet, e.g. Wayfair Seating 2026')}" value="${esc(sh.title)}"${D}>
+      <h2 class="lr-title" id="lrtitle">${sh.title.trim() ? esc(sh.title) : tr('（还没起名，在 Step 1 填）', 'Untitled sheet (name it in Step 1)')}</h2>
       ${S.id ? `<span class="pill ${sh.status === 'submitted' ? 'done' : 'draft'}">${sh.status === 'submitted' ? tr('已提交', 'Submitted') : tr('草稿', 'Draft')}</span>` : ''}
     </div>
     <div class="lr-head">
@@ -300,12 +299,14 @@ function editHTML() {
       ${isMine(S.meta) ? `<button class="ibtn" style="margin-left:8px" data-act="restore-cur">${tr('恢复', 'Restore')}</button>` : ''}</div>` : !ed ? `<div class="lr-ro">${tr('这是别人填的，你只能查看。想改请点 Fork，会复制一份给你。', 'Someone else wrote this one, so it is read-only for you. Use Fork to get your own copy to edit.')}</div>` : ''}
     ${probs.length ? `<div class="lr-problems"><b>${tr('提交前还差这些：', 'Before this can be submitted:')}</b><ul>${probs.map(p => `<li><a href="#" data-act="step" data-n="${p.step}">${tr('第', 'Step ')}${p.step}${tr(' 步', '')}</a> · ${esc(p.text)}</li>`).join('')}</ul></div>` : ''}
 
-    <div class="lr-steps">${STEPS.map(st => `<button class="${S.step === st.n ? 'on' : ''}" data-act="step" data-n="${st.n}"><span class="num">${st.n}</span>${esc(tr(st.zh, st.en))}${stepProbs(st.n) ? `<span class="bad" title="${tr('这一步还有必填没填', 'Required fields are missing in this step')}">${stepProbs(st.n)}</span>` : ''}</button>`).join('')}</div>
+    ${stepperHTML()}
 
     <p class="lr-sub">${REQ} ${tr('= 提交前必填。每一块都可以点标题收起 / 展开。', '= required to submit. Click any heading to collapse or expand it.')}</p>
 
     ${S.step === 1 ? `
-    ${foldCard('c1', tr('平台与类目', 'Marketplace and taxonomy'), '', `
+    ${foldCard('c1', tr('名称、平台与类目', 'Name, marketplace and taxonomy'), '', `
+      <label class="f">${tr('需求单名称', 'Sheet name')} ${REQ}</label>
+      <input type="text" class="w" data-f="title" style="margin-bottom:14px" placeholder="${tr('这张需求单叫什么，例如 Wayfair Seating 2026', 'Name this sheet, e.g. Wayfair Seating 2026')}" value="${esc(sh.title)}"${D}>
       <div class="lr-grid">
         <div><label class="f">${tr('Marketplace（单选）', 'Marketplace (pick one)')} ${REQ}</label>
           <select class="w" data-f="marketplace"${D}>${selectOpts(mps, sh.marketplace, tr('选一个平台…', 'Pick a marketplace…'))}</select>
@@ -356,6 +357,25 @@ function stepNav() {
     ${next ? `<button class="btn" data-act="step" data-n="${next.n}">${esc(tr(next.zh, next.en))} →</button>` : ''}</div>`
 }
 
+// The three steps as a stepper: a check once a step has everything it needs, a red number after a failed submit.
+function stepperHTML() {
+  const all = problemItems(S.sheet), left = n => all.filter(p => p.step === n).length
+  const shown = n => S.showProblems ? left(n) : 0
+  return `<div class="lr-stepper">${STEPS.map((st, i) => {
+    const done = left(st.n) === 0
+    return `${i ? `<span class="line${left(STEPS[i - 1].n) === 0 ? ' done' : ''}"></span>` : ''}<button type="button" class="st${S.step === st.n ? ' on' : ''}${done ? ' done' : ''}" data-act="step" data-n="${st.n}"${S.step === st.n ? ' aria-current="step"' : ''}>
+      <span class="dot">${done ? '✓' : st.n}</span><span class="lab"><small>${tr('第 ' + st.n + ' 步', 'Step ' + st.n)}</small><b>${esc(tr(st.zh, st.en))}</b></span>
+      ${shown(st.n) ? `<span class="bad" title="${tr('这一步还有必填没填', 'Required fields are missing in this step')}">${shown(st.n)}</span>` : ''}</button>`
+  }).join('')}</div>`
+}
+function refreshStepper() {
+  const el = document.querySelector('.lr-stepper')
+  if (!el || S.view !== 'edit') return
+  const tmp = document.createElement('div')
+  tmp.innerHTML = stepperHTML()
+  el.replaceWith(tmp.firstElementChild)
+}
+
 function foldCard(key, head, small, body) {
   return `<div class="lr-card fold${S.fold.has(key) ? ' collapsed' : ''}" data-fold="${key}">
     <h2 data-act="fold" data-key="${key}"><span class="chev">▾</span>${head}${small ? `<small>${small}</small>` : ''}</h2><div class="fold-body">${body}</div></div>`
@@ -385,6 +405,7 @@ function sectionHTML(s, i, ed) {
     </div>
     <div class="sec-body">
       <div><label class="f">${tr('FORMAT · 格式', 'FORMAT')} ${REQ}</label>
+        <div class="fmt-box">
         <div class="fmt-row zone${act('format')}${s.format.length ? '' : ' empty-row'}" data-zone="format" data-sid="${s.id}" data-ph="${tr('还没有内容。可以插入 {attribute}、固定文字、或 [AI generated]。', 'Nothing yet. Insert an {attribute}, fixed text, or [AI generated].')}">
           ${s.format.map((tk, k) => tokenChip(tk, s.id, k, ed)).join('')}</div>
         <div class="fmt-prev">${s.format.length ? `${tr('读出来是', 'Reads as')}: <b>${esc(formatText(s.format))}</b>` : ''}</div>
@@ -399,7 +420,9 @@ function sectionHTML(s, i, ed) {
           <div class="col"><div class="ch">[AI generated]</div>
             <div class="grp"><input type="text" data-ainote="${s.id}" placeholder="${tr('备注（可不填）', 'Note (optional)')}"><button class="ibtn" data-act="add-ai" data-sid="${s.id}">${tr('加入', 'Add')}</button></div>
             <div class="cd">${tr('这一段由 AI 自由发挥', 'This part is left to the AI')}</div></div>
-        </div><div class="lr-hint">${tr('format 里的块可以拖动换顺序。', 'Blocks in the format can be dragged to reorder.')}</div>` : ''}
+        </div>` : ''}
+        </div>
+        ${ed ? `<div class="lr-hint">${tr('format 里的块可以拖动换顺序。', 'Blocks in the format can be dragged to reorder.')}</div>` : ''}
       </div>
 
       <div><label class="f">${tr('EXAMPLE · 例子（可多个）', 'EXAMPLES (one or more)')} ${REQ}</label>
@@ -531,6 +554,7 @@ function setZone(sid, kind) {
 function setPath(path, val) {
   const sh = S.sheet
   if (path === 'title' || path === 'marketplace' || path === 'brand_voice') sh[path] = val
+  if (path === 'title') $('lrtitle').textContent = val.trim() || tr('（还没起名，在 Step 1 填）', 'Untitled sheet (name it in Step 1)')
   else if (path.startsWith('unit.')) sh.unit_pref[path.slice(5)] = val
   else if (path.startsWith('final.')) sh.final_format[path.slice(6)] = val
   mark()

@@ -191,18 +191,42 @@
 .lr-side .fi .nr{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .lr-side .fi .tag{font-size:10px;color:var(--muted);border:1px solid var(--line);border-radius:10px;padding:0 6px;white-space:nowrap}
 
-/* three steps; people can jump between them freely */
-.lr-steps{display:flex;gap:6px;margin:0 0 14px;border-bottom:1px solid var(--line);padding-bottom:10px;flex-wrap:wrap}
-.lr-steps button{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--panel);color:var(--muted);
-  border-radius:20px;padding:6px 14px 6px 7px;cursor:pointer;font:inherit;font-size:13px;font-weight:600}
-.lr-steps button:hover{color:var(--ink)}
-.lr-steps button.on{background:var(--bg);border-color:var(--accent);color:var(--ink)}
-.lr-steps .num{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;
-  background:var(--line);color:var(--ink);font-size:12px}
-.lr-steps button.on .num{background:var(--accent);color:var(--accent-ink)}
-.lr-steps .bad{background:var(--bad);color:#fff;border-radius:10px;padding:0 6px;font-size:11px;line-height:17px}
+/* three steps as a stepper; people can still jump between them freely */
+.lr-stepper{display:flex;align-items:center;margin:0 0 16px;padding:12px 18px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.lr-stepper .st{display:flex;align-items:center;gap:10px;border:0;background:none;color:var(--muted);cursor:pointer;font:inherit;padding:4px 6px;border-radius:10px;text-align:left}
+.lr-stepper .st:hover .lab b{color:var(--accent-text)}
+.lr-stepper .dot{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;flex:none;border:2px solid var(--line);background:var(--bg);color:var(--muted);font-weight:700;font-size:14px}
+.lr-stepper .st.done .dot{border-color:var(--ok);background:var(--ok);color:#fff}
+.lr-stepper .st.on .dot{border-color:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 28%,transparent)}
+.lr-stepper .st.on:not(.done) .dot{background:var(--accent);color:var(--accent-ink)}
+.lr-stepper .lab{display:flex;flex-direction:column;line-height:1.25}
+.lr-stepper .lab small{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;font-weight:700;color:var(--muted)}
+.lr-stepper .lab b{font-size:14px;font-weight:600;color:var(--ink)}
+.lr-stepper .st.on .lab small{color:var(--accent-text)}
+.lr-stepper .line{flex:1;height:2px;min-width:18px;margin:0 12px;border-radius:2px;background:var(--line)}
+.lr-stepper .line.done{background:var(--ok)}
+.lr-stepper .bad{background:var(--bad);color:#fff;border-radius:10px;padding:0 6px;font-size:11px;line-height:17px}
+@media (max-width:640px){.lr-stepper{padding:10px}.lr-stepper .lab small{display:none}.lr-stepper .lab b{font-size:12.5px}.lr-stepper .line{margin:0 4px;min-width:8px}.lr-stepper .st{gap:6px}}
 .lr-stepnav{display:flex;justify-content:space-between;gap:10px;margin-top:6px}
 .lr-problems a{color:var(--accent-text);font-weight:600}
 
 /* the topbar has a Tour button; the engine's floating one would sit on top of the field panel */
 .tour-fab{display:none!important}
+
+.lr-title{flex:1;min-width:200px;margin:0;font-size:18px;font-weight:600;letter-spacing:-.01em;overflow-wrap:anywhere}
+
+/* format: the row of blocks, the "reads as" line and the three ways to add one are a single module */
+.fmt-box{border:1px solid var(--line);border-radius:10px;background:var(--bg);overflow:hidden}
+.fmt-box .fmt-row{border:0;border-radius:0;background:transparent;min-height:46px}
+.fmt-box .fmt-row.active{box-shadow:inset 0 0 0 2px var(--accent)}
+.fmt-box .fmt-row.drop{box-shadow:inset 0 0 0 2px var(--ok)}
+.fmt-box .fmt-prev{margin:0;padding:6px 12px;border-top:1px dashed var(--line);font-size:12px}
+.fmt-box .fmt-prev:empty{display:none}
+.fmt-box .fmt-add3{margin:0;gap:0;border-top:1px solid var(--line);background:var(--panel)}
+.fmt-box .fmt-add3 .col{border:0;border-radius:0;background:transparent;padding:10px 12px}
+.fmt-box .fmt-add3 .col + .col{border-left:1px solid var(--line)}
+@media (max-width:760px){.fmt-box .fmt-add3 .col + .col{border-left:0;border-top:1px solid var(--line)}}
+
+/* info for AI and avoid: the two boxes end at the same line, whatever sits under avoid */
+.two > div{display:flex;flex-direction:column}
+.two > div > .zone{flex:1}

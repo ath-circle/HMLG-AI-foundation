@@ -76,19 +76,19 @@ export function makeSteps({ edit }) {
 
     /* ---------- step 1 ---------- */
     {
-      section: SEC.s1, target: '.lr-steps', demo: true, enter: () => edit(1),
+      section: SEC.s1, target: '.lr-stepper', demo: true, enter: () => edit(1),
       title: { zh: '三个 step，随时来回切', en: 'Three steps, in any order' },
       body: {
-        zh: '<p>需求单分成基本信息、Format 规则、Final format 三步。点哪个都行，填了一半切走也不会丢。</p><p>点「提交」后，哪一步还有必填没填，按钮上会出现红色数字。</p>',
-        en: '<p>A sheet has three steps: Basics, Format rules and Final format. Click any of them at any time; half-filled work stays put.</p><p>After you press Submit, a red number on a step means required fields are still empty there.</p>',
+        zh: '<p>需求单分成基本信息、Format 规则、Final format 三步。点哪个都行，填了一半切走也不会丢。</p><p>步骤前面的 ✓ 表示这一步该填的都填了。点「提交」后，哪一步还有必填没填，按钮上会出现红色数字。</p>',
+        en: '<p>A sheet has three steps: Basics, Format rules and Final format. Click any of them at any time; half-filled work stays put.</p><p>A ✓ means that step has everything it needs. After you press Submit, a red number on a step means required fields are still empty there.</p>',
       },
     },
     {
       section: SEC.s1, target: '[data-fold="c1"]', demo: true, enter: () => edit(1),
-      title: { zh: '平台和类目', en: 'Marketplace and taxonomy' },
+      title: { zh: '名称、平台和类目', en: 'Name, marketplace and taxonomy' },
       body: {
-        zh: '<p>平台选一个，类目可以多选，用右边的搜索框找。已选的类目会列在平台下面，点 × 去掉。</p><p>带 <b>*</b> 的是提交前必填。每一块的标题都能点开点合。</p>',
-        en: '<p>Pick one marketplace and as many taxonomies as the rules apply to; use the search box on the right. What you picked is listed under the marketplace, and × removes one.</p><p>A <b>*</b> marks what is required before you can submit. Every card heading collapses and expands.</p>',
+        zh: '<p>先给这张表起个名字。平台选一个，类目可以多选，用右边的搜索框找。已选的类目会列在平台下面，点 × 去掉。</p><p>带 <b>*</b> 的是提交前必填。每一块的标题都能点开点合。</p>',
+        en: '<p>Name the sheet first. Then pick one marketplace and as many taxonomies as the rules apply to; use the search box on the right. What you picked is listed under the marketplace, and × removes one.</p><p>A <b>*</b> marks what is required before you can submit. Every card heading collapses and expands.</p>',
       },
     },
     {
