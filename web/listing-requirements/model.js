@@ -38,6 +38,11 @@ const GROUP_OF = Object.fromEntries(Object.entries(GROUP_MEMBERS).flatMap(([g, n
 
 export const fieldGroup = name => GROUP_OF[name] ?? (name.startsWith('filter_') ? 'filter' : 'other')
 
+// The marketplaces an account manager can write requirements for: the ones the generators work with. This is a
+// fixed list on purpose; the marketplaces table also holds test marketplaces ("Wayfair-xingyuan"...) and long
+// display names ("Overstock / BB&B") that people should not have to pick between.
+export const MARKETPLACES = ['Wholesale', 'Wayfair', 'Amazon', 'Home Depot', 'Overstock', 'Walmart']
+
 export const DEFAULT_SECTIONS = ['Product Title', 'Description', 'Feature Bullets']
 
 export const UNIT_CHOICES = {

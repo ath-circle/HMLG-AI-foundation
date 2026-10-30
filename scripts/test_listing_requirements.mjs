@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { makeSteps, demoSheet } from '../web/listing-requirements/tour.js'
 import {
-  blankSheet, blankSection, normalizeSheet, forkSheet, parseFormat, formatText, renderFormat, measure, fieldGroup, FIELD_GROUPS, problems, csvRows, csvFileName, CSV_HEADER,
+  blankSheet, blankSection, normalizeSheet, forkSheet, parseFormat, formatText, renderFormat, measure, fieldGroup, FIELD_GROUPS, MARKETPLACES, problems, csvRows, csvFileName, CSV_HEADER,
 } from '../web/listing-requirements/model.js'
 
 let n = 0
@@ -156,6 +156,10 @@ test('the guide: same chapters in the nav and the page, English text has no Chin
   for (const id of ids) assert.ok(html.includes(`id="${id}"`), id)
   const body = html.slice(html.indexOf('<div class="main">')).replace(/ data-zh="[^"]*"/g, '')
   assert.ok(!/[一-鿿]/.test(body), 'Chinese text outside data-zh')
+})
+
+test('the marketplace list is the fixed six', () => {
+  assert.deepEqual(MARKETPLACES, ['Wholesale', 'Wayfair', 'Amazon', 'Home Depot', 'Overstock', 'Walmart'])
 })
 
 test('blankSection ids are unique', () => {

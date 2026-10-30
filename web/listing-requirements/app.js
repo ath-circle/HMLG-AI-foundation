@@ -6,7 +6,7 @@
 // survives. The field panel (#side) is painted on its own.
 import { sb, $, esc, lang, initPrefs, initAuth, toast, downloadCsv } from '/export-template/shared.js'
 import {
-  UNIT_CHOICES, FINAL_FORMATS, LENGTH_UNITS, blankSheet, blankSection, normalizeSheet, forkSheet,
+  UNIT_CHOICES, FINAL_FORMATS, MARKETPLACES, LENGTH_UNITS, blankSheet, blankSection, normalizeSheet, forkSheet,
   parseFormat, formatText, renderFormat, measure, fieldGroup, FIELD_GROUPS, STEPS, problemItems, csvRows, csvFileName,
 } from './model.js'
 import { makeSteps, demoSheet } from './tour.js'
@@ -279,7 +279,7 @@ function selectOpts(list, cur, blank) {
 
 function editHTML() {
   const sh = S.sheet, ed = canEdit(), D = ed ? '' : ' disabled'
-  const mps = S.opts.marketplaces
+  const mps = MARKETPLACES
   const probs = S.showProblems ? problemItems(sh) : []
   return `<div class="lr-wrap">
     <div class="lr-head">
