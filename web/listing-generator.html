@@ -596,7 +596,6 @@ addStrings({
     'lg.coll.tag.confirmed': '已确认',
     'lg.coll.tag.duplicate': '需要手动改名',
     'lg.coll.tag.alreadyUsed': '已被占用',
-    'lg.coll.noteClash': '提示：{reason}',
     'lg.coll.tag.error': '失败',
     'lg.coll.confirm': '保存并确认',
     'lg.coll.confirming': '保存中…',
@@ -801,7 +800,6 @@ addStrings({
     'lg.coll.tag.confirmed': 'Confirmed',
     'lg.coll.tag.duplicate': 'Needs a manual name',
     'lg.coll.tag.alreadyUsed': 'Already used',
-    'lg.coll.noteClash': 'Note: {reason}',
     'lg.coll.tag.error': 'Failed',
     'lg.coll.confirm': 'Save & confirm',
     'lg.coll.confirming': 'Saving…',
@@ -2353,7 +2351,7 @@ function collRowTag(r) {
     renaming ? t("lg.coll.prevName", { name: r.previous_name }) : "",
     r.not_in_catalog ? t("lg.coll.tag.notInCatalog") : "",
   ].filter(Boolean).join(" · ");
-  const hintText = [r.rejectedReason || r.error, r.warning && !r.rejectedReason ? t("lg.coll.noteClash", { reason: r.warning }) : "", extra].filter(Boolean).join(" · ");
+  const hintText = [r.rejectedReason || r.error, extra].filter(Boolean).join(" · ");
   return { hardError, tagClass: renaming ? "t-wait" : tagClass, tagText: renaming ? t("lg.coll.tag.changed") : tagText, hintText };
 }
 function collRowStatusHtml(r) {
@@ -2474,7 +2472,6 @@ $("confirmCollNames").addEventListener("click", () => {
     .map((r) => ({
       id: r.id, final_name: String(r.final_name ?? r.generated_name ?? "").trim(),
       marketplace_id: r.marketplace_id, collection_name: r.collection_name,
-      ...(r.from_upload && String(r.final_name ?? r.generated_name ?? "").trim() === String(r.generated_name ?? "").trim() ? { from_upload: true } : {}),
     }));
   if (!items.length) return;
   const ids = new Set(items.map((it) => it.id));
