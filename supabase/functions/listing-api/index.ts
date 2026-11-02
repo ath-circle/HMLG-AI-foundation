@@ -2476,6 +2476,34 @@ function collisionReason(
   return null;
 }
 
+// Same check as collisionReason(), but when the name is taken the message says where: which marketplace
+// and which collection (with its model master, the first 4 digits of its model numbers) holds it (sql/127).
+async function collisionDetail(
+  candidate: string, collectionName: string,
+  internalNames: Map<string, string>, marketplaceNames: Map<string, string>,
+): Promise<string | null> {
+  const generic = collisionReason(candidate, collectionName, internalNames, marketplaceNames);
+  if (!generic || generic.startsWith("same as the internal")) return generic;
+  try {
+    const h = await rpc("collection_name_holders", { p_name: candidate }) as {
+      internal: { collection: string; masters: string[] }[];
+      marketplace: { marketplace: string; collection: string; masters: string[] }[];
+    };
+    const self = collectionName.trim().toLowerCase();
+    const masters = (m: string[]) => (m?.length ? ` (model master ${m.join(", ")})` : "");
+    const parts: string[] = [];
+    for (const x of h.internal ?? []) {
+      if (x.collection.trim().toLowerCase() !== self) parts.push(`the internal collection name of "${x.collection}"${masters(x.masters)}`);
+    }
+    for (const x of h.marketplace ?? []) {
+      if (x.collection.trim().toLowerCase() !== self) parts.push(`used on ${x.marketplace} by collection "${x.collection}"${masters(x.masters)}`);
+    }
+    return parts.length ? `already ${parts.join("; and ")}` : generic;
+  } catch {
+    return generic;
+  }
+}
+
 async function handleGenerateCollectionNames(
   payload: { collection_names?: string[]; marketplace?: string; created_by?: string },
   req: Request,
@@ -2678,10 +2706,11 @@ async function handleStageCollectionUpload(
     for (const r of created) inserted.set(r.collection_name, r);
   }
 
-  const results = items.map((x) => {
+  const collisions = await Promise.all(items.map((x) => collisionDetail(x.name, x.collection_name, internalNames, marketplaceNames)));
+  const results = items.map((x, i) => {
     const row = existingByCollection.get(x.collection_name) ?? inserted.get(x.collection_name);
     const banned = bannedWordReason(x.name);
-    const collision = collisionReason(x.name, x.collection_name, internalNames, marketplaceNames);
+    const collision = collisions[i];
     const rejectedReason = banned ? `"${x.name}" ${banned}.` : collision ? `"${x.name}" is ${collision}.` : null;
     const unchanged = row?.status === "CONFIRMED" && (row.final_name ?? "").trim().toLowerCase() === x.name.toLowerCase();
     return {
@@ -2735,7 +2764,7 @@ async function handleConfirmCollectionNames(
   const rejected: Array<{ id: string; collection_name: string; reason: string }> = [];
 
   for (const item of items) {
-    const reason = collisionReason(item.final_name, item.collection_name, internalNames, marketplaceNames);
+    const reason = await collisionDetail(item.final_name, item.collection_name, internalNames, marketplaceNames);
     if (reason) {
       rejected.push({ id: item.id, collection_name: item.collection_name, reason: `"${item.final_name}" is ${reason}.` });
       continue;
