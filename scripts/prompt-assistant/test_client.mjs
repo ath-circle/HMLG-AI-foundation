@@ -476,6 +476,39 @@ async function push(X, t, { publish = false, confirm = "", ack = false, giBt } =
   T.ok(Y.S.modal.items.length === 0 && /没有要推送|Nothing to push/.test(Y.MODALS.pushall(Y.S.modal).body), "when everything is in Airtable the dialog says so");
 }
 
+{
+  T.section("bulk push: Publish is optional, and production prompts need a typed confirmation");
+  const world = newWorld();
+  const X = await bootClient({ world });
+  await X.sbFlush();
+  const a = byCode(X, 10), b = byCode(X, 11);
+  a.c1.system[0].text += " PUB-A.";
+  b.c1.system[0].text += " PUB-B.";
+  const liveA = a.live ? a.live.c1 : 0;
+  await X.ACT["pushall-open"]();
+  const m = X.S.modal;
+  const prod = [a, b].filter((t) => X.isProd(t.marketplace)).length;
+  T.ok(m.publish === false, "Publish is off to begin with");
+  T.ok(X.canPushAll(m), "so pushing alone needs no confirmation");
+  X.CH["pushall-publish"]({ checked: true });
+  T.ok(/pushall-publish[^>]*checked/.test(X.MODALS.pushall(m).body), "the dialog shows the Publish box ticked");
+  if (prod) {
+    T.ok(!X.canPushAll(m), "publishing production prompts is blocked until the phrase is typed (" + prod + " production)");
+    T.ok(X.MODALS.pushall(m).body.includes("publish " + prod), "the phrase asked for is 'publish " + prod + "'");
+    X.IN["pushall-confirm"]({ value: "publish " + (prod + 1) });
+    T.ok(!X.canPushAll(m), "a wrong number does not do");
+    X.IN["pushall-confirm"]({ value: " Publish " + prod });
+    T.ok(X.canPushAll(m), "'publish " + prod + "' is accepted (case and spaces do not matter)");
+  }
+  await X.ACT["pushall-go"]();
+  T.eq(m.phase, "done", "finished");
+  T.eq(m.results.map((r) => [r.T.code, r.why, r.pub && r.pub.why]), [[10, null, undefined], [11, null, undefined]], "both pushed and both published");
+  T.ok(a.live && a.live.c1 > liveA, "the first one has a new live version: " + JSON.stringify(a.live));
+  T.ok(world.calls.some((cl) => /sync-prompts/.test(cl.url)), "sync-prompts was called");
+  T.ok(/已 Publish|published/.test(X.MODALS.pushall(m).body), "the result says how many were published");
+  X.S.modal = null;
+}
+
 /* -------------------------------------------------------------- everything renders */
 {
   T.section("every screen renders");
