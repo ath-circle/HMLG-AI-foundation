@@ -2695,7 +2695,10 @@ async function handleStageCollectionUpload(
       reused: existingByCollection.get(x.collection_name)?.status === "CONFIRMED",
       previous_name: row?.status === "CONFIRMED" && !unchanged ? row.final_name : null,
       not_in_catalog: !internalNames.has(x.collection_name.toLowerCase()),
-      ...(!unchanged && rejectedReason ? { rejectedReason } : {}),
+      // The names in an uploaded file are the marketplace's own, already in use there: a clash with an
+      // internal name or another collection's name is only a note, it does not stop the save.
+      from_upload: true,
+      ...(!unchanged && rejectedReason ? { warning: rejectedReason } : {}),
     };
   });
   return json({ results, unmatched_masters: unmatchedMasters });
@@ -2703,7 +2706,7 @@ async function handleStageCollectionUpload(
 
 async function handleConfirmCollectionNames(
   payload: {
-    items?: Array<{ id?: string; final_name?: string; marketplace_id?: string; collection_name?: string }>;
+    items?: Array<{ id?: string; final_name?: string; marketplace_id?: string; collection_name?: string; from_upload?: boolean }>;
     confirmed_by?: string;
   },
   req: Request,
@@ -2712,6 +2715,7 @@ async function handleConfirmCollectionNames(
     .map((it) => ({
       id: String(it.id ?? "").trim(), final_name: String(it.final_name ?? "").trim(),
       marketplace_id: String(it.marketplace_id ?? "").trim(), collection_name: String(it.collection_name ?? "").trim(),
+      from_upload: it.from_upload === true,
     }))
     .filter((it) => it.id && it.final_name && it.marketplace_id && it.collection_name);
   if (!items.length) {
@@ -2735,7 +2739,7 @@ async function handleConfirmCollectionNames(
   const rejected: Array<{ id: string; collection_name: string; reason: string }> = [];
 
   for (const item of items) {
-    const reason = collisionReason(item.final_name, item.collection_name, internalNames, marketplaceNames);
+    const reason = item.from_upload ? null : collisionReason(item.final_name, item.collection_name, internalNames, marketplaceNames);
     if (reason) {
       rejected.push({ id: item.id, collection_name: item.collection_name, reason: `"${item.final_name}" is ${reason}.` });
       continue;
