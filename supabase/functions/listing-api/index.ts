@@ -616,12 +616,12 @@ function formatBundleComponents(v: unknown): string | null {
     const facts: string[] = [];
     if (p.setup_size_raw) facts.push(`size ${p.setup_size_raw}`);
     if (p.fabric_color) facts.push(`color ${p.fabric_color}`);
-    if (p._wholesale && p.filter_style) facts.push(`style ${p.filter_style}`);
+    if (p.filter_style) facts.push(`style ${p.filter_style}`);
     const fabric = [p.fabric_type, p.fabric_content].filter(Boolean).join(", ");
     if (fabric) facts.push(`fabric ${fabric}`);
     const out = [`  ${i + 1}. ${name} x${qty}${facts.length ? " - " + facts.join(" | ") : ""}`];
     if (Array.isArray(p.features) && p.features.length) out.push(`     features: ${p.features.join("; ")}`);
-    if (p._wholesale && Array.isArray(p.selling_features) && p.selling_features.length) out.push(`     selling features: ${p.selling_features.join(" | ")}`);
+    if (Array.isArray(p.selling_features) && p.selling_features.length) out.push(`     selling features: ${p.selling_features.join(" | ")}`);
     const desc = String(p.long_description ?? "").trim();
     if (desc) {
       const fresh = desc.split(/(?<=[.!?])\s+/).filter((s) => {
@@ -1427,14 +1427,14 @@ function attachPhotos(item: ItemCtx): ItemCtx {
 }
 // A set's bundle_components snapshot (sql/127) holds more per piece than any one marketplace wants (the others' titles read its
 // color, for one). The Wholesale SET prompts are shown only: model, description, long description, selling features, features, fabric
-// type, size, quantity and style (filter_style). `_wholesale` makes formatBundleComponents print the style and the selling features.
+// type, size, quantity and style (filter_style). formatBundleComponents prints whatever a piece holds, so the others still see all of it.
 const WHOLESALE_PIECE_KEYS = ["model_number", "description", "long_description", "selling_features", "features", "fabric_type", "setup_size_raw", "quantity", "filter_style"];
 function trimBundleForWholesale(item: ItemCtx): ItemCtx {
   for (const facts of [item.facts, item.select_facts] as (Record<string, unknown> | undefined)[]) {
     const b = facts?.bundle_components;
     if (!facts || !Array.isArray(b)) continue;
     facts.bundle_components = b.map((piece) => {
-      const out: Record<string, unknown> = { _wholesale: true };
+      const out: Record<string, unknown> = {};
       for (const k of WHOLESALE_PIECE_KEYS) if (piece && piece[k] !== undefined && piece[k] !== null) out[k] = piece[k];
       return out;
     });
