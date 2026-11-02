@@ -45,6 +45,9 @@ export function parseNewArrival(aoa) {
   const cColl = find("collection marketing copy");
   const cProd = find("product marketing copy");
   const cSell = find("selling features & benefits", "selling features and benefits");
+  // Style#1-3 / Color#1-3 (optional: a file without them imports as before)
+  const cStyle = [1, 2, 3].map((n) => find(`style#${n}`, `style ${n}`, `style_${n}`)).filter((c) => c >= 0);
+  const cColor = [1, 2, 3].map((n) => find(`color#${n}`, `color ${n}`, `color_${n}`)).filter((c) => c >= 0);
   const missing = [];
   if (cItem < 0) missing.push("Item No.");
   if (cProd < 0) missing.push("Product Marketing Copy");
@@ -56,6 +59,7 @@ export function parseNewArrival(aoa) {
   const isBlank = (row) => headed.every((i) => clean(row[i]) === "");
 
   const items = new Map();
+  const attrs = new Map();   // model -> { model, style: [...], color: [...] }; only models with a Style or Color cell filled
   const blocks = [];
   let cur = null;
   const flush = () => { if (cur && (cur.members.length || cur.name || cur.copy)) blocks.push(cur); cur = null; };
@@ -74,6 +78,15 @@ export function parseNewArrival(aoa) {
     const model = clean(row[cItem]);
     if (!model) continue;
     if (!cur.members.includes(model)) cur.members.push(model);
+    // The slots are kept in order and de-duplicated; the row that has them wins when a model is repeated.
+    const slots = (cols) => [...new Set(cols.map((c) => clean(row[c])).filter(Boolean))];
+    const style = slots(cStyle), color = slots(cColor);
+    if (style.length || color.length) {
+      const had = attrs.get(model) || { model, style: [], color: [] };
+      if (!had.style.length && style.length) had.style = style;
+      if (!had.color.length && color.length) had.color = color;
+      attrs.set(model, had);
+    }
     const copy = text(row[cProd]);
     const features = cSell >= 0 ? text(row[cSell]).split("\n").map((s) => s.trim()).filter(Boolean) : [];
     if (!copy && !features.length) continue;
@@ -97,12 +110,16 @@ export function parseNewArrival(aoa) {
   }
   const itemList = [...items.values()].map(({ model, copy, features }) => ({ model, copy, features }));
   const withoutCopy = [...new Set(blocks.flatMap((b) => b.members))].filter((m) => !items.has(m));
+  const attrList = [...attrs.values()];
   return {
     items: itemList,
     blocks: blockOut,
+    attrs: attrList,
     warnings,
     stats: {
       items: itemList.length,
+      styles: attrList.filter((a) => a.style.length).length,
+      colors: attrList.filter((a) => a.color.length).length,
       blocks: blockOut.length,
       blocksWithCopy: blockOut.filter((b) => b.copy).length,
       withoutCopy: withoutCopy.length,

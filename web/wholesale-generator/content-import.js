@@ -30,7 +30,7 @@ addStrings({
     "ci.statusDraft": "草稿",
     "ci.stage": "存为暂存批次并预览",
     "ci.staging": "处理中…",
-    "ci.parsedArrival": "读到 {items} 个带文案的型号，分在 {blocks} 个 collection 块里（{withCopy} 个块有 collection 文案）；{noCopy} 个型号没有文案（套装、散件），已跳过。",
+    "ci.parsedArrival": "读到 {items} 个带文案的型号，分在 {blocks} 个 collection 块里（{withCopy} 个块有 collection 文案）；{noCopy} 个型号没有文案（套装、散件），已跳过。文件里有 Style / Color 的型号：{styles} 个 Style、{colors} 个 Color（会覆盖库里原来的）。",
     "ci.parsedTemplate": "读到 {products} 个产品、{values} 个属性值；Values 里有 {lists} 个列表共 {options} 个选项；{off} 个值不在选项里。",
     "ci.warn.na.conflict": "型号 {model} 在文件里出现了两次、文案不同，用了第一条。",
     "ci.warn.na.copyNoName": "有一段 collection 文案没有 Collection Name（从 {model} 开始的块）。",
@@ -43,6 +43,8 @@ addStrings({
     "ci.pv.items": "{n} 个型号带文案",
     "ci.pv.ld": "产品文案（long_description）：{same} 个已经一致，{new} 个原来是空的，{ws} 个只有空格不同（不会改），{differs} 个会被替换。",
     "ci.pv.sf": "Selling Features：{new} 个新增，{same} 个一致，{changed} 个会被替换。",
+    "ci.pv.style": "Style（Style#1-3）：{new} 个新增，{same} 个一致，{changed} 个会被文件里的整体替换。",
+    "ci.pv.color": "Color（Color#1-3）：{new} 个新增，{same} 个一致，{changed} 个会被文件里的整体替换。",
     "ci.pv.cc": "Collection 文案：{blocks} 段，覆盖 {members} 个型号。",
     "ci.pv.mismatch": "Collection Name 和产品库里不一致：",
     "ci.pv.missing": "{n} 个型号在产品库里找不到（会被跳过）：{list}",
@@ -152,7 +154,7 @@ addStrings({
     "ci.statusDraft": "Draft",
     "ci.stage": "Save as staged batch & preview",
     "ci.staging": "Working…",
-    "ci.parsedArrival": "Read {items} model(s) with copy in {blocks} collection block(s) ({withCopy} with collection copy); {noCopy} model(s) without copy (sets, parts) skipped.",
+    "ci.parsedArrival": "Read {items} model(s) with copy in {blocks} collection block(s) ({withCopy} with collection copy); {noCopy} model(s) without copy (sets, parts) skipped. Style / Color in the file: {styles} model(s) with Style, {colors} with Color (they replace what is stored).",
     "ci.parsedTemplate": "Read {products} product(s) and {values} attribute value(s); the Values sheet has {lists} list(s) with {options} option(s); {off} value(s) are not in their list.",
     "ci.warn.na.conflict": "Model {model} appears twice with different copy; the first one was used.",
     "ci.warn.na.copyNoName": "A collection copy has no Collection Name (block starting at {model}).",
@@ -165,6 +167,8 @@ addStrings({
     "ci.pv.items": "{n} model(s) with copy",
     "ci.pv.ld": "Product copy (long_description): {same} already identical, {new} currently empty, {ws} differ only by spacing (left alone), {differs} will be replaced.",
     "ci.pv.sf": "Selling Features: {new} new, {same} unchanged, {changed} will be replaced.",
+    "ci.pv.style": "Style (Style#1-3): {new} new, {same} unchanged, {changed} will be replaced as a whole by the file's.",
+    "ci.pv.color": "Color (Color#1-3): {new} new, {same} unchanged, {changed} will be replaced as a whole by the file's.",
     "ci.pv.cc": "Collection copy: {blocks} block(s) covering {members} model(s).",
     "ci.pv.mismatch": "Collection Name differs from the catalog:",
     "ci.pv.missing": "{n} model(s) not found in the catalog (skipped): {list}",
@@ -362,7 +366,7 @@ export function initContentImport({ root, exportRoot, url, token, onViewBatch })
     if (!s.parsed) { el.innerHTML = ""; return; }
     const st = s.parsed.stats;
     const line = s.kind === "NEW_ARRIVAL"
-      ? t("ci.parsedArrival", { items: st.items, blocks: st.blocks, withCopy: st.blocksWithCopy, noCopy: st.withoutCopy })
+      ? t("ci.parsedArrival", { items: st.items, blocks: st.blocks, withCopy: st.blocksWithCopy, noCopy: st.withoutCopy, styles: st.styles || 0, colors: st.colors || 0 })
       : t("ci.parsedTemplate", { products: st.products, values: st.values, lists: st.optionLists, options: st.options, off: st.off });
     const warns = s.parsed.warnings.slice(0, 8).map((w) => `<li>${esc(t("ci.warn." + w.code, w))}</li>`).join("");
     el.innerHTML = `
@@ -390,6 +394,8 @@ export function initContentImport({ root, exportRoot, url, token, onViewBatch })
       out.push(esc(t("ci.pv.items", { n: p.items })));
       out.push(esc(t("ci.pv.ld", { same: p.long_description.same, new: p.long_description.new, ws: p.long_description.whitespace_only, differs: p.long_description.differs })));
       out.push(esc(t("ci.pv.sf", p.selling_features)));
+      if (p.style && (p.style.new + p.style.same + p.style.changed)) out.push(esc(t("ci.pv.style", p.style)));
+      if (p.color && (p.color.new + p.color.same + p.color.changed)) out.push(esc(t("ci.pv.color", p.color)));
       out.push(esc(t("ci.pv.cc", p.collection_copies)));
     } else {
       out.push(esc(t("ci.pv.products", { n: p.products, values: p.attribute_values })) + " (" + esc(Object.entries(p.by_category || {}).map(([k, v]) => `${k} ${v}`).join(", ")) + ")");
@@ -635,7 +641,7 @@ export function initContentImport({ root, exportRoot, url, token, onViewBatch })
     try {
       const p = s.parsed;
       const payload = s.kind === "NEW_ARRIVAL"
-        ? { items: p.items, blocks: p.blocks, warnings: p.warnings }
+        ? { items: p.items, blocks: p.blocks, attrs: p.attrs, warnings: p.warnings }
         : { rows: p.rows, options: p.options, warnings: p.warnings };
       const out = await api("stage", { kind: s.kind, release_month: s.month, approved: s.approved, file_name: s.fileName, file_hash: s.fileHash, payload });
       s.batch = { id: out.batch_id, kind: s.kind, release_month: s.month, file_name: s.fileName, status: "STAGED", approved: out.approved, preview: out.preview, reused: out.reused };

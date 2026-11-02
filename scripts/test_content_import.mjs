@@ -623,4 +623,25 @@ ok(/prompt\.system_prompt \+ STAGE_COPY_BATCH_ADDENDUM/.test(api) && /a fact abo
   ok(/id="ciExSameStyle" checked/.test(ci) && /same_style: \$\("ciExSameStyle"\)\.checked/.test(ci) && /ciExSameStyleRow"\)\.classList\.toggle\("hidden", !gen\)/.test(ci), "the Export tab has the checkbox (on) for the AI exports only");
 }
 
+// A New Arrival file also imports Style#1-3 and Color#1-3 (sql/125)
+{
+  const { parseNewArrival } = await import(pathToFileURL(path.join(ROOT, "web/wholesale-generator/content-parse.js")).href);
+  const head = ["Item No.", "Description", "Unit Price", "Promotional Price", "Setup Size", "Features", null, "Collection Name", "Collection Marketing Copy", "Product Marketing Copy", "Selling Features & Benefits", "Style#1", "Style#2", "Style#3", "Color#1", "Color#2", "Color#3"];
+  const row = (m, over = {}) => { const r = new Array(17).fill(null); r[0] = m; Object.entries(over).forEach(([k, v]) => { r[Number(k)] = v; }); return r; };
+  const out = parseNewArrival([head,
+    row("A-1", { 7: "Coll", 9: "copy a", 11: "Modern & Contemporary", 12: " Transitional ", 14: "White", 15: "Gray" }),
+    row("A-2", { 9: "copy b", 11: "Coastal" }),
+    row("S-1", { 11: "Traditional", 14: "Brown" }),            // a set row: no copy, still has Style / Color
+    row("N-1", { 9: "copy c" }),                                  // no Style / Color at all
+    row("A-1", { 11: "Glam", 14: "Black" })]);                    // a repeat: the first row's values win
+  eq(out.attrs, [{ model: "A-1", style: ["Modern & Contemporary", "Transitional"], color: ["White", "Gray"] }, { model: "A-2", style: ["Coastal"], color: [] }, { model: "S-1", style: ["Traditional"], color: ["Brown"] }],
+    "Style and Color cells are read per model, in order; a set row with no copy is included; a model with none is not");
+  eq([out.stats.styles, out.stats.colors], [3, 2], "the stats count the models with a Style / a Color");
+  const old = parseNewArrival([head.slice(0, 11), row("A-1", { 9: "copy a" })]);
+  eq(old.attrs, [], "a file without those columns reads as before");
+  ok(/attrs: p\.attrs/.test(read("web/wholesale-generator/content-import.js")) && /ci\.pv\.style/.test(read("web/wholesale-generator/content-import.js")), "the page sends them and shows them in the preview");
+  const sql125 = read("sql/125_new_arrival_style_color.sql");
+  ok(/b\.payload -> 'attrs'/.test(sql125) && /filter_style/.test(sql125) && /on conflict \(product_id, canonical_field_id\) do update/.test(sql125) && /content_import_changes/.test(sql125), "sql/125: written like a New Template's, replacing the stored value, with the change log");
+}
+
 console.log(`\nContent import: ${passed} passed`);
