@@ -510,6 +510,7 @@ function paintSide() {
   const side = $('side')
   if (S.view !== 'edit' || S.step !== 2 || !S.zone || !canEdit()) { side.classList.add('hidden'); return }
   side.classList.remove('hidden')
+  const hadFocus = document.activeElement?.id === 'fq'   // the panel is rebuilt below, which drops focus from the search box
   const sc = sec(S.zone.sid)
   const kindLabel = { format: 'FORMAT', info: 'INFO FOR AI', avoid: 'AVOID' }[S.zone.kind]
   const ex = S.example
@@ -535,7 +536,7 @@ function paintSide() {
     <div class="gchips"><button data-grp="" class="${S.fg === '' ? 'on' : ''}">${tr('全部', 'All')} (${S.fields.length})</button>${FIELD_GROUPS.filter(g => counts[g.key]).map(g =>
       `<button data-grp="${g.key}" class="${S.fg === g.key ? 'on' : ''}">${esc(tr(g.zh, g.en))} (${counts[g.key]})</button>`).join('')}</div>
     <div class="flist" id="flist">${rows || `<div class="lr-hint" style="padding:10px">${tr('没有匹配', 'No match')}</div>`}</div>`
-  if (document.activeElement?.id === 'fq') { const f = $('fq'); f.focus(); f.setSelectionRange(f.value.length, f.value.length) }
+  if (hadFocus) { const f = $('fq'); f.focus(); f.setSelectionRange(f.value.length, f.value.length) }
 }
 
 // ---------------------------------------------------------------- edits
