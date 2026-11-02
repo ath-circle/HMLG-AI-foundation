@@ -644,4 +644,12 @@ ok(/prompt\.system_prompt \+ STAGE_COPY_BATCH_ADDENDUM/.test(api) && /a fact abo
   ok(/b\.payload -> 'attrs'/.test(sql125) && /filter_style/.test(sql125) && /on conflict \(product_id, canonical_field_id\) do update/.test(sql125) && /content_import_changes/.test(sql125), "sql/125: written like a New Template's, replacing the stored value, with the change log");
 }
 
+// Applying a file rebuilds the component snapshot of the sets it touches (sql/126)
+{
+  const sql126 = read("sql/126_apply_refreshes_bundles.sql");
+  ok(/function ci_apply\(p_batch_id uuid/.test(sql126) && /perform wf0_refresh_bundle_components\(array\(/.test(sql126), "sql/126: ci_apply ends by refreshing the bundle snapshots of the sets that contain a model of the file");
+  ok(/payload -> 'items'/.test(sql126) && /payload -> 'attrs'/.test(sql126) && /payload -> 'rows'/.test(sql126) && /relation_type = 'COMPONENT'/.test(sql126), "...for a New Arrival's items and Style / Color rows and a New Template's rows");
+  ok(sql126.indexOf("wf0_refresh_bundle_components") > sql126.indexOf("on conflict (product_id, canonical_field_id) do update") && sql126.indexOf("wf0_refresh_bundle_components") < sql126.indexOf("set status = 'APPLIED'"), "...after the values are written, before the batch is closed");
+}
+
 console.log(`\nContent import: ${passed} passed`);
