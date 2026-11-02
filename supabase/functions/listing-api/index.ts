@@ -616,10 +616,12 @@ function formatBundleComponents(v: unknown): string | null {
     const facts: string[] = [];
     if (p.setup_size_raw) facts.push(`size ${p.setup_size_raw}`);
     if (p.fabric_color) facts.push(`color ${p.fabric_color}`);
+    if (p._wholesale && p.filter_style) facts.push(`style ${p.filter_style}`);
     const fabric = [p.fabric_type, p.fabric_content].filter(Boolean).join(", ");
     if (fabric) facts.push(`fabric ${fabric}`);
     const out = [`  ${i + 1}. ${name} x${qty}${facts.length ? " - " + facts.join(" | ") : ""}`];
     if (Array.isArray(p.features) && p.features.length) out.push(`     features: ${p.features.join("; ")}`);
+    if (p._wholesale && Array.isArray(p.selling_features) && p.selling_features.length) out.push(`     selling features: ${p.selling_features.join(" | ")}`);
     const desc = String(p.long_description ?? "").trim();
     if (desc) {
       const fresh = desc.split(/(?<=[.!?])\s+/).filter((s) => {
@@ -1423,9 +1425,26 @@ function attachPhotos(item: ItemCtx): ItemCtx {
   item.photo_labels = labels;
   return item;
 }
-async function nextItems(args: Record<string, unknown>): Promise<ItemCtx[]> {
+// A set's bundle_components snapshot (sql/127) holds more per piece than any one marketplace wants (the others' titles read its
+// color, for one). The Wholesale SET prompts are shown only: model, description, long description, selling features, features, fabric
+// type, size, quantity and style (filter_style). `_wholesale` makes formatBundleComponents print the style and the selling features.
+const WHOLESALE_PIECE_KEYS = ["model_number", "description", "long_description", "selling_features", "features", "fabric_type", "setup_size_raw", "quantity", "filter_style"];
+function trimBundleForWholesale(item: ItemCtx): ItemCtx {
+  for (const facts of [item.facts, item.select_facts] as (Record<string, unknown> | undefined)[]) {
+    const b = facts?.bundle_components;
+    if (!facts || !Array.isArray(b)) continue;
+    facts.bundle_components = b.map((piece) => {
+      const out: Record<string, unknown> = { _wholesale: true };
+      for (const k of WHOLESALE_PIECE_KEYS) if (piece && piece[k] !== undefined && piece[k] !== null) out[k] = piece[k];
+      return out;
+    });
+  }
+  return item;
+}
+async function nextItems(args: Record<string, unknown>, marketplace = ""): Promise<ItemCtx[]> {
   const items = await rpc("wf2_next_items", args) as ItemCtx[];
-  return (items ?? []).map(attachPhotos);
+  const withPhotos = (items ?? []).map(attachPhotos);
+  return marketplace === WHOLESALE_MARKETPLACE ? withPhotos.map(trimBundleForWholesale) : withPhotos;
 }
 // With more than one photo the model needs to know which is which.
 function withPhotoLabels(msg: string, item: ItemCtx): string {
@@ -1472,7 +1491,7 @@ async function handleProcess(payload: ProcessPayload) {
   while (stageDone && Date.now() - startedAt < ROUND_BUDGET_MS) {
     let items = await nextItems({
       p_batch_id: batchId, p_limit: ITEMS_PER_ROUND,
-    }) as ItemCtx[];
+    }, marketplace) as ItemCtx[];
     let followerPass = false;
     if (!items || items.length === 0) {
       // Everything that does not wait on another model is done. Color-variant followers
@@ -1482,7 +1501,7 @@ async function handleProcess(payload: ProcessPayload) {
       if (released > 0) continue;
       items = await nextItems({
         p_batch_id: batchId, p_limit: ITEMS_PER_ROUND, p_followers: true,
-      }) as ItemCtx[];
+      }, marketplace) as ItemCtx[];
       if (!items || items.length === 0) break;
       followerPass = true;
     }
