@@ -2427,8 +2427,9 @@ async function allInternalCollectionNames(): Promise<Map<string, string>> {
 // confirm (re-checked against a person's own edit, updated in memory as
 // items are actually confirmed so two colliding edits in the same batch
 // also catch each other).
-async function allMarketplaceNames(): Promise<Map<string, string>> {
-  const rows = await rpc("collection_marketplace_names_all", {}) as
+// Only the given marketplace's names count: the same name on a different marketplace is allowed (sql/130).
+async function allMarketplaceNames(marketplaceId: string): Promise<Map<string, string>> {
+  const rows = await rpc("collection_marketplace_names_for", { p_marketplace_id: marketplaceId }) as
     { collection_name: string; final_name: string | null }[];
   const owner = new Map<string, string>();
   for (const r of rows) {
@@ -2442,8 +2443,8 @@ async function allMarketplaceNames(): Promise<Map<string, string>> {
 // something it shouldn't". A collection's own internal name is always
 // rejected outright (that's the "give me something actually different"
 // complaint); a match belonging to any *other* collection - internal name
-// or marketplace name, same marketplace or a different one - is rejected
-// too. A match that belongs to this same collection (its own
+// or a name on the SAME marketplace - is rejected too (a name on a different
+// marketplace is fine, sql/130). A match that belongs to this same collection (its own
 // already-picked name on another marketplace, e.g.) is fine.
 // "Frances" -> "Frances Collection" passed the exact-match self-check
 // above (it isn't identical) but is exactly the trivial non-answer that
@@ -2480,12 +2481,12 @@ function collisionReason(
 // and which collection (with its model master, the first 4 digits of its model numbers) holds it (sql/127).
 async function collisionDetail(
   candidate: string, collectionName: string,
-  internalNames: Map<string, string>, marketplaceNames: Map<string, string>,
+  internalNames: Map<string, string>, marketplaceNames: Map<string, string>, marketplaceId: string,
 ): Promise<string | null> {
   const generic = collisionReason(candidate, collectionName, internalNames, marketplaceNames);
   if (!generic || generic.startsWith("same as the internal")) return generic;
   try {
-    const h = await rpc("collection_name_holders", { p_name: candidate }) as {
+    const h = await rpc("collection_name_holders", { p_name: candidate, p_marketplace_id: marketplaceId }) as {
       internal: { collection: string; masters: string[] }[];
       marketplace: { marketplace: string; collection: string; masters: string[] }[];
     };
@@ -2529,7 +2530,7 @@ async function handleGenerateCollectionNames(
 
   const [internalNames, marketplaceNames] = await Promise.all([
     allInternalCollectionNames(),
-    allMarketplaceNames(),
+    allMarketplaceNames(marketplaceId),
   ]);
 
   // Ticking a collection that already has a row (per the checklist the
@@ -2679,7 +2680,7 @@ async function handleStageCollectionUpload(
 
   const [internalNames, marketplaceNames] = await Promise.all([
     allInternalCollectionNames(),
-    allMarketplaceNames(),
+    allMarketplaceNames(marketplaceId),
   ]);
 
   // Chunked: 800+ names in one `in.(...)` URL would blow past URL limits.
@@ -2706,7 +2707,7 @@ async function handleStageCollectionUpload(
     for (const r of created) inserted.set(r.collection_name, r);
   }
 
-  const collisions = await Promise.all(items.map((x) => collisionDetail(x.name, x.collection_name, internalNames, marketplaceNames)));
+  const collisions = await Promise.all(items.map((x) => collisionDetail(x.name, x.collection_name, internalNames, marketplaceNames, marketplaceId)));
   const results = items.map((x, i) => {
     const row = existingByCollection.get(x.collection_name) ?? inserted.get(x.collection_name);
     const banned = bannedWordReason(x.name);
@@ -2755,16 +2756,20 @@ async function handleConfirmCollectionNames(
   // collection (or with the internal name) as an AI suggestion is. Fetched
   // once and updated as items are actually confirmed, so two colliding
   // edits submitted together also catch each other.
-  const [internalNames, marketplaceNames] = await Promise.all([
-    allInternalCollectionNames(),
-    allMarketplaceNames(),
-  ]);
+  const internalNames = await allInternalCollectionNames();
+  const namesByMarketplace = new Map<string, Map<string, string>>();
+  const namesFor = async (mpId: string) => {
+    let m = namesByMarketplace.get(mpId);
+    if (!m) { m = await allMarketplaceNames(mpId); namesByMarketplace.set(mpId, m); }
+    return m;
+  };
 
   let confirmed = 0;
   const rejected: Array<{ id: string; collection_name: string; reason: string }> = [];
 
   for (const item of items) {
-    const reason = await collisionDetail(item.final_name, item.collection_name, internalNames, marketplaceNames);
+    const marketplaceNames = await namesFor(item.marketplace_id);
+    const reason = await collisionDetail(item.final_name, item.collection_name, internalNames, marketplaceNames, item.marketplace_id);
     if (reason) {
       rejected.push({ id: item.id, collection_name: item.collection_name, reason: `"${item.final_name}" is ${reason}.` });
       continue;
@@ -2781,7 +2786,7 @@ async function handleConfirmCollectionNames(
     const row = updated[0];
     if (!row) continue;
     confirmed++;
-    marketplaceNames.set(item.final_name.toLowerCase(), item.collection_name);
+    (await namesFor(item.marketplace_id)).set(item.final_name.toLowerCase(), item.collection_name);
 
     // Best-effort, same tryAirtable pattern as everywhere else in this
     // file: a failed Airtable write does not lose the Supabase confirm,
