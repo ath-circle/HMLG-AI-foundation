@@ -127,6 +127,7 @@ addStrings({
     "ci.exNothingUsable": "这个批次里没有可用的 AI 文案可以导出。",
     "ci.exNotFound": "{n} 个型号不在产品库里，已跳过：{list}",
     "ci.exUnplaced": "{n} 个值在这份模板里找不到对应的列，没有写入：{list}",
+    "ci.exSameStyle": "同一个 collection 的 Style 保持一致（各型号选的 Style 按票数取最多的，最多 3 个）",
     "ci.exMissingReq": "{n} 个必填格子是空的（模板里黑色表头的列，【】里写了适用的 item type 就只查那些）：{list}",
     "ci.exDropped": "{n} 个值被去掉了：模板里框在一起的选项只能选一个，保留了 AI 排在前面的那个：{list}",
     "ci.exMissingSheets": "这份模板里没有 {list} 表，对应的型号没有写入。",
@@ -248,6 +249,7 @@ addStrings({
     "ci.exNothingUsable": "This batch has no usable AI copy to export.",
     "ci.exNotFound": "{n} model(s) are not in the catalog and were left out: {list}",
     "ci.exUnplaced": "{n} value(s) found no column in this template and were not written: {list}",
+    "ci.exSameStyle": "Give every model of a collection the same Style (the styles the models picked are voted, up to 3)",
     "ci.exMissingReq": "{n} required cell(s) are empty (the template's black-header columns; a 【】 note limits one to those item types): {list}",
     "ci.exDropped": "{n} value(s) were dropped: options boxed together in the template allow only one, so the one the AI listed first was kept: {list}",
     "ci.exMissingSheets": "This template has no {list} sheet; those models were not written.",
@@ -294,6 +296,7 @@ export function initContentImport({ root, exportRoot, url, token, onViewBatch })
       <p class="kicker" data-ci="exKicker"></p>
       <div class="hint" id="ciExNote" data-ci="exNote" style="line-height:1.5"></div>
       <div class="hint hidden" id="ciExGenNote" data-ci="exGenNote" style="line-height:1.5"></div>
+      <label id="ciExSameStyleRow" class="hidden" style="display:flex;gap:8px;align-items:center;margin-top:10px;font-weight:normal"><input type="checkbox" id="ciExSameStyle" checked style="width:auto"> <span data-ci="exSameStyle"></span></label>
       <div class="row" style="margin-top:12px;margin-bottom:0">
         <div style="flex:0 0 190px"><label for="ciExKind" data-ci="exKind"></label>
           <select id="ciExKind"><option value="GENERATED"></option><option value="GENERATED_TEMPLATE"></option><option value="NEW_ARRIVAL"></option><option value="NEW_TEMPLATE"></option></select></div>
@@ -473,6 +476,7 @@ export function initContentImport({ root, exportRoot, url, token, onViewBatch })
     renderTplPick();
     $("ciExPaste").classList.toggle("hidden", gen || !!sel.value);
     $("ciExGenNote").classList.toggle("hidden", !gen);
+    $("ciExSameStyleRow").classList.toggle("hidden", !gen);
     $("ciExGenNote").textContent = t(kind === "GENERATED_TEMPLATE" ? "ci.exGenTplNote" : "ci.exGenNote");
     $("ciExNote").classList.toggle("hidden", gen);
   }
@@ -523,8 +527,8 @@ export function initContentImport({ root, exportRoot, url, token, onViewBatch })
     s.busy = "export"; $("ciExGo").disabled = true; setExportTexts();
     try {
       const generated = isGen;
-      const data = kind === "GENERATED_TEMPLATE" ? await api("export_generated_template", { batch_id: batchId })
-        : generated ? await api("export_generated", { batch_id: batchId })
+      const data = kind === "GENERATED_TEMPLATE" ? await api("export_generated_template", { batch_id: batchId, same_style: $("ciExSameStyle").checked })
+        : generated ? await api("export_generated", { batch_id: batchId, same_style: $("ciExSameStyle").checked })
         : await api("export", { kind, ...(batchId ? { batch_id: batchId } : { models }) });
       const lines = [];
       let name, bytes, count, notFound = [], unplaced = [], missingReq = [], dropped = [], missingSheets = null, tplNote = "";

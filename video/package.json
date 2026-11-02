@@ -1,0 +1,23 @@
+{
+  "name": "hmlg-explainer-video",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "studio": "remotion studio",
+    "still": "remotion still src/index.ts Film",
+    "render": "remotion render src/index.ts Film out/hmlg-ai-tools.mp4",
+    "music": "node scripts/make-music.mjs",
+    "thumbnail": "remotion still src/index.ts Thumbnail out/thumbnail.png"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.290",
+    "@remotion/google-fonts": "4.0.290",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "remotion": "4.0.290"
+  },
+  "devDependencies": {
+    "@types/react": "18.3.12",
+    "typescript": "5.6.3"
+  }
+}

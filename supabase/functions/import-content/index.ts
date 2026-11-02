@@ -193,13 +193,13 @@ Deno.serve(async (req) => {
     if (action === "export_generated") {
       const bid = String(payload.batch_id ?? "");
       if (!UUID.test(bid)) return json({ error: "batch_id is not valid." }, 400);
-      return json(await rpc("ci_export_generated", { p_batch_id: bid }));
+      return json(await rpc("ci_export_generated", { p_batch_id: bid, p_same_style: payload.same_style !== false }));
     }
     // The same batch's AI-picked website filter attributes, as New Template rows (sql/111).
     if (action === "export_generated_template") {
       const bid = String(payload.batch_id ?? "");
       if (!UUID.test(bid)) return json({ error: "batch_id is not valid." }, 400);
-      return json(await rpc("ci_export_generated_template", { p_batch_id: bid }));
+      return json(await rpc("ci_export_generated_template", { p_batch_id: bid, p_same_style: payload.same_style !== false }));
     }
 
     // The New Template files, kept on the server so an export does not need an upload (sql/112).

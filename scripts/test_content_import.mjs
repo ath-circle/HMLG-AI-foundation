@@ -612,4 +612,15 @@ ok(/prompt\.system_prompt \+ STAGE_COPY_BATCH_ADDENDUM/.test(api) && /a fact abo
   ok(/batch_item_id\s+uuid primary key references batch_items\(id\)/.test(sql123) && /batch_id\s+uuid primary key references batches\(id\)/.test(sql123) && /revoke all on generation_items, generation_batches/.test(sql123), "sql/123: the two tables are keyed by the Supabase ids and closed to anon / authenticated");
 }
 
+// The whole collection gets the same Style 1-3 (sql/124)
+{
+  const sql124 = read("sql/124_collection_same_style.sql");
+  ok(/function ci_collection_styles\(p_batch_id uuid\)/.test(sql124) && /sum\(4 - t\.ord\)/.test(sql124) && /least\(3, greatest\(1, max\(jsonb_array_length\(st\)\)\)\)/.test(sql124), "sql/124: styles are scored first=3 / second=2 / third=1, and the collection keeps as many as its models listed (1-3)");
+  ok(/'Bedroom', 'Youth'\) then 'Bedroom\/Youth'/.test(sql124) && /group by 1, 2, 3/.test(sql124), "models of different template categories in one collection are voted apart (Bedroom and Youth count as one list)");
+  ok(/ci_export_generated\(p_batch_id uuid, p_same_style boolean default true\)/.test(sql124) && /ci_export_generated_template\(p_batch_id uuid, p_same_style boolean default true\)/.test(sql124) && (sql124.match(/left join ci_collection_styles\(p_batch_id\) cs on cs\.model_number = i\.model_number/g) || []).length === 2, "both AI exports take p_same_style (on by default) and read the collection's styles");
+  ok(/p_same_style: payload\.same_style !== false/.test(read("supabase/functions/import-content/index.ts")), "the function passes the page's choice");
+  const ci = read("web/wholesale-generator/content-import.js");
+  ok(/id="ciExSameStyle" checked/.test(ci) && /same_style: \$\("ciExSameStyle"\)\.checked/.test(ci) && /ciExSameStyleRow"\)\.classList\.toggle\("hidden", !gen\)/.test(ci), "the Export tab has the checkbox (on) for the AI exports only");
+}
+
 console.log(`\nContent import: ${passed} passed`);
