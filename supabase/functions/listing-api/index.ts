@@ -1405,11 +1405,19 @@ async function handleResumeChain(payload: Record<string, unknown>) {
   return json({ resumed: true, pending: Number(st.pending) });
 }
 
-// Photos come from R2 (see sql/119): the model's own photo, one per model. A set sends its own photo too, not its pieces'
-// (wf2_next_items still returns component_photos; they are ignored here).
+// Photos come from R2 (see sql/119): the model's own photo, one per model. A set that has its own photo sends only that;
+// a set without one sends its pieces' photos instead (wf2_next_items returns them), at most MAX_PIECE_PHOTOS.
+const MAX_PIECE_PHOTOS = 4;
 function attachPhotos(item: ItemCtx): ItemCtx {
   const urls: string[] = [], labels: string[] = [];
   if (item.photo_key) { urls.push(r2ResizeUrl(item.photo_key)); labels.push(`${item.model_number} (the product itself)`); }
+  else {
+    for (const c of (item.component_photos ?? []).slice(0, MAX_PIECE_PHOTOS)) {
+      urls.push(r2ResizeUrl(c.key));
+      const name = String(c.description ?? "").replace(/^\s*\(\d+(?:\/\d+)?\)\s*/, "").trim();
+      labels.push(`${c.model_number}${name ? " " + name : ""} (one piece of the set${c.quantity && c.quantity > 1 ? ", x" + c.quantity : ""})`);
+    }
+  }
   item.image_url = urls[0] ?? null;
   item.image_urls = urls;
   item.photo_labels = labels;
