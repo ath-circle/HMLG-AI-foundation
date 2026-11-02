@@ -457,7 +457,8 @@
     <div id="collResultsWrap" class="hidden" style="margin-top:18px">
       <table>
         <thead><tr>
-          <th data-i18n="lg.coll.th.collection">Collection</th>
+          <th data-i18n="lg.coll.th.collection">Internal</th>
+          <th data-i18n="lg.coll.th.master">Internal model master</th>
           <th data-i18n="lg.coll.th.marketplace">Marketplace</th>
           <th data-i18n="lg.coll.th.name">Name</th>
           <th data-i18n="lg.coll.th.status">Status</th>
@@ -587,7 +588,8 @@ addStrings({
     'lg.coll.noneTicked': '请至少勾选一个 Collection。',
     'lg.coll.generate': '生成名称',
     'lg.coll.generating': '生成中……可能要调用 AI，请稍等。',
-    'lg.coll.th.collection': 'Collection',
+    'lg.coll.th.collection': '内部',
+    'lg.coll.th.master': '内部 Model Master',
     'lg.coll.th.marketplace': '平台',
     'lg.coll.th.name': '名称',
     'lg.coll.th.status': '状态',
@@ -791,7 +793,8 @@ addStrings({
     'lg.coll.noneTicked': 'Tick at least one collection.',
     'lg.coll.generate': 'Generate names',
     'lg.coll.generating': 'Generating… this may call the AI, hang on.',
-    'lg.coll.th.collection': 'Collection',
+    'lg.coll.th.collection': 'Internal',
+    'lg.coll.th.master': 'Internal model master',
     'lg.coll.th.marketplace': 'Marketplace',
     'lg.coll.th.name': 'Name',
     'lg.coll.th.status': 'Status',
@@ -2359,11 +2362,25 @@ function collRowStatusHtml(r) {
   return `<span class="tag ${tagClass}">${tagText}</span>${hintText ? ` <span class="hint">${esc(hintText)}</span>` : ""}`;
 }
 
+// Model master(s) per internal collection (first 4 digits of its model numbers), fetched on demand and cached.
+const collMasterCache = new Map(); // collection_name -> string[]
+async function fillCollMasters() {
+  const need = [...new Set(collRows.map((r) => r.collection_name).filter((n) => n && !collMasterCache.has(n)))];
+  if (!need.length) return;
+  try {
+    const data = await call({ action: "collection_masters", collection_names: need });
+    for (const n of need) collMasterCache.set(n, (data.masters || {})[n] || []);
+    // fill the cells in place instead of re-rendering the table, so nobody typing in a name loses the cursor
+    const rows = [...$("collResultsRows").querySelectorAll("tr")];
+    rows.forEach((tr, i) => { const c = tr.children[1]; if (c && collRows[i]) c.textContent = (collMasterCache.get(collRows[i].collection_name) || []).join(", "); });
+  } catch { /* the column just stays blank */ }
+}
 function renderCollRows() {
+  fillCollMasters();
   $("collResultsRows").innerHTML = collRows.map((r, i) => {
     const { hardError } = collRowTag(r);
     const value = esc(r.final_name ?? r.generated_name ?? "");
-    return `<tr><td>${esc(r.collection_name)}</td><td>${esc(r.marketplace)}</td>` +
+    return `<tr><td>${esc(r.collection_name)}</td><td>${esc((collMasterCache.get(r.collection_name) || []).join(", "))}</td><td>${esc(r.marketplace)}</td>` +
       `<td><input type="text" data-row="${i}" value="${value}" style="width:100%;padding:6px 8px;font-size:13px" ${hardError ? "disabled" : ""}></td>` +
       `<td data-status-row="${i}">${collRowStatusHtml(r)}</td></tr>`;
   }).join("");

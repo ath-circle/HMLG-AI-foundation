@@ -3312,6 +3312,13 @@ Deno.serve(async (req) => {
     // Collection Names tab. resolve/generate/confirm need a real signed-in
     // account (any role — reviewer has full access here), same bar as
     // Generate itself; only the shared prompt editor is admin-gated.
+    // Collection Names table: the model master(s) of each internal collection shown (sql/128)
+    if (action === "collection_masters") {
+      await requireAnyRole(req);
+      const names = [...new Set((Array.isArray(payload.collection_names) ? payload.collection_names : []).map((n) => String(n ?? "").trim()).filter(Boolean))].slice(0, 500);
+      const rows = names.length ? await rpc("collection_masters", { p_names: names }) as { collection_name: string; masters: string[] }[] : [];
+      return json({ masters: Object.fromEntries((rows ?? []).map((r) => [r.collection_name, r.masters ?? []])) });
+    }
     if (action === "resolve_collections") {
       await requireAnyRole(req);
       return await handleResolveCollections(payload as { model_numbers?: string[]; marketplace?: string });
