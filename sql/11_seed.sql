@@ -10,7 +10,7 @@
 -- -------------------------------------------------------------
 insert into marketplaces (marketplace_code, marketplace_name, default_market) values
   ('WFAIR',  'Wayfair',            'US'),
-  ('OVSTK',  'Overstock / BB&B',   'US'),
+  ('OVSTK',  'Overstock',          'US'),
   ('AMZLEX', 'Amazon (Lexicon)',   'US'),
   ('WMDV',   'Walmart',            'US'),
   ('HD',     'Home Depot',         'US')

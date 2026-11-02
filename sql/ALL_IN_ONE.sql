@@ -2082,7 +2082,7 @@ create policy bissue_upd on batch_issues
 -- -------------------------------------------------------------
 insert into marketplaces (marketplace_code, marketplace_name, default_market) values
   ('WFAIR',  'Wayfair',            'US'),
-  ('OVSTK',  'Overstock / BB&B',   'US'),
+  ('OVSTK',  'Overstock',          'US'),
   ('AMZLEX', 'Amazon (Lexicon)',   'US'),
   ('WMDV',   'Walmart',            'US'),
   ('HD',     'Home Depot',         'US')
@@ -25830,5 +25830,12 @@ $$;
 
 revoke all on function collection_masters(text[]) from public, anon, authenticated;
 grant execute on function collection_masters(text[]) to service_role;
+
+
+-- =============================================================
+-- FILE: 129_marketplace_name_overstock.sql
+-- =============================================================
+-- 129 · the Overstock marketplace is called "Overstock" everywhere (it was "Overstock / BB&B")
+update marketplaces set marketplace_name = 'Overstock' where marketplace_code = 'OVSTK';
 
 
