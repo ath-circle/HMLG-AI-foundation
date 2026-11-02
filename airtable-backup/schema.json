@@ -10,6 +10,11 @@
                            "name":  "Model Number"
                        },
                        {
+                           "type":  "multilineText",
+                           "id":  "fldQgqzWq69nD939W",
+                           "name":  "Product Name"
+                       },
+                       {
                            "type":  "singleLineText",
                            "id":  "fldW105TS8kwfJrqr",
                            "name":  "Created By",
@@ -91,9 +96,9 @@
                            "name":  "Batch"
                        },
                        {
-                           "type":  "multilineText",
-                           "id":  "fldQgqzWq69nD939W",
-                           "name":  "Product Name"
+                           "type":  "singleLineText",
+                           "id":  "fld2qZDy0mPwczQDm",
+                           "name":  "Prompt Used"
                        },
                        {
                            "type":  "multilineText",
@@ -176,11 +181,6 @@
                            "type":  "multilineText",
                            "id":  "fldHL8kD8KF52jWXX",
                            "name":  "Raw AI Output"
-                       },
-                       {
-                           "type":  "singleLineText",
-                           "id":  "fld2qZDy0mPwczQDm",
-                           "name":  "Prompt Used"
                        },
                        {
                            "type":  "singleLineText",
