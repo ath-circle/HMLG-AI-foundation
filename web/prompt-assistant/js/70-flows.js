@@ -384,7 +384,7 @@ function pushableList() {
   }).filter(d => d.keys.length);
 }
 ACT['pushall-open'] = async () => {
-  const m = { type: 'pushall', phase: 'checking', items: [], sel: new Set(), fresh: 0, error: null, results: [], at: 0, locked: false };
+  const m = { type: 'pushall', phase: 'checking', items: [], sel: new Set(), fresh: 0, error: null, results: [], at: 0, locked: false, publish: false, confirm: '', step: 'push' };
   openModal(m);
   try {
     const r = await refreshAirtable({ quiet: true });
@@ -407,16 +407,43 @@ CH['pushall-all'] = el => {
   m.sel = el.checked ? new Set(m.items.filter(d => !d.why).map(d => d.T.id)) : new Set();
   renderModal();
 };
+// Publish is optional in a bulk push. Production prompts need "publish N" typed (N = how many production prompts are ticked).
+const pushallProd = m => m.items.filter(d => m.sel.has(d.T.id) && isProd(d.T.marketplace));
+function canPushAll(m) {
+  if (m.phase !== 'review' || !m.sel.size) return false;
+  const p = m.publish ? pushallProd(m).length : 0;
+  return !p || String(m.confirm || '').trim().toLowerCase() === 'publish ' + p;
+}
+CH['pushall-publish'] = el => { S.modal.publish = el.checked; renderModal(); };
+IN['pushall-confirm'] = el => { S.modal.confirm = el.value; const b = $('#pushall-go'); if (b) b.disabled = !canPushAll(S.modal); };
+// tick Publish on the row and call sync-prompts (the same server step the single push uses); {summary} or {why}
+async function publishOne(T) {
+  try {
+    const res = await API.call(T.retired ? 'retire' : 'publish', { recordId: T.airtableId });
+    const row = rowFromRecord(res.record, DATA.lk);
+    if (row) attachRow(T, row);
+    if (!res.ok) return { why: (T.retired ? tr('停用没有成功', 'Retiring did not succeed') : tr('Publish 没有成功', 'Publish did not succeed')) + (res.liveInfoHead ? ' · ' + String(res.liveInfoHead).split('\n')[0] : '') };
+    return { summary: String(res.summary || '').split('\n')[0] };
+  } catch (e) {
+    return { why: e.message };
+  }
+}
 ACT['pushall-go'] = async () => {
   const m = S.modal;
-  if (!m || m.phase !== 'review' || !m.sel.size) return;
+  if (!m || !canPushAll(m)) return;
   const todo = m.items.filter(d => m.sel.has(d.T.id));
-  m.phase = 'running'; m.locked = true; m.todo = todo; m.at = 0; m.results = [];
+  m.phase = 'running'; m.locked = true; m.todo = todo; m.at = 0; m.results = []; m.step = 'push';
   for (const d of todo) {
-    m.at++;
+    m.at++; m.step = 'push';
     renderModal();
     const why = await pushOne(d.T);
-    m.results.push({ T: d.T, why });
+    const r = { T: d.T, why, pub: null };
+    if (!why && m.publish) {
+      m.step = 'publish';
+      renderModal();
+      r.pub = await publishOne(d.T);
+    }
+    m.results.push(r);
   }
   m.phase = 'done'; m.locked = false;
   renderAll();

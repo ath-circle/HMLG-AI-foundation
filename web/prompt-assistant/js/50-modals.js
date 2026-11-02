@@ -972,20 +972,27 @@ const MODALS = {
     const plain = tr('批量推送', 'Bulk push');
     if (m.phase === 'checking') return { title, plain, body: `<div class="done-box">${ic('loader', 'spin')}<div><b>${tr('正在重新读取 Airtable…', 'Reading Airtable again…')}</b></div></div>`, foot: '' };
     if (m.phase === 'error') return { title, plain, body: `<div class="errline">${ic('err')}<div>${esc(m.error.message)}</div></div>`, foot: '<button class="btn primary" data-act="modal-close">' + tr('关闭', 'Close') + '</button>' };
-    if (m.phase === 'running') return { title, plain, body: `<div class="done-box">${ic('loader', 'spin')}<div><b>${tr('正在推送 ' + m.at + ' / ' + m.todo.length + '：' + esc(m.todo[m.at - 1].T.name), 'Pushing ' + m.at + ' / ' + m.todo.length + ': ' + esc(m.todo[m.at - 1].T.name))}</b><div class="mut">${tr('别关页面。', 'Keep the page open.')}</div></div></div>`, foot: '' };
+    if (m.phase === 'running') return { title, plain, body: `<div class="done-box">${ic('loader', 'spin')}<div><b>${(m.step === 'publish' ? tr('正在 Publish ' + m.at + ' / ' + m.todo.length + '：', 'Publishing ' + m.at + ' / ' + m.todo.length + ': ') : tr('正在推送 ' + m.at + ' / ' + m.todo.length + '：', 'Pushing ' + m.at + ' / ' + m.todo.length + ': ')) + esc(m.todo[m.at - 1].T.name)}</b><div class="mut">${tr('别关页面。', 'Keep the page open.')}</div></div></div>`, foot: '' };
     if (m.phase === 'done') {
       const ok = m.results.filter(r => !r.why), bad = m.results.filter(r => r.why);
+      const live = ok.filter(r => r.pub && !r.pub.why), pubBad = ok.filter(r => r.pub && r.pub.why);
+      const warn = bad.length || pubBad.length;
+      const head = m.publish
+        ? tr('已推送 ' + ok.length + ' 个，其中 ' + live.length + ' 个已 Publish' + (bad.length ? '，' + bad.length + ' 个没推成' : '') + (pubBad.length ? '，' + pubBad.length + ' 个 Publish 没成功' : ''), 'Pushed ' + ok.length + ', ' + live.length + ' published' + (bad.length ? '; ' + bad.length + ' not pushed' : '') + (pubBad.length ? '; ' + pubBad.length + ' did not publish' : ''))
+        : tr('已推送 ' + ok.length + ' 个到 Prompt Manager 行（没有 Publish）' + (bad.length ? '，' + bad.length + ' 个没推成' : ''), 'Pushed ' + ok.length + ' ' + plural(ok.length, 'prompt', 'prompts') + ' to their Prompt Manager rows (not published)' + (bad.length ? '; ' + bad.length + ' not pushed' : ''));
       return {
         title, plain,
-        body: `<div class="done-box">${ic(bad.length ? 'warn' : 'check')}<div><b>${tr('已推送 ' + ok.length + ' 个到 Airtable（没有 Publish）' + (bad.length ? '，' + bad.length + ' 个没推成' : ''), 'Pushed ' + ok.length + ' ' + plural(ok.length, 'prompt', 'prompts') + ' to Airtable (not published)' + (bad.length ? '; ' + bad.length + ' not pushed' : ''))}</b>
-          <div class="mut">${tr('要让它们上线，还得在各自的 prompt 里推送并勾 Publish。', 'To take them live, push each one with Publish ticked from its own page.')}</div></div></div>
-          ${ok.length ? `<div class="mut sm">${ok.map(r => esc(r.T.name)).join(tr('、', ', '))}</div>` : ''}
+        body: `<div class="done-box">${ic(warn ? 'warn' : 'check')}<div><b>${head}</b>
+          ${m.publish ? '' : `<div class="mut">${tr('要让它们上线，还得在各自的 prompt 里推送并勾 Publish，或再用批量推送勾上 Publish。', 'To take them live, push each one with Publish ticked from its own page, or run the bulk push again with Publish ticked.')}</div>`}</div></div>
+          ${ok.length ? `<div class="mut sm">${ok.map(r => esc(r.T.name) + (r.pub && !r.pub.why && r.pub.summary ? ' (' + esc(r.pub.summary) + ')' : '')).join(tr('；', '; '))}</div>` : ''}
+          ${pubBad.map(r => `<div class="errline">${ic('err')}<div><b>${esc(r.T.name)}</b> · ${tr('已推送，但 Publish 没成功：', 'pushed, but Publish did not succeed: ')}${esc(r.pub.why)}</div></div>`).join('')}
           ${bad.map(r => `<div class="errline">${ic('err')}<div><b>${esc(r.T.name)}</b> · ${esc(r.why)}</div></div>`).join('')}`,
         foot: '<button class="btn primary" data-act="modal-close">' + tr('完成', 'Done') + '</button>',
       };
     }
     const items = m.items, n = m.sel.size, ok = items.filter(d => !d.why).length;
-    const prod = items.filter(d => m.sel.has(d.T.id) && isProd(d.T.marketplace)).length;
+    const prod = pushallProd(m).length;
+    const phrase = 'publish ' + prod;
     const note = m.fresh ? tr('另有 ' + m.fresh + ' 个还没在 Airtable 里的新 prompt，要在各自的页面单独推送。', m.fresh + ' new ' + plural(m.fresh, 'prompt is', 'prompts are') + ' not in Airtable yet; push ' + plural(m.fresh, 'it', 'them') + ' from their own pages.') : '';
     if (!items.length) return { title, plain, body: `<div class="done-box">${ic('check')}<div><b>${tr('没有要推送的：所有 prompt 在 Airtable 里都是最新的', 'Nothing to push: Airtable already has everything')}</b>${note ? `<div class="mut">${esc(note)}</div>` : ''}</div></div>`, foot: '<button class="btn primary" data-act="modal-close">' + tr('完成', 'Done') + '</button>' };
     const rows = items.map(d => `<tr class="${d.why ? 'mm' : ''}"><td><input type="checkbox" data-ch="pushall-pick" data-id="${esc(d.T.id)}" ${m.sel.has(d.T.id) ? 'checked' : ''} ${d.why ? 'disabled' : ''}></td>
@@ -993,11 +1000,15 @@ const MODALS = {
       <td class="sm">${d.why ? `<span class="badge bad">${esc(d.why)}</span>` : ''}</td></tr>`).join('');
     return {
       title, plain, wide: 'xl',
-      body: `<div class="mnote">${tr('刚刚重新读了一遍 Airtable。下面这些 prompt 有 Airtable 里还没有的改动；推送会把拼装好的最终文字写进它们的 Prompt Manager 行，<b>不会 Publish</b>。和单个推送一样的检查（有错误、Supabase 冲突、Airtable 被人改过）没过的不能勾。', 'Airtable was just read again. These prompts have changes Airtable does not have yet; pushing writes the assembled final text into their Prompt Manager rows and <b>does not Publish</b>. The same checks as a single push apply (errors, a conflict in Supabase, Airtable edited by someone): a prompt that fails one cannot be ticked.')}</div>
-        ${prod ? `<div class="pblock warnb"><div class="pb-h">${ic('warn')}${tr('其中 ' + prod + ' 个是生产 prompt：只写进 Airtable，线上不变；之后有人在 Airtable 里勾 Publish 才会上线', prod + ' of them ' + plural(prod, 'is a production prompt', 'are production prompts') + ': only Airtable is written, live stays as it is until someone ticks Publish in Airtable')}</div></div>` : ''}
+      body: `<div class="mnote">${tr('刚刚重新读了一遍 Airtable。下面这些 prompt 有 Airtable 里还没有的改动；推送会把拼装好的最终文字写进它们的 Prompt Manager 行；<b>默认不会 Publish</b>，勾选下面的 Publish 才会一并发布。和单个推送一样的检查（有错误、Supabase 冲突、Airtable 被人改过）没过的不能勾。', 'Airtable was just read again. These prompts have changes Airtable does not have yet; pushing writes the assembled final text into their Prompt Manager rows and <b>does not Publish by default</b>; tick Publish below to publish them as well. The same checks as a single push apply (errors, a conflict in Supabase, Airtable edited by someone): a prompt that fails one cannot be ticked.')}</div>
+        ${prod ? `<div class="pblock warnb"><div class="pb-h">${ic('warn')}${m.publish ? tr('其中 ' + prod + ' 个是生产 prompt：推送后会立刻 Publish，线上马上换成新版本', prod + ' of them ' + plural(prod, 'is a production prompt', 'are production prompts') + ': they go live right after the push') : tr('其中 ' + prod + ' 个是生产 prompt：只写进它们的行，线上不变，要上线还得 Publish', prod + ' of them ' + plural(prod, 'is a production prompt', 'are production prompts') + ': only their rows are written, live stays as it is until they are published')}</div></div>` : ''}
+        <div class="pblock"><div class="pb-h">${ic('zap')}Publish</div>
+          <label class="chk"><input type="checkbox" data-ch="pushall-publish" ${m.publish ? 'checked' : ''}>${tr('每个推送成功后立即 Publish（调用 sync-prompts）', 'Publish each one right after it is pushed (calls sync-prompts)')}</label>
+          <div class="mut sm">${tr('一个一个来：先推送，成功了再 Publish；某一个失败不影响其他的。同一个 marketplace 里如果还有别的行勾着 Publish，那一个会被拦下并说明。', 'One at a time: push, then publish if the push worked; one failing does not stop the others. If another row of the same marketplace is ticked to publish, that prompt is stopped and told why.')}</div>
+          ${m.publish && prod ? `<div class="confirm"><span>${tr('输入 <code>' + esc(phrase) + '</code> 确认：', 'Type <code>' + esc(phrase) + '</code> to confirm: ')}</span><input class="inp" data-in="pushall-confirm" value="${esc(m.confirm)}" placeholder="${esc(phrase)}" autocomplete="off"></div>` : ''}</div>
         <div class="tablewrap sbt"><table class="lt"><thead><tr><th><input type="checkbox" data-ch="pushall-all" ${n === ok && ok ? 'checked' : ''} ${ok ? '' : 'disabled'}></th><th>Prompt</th><th>${tr('有改动的字段', 'Fields that changed')}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
         ${note ? `<div class="mut sm">${esc(note)}</div>` : ''}`,
-      foot: `<button class="btn" data-act="modal-close">${tr('取消', 'Cancel')}</button><span class="sp"></span><button class="btn primary" data-act="pushall-go" ${n ? '' : 'disabled'}>${ic('upload')}${tr('推送 ' + n + ' 个', 'Push ' + n)}</button>`,
+      foot: `<button class="btn" data-act="modal-close">${tr('取消', 'Cancel')}</button><span class="sp"></span><button class="btn primary" id="pushall-go" data-act="pushall-go" ${canPushAll(m) ? '' : 'disabled'}>${ic('upload')}${m.publish ? tr('推送并 Publish ' + n + ' 个', 'Push and publish ' + n) : tr('推送 ' + n + ' 个', 'Push ' + n)}</button>`,
     };
   },
 
