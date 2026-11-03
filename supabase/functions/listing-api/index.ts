@@ -2336,6 +2336,8 @@ async function handleCreateBundleMasters(payload: { model_numbers?: string[] }) 
 // A call builds at most a few dozen so it stays well inside the request time; the page calls again while
 // "remaining" is above 0 and something was created.
 async function handleCreateMissingSets() {
+  // sets that already exist as empty shells (nothing linked): link their components (plain, else "*"), sql/131
+  const linked = await rpc("wf0_link_empty_set_masters", {}) as { linked?: { model_number: string }[] };
   const list = await rpc("wf0_missing_set_masters", {}) as { master_model: string; kind: string }[];
   const todo = (list ?? []).slice(0, 40);
   const created: string[] = [];
@@ -2348,7 +2350,7 @@ async function handleCreateMissingSets() {
       else notCreated.push({ model_number: String(r.model_number), status: String(r.status), detail: r.missing ?? r.detail });
     }
   }
-  return json({ found: (list ?? []).length, created: created.length, created_models: created, not_created: notCreated, remaining: Math.max(0, (list ?? []).length - todo.length) });
+  return json({ found: (list ?? []).length, linked_empty: (linked?.linked ?? []).length, created: created.length, created_models: created, not_created: notCreated, remaining: Math.max(0, (list ?? []).length - todo.length) });
 }
 
 async function handleResolveCollections(payload: { model_numbers?: string[]; marketplace?: string }) {
