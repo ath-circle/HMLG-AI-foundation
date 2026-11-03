@@ -43,6 +43,7 @@ const CSS = `
 .tour-offer{position:fixed;right:20px;bottom:20px;z-index:10050;width:min(340px,calc(100vw - 32px));
   background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px;
   box-shadow:0 12px 40px rgba(0,0,0,.28);padding:16px 18px;font-size:14px;line-height:1.5;font-family:inherit;animation:tour-rise .35s ease-out}
+.tour-offer video{display:block;width:100%;border-radius:9px;background:#000;margin:0 0 10px}
 .tour-offer h4{margin:0 0 4px;font-size:15px}
 .tour-offer p{margin:0 0 12px;color:var(--muted);font-size:13px}
 .tour-offer .tour-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -184,6 +185,7 @@ export function initTour({ id, steps, autoOffer = true, offerDelay = 900, onStar
     offerEl.className = 'tour-offer'
     offerEl.setAttribute('role', 'dialog')
     offerEl.innerHTML = `
+      <video controls playsinline preload="metadata" src="${INTRO_VIDEO}"></video>
       <h4>${ui('offerTitle')}</h4>
       <p>${ui('offerBody')}</p>
       <div class="tour-row">
