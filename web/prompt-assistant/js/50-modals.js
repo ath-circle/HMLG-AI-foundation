@@ -1012,6 +1012,28 @@ const MODALS = {
     };
   },
 
+  cleanup(m) {
+    const title = tr('清理测试 prompt', 'Clean up test prompts'), plain = tr('清理测试', 'Clean up tests');
+    if (m.phase === 'running') return { title, plain, body: `<div class="done-box">${ic('loader', 'spin')}<div><b>${tr('正在删除 ' + m.at + ' / ' + m.todo.length + '：', 'Deleting ' + m.at + ' / ' + m.todo.length + ': ')}${esc(m.todo[m.at - 1].T.name)}</b><div class="mut">${tr('别关页面。', 'Keep the page open.')}</div></div></div>`, foot: '' };
+    if (m.phase === 'done') {
+      const ok = m.results.filter(r => !r.why), bad = m.results.filter(r => r.why);
+      return { title, plain,
+        body: `<div class="done-box">${ic(bad.length ? 'warn' : 'check')}<div><b>${tr('已删除 ' + ok.length + ' 个' + (bad.length ? '，' + bad.length + ' 个没删成' : ''), 'Deleted ' + ok.length + (bad.length ? '; ' + bad.length + ' not deleted' : ''))}</b></div></div>
+          ${ok.length ? `<div class="mut sm">${ok.map(r => esc(r.name)).join(tr('、', ', '))}</div>` : ''}
+          ${bad.map(r => `<div class="errline">${ic('err')}<div><b>${esc(r.name)}</b> · ${esc(r.why)}</div></div>`).join('')}`,
+        foot: '<button class="btn primary" data-act="modal-close">' + tr('关闭', 'Close') + '</button>' };
+    }
+    const items = m.items, n = m.sel.size;
+    if (!items.length) return { title, plain, body: `<div class="done-box">${ic('check')}<div><b>${tr('没有测试 prompt', 'There are no test prompts')}</b></div></div>`, foot: '<button class="btn primary" data-act="modal-close">' + tr('关闭', 'Close') + '</button>' };
+    const rows = items.map(d => `<tr><td><input type="checkbox" data-ch="cleanup-pick" data-id="${esc(d.T.id)}" ${m.sel.has(d.T.id) ? 'checked' : ''}></td><td class="mono">${esc(d.T.name)}</td><td class="sm">${esc(d.T.marketplace)}</td>
+      <td class="sm">${d.retired ? tr('已停用', 'Retired') : d.live ? '<span class="badge warn">' + tr('有线上版本：会先自动停用', 'live: retired first, automatically') + '</span>' : tr('没发布过', 'never published')}</td></tr>`).join('');
+    return { title, plain, wide: 'xl',
+      body: `<div class="mnote">${tr('这里列出所有<b>测试 marketplace</b> 的 prompt（生产的不会出现在这里）。删除是<b>永久</b>的；有线上版本的会先自动停用。已经停用或没发布过的默认已勾上，有线上版本的默认不勾。', 'All prompts of <b>test marketplaces</b> are listed (production ones never appear here). Deleting is <b>permanent</b>; a live version is retired first, automatically. Prompts that are retired or never published are ticked to begin with; live ones are not.')}</div>
+        <div class="tablewrap sbt"><table class="lt"><thead><tr><th><input type="checkbox" data-ch="cleanup-all" ${n === items.length ? 'checked' : ''}></th><th>Prompt</th><th>Marketplace</th><th>${tr('状态', 'State')}</th></tr></thead><tbody>${rows}</tbody></table></div>
+        ${n ? `<div class="confirm"><span>${tr('输入 <code>' + esc(cleanupPhrase(m)) + '</code> 确认：', 'Type <code>' + esc(cleanupPhrase(m)) + '</code> to confirm: ')}</span><input class="inp" data-in="cleanup-confirm" value="${esc(m.confirm)}" placeholder="${esc(cleanupPhrase(m))}" autocomplete="off"></div>` : ''}`,
+      foot: `<button class="btn" data-act="modal-close">${tr('取消', 'Cancel')}</button><span class="sp"></span><button class="btn primary danger" id="cleanup-go" data-act="cleanup-go" ${canCleanup(m) ? '' : 'disabled'}>${ic('trash')}${tr('删除 ' + n + ' 个', 'Delete ' + n)}</button>` };
+  },
+
   delprompt(m) {
     if (m.phase === 'checking') {
       return { title: tr('删除 prompt', 'Delete prompt'), plain: tr('删除 prompt', 'Delete prompt'), body: `<div class="done-box">${ic('loader', 'spin')}<div><b>${tr('正在问 Supabase：它现在有没有线上版本…', 'Asking Supabase whether it has a live version now…')}</b><div class="mut">${tr('删除前以 Supabase 里真正生效的版本为准，不看 Airtable 里的文字。', 'Before deleting, what counts is the version that is really live in Supabase, not the text in Airtable.')}</div></div></div>`, foot: '' };
@@ -1071,7 +1093,7 @@ const MODALS = {
 
     return {
       title: tr('删除 prompt：', 'Delete prompt: ') + esc(T.name), plain: tr('删除 prompt', 'Delete prompt'), wide: true,
-      body: `<div class="mnote">${tr('删除是<b>永久</b>的。流程：<b>先停用（retire scope）</b>，再<b>确认两次</b>（勾选清单 → 输入名字）。', 'Deleting is <b>permanent</b>. The steps: <b>retire the scope first</b>, then <b>confirm twice</b> (tick the checklist → type the name).')}</div>
+      body: `<div class="mnote">${tr('删除是<b>永久</b>的。流程：<b>先停用（retire scope）</b>，再<b>确认两次</b>（勾选清单 → 输入名字）。', 'Deleting is <b>permanent</b>. The steps: <b>retire the scope first</b>, then <b>confirm twice</b> (tick the checklist → type the name).')}${test ? '<br>' + tr('这是<b>测试 prompt</b>：可以点右下角的「一步删除」，它会自动停用再删除。', 'This is a <b>test prompt</b>: use “Delete in one step” at the bottom right; it retires and then deletes by itself.') : ''}</div>
         <div class="pblock"><div class="pb-h">${ic('zap')}${tr('第 1 步 · 先停用（Retire scope）', 'Step 1 · retire first (Retire scope)')}</div>${retireBlock}</div>
         <div class="pblock${ready ? '' : ' dis'}"><div class="pb-h">${ic('trash')}${tr('第 2 步 · 删除会做什么', 'Step 2 · what deleting will do')}</div>
           <div class="willdo">
@@ -1083,7 +1105,7 @@ const MODALS = {
             ${info.blocks.length ? `<div class="wd"><span class="ok">${ic('check')}</span><div>${tr('它用到的 ' + info.blocks.length + ' 个共享块不会被删，别的 prompt 继续用', 'The ' + info.blocks.length + ' shared ' + plural(info.blocks.length, 'block', 'blocks') + ' it uses are not deleted; other prompts keep using them')}${lonely.length ? tr('；<b>' + lonely.map(b => esc(b.name)).join('、') + '</b> 只有它在用，删完会没人用（可以之后在共享库里清理）', '; <b>' + lonely.map(b => esc(b.name)).join(', ') + '</b> only this prompt uses, so nobody will use ' + (lonely.length === 1 ? 'it' : 'them') + ' afterwards (you can clean up in the shared library later)') : ''}</div></div>` : ''}
           </div>${loss}
           <label class="chk${ready ? '' : ' off'}"><input type="checkbox" data-ch="del-ack" ${m.ack ? 'checked' : ''} ${ready ? '' : 'disabled'}>${tr('我看过上面的清单，知道删除不能撤销（第一次确认）', 'I have read the list above and know deleting cannot be undone (first confirmation)')}</label></div>`,
-      foot: `<button class="btn" data-act="modal-close">${tr('取消', 'Cancel')}</button><span class="sp"></span><button class="btn primary danger" id="del-next" data-act="del-next" ${ready && m.ack ? '' : 'disabled'}>${tr('继续 →', 'Continue →')}</button>`,
+      foot: `<button class="btn" data-act="modal-close">${tr('取消', 'Cancel')}</button><span class="sp"></span><button class="btn primary danger" id="del-next" data-act="del-next" ${ready && m.ack ? '' : 'disabled'}>${tr('继续 →', 'Continue →')}</button>${test ? `<button class="btn primary danger" data-act="del-quick" title="${tr('测试 prompt：有线上版本就自动停用，然后直接删除，不用逐步确认', 'Test prompt: retires a live version automatically, then deletes, without the step-by-step confirmations')}">${ic('trash')}${tr('一步删除（测试 prompt）', 'Delete in one step (test prompt)')}</button>` : ''}`,
     };
   },
 };

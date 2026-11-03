@@ -567,3 +567,84 @@ ACT['del-go'] = async () => {
   } finally { m.locked = false; }
   renderAll();
 };
+
+/* ---------- test prompts: delete in one step, or clean several up at once ----------
+   Only for prompts that are NOT in a production marketplace. A live version is retired first, automatically; nothing else changes
+   (the same server steps as the long way: retire -> delete_prompt -> delete_doc). A production prompt always takes the long way. */
+async function deleteOne(T) {
+  if (isProd(T.marketplace)) throw new Error(tr('生产 prompt 不能走一步删除', 'A production prompt cannot be deleted in one step'));
+  if (T.airtableId && !T.orphan) {
+    let chk = await API.call('delete_check', { recordId: T.airtableId });
+    if ((chk.active || []).length) {
+      const res = await API.call('retire', { recordId: T.airtableId });
+      const row = rowFromRecord(res.record, DATA.lk);
+      if (row) afterRetire(T, row);
+      if (!res.ok) { const e = new Error(tr('停用没有成功', 'Retiring did not succeed')); e.detail = res.liveInfoHead; throw e; }
+      chk = await API.call('delete_check', { recordId: T.airtableId });
+      if ((chk.active || []).length) throw new Error(tr('停用之后 Supabase 里还有线上版本：', 'A live version is left after retiring: ') + activeText(chk.active));
+    }
+    const base = S.sb.base['prompt:' + T.id];
+    const name = S.at[T.id] ? S.at[T.id]['Prompt Name'] : T.name;
+    const deleted = await API.call('delete_prompt', { recordId: T.airtableId, confirmName: name, docKind: 'prompt', docKey: T.id, docBaseRev: base ? base.rev : 0 });
+    const doc = deleted && deleted.doc;
+    const rem = S.sb.docs['prompt:' + T.id];
+    if (rem && !(doc && doc.deleted)) await API.call('delete_doc', { kind: 'prompt', key: T.id, baseRev: doc && doc.reason === 'rev' ? doc.rev : rem.rev });
+  } else {
+    const rem = S.sb.docs['prompt:' + T.id];
+    if (rem) await API.call('delete_doc', { kind: 'prompt', key: T.id, baseRev: rem.rev });
+  }
+  return removeTemplateLocally(T);
+}
+// one click in the delete dialog of a test prompt: retire (if it is live), then delete, without the two confirmations
+ACT['del-quick'] = async () => {
+  const m = S.modal, T = byId(m && m.tid);
+  if (!m || m.phase !== 'check' || !T || isProd(T.marketplace)) return;
+  const info = delInfo(T, m.active);
+  m.phase = 'running'; m.locked = true; m.error = null;
+  m.steps = stepList([
+    ...(info.active.length ? [{ id: 'retire', label: tr('先停用：线上版本变成 RETIRED', 'Retire first: the live version becomes RETIRED'), note: activeText(info.active) }] : []),
+    { id: 'del', label: tr('删除这个 prompt 和它在 Supabase 里的源', 'Delete the prompt and its source in Supabase'), note: '' },
+  ]);
+  renderModal();
+  let step = null;
+  try {
+    step = m.steps[0]; step.st = 'run'; renderModal();
+    const res = await deleteOne(T);
+    m.steps.forEach(x => { x.st = 'ok'; });
+    m.res = { unused: res.unusedBlocks || [] };
+    m.phase = 'done';
+    if (S.sel === T.id) { const next = pickFirst(); S.sel = next ? next.id : null; S.stage = 'c1'; }
+  } catch (e) {
+    if (step) { step.st = 'err'; step.note = e.message; }
+    m.phase = 'error'; m.error = e;
+  } finally { m.locked = false; }
+  renderAll();
+};
+
+// the "clean up tests" list: every prompt of a test marketplace
+const cleanupItems = () => S.tpls.filter(T => !isProd(T.marketplace) && !T.orphan_gone).map(T => ({ T, live: !!(T.live && (T.live.c1 || T.live.c2)), retired: !!T.retired }));
+const cleanupSel = m => m.items.filter(d => m.sel.has(d.T.id));
+const cleanupPhrase = m => 'delete ' + cleanupSel(m).length;
+function canCleanup(m) { return m.phase === 'review' && m.sel.size > 0 && String(m.confirm || '').trim().toLowerCase() === cleanupPhrase(m); }
+ACT['cleanup-open'] = () => {
+  const items = cleanupItems();
+  openModal({ type: 'cleanup', phase: 'review', items, sel: new Set(items.filter(d => !d.live).map(d => d.T.id)), confirm: '', results: [], at: 0, locked: false });
+};
+CH['cleanup-pick'] = el => { const m = S.modal; if (el.checked) m.sel.add(el.dataset.id); else m.sel.delete(el.dataset.id); renderModal(); };
+CH['cleanup-all'] = el => { const m = S.modal; m.sel = el.checked ? new Set(m.items.map(d => d.T.id)) : new Set(); renderModal(); };
+IN['cleanup-confirm'] = el => { S.modal.confirm = el.value; const b = $('#cleanup-go'); if (b) b.disabled = !canCleanup(S.modal); };
+ACT['cleanup-go'] = async () => {
+  const m = S.modal;
+  if (!m || !canCleanup(m)) return;
+  const todo = cleanupSel(m);
+  m.phase = 'running'; m.locked = true; m.todo = todo; m.at = 0; m.results = [];
+  for (const d of todo) {
+    m.at++;
+    renderModal();
+    try { await deleteOne(d.T); m.results.push({ T: d.T, name: d.T.name }); }
+    catch (e) { m.results.push({ name: d.T.name, why: e.message }); }
+  }
+  m.phase = 'done'; m.locked = false;
+  if (!byId(S.sel)) { const next = pickFirst(); S.sel = next ? next.id : null; S.stage = 'c1'; }
+  renderAll();
+};

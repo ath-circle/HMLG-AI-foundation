@@ -538,6 +538,71 @@ async function push(X, t, { publish = false, confirm = "", ack = false, giBt } =
   X.renderAll();
 }
 
+{
+  T.section("test prompts: delete in one step, and clean several up at once");
+  const world = newWorld();
+  const env = { ...world.env };
+  env.AIRTABLE_SCHEMA_TOKEN = "at-schema";          // the server may create the Marketplace option of a new test marketplace
+  const X = await bootClient({ world, env });
+  await X.sbFlush();
+  X.S.sb.auto = false;
+  const wf = byCode(X, 10);
+  // a test copy that is live
+  const fork = X.forkTemplate(wf, "qd1", false);
+  X.S.tpls.push(fork);
+  const pm = await push(X, fork, { publish: true, giBt: true });
+  T.eq(pm.phase, "done", "a test copy is pushed and published");
+  T.ok(fork.live && fork.live.c2 > 0, "it has live versions");
+  X.S.modal = null;
+  X.S.sel = fork.id;
+  await X.ACT["del-open"]();
+  let m = X.S.modal;
+  T.eq(m.phase, "check", "the delete dialog of a test prompt");
+  T.ok(m.active.length > 0, "it is live");
+  T.ok(X.MODALS.delprompt(m).foot.includes("del-quick"), "it offers 'delete in one step'");
+  const rowsBefore = world.table("Prompt Manager").records.length;
+  await X.ACT["del-quick"]();
+  T.eq(X.S.modal.phase, "done", "one click: retired and deleted");
+  T.ok(!X.S.tpls.includes(fork), "it is gone from the page");
+  T.eq(world.table("Prompt Manager").records.length, rowsBefore - 1, "and its Airtable row is gone");
+  T.ok(![...world.docs.keys()].some((k) => k.includes(fork.id)), "and its source document");
+  T.ok(X.S.tpls.includes(wf) && pmRow(world, 10), "the production prompt next to it is untouched");
+  X.S.modal = null;
+  // a production prompt never gets the short way
+  X.S.sel = wf.id;
+  await X.ACT["del-open"]();
+  m = X.S.modal;
+  T.ok(!X.MODALS.delprompt(m).foot.includes("del-quick"), "no 'one step' for a production prompt");
+  await X.ACT["del-quick"]();
+  T.ok(X.S.tpls.includes(wf) && m.phase === "check", "...and calling it anyway does nothing");
+  X.S.modal = null;
+
+  // the clean-up list
+  const a = X.forkTemplate(wf, "qd2", false), b = X.forkTemplate(wf, "qd3", false);
+  X.S.tpls.push(a, b);
+  const pa = await push(X, a, { publish: true, giBt: true });    // live
+  X.S.modal = null;
+  await X.sbFlush();
+  X.ACT["cleanup-open"]();
+  m = X.S.modal;
+  const names = m.items.map((d) => d.T.name).sort();
+  T.ok(names.includes(a.name) && names.includes(b.name) && !names.includes(wf.name), "it lists the test prompts, not the production ones: " + names.join(", "));
+  T.ok(m.sel.has(b.id) && !m.sel.has(a.id), "ticked to begin with: the one that was never published; not the live one");
+  X.CH["cleanup-pick"]({ checked: true, dataset: { id: a.id } });
+  T.ok(!X.canCleanup(m), "nothing is deleted until the phrase is typed");
+  X.IN["cleanup-confirm"]({ value: "delete " + (m.sel.size + 1) });
+  T.ok(!X.canCleanup(m), "a wrong number does not do");
+  X.IN["cleanup-confirm"]({ value: " Delete " + m.sel.size });
+  T.ok(X.canCleanup(m), "'delete " + m.sel.size + "' does");
+  const n = m.sel.size;
+  await X.ACT["cleanup-go"]();
+  T.eq(m.phase, "done", "finished");
+  T.eq(m.results.filter((r) => !r.why).length, n, "all " + n + " were deleted: " + JSON.stringify(m.results.map((r) => r.why || "ok")));
+  T.ok(!X.S.tpls.includes(a) && !X.S.tpls.includes(b) && X.S.tpls.includes(wf), "the test prompts are gone, the production prompt stays");
+  T.ok(pmRow(world, 10), "its row is still in Airtable");
+  X.S.modal = null;
+}
+
 /* -------------------------------------------------------------- everything renders */
 {
   T.section("every screen renders");
