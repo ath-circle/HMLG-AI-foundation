@@ -148,9 +148,51 @@ function applyStatic() {
 // 顶栏里的「语言 + 主题」开关。放在顶栏正常排版里（不是 fixed 浮层），
 // 所以不会再和登录框叠在一起。
 // -------------------------------------------------------------
+export const INTRO_VIDEO = 'https://images.homelegance.work/production/hmlg-ai-tools.mp4'
+
+// 介绍视频弹窗。onStart 有值时多一个「开始导览」按钮（导览的"？"按钮用）。
+export function openIntroVideo({ onStart } = {}) {
+  if (document.querySelector('.vid-intro')) return
+  if (!document.getElementById('vid-intro-css')) {
+    const st = document.createElement('style')
+    st.id = 'vid-intro-css'
+    st.textContent = `
+.vid-intro{position:fixed;inset:0;z-index:10070;display:grid;place-items:center;background:rgba(20,14,8,.72);padding:16px}
+.vid-intro .vid-card{width:min(760px,100%);max-height:100%;overflow:auto;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:14px 16px 16px;box-shadow:0 16px 48px rgba(0,0,0,.4)}
+.vid-intro h3{margin:0 0 10px;font-size:16px}
+.vid-intro video{display:block;width:100%;max-height:68vh;border-radius:10px;background:#000}
+.vid-intro .vid-row{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+.vid-intro .vid-row button{font:inherit;font-size:13.5px;font-weight:600;padding:8px 16px;border-radius:9px;cursor:pointer;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+.vid-intro .vid-row button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}`
+    document.head.appendChild(st)
+  }
+  const zh = LANG === 'zh'
+  const box = document.createElement('div')
+  box.className = 'vid-intro'
+  box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true')
+  box.innerHTML = `<div class="vid-card">
+    <h3>${zh ? 'HMLG AI Tools 介绍' : 'HMLG AI Tools intro'}</h3>
+    <video controls autoplay playsinline preload="metadata" src="${INTRO_VIDEO}"></video>
+    <div class="vid-row">
+      <button type="button" data-a="close">${zh ? '关闭' : 'Close'}</button>
+      ${onStart ? `<button type="button" class="primary" data-a="go">${zh ? '开始导览' : 'Start tour'}</button>` : ''}
+    </div></div>`
+  const video = box.querySelector('video')
+  const shut = () => { document.removeEventListener('keydown', onEsc, true); video.pause(); box.remove() }
+  const onEsc = e => { if (e.key === 'Escape') { e.stopPropagation(); shut() } }
+  document.addEventListener('keydown', onEsc, true)
+  box.addEventListener('click', e => { if (e.target === box) shut() })
+  box.querySelector('[data-a=close]').onclick = shut
+  const go = box.querySelector('[data-a=go]')
+  if (go) go.onclick = () => { shut(); onStart() }
+  document.body.appendChild(box)
+  video.play?.().catch(() => { /* 自动播放被拦：控件还在 */ })
+}
+
 export function initPrefs(onLangChange) {
   const box = $('prefs')
   box.innerHTML = `
+    <button type="button" class="vid-btn" id="introBtn"></button>
     <div class="seg" id="langSeg">
       <button type="button" data-lang="zh">中</button>
       <button type="button" data-lang="en">EN</button>
@@ -166,6 +208,19 @@ export function initPrefs(onLangChange) {
       b.classList.toggle('on', b.dataset.theme === mode)
       b.textContent = t('theme.' + b.dataset.theme)
     })
+  }
+  const introBtn = box.querySelector('#introBtn')
+  const paintIntro = () => {
+    const label = LANG === 'zh' ? '播放介绍视频' : 'Play intro video'
+    introBtn.title = label; introBtn.setAttribute('aria-label', label)
+    introBtn.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M8 5v14l11-7z"/></svg>'
+  }
+  introBtn.onclick = () => openIntroVideo()
+  if (!document.getElementById('vid-btn-css')) {
+    const st = document.createElement('style')
+    st.id = 'vid-btn-css'
+    st.textContent = '.vid-btn{display:inline-grid;place-items:center;width:28px;height:28px;padding:0;border-radius:50%;border:1px solid color-mix(in srgb,currentColor 35%,transparent);background:transparent;color:var(--muted);cursor:pointer}.vid-btn:hover{border-color:var(--accent);color:var(--accent)}'
+    document.head.appendChild(st)
   }
   const paintLang = () => box.querySelectorAll('[data-lang]').forEach(b =>
     b.classList.toggle('on', b.dataset.lang === LANG))
@@ -183,12 +238,12 @@ export function initPrefs(onLangChange) {
     if (b.dataset.lang === LANG) return
     LANG = b.dataset.lang
     try { localStorage.setItem('lang', LANG) } catch { /* 隐私模式 */ }
-    paintLang(); paintTheme(theme); applyStatic()
+    paintLang(); paintTheme(theme); paintIntro(); applyStatic()
     renderAuth()
     onLangChange?.()
   })
 
-  paintTheme(theme); paintLang(); applyStatic()
+  paintTheme(theme); paintLang(); paintIntro(); applyStatic()
 }
 
 // -------------------------------------------------------------
