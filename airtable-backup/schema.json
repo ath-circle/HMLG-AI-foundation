@@ -15,6 +15,16 @@
                            "name":  "Product Name"
                        },
                        {
+                           "type":  "multilineText",
+                           "id":  "fldDX9S0cRNHtHaZg",
+                           "name":  "Product Description"
+                       },
+                       {
+                           "type":  "multilineText",
+                           "id":  "fldF2ZPxPbh39CGao",
+                           "name":  "Feature Bullets"
+                       },
+                       {
                            "type":  "singleLineText",
                            "id":  "fldW105TS8kwfJrqr",
                            "name":  "Created By",
@@ -105,16 +115,6 @@
                            "id":  "fldfZjIh9FuHlQbru",
                            "name":  "Item Highlight",
                            "description":  "[Set by the system] A short highlight/subtitle field, separate from Product Name — currently only populated for Amazon (its output_schema is the only one with an item_highlight key). Blank for every other marketplace."
-                       },
-                       {
-                           "type":  "multilineText",
-                           "id":  "fldDX9S0cRNHtHaZg",
-                           "name":  "Product Description"
-                       },
-                       {
-                           "type":  "multilineText",
-                           "id":  "fldF2ZPxPbh39CGao",
-                           "name":  "Feature Bullets"
                        },
                        {
                            "type":  "singleSelect",
