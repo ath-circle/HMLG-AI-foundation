@@ -79,6 +79,8 @@
   }
   .auth-pop .link-btn:hover{color:var(--accent-text)}
   .auth-pop a.link-btn{display:inline-block; font-weight:400}
+  .intro-video{display:block; width:100%; max-width:640px; margin-top:18px; border-radius:14px; border:1px solid var(--line); background:#000}
+  .intro-video.hidden{display:none}
   .auth-pop.sign-card{position:static; width:100%; max-width:340px; box-shadow:none; padding:18px; gap:10px}
   .auth-pop .auth-links{display:flex; justify-content:space-between; align-items:center; gap:8px}
   *{box-sizing:border-box}
@@ -150,6 +152,7 @@
   <p class="sub" data-i18n="home.sub" id="homeSub">Pick a tool.</p>
 
   <div class="auth-pop sign-card hidden" id="signCard"></div>
+  <video class="intro-video hidden" id="introVideo" controls preload="metadata" playsinline src="https://images.homelegance.work/production/hmlg-ai-tools.mp4"></video>
 
   <div class="apps hidden" id="apps">
     <a class="app-card" href="/listing-generator">
@@ -293,6 +296,9 @@ function applyGate(session) {
   const card = recoveryMode || !session;
   panel = card ? signCard : pop;
   signCard.classList.toggle("hidden", !card);
+  const iv = document.getElementById("introVideo");
+  iv.classList.toggle("hidden", !card);
+  if (!card) iv.pause();
   document.getElementById("authWidget").classList.toggle("hidden", card);
   document.getElementById("apps").classList.toggle("hidden", card);
   if (card) pop.classList.add("hidden");

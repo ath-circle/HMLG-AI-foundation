@@ -15,7 +15,8 @@ const UI = {
     offerTitle: '第一次用？看一遍使用流程吧',
     offerBody: '导览会一步步带你认识每个区域是做什么的，大约 1 分钟。',
     start: '开始导览', later: '以后再说', neverAsk: '不再提示',
-    fab: '导览', fabTitle: '重新查看使用流程导览',
+    fab: '导览', fabTitle: '观看介绍视频，或重新查看使用流程导览',
+    introTitle: 'HMLG AI Tools 介绍', introStart: '开始导览',
     clickHere: '点这里看看', step: 'Step {n} / {total}',
     next: '下一步', back: '上一步', done: '完成', skip: '跳过导览', close: '关闭',
     nothing: '当前页面没有可以介绍的区域。', demo: '示例数据', demoTitle: '这里显示的是演示用的假数据，不会真的提交或写入任何东西',
@@ -24,7 +25,8 @@ const UI = {
     offerTitle: 'First time here? Take a quick tour',
     offerBody: 'A guided walk-through of what each part of the page does — about a minute.',
     start: 'Start tour', later: 'Maybe later', neverAsk: "Don't ask again",
-    fab: 'Tour', fabTitle: 'Replay the guided tour',
+    fab: 'Tour', fabTitle: 'Watch the intro video, or replay the guided tour',
+    introTitle: 'HMLG AI Tools intro', introStart: 'Start tour',
     clickHere: 'Click here', step: 'Step {n} / {total}',
     next: 'Next', back: 'Back', done: 'Done', skip: 'Skip tour', close: 'Close',
     nothing: 'Nothing to show on this page right now.', demo: 'Sample data', demoTitle: 'This is made-up demo data — nothing is really submitted or written',
@@ -57,6 +59,11 @@ const CSS = `
   background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:14px}
 .tour-fab:hover{border-color:var(--accent)}
 
+.tour-intro{position:fixed;inset:0;z-index:10070;display:grid;place-items:center;background:rgba(20,14,8,.72);padding:16px}
+.tour-intro .tour-card{width:min(760px,100%);max-height:100%;overflow:auto;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:14px 16px 16px;box-shadow:0 16px 48px rgba(0,0,0,.4)}
+.tour-intro h3{margin:0 0 10px;font-size:16px}
+.tour-intro video{display:block;width:100%;max-height:68vh;border-radius:10px;background:#000}
+.tour-intro .tour-row{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
 .tour-block{position:fixed;inset:0;z-index:10060;background:transparent}
 .tour-spot{position:fixed;z-index:10061;box-sizing:border-box;cursor:pointer;
   border:3px solid #fff;box-shadow:0 0 0 100vmax rgba(38,38,32,.55),0 0 22px 2px rgba(255,255,255,.55);
@@ -88,6 +95,7 @@ const CSS = `
 @media (max-width:560px){.tour-pop{left:12px!important;right:12px;top:auto!important;bottom:12px;width:auto}}
 `
 
+const INTRO_VIDEO = 'https://images.homelegance.work/production/hmlg-ai-tools.mp4'
 const seenKey = id => 'tour_seen_' + id
 const getSeen = id => { try { return localStorage.getItem(seenKey(id)) === '1' } catch { return false } }
 const setSeen = id => { try { localStorage.setItem(seenKey(id), '1') } catch { /* 隐私模式 */ } }
@@ -131,7 +139,7 @@ export function initTour({ id, steps, autoOffer = true, offerDelay = 900, onStar
     if (fab) return
     fab = document.createElement('button')
     fab.type = 'button'; fab.className = 'tour-fab'
-    fab.onclick = () => start()
+    fab.onclick = () => intro()
     document.body.appendChild(fab)
     paintFab()
   }
@@ -139,6 +147,29 @@ export function initTour({ id, steps, autoOffer = true, offerDelay = 900, onStar
     if (!fab) return
     fab.title = ui('fabTitle')
     fab.innerHTML = `<i>?</i><span>${ui('fab')}</span>`
+  }
+
+  // the "?" button: the intro video first, with a button that goes on to the step-by-step tour
+  function intro() {
+    if (session || document.querySelector('.tour-intro')) return
+    const box = document.createElement('div')
+    box.className = 'tour-intro'
+    box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true')
+    box.innerHTML = `<div class="tour-card">
+      <h3>${ui('introTitle')}</h3>
+      <video controls autoplay playsinline preload="metadata" src="${INTRO_VIDEO}"></video>
+      <div class="tour-row">
+        <button type="button" class="tour-btn" data-a="close">${ui('close')}</button>
+        <button type="button" class="tour-btn primary" data-a="go">${ui('introStart')}</button>
+      </div></div>`
+    const shut = () => { document.removeEventListener('keydown', onEsc, true); box.querySelector('video').pause(); box.remove() }
+    const onEsc = e => { if (e.key === 'Escape') { e.stopPropagation(); shut() } }
+    document.addEventListener('keydown', onEsc, true)
+    box.addEventListener('click', e => { if (e.target === box) shut() })
+    box.querySelector('[data-a=close]').onclick = shut
+    box.querySelector('[data-a=go]').onclick = () => { shut(); start() }
+    document.body.appendChild(box)
+    box.querySelector('video').play?.().catch(() => { /* autoplay blocked: the controls are there */ })
   }
 
   function closeOffer(markSeen) {
