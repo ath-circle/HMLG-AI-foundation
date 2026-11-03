@@ -178,6 +178,8 @@ function attachRow(T, row) {
   T.liveStatus = row.liveStatus;
   T.liveSummary = row.liveSummary;
   T.pushedAt = row.syncedAt ? stamp(new Date(row.syncedAt)) : null;
+  T.syncedRaw = row.syncedAt || null;
+  T.rowUpdatedRaw = row.rowUpdatedAt || null;
   T.orphan = false;
   S.at[T.id] = snapshotOf(row);
 }

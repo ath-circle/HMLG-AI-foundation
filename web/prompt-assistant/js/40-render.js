@@ -68,7 +68,7 @@ function railItem(T) {
   return `<button class="ritem${T.id === S.sel ? ' on' : ''}${test ? ' nested' : ''}" data-act="pick" data-id="${T.id}">
     <div class="r1"><span class="rname">${esc(T.name)}</span><span class="rcode">${T.code ? '#' + T.code : tr('新', 'new')}</span></div>
     <div class="r2"><span class="badge ${test ? 'test' : 'prod'}">${test ? tr('测试', 'Test') : tr('生产', 'Prod')}</span><span class="badge">${T.calls === 2 ? '2 calls' : '1 call'}</span><span class="badge">${esc(scopeText(T))}</span></div>
-    <div class="r3"><i class="dot ${st.k}"></i>${st.label}${from ? ' ' + from : ''}</div>
+    <div class="r3"><i class="dot ${st.dot || st.k}"></i>${st.label}${from ? ' ' + from : ''}</div>
   </button>`;
 }
 
@@ -134,7 +134,7 @@ function headHTML(T) {
       <input class="name-inp" data-in="name" value="${esc(T.name)}" spellcheck="false" aria-label="Prompt Name">
       <span class="mcode">${T.code ? 'Prompt Code #' + T.code : tr('新建 · 推送后分配 Prompt Code', 'New · gets a Prompt Code after the first push')}</span>
       <span class="sp"></span>
-      <span class="stchip ${st.k}" id="st-chip"><i class="dot ${st.k}"></i>${st.label}</span>${sbChipHTML(T)}
+      <span class="stchip ${st.dot || st.k}" id="st-chip"><i class="dot ${st.dot || st.k}"></i>${st.label}</span>${sbChipHTML(T)}
     </div>
     <div class="mh2">
       <div class="facets">
@@ -797,7 +797,7 @@ function renderSideSoft() {
     renderRail();
     const st = status(T);
     const chip = $('#st-chip');
-    if (chip) { chip.className = 'stchip ' + st.k; chip.innerHTML = `<i class="dot ${st.k}"></i>${st.label}`; }
+    if (chip) { chip.className = 'stchip ' + (st.dot || st.k); chip.innerHTML = `<i class="dot ${st.dot || st.k}"></i>${st.label}`; }
     const n = S.at[T.id] ? changedKeys(toAirtable(T), S.at[T.id]).length : 0;
     const pn = $('#push-n');
     if (pn) { pn.hidden = !n; pn.textContent = n; }

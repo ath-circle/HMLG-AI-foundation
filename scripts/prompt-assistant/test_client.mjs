@@ -509,6 +509,35 @@ async function push(X, t, { publish = false, confirm = "", ack = false, giBt } =
   X.S.modal = null;
 }
 
+{
+  T.section("the status says whether it is published, not only that it is pushed");
+  const world = newWorld();
+  const X = await bootClient({ world });
+  const wf = byCode(X, 10);
+  T.eq(X.status(wf).k, "ok", "a prompt in step with its row");
+  const at = (ms) => new Date(Date.parse("2026-11-03T06:00:00Z") + ms).toISOString();
+  // no timestamps (rows still read from Airtable): the old wording stays
+  wf.live = { c1: 33, c2: 33 }; wf.syncedRaw = null; wf.rowUpdatedRaw = null;
+  T.ok(/同步|In sync/.test(X.status(wf).label), "without timestamps it keeps 'in sync'");
+  // pushed and published a moment ago: the publish also writes the row, a tenth of a second later
+  wf.syncedRaw = at(0); wf.rowUpdatedRaw = at(90);
+  let st = X.status(wf);
+  T.ok(/已发布|Published/.test(st.label) && /v33/.test(st.label) && st.dot === "ok" && st.k === "ok", "published and the draft is what is live: '" + st.label + "'");
+  // the row was pushed again afterwards
+  wf.rowUpdatedRaw = at(120000);
+  st = X.status(wf);
+  T.ok(/旧的|older/.test(st.label) && st.dot === "dirty" && st.k === "ok", "pushed after the last publish: live is older: '" + st.label + "'");
+  // never published, but it has a row
+  wf.live = null; wf.syncedRaw = null; wf.rowUpdatedRaw = at(0);
+  st = X.status(wf);
+  T.ok(/还没发布|Not published/.test(st.label) && st.dot === "new", "never published: '" + st.label + "'");
+  // the sync state still comes first
+  wf.live = { c1: 33, c2: 33 }; wf.syncedRaw = at(0); wf.rowUpdatedRaw = at(90);
+  wf.c1.system[1].text += " EDIT.";
+  T.eq(X.status(wf).k, "dirty", "an unpushed edit still says so, whatever was published");
+  X.renderAll();
+}
+
 /* -------------------------------------------------------------- everything renders */
 {
   T.section("every screen renders");

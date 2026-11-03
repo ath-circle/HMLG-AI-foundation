@@ -225,7 +225,22 @@ function status(T) {
   const drift = T.last && changedKeys(snap, T.last).length > 0;
   if (drift) return { k: 'drift', label: tr('Airtable 里被改过', 'Changed in Airtable') };
   if (changedKeys(toAirtable(T), snap).length > 0) return { k: 'dirty', label: tr('有未推送的改动', 'Unpushed changes') };
-  return { k: 'ok', label: tr('已和 Airtable 同步', 'In sync with Airtable') };
+  const pub = publishState(T);
+  return pub ? { k: 'ok', label: pub.label, dot: pub.dot } : { k: 'ok', label: tr('已和 Airtable 同步', 'In sync with Airtable') };
+}
+
+// What the person cares about once a prompt is pushed: is it live, and is what is live the same as the draft?
+// The row's last write is compared with its last publish (a publish writes the row too, a few tenths of a second apart).
+// null = not known (no timestamps, e.g. the rows are still read from Airtable): the caller keeps its own wording.
+function publishState(T) {
+  if (T.retired) return { label: tr('已停用', 'Retired'), dot: 'ok' };
+  const live = T.live && (T.live.c2 || T.live.c1);
+  const ver = T.live ? (T.live.c1 && T.live.c2 && T.live.c1 !== T.live.c2 ? 'v' + T.live.c1 + '/v' + T.live.c2 : 'v' + (T.live.c2 || T.live.c1)) : '';
+  if (!live) return T.rowUpdatedRaw !== undefined && T.rowUpdatedRaw !== null ? { label: tr('还没发布', 'Not published yet'), dot: 'new' } : null;
+  const upd = Date.parse(T.rowUpdatedRaw || ''), pub = Date.parse(T.syncedRaw || '');
+  if (upd && pub && upd - pub > 3000) return { label: tr('已推送 · 线上 ' + ver + ' 是旧的，还没发布', 'Pushed · live ' + ver + ' is older, not published'), dot: 'dirty' };
+  if (upd && pub) return { label: tr('已发布 · 线上 ' + ver, 'Published · live ' + ver), dot: 'ok' };
+  return null;
 }
 
 /* ---------- scopes ---------- */

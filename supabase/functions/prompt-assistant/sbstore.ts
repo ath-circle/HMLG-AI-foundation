@@ -62,7 +62,7 @@ function toRecord(row: Record<string, any>, live: Live): AirtableRecord {
   const f: Record<string, unknown> = {
     "Prompt Code": Number(row.prompt_code) || row.prompt_code,
     "Prompt Name": row.name, "Marketplace": row.marketplace, "Publish": row.publish === true,
-    "Synced At": row.last_published_at ?? null, "Last Publish Result": row.last_publish_result ?? "",
+    "Synced At": row.last_published_at ?? null, "Row Updated At": row.updated_at ?? null, "Last Publish Result": row.last_publish_result ?? "",
   };
   for (const [k, c] of Object.entries(TEXT)) f[k] = row[c] ?? "";
   for (const [k, c] of Object.entries(LISTS)) f[k] = row[c] ?? [];

@@ -39,6 +39,7 @@ function rowFromRecord(rec, lk) {
     retired,
     scope: retired ? [] : scopeNames,
     syncedAt: f['Synced At'] || null,
+    rowUpdatedAt: f['Row Updated At'] || null,
     liveStatus: f['Live Status'] || '',
     liveSummary: f['Live Summary'] || '',
     publishTicked: f.Publish === true,
