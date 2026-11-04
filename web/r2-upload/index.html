@@ -44,7 +44,7 @@
 
     <div class="bar">
       <label><span data-i18n="pg.marketplace">平台</span>
-        <select id="marketplace"><option value="" data-i18n="pg.mpSelect">— 请选择 —</option><option value="walmart">walmart</option><option value="wholesale">wholesale</option></select>
+        <select id="marketplace"><option value="" data-i18n="pg.mpSelect">— 请选择 —</option><option value="walmart">walmart</option><option value="wholesale">wholesale</option><option value="walmart-upload">walmart-upload</option></select>
       </label>
       <span class="hint" id="rootHint" style="margin:0"></span>
     </div>
@@ -102,9 +102,10 @@ const CONCURRENCY = 5
 addStrings({
   zh: {
     'pg.title': '照片上传到 Cloud', 'pg.guide': '使用说明',
-    'pg.hint': '<li><b>先选平台</b>，再把<b>整个文件夹</b>拖进来。</li><li><b>最外层文件夹</b>必须是平台的<b>小写名</b>（<code>walmart</code> 或 <code>wholesale</code>）。</li><li>选好平台后，这里会显示该平台的具体规则。</li><li>不符合的文件<b>不会上传</b>，会列出原因。</li><li>云端和数据库里的路径<b>和你拖进来的一样</b>，同一路径再传会<b>覆盖</b>。</li><li>一次最多 <b>7 GB</b>。</li>',
+    'pg.hint': '<li><b>先选平台</b>，再把<b>整个文件夹</b>拖进来。</li><li><b>最外层文件夹</b>必须是平台的<b>小写名</b>（<code>walmart</code>、<code>wholesale</code> 或 <code>walmart-upload</code>）。</li><li>选好平台后，这里会显示该平台的具体规则。</li><li>不符合的文件<b>不会上传</b>，会列出原因。</li><li>云端和数据库里的路径<b>和你拖进来的一样</b>，同一路径再传会<b>覆盖</b>。</li><li>一次最多 <b>7 GB</b>。</li>',
     'pg.hint.walmart': '<li><b>最外层文件夹</b>必须是 <code>walmart</code>（小写）。</li><li>可以传 <b>.jpg</b>、<b>.pdf</b>（装配说明）和 <b>.mp4</b>（视频）。</li><li><b>.jpg</b>：<b>文件夹名</b>就是内部型号，例如 <code>walmart/9717/9717DBR-1SW/210S9717DBR-1SW_1.jpg</code>。</li><li><b>.pdf / .mp4</b>：<b>文件名</b>就是内部型号，例如 <code>walmart/videos/5909S.mp4</code>。</li><li><b>视频封面 .jpg</b>：直接放在 <code>videos</code> 文件夹里，<b>文件名</b>和视频同名，例如 <code>walmart/videos/5909S.jpg</code>。</li><li>型号里有 <code>*</code> 的，文件夹 / 文件名里用 <code>#</code> 代替（<code>*</code> 在 Windows 里不能用），例如 <code>2560-1#4</code> 就是 <code>2560-1*4</code>。</li><li>不符合的文件<b>不会上传</b>，会列出原因。</li><li>云端和数据库里的路径<b>和你拖进来的一样</b>，同一路径再传会<b>覆盖</b>。</li><li>一次最多 <b>7 GB</b>。</li>',
     'pg.hint.wholesale': '<li><b>最外层文件夹</b>必须是 <code>wholesale</code>（小写）。</li><li>传 <b>.jpg</b> 照片，<b>直接放在最外层</b>，不用再建型号文件夹。<b>文件名</b>里带型号：<code>型号_序号.jpg</code>，例如 <code>wholesale/8429BE-1_1.jpg</code> 的型号是 <code>8429BE-1</code>。</li><li>型号里有 <code>*</code> 的，文件名里用 <code>#</code> 代替（<code>*</code> 在 Windows 里不能用），例如 <code>2560-1#4</code> 就是 <code>2560-1*4</code>。</li><li>导出的图片链接会自动缩小到长边 <b>1024 px</b>，云端存的还是原图。</li><li>不符合的文件<b>不会上传</b>，会列出原因。</li><li>云端和数据库里的路径<b>和你拖进来的一样</b>，同一路径再传会<b>覆盖</b>。</li><li>一次最多 <b>7 GB</b>。</li>',
+    'pg.hint.temp': '<li><b>临时平台</b>：规则和 <code>walmart</code> 完全一样，只是文件夹要叫 <code>walmart-upload</code>，照片存到 <code>walmart-upload</code> 这个 bucket，导出的链接是 <code>r2.dev</code> 公开链接。</li>',
     'pg.marketplace': '平台', 'pg.rootHint': '最外层文件夹必须叫 {root}（全小写）',
     'r.root': '最外层文件夹必须叫 {d}（全小写），这个不是',
     'pg.drop': '把整个文件夹拖到这里', 'pg.or': '或者', 'pg.pick': '选择文件夹',
@@ -154,9 +155,10 @@ addStrings({
   },
   en: {
     'pg.title': 'Photo Upload to Cloud', 'pg.guide': 'Guide',
-    'pg.hint': '<li><b>Pick the marketplace</b>, then drop a <b>whole folder</b>.</li><li>The <b>top-level folder</b> must be the marketplace name in <b>lowercase</b> (<code>walmart</code> or <code>wholesale</code>).</li><li>Once a marketplace is picked, its specific rules are shown here.</li><li>Files that do not match are <b>not uploaded</b> and are listed with the reason.</li><li>The path in the cloud and the database is <b>the same as the one you dropped</b>; a file with the same path is <b>overwritten</b>.</li><li><b>Max 7 GB</b> per upload.</li>',
+    'pg.hint': '<li><b>Pick the marketplace</b>, then drop a <b>whole folder</b>.</li><li>The <b>top-level folder</b> must be the marketplace name in <b>lowercase</b> (<code>walmart</code>, <code>wholesale</code> or <code>walmart-upload</code>).</li><li>Once a marketplace is picked, its specific rules are shown here.</li><li>Files that do not match are <b>not uploaded</b> and are listed with the reason.</li><li>The path in the cloud and the database is <b>the same as the one you dropped</b>; a file with the same path is <b>overwritten</b>.</li><li><b>Max 7 GB</b> per upload.</li>',
     'pg.hint.walmart': '<li>The <b>top-level folder</b> must be <code>walmart</code> (lowercase).</li><li>Accepted: <b>.jpg</b>, <b>.pdf</b> (assembly instruction) and <b>.mp4</b> (video).</li><li><b>.jpg</b>: the <b>folder name</b> is the model number, e.g. <code>walmart/9717/9717DBR-1SW/210S9717DBR-1SW_1.jpg</code>.</li><li><b>.pdf / .mp4</b>: the <b>file name</b> is the model number, e.g. <code>walmart/videos/5909S.mp4</code>.</li><li><b>Video thumbnail .jpg</b>: sits directly in the <code>videos</code> folder with the <b>same name</b> as the video, e.g. <code>walmart/videos/5909S.jpg</code>.</li><li>If a model number has a <code>*</code>, write <code>#</code> in the folder / file name instead (Windows does not allow <code>*</code>), e.g. <code>2560-1#4</code> means <code>2560-1*4</code>.</li><li>Files that do not match are <b>not uploaded</b> and are listed with the reason.</li><li>The path in the cloud and the database is <b>the same as the one you dropped</b>; a file with the same path is <b>overwritten</b>.</li><li><b>Max 7 GB</b> per upload.</li>',
     'pg.hint.wholesale': '<li>The <b>top-level folder</b> must be <code>wholesale</code> (lowercase).</li><li>Upload <b>.jpg</b> photos <b>straight into the top-level folder</b>, no model-number folders. The <b>file name</b> carries the model: <code>&lt;model&gt;_&lt;n&gt;.jpg</code>, e.g. <code>wholesale/8429BE-1_1.jpg</code> is model <code>8429BE-1</code>.</li><li>If a model number has a <code>*</code>, write <code>#</code> in the file name instead (Windows does not allow <code>*</code>), e.g. <code>2560-1#4</code> means <code>2560-1*4</code>.</li><li>Exported image links are automatically scaled to <b>1024 px</b> on the long side; the original is what is stored.</li><li>Files that do not match are <b>not uploaded</b> and are listed with the reason.</li><li>The path in the cloud and the database is <b>the same as the one you dropped</b>; a file with the same path is <b>overwritten</b>.</li><li><b>Max 7 GB</b> per upload.</li>',
+    'pg.hint.temp': '<li><b>Temporary marketplace</b>: same rules as <code>walmart</code>, only the folder must be named <code>walmart-upload</code>. Photos go to the <code>walmart-upload</code> bucket and exported links are public <code>r2.dev</code> links.</li>',
     'pg.marketplace': 'Marketplace', 'pg.rootHint': 'The top-level folder must be named {root} (all lowercase)',
     'r.root': 'The top-level folder must be named {d} (all lowercase), this one is not',
     'pg.drop': 'Drop a whole folder here', 'pg.or': 'or', 'pg.pick': 'Choose a folder',
@@ -206,7 +208,7 @@ addStrings({
   },
 })
 
-const paintStatic = () => { $('hint').innerHTML = t(['walmart', 'wholesale'].includes($('marketplace').value) ? 'pg.hint.' + $('marketplace').value : 'pg.hint'); $('models').placeholder = t('pg.ex.modelsPh'); $('rootHint').textContent = $('marketplace').value ? t('pg.rootHint', { root: $('marketplace').value }) : '' }
+const paintStatic = () => { $('hint').innerHTML = $('marketplace').value === 'walmart-upload' ? t('pg.hint.walmart').replaceAll('walmart', 'walmart-upload') + t('pg.hint.temp') : t(['walmart', 'wholesale'].includes($('marketplace').value) ? 'pg.hint.' + $('marketplace').value : 'pg.hint'); $('models').placeholder = t('pg.ex.modelsPh'); $('rootHint').textContent = $('marketplace').value ? t('pg.rootHint', { root: $('marketplace').value }) : '' }
 initPrefs(paintStatic)
 initAuth(() => { loadSaved(); if (TAB === 'export') loadBatches() })
 paintStatic()
@@ -546,7 +548,7 @@ initTour({
       body: { zh: '检查和上传都需要登录，用公司账号邮箱和密码。所有有效账号都可以用。', en: 'Checking and uploading need a company account. Every active account can use it.' } },
     { target: '#marketplace',
       title: { zh: '选平台', en: 'Pick the marketplace' },
-      body: { zh: '<p>先选平台，没有默认值（现在有 <code>walmart</code> 和 <code>wholesale</code>）。</p><p>最外层文件夹必须叫平台的<b>小写名</b>，这样不会有人在根目录另建文件夹。</p>', en: '<p>Pick one first; there is no default (for now <code>walmart</code> and <code>wholesale</code>).</p><p>The top-level folder must be the marketplace name in <b>lowercase</b>, so nobody creates new folders at the root.</p>' } },
+      body: { zh: '<p>先选平台，没有默认值（现在有 <code>walmart</code>、<code>wholesale</code>，以及临时用的 <code>walmart-upload</code>）。</p><p>最外层文件夹必须叫平台的<b>小写名</b>，这样不会有人在根目录另建文件夹。</p>', en: '<p>Pick one first; there is no default (for now <code>walmart</code>, <code>wholesale</code> and the temporary <code>walmart-upload</code>).</p><p>The top-level folder must be the marketplace name in <b>lowercase</b>, so nobody creates new folders at the root.</p>' } },
     { target: '#tabs',
       title: { zh: '两个 tab', en: 'Two tabs' },
       body: { zh: '<p><b>上传</b>：把文件夹传到 Cloud。</p><p><b>导出链接</b>：把已经传好的照片链接导成 CSV。</p>', en: '<p><b>Upload</b>: send a folder to the cloud.</p><p><b>Export URLs</b>: turn the photos already uploaded into a CSV of links.</p>' } },

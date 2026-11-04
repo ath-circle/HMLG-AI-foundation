@@ -22,7 +22,8 @@
 //      number, either for pasted model numbers or for one batch — the page
 //      turns that into a CSV.
 //
-// Path rule: the page picks a marketplace ("walmart" or "wholesale") and the first
+// Path rule: the page picks a marketplace ("walmart", "wholesale" or the temporary
+// "walmart-upload", which uses the same rules as walmart) and the first
 // folder must be exactly that lowercase name ("walmart/…") — nothing else may
 // sit at the bucket's root. Folders in between are anything. Three kinds of
 // file are accepted, and the model number comes from a different place for each:
@@ -64,12 +65,18 @@ const R2_PUBLIC_BASE = (Deno.env.get("R2_PUBLIC_BASE") ?? "").replace(/\/+$/, ""
 // resizing (long side at most that many pixels) instead of as the original file.
 // The links only change once the zone has Transformations on and the secret
 // R2_IMAGE_RESIZE is "1", so the exports never point at a URL that does not work yet.
-const MARKETPLACES: Record<string, { root: string; resize?: number }> = {
+// bucket / publicBase: a marketplace that lives in its own bucket with its own public
+// URL (default: R2_BUCKET / R2_PUBLIC_BASE). "walmart-upload" is the temporary r2.dev
+// copy of walmart; its folder is named walmart-upload so its keys never clash with walmart's.
+const MARKETPLACES: Record<string, { root: string; resize?: number; bucket?: string; publicBase?: string }> = {
   walmart: { root: "walmart" },
   wholesale: { root: "wholesale", resize: 1024 },
+  "walmart-upload": { root: "walmart-upload", bucket: "walmart-upload", publicBase: "https://pub-35bfb06ba6ce43309ab92e2b7526bbbd.r2.dev" },
 };
+const bucketOf = (key: string) => MARKETPLACES[key.split("/")[0]]?.bucket ?? R2_BUCKET;
+const baseOf = (key: string) => MARKETPLACES[key.split("/")[0]]?.publicBase ?? R2_PUBLIC_BASE;
 const RESIZE_ON = Deno.env.get("R2_IMAGE_RESIZE") === "1";
-function requireMarketplace(v: unknown): { root: string; resize?: number } {
+function requireMarketplace(v: unknown): { root: string; resize?: number; bucket?: string; publicBase?: string } {
   const m = MARKETPLACES[String(v ?? "")];
   if (!m) throw httpError(400, `Pick a marketplace: ${Object.keys(MARKETPLACES).join(", ")}.`);
   return m;
@@ -130,6 +137,7 @@ const rfc3986 = (s: string) => encodeURIComponent(s).replace(/[!'()*]/g, (c) => 
 const encodeKey = (key: string) => key.split("/").map(rfc3986).join("/");
 
 async function presign(method: "PUT" | "HEAD", key: string): Promise<string> {
+  const bucket = bucketOf(key);
   const host = `${R2_ACCOUNT_ID}.r2.cloudflarestorage.com`;
   const now = new Date();
   const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, ""); // 20261012T031500Z
@@ -143,7 +151,7 @@ async function presign(method: "PUT" | "HEAD", key: string): Promise<string> {
     ["X-Amz-SignedHeaders", "host"],
   ];
   const query = params.map(([k, v]) => `${rfc3986(k)}=${rfc3986(v)}`).sort().join("&");
-  const path = `/${R2_BUCKET}/${encodeKey(key)}`;
+  const path = `/${bucket}/${encodeKey(key)}`;
   const canonical = [method, path, query, `host:${host}\n`, "host", "UNSIGNED-PAYLOAD"].join("\n");
   const toSign = ["AWS4-HMAC-SHA256", amzDate, scope, await sha256Hex(canonical)].join("\n");
   let k: ArrayBuffer = await hmac(enc.encode("AWS4" + R2_SECRET_ACCESS_KEY), date);
@@ -325,7 +333,7 @@ async function listFiles() {
   );
   if (!r.ok) throw httpError(502, `Reading upload records failed: ${r.status}`);
   const rows = await r.json();
-  return { batch, rows: rows.map((x: Record<string, string>) => ({ ...x, url: R2_PUBLIC_BASE ? `${R2_PUBLIC_BASE}/${encodeKey(x.r2_key)}` : null })) };
+  return { batch, rows: rows.map((x: Record<string, string>) => ({ ...x, url: baseOf(x.r2_key) ? `${baseOf(x.r2_key)}/${encodeKey(x.r2_key)}` : null })) };
 }
 
 
@@ -334,8 +342,8 @@ const sbHeaders = () => ({ apikey: SB_SERVICE_ROLE_KEY, Authorization: `Bearer $
 const urlFor = (key: string) => {
   const size = MARKETPLACES[key.split("/")[0]]?.resize;
   return RESIZE_ON && size && kindOf(key) === "image"
-    ? `${R2_PUBLIC_BASE}/cdn-cgi/image/width=${size},height=${size},fit=scale-down,format=jpeg/${encodeKey(key)}`
-    : `${R2_PUBLIC_BASE}/${encodeKey(key)}`;
+    ? `${baseOf(key)}/cdn-cgi/image/width=${size},height=${size},fit=scale-down,format=jpeg/${encodeKey(key)}`
+    : `${baseOf(key)}/${encodeKey(key)}`;
 };
 
 async function startBatch(user: { id: string; email: string }, marketplace: string): Promise<number> {
