@@ -69,7 +69,7 @@ const Panel: React.FC = () => {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginTop: 26 }}>
         <div style={{ fontFamily: FONT.sans, fontWeight: 700, fontSize: 22, color: C.muted }}>Model numbers</div>
         <div style={{ fontFamily: FONT.sans, fontWeight: 700, fontSize: 26, color: C.accentDeep, opacity: shown ? 1 : 0 }}>
-          {shown} models
+          {shown * 5} models
         </div>
       </div>
       <div
@@ -84,6 +84,7 @@ const Panel: React.FC = () => {
           display: "grid",
           gridTemplateColumns: "repeat(5, 1fr)",
           gridAutoRows: 44,
+          position: "relative",
           fontFamily: FONT.mono,
           fontWeight: 500,
           fontSize: 26,
@@ -93,6 +94,11 @@ const Panel: React.FC = () => {
         {MODEL_LIST.slice(0, shown).map((m) => (
           <div key={m}>{m}</div>
         ))}
+        {shown >= 30 ? (
+          <div style={{ position: "absolute", right: 8, bottom: -44, fontFamily: FONT.sans, fontWeight: 700, fontSize: 28, color: C.accentDeep }}>
+            + 120 more
+          </div>
+        ) : null}
       </div>
       <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 30 }}>
         <div
@@ -206,7 +212,7 @@ const Background: React.FC = () => {
       </svg>
       <div>
         <div style={{ fontFamily: FONT.sans, fontWeight: 700, fontSize: 38, color: C.text }}>Running in the background</div>
-        <div style={{ fontFamily: FONT.sans, fontWeight: 600, fontSize: 26, color: C.textMuted }}>30 models · Wayfair</div>
+        <div style={{ fontFamily: FONT.sans, fontWeight: 600, fontSize: 26, color: C.textMuted }}>150 models · Wayfair</div>
       </div>
     </div>
   );

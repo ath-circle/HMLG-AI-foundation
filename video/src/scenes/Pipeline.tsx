@@ -127,6 +127,8 @@ const StageIcon: React.FC<{ k: number; frame: number }> = ({ k, frame }) => {
   }
   let rows = 0;
   for (const tk of TOKENS) if (!tk.lack && tokenX(tk.t, frame) >= XS[4]) rows++;
+  // The 12 models on the track stand for a batch of 150: 6 filtered out, 144 rows land in the Excel.
+  const rowsShown = rows >= 10 ? 144 : Math.round(rows * 14.4);
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
       <svg width="130" height="96" viewBox="0 0 130 96">
@@ -147,13 +149,13 @@ const StageIcon: React.FC<{ k: number; frame: number }> = ({ k, frame }) => {
           )),
         )}
       </svg>
-      <div style={{ fontFamily: FONT.sans, fontWeight: 700, fontSize: 24, color: C.ok }}>{rows} rows</div>
+      <div style={{ fontFamily: FONT.sans, fontWeight: 700, fontSize: 24, color: C.ok }}>{rowsShown} rows</div>
     </div>
   );
 };
 
 const STAGES = [
-  { title: "Product data", sub: "Checked in the database" },
+  { title: "Product data", sub: "Specs + collection name" },
   { title: "Photos", sub: "Pulled from the cloud" },
   { title: "Taxonomy prompt", sub: "One for each category" },
   { title: "AI", sub: "Writes the copy" },
@@ -328,7 +330,7 @@ const Bin: React.FC = () => {
         padding: "0 24px",
       }}
     >
-      <div style={{ fontFamily: FONT.sans, fontWeight: 700, fontSize: 52, color: RED, minWidth: 34 }}>{n}</div>
+      <div style={{ fontFamily: FONT.sans, fontWeight: 700, fontSize: 52, color: RED, minWidth: 34 }}>{n * 3}</div>
       <div>
         <div style={{ fontFamily: FONT.sans, fontWeight: 700, fontSize: 28, color: C.text }}>Filtered out</div>
         <div style={{ fontFamily: FONT.sans, fontWeight: 600, fontSize: 21, color: C.textMuted }}>Lack of info</div>
@@ -354,7 +356,7 @@ export const Pipeline: React.FC = () => {
         ))}
       </World>
       <Caption text="Behind the scenes, it does the rest." from={8} to={100} />
-      <Caption text="Checks each model's data. Too little info? Filtered out." from={104} to={250} />
+      <Caption text="Reads each model's data and collection name. Too little info? Filtered out." from={104} to={250} />
       <Caption text="Adds the product photos." from={254} to={330} />
       <Caption text="Picks the prompt for each product's taxonomy." from={334} to={420} />
       <Caption text="Sends it to the AI, and fills in the Excel." from={424} to={534} />

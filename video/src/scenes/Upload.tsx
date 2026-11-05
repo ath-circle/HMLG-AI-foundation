@@ -99,7 +99,7 @@ const Folder3D: React.FC = () => {
         }}
       >
         <div style={{ fontFamily: FONT.mono, fontWeight: 500, fontSize: 30, color: "#fff8f0" }}>wholesale_photos/</div>
-        <div style={{ fontFamily: FONT.sans, fontWeight: 600, fontSize: 24, color: "rgba(255,248,240,0.8)" }}>16 photos</div>
+        <div style={{ fontFamily: FONT.sans, fontWeight: 600, fontSize: 24, color: "rgba(255,248,240,0.8)" }}>120 photos</div>
       </div>
     </div>
   );
@@ -226,7 +226,7 @@ const Cloud: React.FC = () => {
           color: done > 0.01 ? C.ok : C.text,
         }}
       >
-        {done > 0.01 ? "16 photos uploaded" : `${arrived} / 16`}
+        {done > 0.01 ? "120 photos uploaded" : `${Math.round((arrived / 16) * 120)} / 120`}
       </div>
     </div>
   );

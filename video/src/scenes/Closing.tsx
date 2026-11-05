@@ -117,8 +117,8 @@ const ModelRain: React.FC = () => {
   const gone = ramp(frame, 262, 290);
   return (
     <>
-      {Array.from({ length: 90 }, (_, i) => {
-        const t = 160 + 110 * Math.pow(i / 90, 0.6);
+      {Array.from({ length: 150 }, (_, i) => {
+        const t = 160 + 110 * Math.pow(i / 150, 0.6);
         if (frame < t) return null;
         const a = ramp(frame, t, t + 12);
         const x = 80 + rnd(i, 11) * 1760;

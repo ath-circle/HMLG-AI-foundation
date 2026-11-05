@@ -146,7 +146,7 @@ const Sheet: React.FC = () => {
         >
           X
         </div>
-        <div style={{ fontFamily: FONT.mono, fontWeight: 500, fontSize: 26, color: "#fff" }}>listing_output.xlsx</div>
+        <div style={{ fontFamily: FONT.mono, fontWeight: 500, fontSize: 26, color: "#fff" }}>listing_output.xlsx · 144 rows</div>
       </div>
       <div style={{ display: "flex", height: 54, alignItems: "center", background: "#f1e6d9", borderBottom: `2px solid ${C.panelLine}` }}>
         {COLS.map((c, i) => (

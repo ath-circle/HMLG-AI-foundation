@@ -227,7 +227,7 @@ export const Overview: React.FC = () => {
           <Title icon={<ToolIcon icon="blocks" />} title="Prompt Assistant" sub="One prompt per taxonomy" />
         </Node>
         <Node box={D} at={120}>
-          <Title icon={<DbIcon />} title="Product database" sub="Dimensions, materials, features" />
+          <Title icon={<DbIcon />} title="Product database" sub="Dimensions, materials, collection names" />
         </Node>
         <Node box={X} at={200} tag="Output">
           <Title icon={<SheetIcon />} title="Excel" sub="Filled in, ready to import" />

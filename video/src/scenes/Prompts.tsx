@@ -18,62 +18,128 @@ const EDIT_AT = 290;
 const WAVE_AT = 330;
 const PUSH_AT = 476;
 
-// Phase A: a sofa and a dining table, side by side.
-const VersusPair: React.FC = () => {
+// Phase A: one prompt keeps getting better (v1 -> v3), then fans out to every taxonomy.
+const VERSIONS = [
+  { v: "v1", score: 0.42, hot: 2, note: "First draft" },
+  { v: "v2", score: 0.68, hot: 4, note: "Attributes fixed" },
+  { v: "v3", score: 0.92, hot: 0, note: "Tone tuned" },
+];
+const VER_AT = [18, 50, 82];
+const GHOSTS = [0, 1, 2, 3, 4, 5, 6, 7];
+
+const Refine: React.FC = () => {
   const frame = useFrame();
   const { fps } = useVideoConfig();
-  const out = ramp(frame, 108, 136, Easing.in(Easing.cubic));
-  if (out >= 1) return null;
-  const card = (kind: Kind, label: string, side: -1 | 1, delay: number) => {
-    const p = spring({ frame: frame - delay, fps, config: { damping: 14 } });
-    return (
-      <div
-        style={{
-          position: "absolute",
-          left: 960 + side * 360 - 240,
-          top: 170,
-          width: 480,
-          height: 520,
-          borderRadius: 30,
-          background: C.panel,
-          boxShadow: slab(16, "#a88a6c"),
-          opacity: p * (1 - out),
-          transform: `translate3d(${side * out * 300}px, ${(1 - p) * 140}px, ${-out * 600}px) rotateY(${-side * 16}deg)`,
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          gap: 24,
-        }}
-      >
-        <Furniture kind={kind} color={kind === "sofa" ? "#8a4f25" : "#6b4a2e"} width={340} />
-        <div style={{ fontFamily: FONT.serif, fontWeight: 600, fontSize: 56, color: C.ink }}>{label}</div>
-      </div>
-    );
-  };
-  const neq = spring({ frame: frame - 34, fps, config: { damping: 10 } });
+  const enter = spring({ frame, fps, config: { damping: 15 } });
+  const idx = frame >= VER_AT[2] ? 2 : frame >= VER_AT[1] ? 1 : 0;
+  const cur = VERSIONS[idx];
+  const prev = VERSIONS[Math.max(0, idx - 1)];
+  const since = frame - VER_AT[idx];
+  const score = idx === 0 ? lerp(0.1, cur.score, ramp(frame, 8, 40)) : lerp(prev.score, cur.score, ramp(since, 0, 24));
+  const flash = interpolate(since, [0, 4, 24], [0, 1, 0], clamp) * (idx === 0 ? 0 : 1);
+  const out = ramp(frame, 108, 134, Easing.in(Easing.cubic));
+  const fan = ramp(frame, 96, 128, Easing.out(Easing.cubic));
+  if (out >= 1 && fan >= 1) return null;
+  const rows = ["Brand voice", "Format rules", "Seat comfort, cushion fill", "{{dimensions}} {{materials}}", "Required: Seat height · Fill"];
   return (
     <>
-      {card("sofa", "Sofa", -1, 4)}
-      {card("table", "Dining Table", 1, 14)}
+      {GHOSTS.map((g) => {
+        const tx = lerp(960, 160 + g * 230, fan);
+        const ty = lerp(220, 200 + (g % 2) * 40, fan);
+        return (
+          <div
+            key={g}
+            style={{
+              position: "absolute",
+              left: tx - 130,
+              top: ty,
+              width: 260,
+              height: 300,
+              borderRadius: 22,
+              background: C.panel,
+              boxShadow: slab(10, "#a88a6c"),
+              opacity: fan * (1 - ramp(frame, 104, 126)) * 0.95,
+              transform: `translateZ(${-60 - g * 8}px) rotateY(${(g - 3.5) * -7}deg) scale(${0.5 + fan * 0.25})`,
+              padding: "22px 20px",
+              display: "flex",
+              flexDirection: "column",
+              gap: 12,
+            }}
+          >
+            <div style={{ height: 14, width: "55%", borderRadius: 7, background: C.ink, opacity: 0.8 }} />
+            {[0, 1, 2, 3].map((b) => (
+              <div key={b} style={{ height: 34, borderRadius: 10, background: b < 2 ? C.accentSoft : "#efe7dc", border: `2px solid ${b < 2 ? C.accent : C.panelLine}` }} />
+            ))}
+            <div style={{ height: 12, borderRadius: 6, background: C.ok, width: "80%", marginTop: 6 }} />
+          </div>
+        );
+      })}
       <div
         style={{
           position: "absolute",
-          left: 900,
-          top: 360,
-          width: 120,
-          textAlign: "center",
-          fontFamily: FONT.sans,
-          fontWeight: 700,
-          fontSize: 140,
-          lineHeight: 1,
-          color: C.accent,
-          opacity: neq * (1 - out),
-          transform: `translateZ(120px) scale(${neq})`,
-          textShadow: "0 0 40px rgba(224,143,80,0.6)",
+          left: 960 - 270,
+          top: 150,
+          width: 540,
+          borderRadius: 28,
+          background: C.panel,
+          boxShadow: slab(16, "#a88a6c"),
+          padding: "26px 30px 28px",
+          opacity: enter * (1 - out),
+          transform: `translate3d(0, ${(1 - enter) * 140}px, ${60 - fan * 120}px) rotateY(${-6 + fan * 6}deg)`,
         }}
       >
-        ≠
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          <div style={{ fontFamily: FONT.sans, fontWeight: 700, fontSize: 32, color: C.ink }}>Sofa prompt</div>
+          <div
+            style={{
+              fontFamily: FONT.mono,
+              fontWeight: 500,
+              fontSize: 30,
+              color: "#fff",
+              background: C.accentDeep,
+              borderRadius: 14,
+              padding: "4px 18px",
+              boxShadow: `3px 3px 0 #7a3f17, 0 0 ${flash * 40}px rgba(224,143,80,${flash})`,
+              transform: `scale(${1 + flash * 0.18})`,
+            }}
+          >
+            {cur.v}
+          </div>
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 18 }}>
+          {rows.map((r, i) => {
+            const hot = i === cur.hot && idx > 0;
+            const shared = i < 2;
+            return (
+              <div
+                key={r}
+                style={{
+                  padding: "10px 14px",
+                  borderRadius: 12,
+                  background: hot && flash > 0.05 ? "#e4f1e6" : shared ? C.accentSoft : i === 3 ? "#efe7dc" : "#fff",
+                  border: `2px solid ${hot && flash > 0.05 ? C.ok : shared ? C.accent : C.panelLine}`,
+                  fontFamily: i === 3 ? FONT.mono : FONT.sans,
+                  fontWeight: i === 3 ? 500 : 700,
+                  fontSize: 21,
+                  color: C.ink,
+                }}
+              >
+                {shared ? "⛓ " : ""}
+                {r}
+              </div>
+            );
+          })}
+        </div>
+        <div style={{ marginTop: 22, display: "flex", alignItems: "center", gap: 16 }}>
+          <div style={{ fontFamily: FONT.sans, fontWeight: 700, fontSize: 24, color: C.muted }}>Quality</div>
+          <div style={{ flex: 1, height: 20, borderRadius: 10, background: C.panelLine, overflow: "hidden" }}>
+            <div style={{ width: `${score * 100}%`, height: "100%", borderRadius: 10, background: `linear-gradient(90deg, ${C.accentDeep}, ${score > 0.8 ? C.ok : C.accent})` }} />
+          </div>
+          <div style={{ fontFamily: FONT.sans, fontWeight: 700, fontSize: 24, color: score > 0.8 ? C.ok : C.accentDeep, minWidth: 70, textAlign: "right" }}>
+            {Math.round(score * 100)}%
+          </div>
+        </div>
+        <div style={{ marginTop: 8, fontFamily: FONT.sans, fontWeight: 600, fontSize: 22, color: C.muted }}>{cur.note}</div>
       </div>
     </>
   );
@@ -284,7 +350,7 @@ export const Prompts: React.FC = () => {
     <AbsoluteFill>
       <Backdrop />
       <World rx={6} ry={ry}>
-        <VersusPair />
+        <Refine />
         {TAXA.map((_, i) => (
           <PromptCard key={i} i={i} />
         ))}
@@ -300,7 +366,8 @@ export const Prompts: React.FC = () => {
         ]}
         clickAt={PUSH_AT}
       />
-      <Caption text="A sofa is not a dining table." from={10} to={112} />
+      <Caption text="Keep refining one prompt." from={10} to={92} />
+      <Caption text="Then scale it to every taxonomy." from={96} to={136} />
       <Caption text="So each taxonomy gets its own prompt." from={140} to={256} />
       <Caption text="Built from shared blocks." from={262} to={330} />
       <Caption text="Edit a shared block once. Every prompt that uses it follows." from={334} to={430} />
