@@ -129,7 +129,7 @@ h1,h2,h3{margin:0}
 .rcode{font:500 11.5px "JetBrains Mono",monospace;color:var(--muted)}
 .r2{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}
 .r3{font-size:12px;color:var(--muted);display:flex;align-items:center;flex-wrap:wrap}
-.rail-ft{flex:none;border-top:1px solid var(--line);padding:10px 14px;display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap}
+.rail-ft{flex:none;border-top:1px solid var(--line);padding:10px 14px;display:grid;grid-template-columns:1fr 1fr;gap:8px}.rail-ft .btn{width:100%;justify-content:center;white-space:nowrap}.rail-meta{grid-column:1/-1;display:flex;justify-content:space-between;gap:8px}
 
 /* ---------- editor header ---------- */
 .mhead{display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
