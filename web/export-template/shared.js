@@ -171,7 +171,7 @@ export function openIntroVideo({ onStart } = {}) {
   box.className = 'vid-intro'
   box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true')
   box.innerHTML = `<div class="vid-card">
-    <h3>${zh ? 'HMLG AI Tools 介绍' : 'HMLG AI Tools intro'}</h3>
+    <h3>${zh ? 'HMLG AI System 介绍' : 'HMLG AI System intro'}</h3>
     <video controls autoplay playsinline preload="metadata" src="${INTRO_VIDEO}"></video>
     <div class="vid-row">
       <button type="button" data-a="close">${zh ? '关闭' : 'Close'}</button>
