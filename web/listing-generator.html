@@ -253,6 +253,7 @@
       <strong id="progressTitle"></strong>
       <span style="display:flex;align-items:baseline;gap:10px">
         <span class="hint mono" id="batchCode"></span>
+        <button id="downloadResults" type="button" class="hidden" style="padding:5px 12px;font-size:12.5px;background:transparent;color:var(--ink);border:1px solid var(--line)" data-i18n="lg.dl">Download results (CSV)</button>
         <button id="cancelBatch" type="button" class="hidden" style="padding:5px 12px;font-size:12.5px;background:transparent;color:var(--bad);border:1px solid color-mix(in srgb,var(--bad) 45%,transparent)"></button>
       </span>
     </div>
@@ -506,6 +507,7 @@
 import { sb, initPrefs, initAuth, addStrings, t, lang } from '/export-template/shared.js';
 import { initTour } from '/export-template/tour.js';
 import { stallWatch } from '/stall-watch.js';
+import { batchResultsCsv, downloadBlob } from '/batch-results.js';
 
 addStrings({
   zh: {
@@ -539,6 +541,8 @@ addStrings({
     'lg.sync.hint': '把下面勾选的平台里「已标记发布、但还没发出去」的 Prompt 行发出去。Prompt 助手里点「发布」本来就会立刻发布，这个按钮只是兜底。',
     'lg.viewTable': '查看表格 ↗',
     'lg.cancel': '取消',
+    'lg.dl': '下载结果 (CSV)',
+    'lg.dl.busy': '准备中…',
     'lg.cancelling': '取消中…',
     'lg.starting': '启动中…',
     'lg.complete': '生成完成',
@@ -744,6 +748,8 @@ addStrings({
     'lg.retrying': 'Retrying…',
     'lg.viewTable': 'View Table ↗',
     'lg.cancel': 'Cancel',
+    'lg.dl': 'Download results (CSV)',
+    'lg.dl.busy': 'Preparing…',
     'lg.cancelling': 'Cancelling…',
     'lg.starting': 'Starting…',
     'lg.complete': 'Generation complete',
@@ -1559,6 +1565,22 @@ let batchDone = false;
 // send both IDs back — Supabase owns the actual stop, the Airtable patch is
 // best-effort so a batch mirrored there doesn't sit forever on "Processing".
 let currentBatchId = null;
+// Every model's result of the batch on screen, as a CSV built from Supabase (Airtable is not needed).
+document.addEventListener("click", async (e) => {
+  const btn = e.target.closest && e.target.closest("#downloadResults");
+  if (!btn || !currentBatchId) return;
+  const label = btn.textContent;
+  btn.disabled = true; btn.textContent = t("lg.dl.busy");
+  try {
+    const data = await call({ action: "batch_results", batch_id: currentBatchId });
+    downloadBlob(batchResultsCsv(data.rows || []), (data.batch_code || "batch") + "_results.csv");
+  } catch (err) {
+    const w = $("warn");
+    if (w) { w.textContent = err.message; w.classList.remove("hidden"); } else { alert(err.message); }
+  } finally {
+    btn.disabled = false; btn.textContent = label;
+  }
+});
 let currentAirtableBatchId = "";
 // Flips true the moment Cancel is clicked so the in-flight tick() loop's
 // next iteration exits instead of racing the cancel call and overwriting
@@ -1589,6 +1611,7 @@ function enterProgressMode(batchId, batchCode, airtableBatchId) {
   $("resumeCard").classList.add("hidden");
   $("cancelBatch").classList.remove("hidden");
   $("cancelBatch").disabled = false;
+  $("downloadResults").classList.remove("hidden");
   setCancelLabel("lg.cancel");
   setProgressTitle("lg.generating");
   setProgressLine("lg.starting");

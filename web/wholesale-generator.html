@@ -218,6 +218,7 @@
       <strong id="progressTitle"></strong>
       <span style="display:flex;align-items:baseline;gap:10px">
         <span class="hint mono" id="batchCode"></span>
+        <button id="downloadResults" type="button" class="hidden" style="padding:5px 12px;font-size:12.5px;background:transparent;color:var(--ink);border:1px solid var(--line)" data-i18n="wg.dl">Download results (CSV)</button>
         <button id="cancelBatch" type="button" class="hidden" style="padding:5px 12px;font-size:12.5px;background:transparent;color:var(--bad);border:1px solid color-mix(in srgb,var(--bad) 45%,transparent)"></button>
       </span>
     </div>
@@ -317,6 +318,7 @@ import { initTour } from '/export-template/tour.js';
 import { initContentImport } from '/wholesale-generator/content-import.js';
 import { payloadCsv } from '/wholesale-generator/payload-csv.js';
 import { stallWatch } from '/stall-watch.js';
+import { batchResultsCsv, downloadBlob } from '/batch-results.js';
 
 addStrings({
   zh: {
@@ -347,6 +349,8 @@ addStrings({
     'wg.sync.hint': '把 Airtable Prompt Manager 里 website-wholesale 已勾「Publish」的改动发布生效——不点这里不会自动生效。',
     'wg.viewTable': '查看表格 ↗',
     'wg.cancel': '取消',
+    'wg.dl': '下载结果 (CSV)',
+    'wg.dl.busy': '准备中…',
     'wg.cancelling': '取消中…',
     'wg.starting': '启动中…',
     'wg.complete': '生成完成',
@@ -458,6 +462,8 @@ addStrings({
     'wg.sync.hint': 'Publishes whatever is ticked "Publish" in Airtable\'s Prompt Manager for website-wholesale — nothing takes effect on its own.',
     'wg.viewTable': 'View Table ↗',
     'wg.cancel': 'Cancel',
+    'wg.dl': 'Download results (CSV)',
+    'wg.dl.busy': 'Preparing…',
     'wg.cancelling': 'Cancelling…',
     'wg.starting': 'Starting…',
     'wg.complete': 'Generation complete',
@@ -1035,6 +1041,22 @@ let batchDone = false;
 // send both IDs back — Supabase owns the actual stop, the Airtable patch is
 // best-effort so a batch mirrored there doesn't sit forever on "Processing".
 let currentBatchId = null;
+// Every model's result of the batch on screen, as a CSV built from Supabase (Airtable is not needed).
+document.addEventListener("click", async (e) => {
+  const btn = e.target.closest && e.target.closest("#downloadResults");
+  if (!btn || !currentBatchId) return;
+  const label = btn.textContent;
+  btn.disabled = true; btn.textContent = t("wg.dl.busy");
+  try {
+    const data = await call({ action: "batch_results", batch_id: currentBatchId });
+    downloadBlob(batchResultsCsv(data.rows || []), (data.batch_code || "batch") + "_results.csv");
+  } catch (err) {
+    const w = $("warn");
+    if (w) { w.textContent = err.message; w.classList.remove("hidden"); } else { alert(err.message); }
+  } finally {
+    btn.disabled = false; btn.textContent = label;
+  }
+});
 let currentAirtableBatchId = "";
 // Flips true the moment Cancel is clicked so the in-flight tick() loop's next
 // iteration exits instead of racing the cancel call.
@@ -1068,6 +1090,7 @@ function enterProgressMode(batchId, batchCode, airtableBatchId) {
   $("resumeCard").classList.add("hidden");
   $("cancelBatch").classList.remove("hidden");
   $("cancelBatch").disabled = false;
+  $("downloadResults").classList.remove("hidden");
   setCancelLabel("wg.cancel");
   setProgressTitle("wg.generating");
   setProgressLine("wg.starting");

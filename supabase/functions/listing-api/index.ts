@@ -3401,6 +3401,14 @@ Deno.serve(async (req) => {
       return json(await rpc("wf2_batch_collections", { p_batch_id: payload.batch_id }));
     }
     // One row per model for the Payload Viewer's "Export batch CSV" (sql/113).
+    // "Download results" on the generators: every model's result of one batch, read from Supabase only.
+    if (action === "batch_results") {
+      if (!payload.batch_id) return json({ error: "batch_id is required" }, 400);
+      await requireAnyRole(req);
+      const rows = await rpc("wf2_batch_results", { p_batch_id: payload.batch_id });
+      const b = await sbTable(`batches?id=eq.${encodeURIComponent(String(payload.batch_id))}&select=batch_code`) as { batch_code: string }[];
+      return json({ batch_code: b?.[0]?.batch_code ?? "", rows });
+    }
     if (action === "batch_payload_rows") {
       if (!payload.batch_id) return json({ error: "batch_id is required" }, 400);
       await requireAdminRole(req);
