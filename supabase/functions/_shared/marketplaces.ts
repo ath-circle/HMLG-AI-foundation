@@ -21,6 +21,9 @@ export const MARKETPLACE_CODE: Record<string, string> = {
   // product_info_master's own long_description/features straight across
   // instead of resolving a prompt.
   "Website": "WEB",
+  // No AI call either: listing-api returns each model's facts / attributes / R2 image link as one JSON
+  // text, picked by an admin-edited setting (sql/134_extract_data.sql). Not written to Airtable.
+  "Extract Data": "EXTRACT",
 };
 
 // A name outside the fixed map above is a test marketplace (the web form's

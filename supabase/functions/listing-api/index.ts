@@ -1156,7 +1156,10 @@ async function handleStart(payload: StartPayload) {
     "Progress Log": `Submitted from the web form. Working on ${models.length} model number(s).`,
   };
   await mirrorBatch(batchId, batchFields);
-  const created = await tryAirtable("creating the batch row", () => atCreate(T_BATCHES, [batchFields]));
+  // Extract Data is plain data for the CSV, not copy to review: nothing of it goes to Airtable.
+  const created = marketplace === EXTRACT_MARKETPLACE
+    ? null
+    : await tryAirtable("creating the batch row", () => atCreate(T_BATCHES, [batchFields]));
   const airtableBatchId = (created?.records?.[0]?.id as string) ?? "";
   if (airtableBatchId) await mirrorBatch(batchId, {}, airtableBatchId);
 
@@ -1463,6 +1466,7 @@ async function handleProcess(payload: ProcessPayload) {
   // (wf2_apply_selection/wf2_flag_unprocessable/wf2_next_items) exists to
   // resolve and run a prompt, none of which Website needs.
   if (marketplace === "Website") return await handleProcessWebsite(payload);
+  if (marketplace === EXTRACT_MARKETPLACE) return await handleProcessExtract(payload);
 
   const startedAt = Date.now();
   const batchId = String(payload.batch_id);
@@ -1869,6 +1873,57 @@ async function handleProcess(payload: ProcessPayload) {
     batch_id: batchId, chain, generated, failed, done,
     airtable_warning: airtableWarning,
   });
+}
+
+// -------------------------------------------------------------
+// action: process — Extract Data branch
+//
+// No prompt, no OpenAI call, no Airtable. For each model the facts / attributes the admin picked on the
+// "Extract Data" tab (extract_data_config, sql/134) and, if switched on, the model's R2 photo as the same
+// resized link the AI is shown, come back as ONE compact JSON text in Product Description:
+//   {"facts":{...},"attributes":{...},"image_link":"https://..."}
+// so the batch's "Download results" CSV carries it in a single cell. image_link is null when the model
+// has no uploaded photo.
+// -------------------------------------------------------------
+const EXTRACT_MARKETPLACE = "Extract Data";
+
+interface ExtractItem {
+  batch_item_id: string; model_number: string;
+  facts: Record<string, unknown>; attributes: Record<string, unknown>;
+  photo_key: string | null; include_image_link: boolean;
+}
+
+async function handleProcessExtract(payload: ProcessPayload) {
+  const batchId = String(payload.batch_id);
+  const items = await rpc("wf2_extract_data", { p_batch_id: batchId }) as ExtractItem[];
+
+  let generated = 0, failed = 0;
+  for (const item of items ?? []) {
+    const out: Record<string, unknown> = { facts: item.facts ?? {}, attributes: item.attributes ?? {} };
+    if (item.include_image_link) out.image_link = item.photo_key ? r2ResizeUrl(item.photo_key) : null;
+    await rpc("wf2_write_result", {
+      p_batch_item_id: item.batch_item_id,
+      p_raw_text: "No AI call - the product's own data, picked by the Extract Data setting.",
+      p_parsed: { product_name: "", product_description: JSON.stringify(out), feature_bullets: [] },
+      p_model_config: { provider: "none", model: "extract-data" },
+    });
+    generated++;
+  }
+
+  // Models that are not in the catalog never get a row above: record them as failed, like the other branches.
+  await rpc("wf2_log_missing_models", { p_batch_id: batchId });
+  await rpc("wf2_claim_failed_items", { p_batch_id: batchId });
+  const st = await rpc("wf2_batch_status", { p_batch_id: batchId });
+  failed = Number(st.failed ?? 0);
+  const done = Number(st.pending) === 0;
+  if (done) {
+    await mirrorBatch(batchId, {
+      Status: ST_DONE,
+      "Progress Log": `Finished. ${st.generated} extracted, ${st.failed} could not be extracted.`,
+    });
+  }
+  if (!done) spawnRound(batchId, "", EXTRACT_MARKETPLACE, Number(payload.chain ?? 0), String(payload.created_by ?? "").trim(), { lease: payload.lease });
+  return json({ batch_id: batchId, chain: Number(payload.chain ?? 0), generated, failed, done, airtable_warning: airtableWarning });
 }
 
 // -------------------------------------------------------------
@@ -3401,6 +3456,25 @@ Deno.serve(async (req) => {
       return json(await rpc("wf2_batch_collections", { p_batch_id: payload.batch_id }));
     }
     // One row per model for the Payload Viewer's "Export batch CSV" (sql/113).
+    // Extract Data tab (admin): which facts / attributes / image link the "Extract Data" marketplace puts in its JSON.
+    if (action === "extract_config_get") {
+      await requireAdminRole(req);
+      return json(await rpc("extract_config_get", {}));
+    }
+    if (action === "extract_config_save") {
+      const admin = await requireAdminRole(req);
+      const list = (v: unknown) => (Array.isArray(v) ? v.map((x) => String(x)) : []);
+      try {
+        return json(await rpc("extract_config_save", {
+          p_fact_fields: list(payload.fact_fields),
+          p_attribute_fields: list(payload.attribute_fields),
+          p_include_image_link: payload.include_image_link !== false,
+          p_updated_by: admin.display_name || "",
+        }));
+      } catch (err) {
+        return json({ error: err instanceof Error ? err.message : String(err) }, 400);
+      }
+    }
     // "Download results" on the generators: every model's result of one batch, read from Supabase only.
     if (action === "batch_results") {
       if (!payload.batch_id) return json({ error: "batch_id is required" }, 400);

@@ -199,6 +199,7 @@
     <button class="tab-btn active" id="tabGenerate" type="button" data-i18n="lg.tab.generate">Generate</button>
     <button class="tab-btn" id="tabAdmin" type="button" data-i18n="lg.tab.payload">Payload Viewer</button>
     <button class="tab-btn" id="tabUpload" type="button" data-i18n="lg.tab.upload">Upload Catalog</button>
+    <button class="tab-btn hidden" id="tabExtract" type="button" data-i18n="lg.tab.extract">Extract Data</button>
   </div>
 
   <div class="card hidden" id="resumeCard" style="padding:10px 16px;margin-bottom:14px">
@@ -222,6 +223,7 @@
           <option>Overstock</option>
           <option>Walmart</option>
           <option>Website</option>
+          <option>Extract Data</option>
           <option value="__other__" data-i18n="lg.other">Other&hellip;</option>
         </select>
         <input type="text" id="mpOther" class="hidden" style="margin-top:8px">
@@ -376,6 +378,29 @@
       <div id="cbErr" class="err hidden" style="margin-top:14px"></div>
       </details>
     </div>
+  </div>
+
+  <div class="card hidden" id="extractCard">
+    <div class="hint" style="margin-bottom:14px;line-height:1.5" data-i18n="lg.x.intro">What the "Extract Data" marketplace puts in its JSON for each model (no AI is called). Pick the fields below, save, then run a batch with Marketplace = Extract Data. The JSON lands in the Product Description column of the results.</div>
+
+    <label><span data-i18n="lg.x.facts">Facts</span> <span class="hint" data-i18n="lg.x.factsHint">— the same names a prompt's "Fact for AI" uses</span>
+      <a href="#" class="x-all" data-x="facts" data-on="1" data-i18n="lg.x.all" style="margin-left:10px;font-weight:400;font-size:12px">all</a>
+      <a href="#" class="x-all" data-x="facts" data-on="0" data-i18n="lg.x.none" style="margin-left:6px;font-weight:400;font-size:12px">none</a></label>
+    <div class="mp-list" id="xFacts"></div>
+
+    <label style="margin-top:20px"><span data-i18n="lg.x.attrs">Attributes</span> <span class="hint" data-i18n="lg.x.attrsHint">— the same names a prompt's "Attributes for AI" uses</span>
+      <a href="#" class="x-all" data-x="attrs" data-on="1" data-i18n="lg.x.all" style="margin-left:10px;font-weight:400;font-size:12px">all</a>
+      <a href="#" class="x-all" data-x="attrs" data-on="0" data-i18n="lg.x.none" style="margin-left:6px;font-weight:400;font-size:12px">none</a></label>
+    <div class="mp-list" id="xAttrs"></div>
+
+    <div style="margin-top:20px">
+      <label class="chk"><input type="checkbox" id="xImage"> <span data-i18n="lg.x.image">Include the R2 image link</span></label>
+      <div class="hint" style="margin-top:4px" data-i18n="lg.x.imageHint">The model's uploaded photo as the resized link (the one the AI is shown); null when the model has no photo.</div>
+    </div>
+
+    <div style="margin-top:18px"><button id="xSave" type="button" data-i18n="lg.x.save">Save</button></div>
+    <div class="hint" id="xLine" style="margin-top:8px"></div>
+    <div id="xErr" class="err hidden" style="margin-top:14px"></div>
   </div>
 
   <div class="card hidden" id="collectionsCard">
@@ -577,6 +602,15 @@ addStrings({
     'lg.tab.generate': '生成',
     'lg.tab.payload': 'Payload 查看器',
     'lg.tab.upload': '上传目录',
+    'lg.tab.extract': '提取数据',
+    'lg.x.intro': '“Extract Data” 这个 marketplace 给每个型号输出什么 JSON（不调用 AI）。在下面选好字段并保存，然后用 Marketplace = Extract Data 跑一个批次，JSON 会出现在结果的 Product Description 列。',
+    'lg.x.facts': 'Facts', 'lg.x.factsHint': '— 与 Prompt 的 “Fact for AI” 同一套名字',
+    'lg.x.attrs': 'Attributes', 'lg.x.attrsHint': '— 与 Prompt 的 “Attributes for AI” 同一套名字',
+    'lg.x.all': '全选', 'lg.x.none': '全不选',
+    'lg.x.image': '包含 R2 图片链接',
+    'lg.x.imageHint': '该型号已上传照片的缩放链接（与给 AI 看的同一张）；没有照片时为 null。',
+    'lg.x.save': '保存',
+    'lg.x.saved': '已保存 · {when} · {who}',
     'lg.tab.collections': 'Collection 名称',
     'lg.coll.models': '型号',
     'lg.coll.modelsHint': '— 每行一个，用来查它们的内部 Collection Name',
@@ -784,6 +818,15 @@ addStrings({
     'lg.tab.generate': 'Generate',
     'lg.tab.payload': 'Payload Viewer',
     'lg.tab.upload': 'Upload Catalog',
+    'lg.tab.extract': 'Extract Data',
+    'lg.x.intro': 'What the "Extract Data" marketplace puts in its JSON for each model (no AI is called). Pick the fields below, save, then run a batch with Marketplace = Extract Data. The JSON lands in the Product Description column of the results.',
+    'lg.x.facts': 'Facts', 'lg.x.factsHint': '— the same names a prompt\'s "Fact for AI" uses',
+    'lg.x.attrs': 'Attributes', 'lg.x.attrsHint': '— the same names a prompt\'s "Attributes for AI" uses',
+    'lg.x.all': 'all', 'lg.x.none': 'none',
+    'lg.x.image': 'Include the R2 image link',
+    'lg.x.imageHint': 'The model\'s uploaded photo as the resized link (the one the AI is shown); null when the model has no photo.',
+    'lg.x.save': 'Save',
+    'lg.x.saved': 'Saved · {when} · {who}',
     'lg.tab.collections': 'Collection Names',
     'lg.coll.models': 'Model Numbers',
     'lg.coll.modelsHint': '— one per line, to find their internal Collection Name',
@@ -1311,6 +1354,7 @@ async function refreshRole(session) {
   $("collPromptAdmin").classList.toggle("hidden", !isAdmin);
   $("tabUpload").classList.toggle("hidden", !isEditorUp);
   $("tabAdmin").classList.toggle("hidden", !isAdmin);
+  $("tabExtract").classList.toggle("hidden", !isAdmin);
   // A tab that just got hidden (role changed, or someone signed out) can't
   // stay the active one — fall back to Generate, which every role can see.
   const active = Object.keys(TAB_BTNS).find((k) => TAB_BTNS[k].classList.contains("active"));
@@ -1360,6 +1404,7 @@ function hideForm() {
   $("adminCard").classList.add("hidden");
   $("uploadCard").classList.add("hidden");
   $("collectionsCard").classList.add("hidden");
+  $("extractCard").classList.add("hidden");
   $("tabs").classList.add("hidden");
 }
 
@@ -1399,7 +1444,7 @@ function selectedMarketplace() {
 // ---------------------------------------------------------------
 const TAB_BTNS = {
   generate: $("tabGenerate"), admin: $("tabAdmin"), upload: $("tabUpload"),
-  collections: $("tabCollections"),
+  collections: $("tabCollections"), extract: $("tabExtract"),
 };
 function selectTab(name) {
   Object.entries(TAB_BTNS).forEach(([k, btn]) => btn.classList.toggle("active", k === name));
@@ -1416,12 +1461,55 @@ function selectTab(name) {
   $("uploadCard").classList.toggle("hidden", name !== "upload");
   $("collectionsCard").classList.toggle("hidden", name !== "collections");
   if (name === "admin" && !$("batchPick").options.length) loadBatches();
+  $("extractCard").classList.toggle("hidden", name !== "extract");
   if (name === "collections") refreshCollectionsAdminPanel();
+  if (name === "extract") loadExtractConfig();
 }
+
+// ---------------------------------------------------------------
+// Extract Data tab (admin) — which facts / attributes / image link the "Extract Data" marketplace
+// puts into its JSON. Stored in Supabase (extract_data_config); the batch itself calls no AI.
+// ---------------------------------------------------------------
+function xRender(boxId, options, chosen) {
+  const on = new Set(chosen);
+  $(boxId).innerHTML = options.map((n) =>
+    `<label class="chk"><input type="checkbox" value="${esc(n)}"${on.has(n) ? " checked" : ""}> ${esc(n)}</label>`
+  ).join("");
+}
+const xChosen = (boxId) => [...$(boxId).querySelectorAll("input:checked")].map((i) => i.value);
+function xShow(cfg) {
+  xRender("xFacts", cfg.fact_options || [], cfg.fact_fields || []);
+  xRender("xAttrs", cfg.attribute_options || [], cfg.attribute_fields || []);
+  $("xImage").checked = cfg.include_image_link !== false;
+  $("xLine").textContent = cfg.updated_at
+    ? t("lg.x.saved").replace("{when}", new Date(cfg.updated_at).toLocaleString()).replace("{who}", cfg.updated_by || "—")
+    : "";
+}
+async function loadExtractConfig() {
+  $("xErr").classList.add("hidden");
+  try { xShow(await call({ action: "extract_config_get" })); }
+  catch (e) { $("xErr").textContent = e.message; $("xErr").classList.remove("hidden"); }
+}
+$("xSave").addEventListener("click", async () => {
+  $("xErr").classList.add("hidden");
+  $("xSave").disabled = true;
+  try {
+    xShow(await call({
+      action: "extract_config_save",
+      fact_fields: xChosen("xFacts"), attribute_fields: xChosen("xAttrs"), include_image_link: $("xImage").checked,
+    }));
+  } catch (e) { $("xErr").textContent = e.message; $("xErr").classList.remove("hidden"); }
+  finally { $("xSave").disabled = false; }
+});
+document.querySelectorAll(".x-all").forEach((a) => a.addEventListener("click", (e) => {
+  e.preventDefault();
+  document.querySelectorAll("#" + (a.dataset.x === "facts" ? "xFacts" : "xAttrs") + " input").forEach((i) => { i.checked = a.dataset.on === "1"; });
+}));
 $("tabGenerate").addEventListener("click", () => selectTab("generate"));
 $("tabAdmin").addEventListener("click", () => selectTab("admin"));
 $("tabUpload").addEventListener("click", () => selectTab("upload"));
 $("tabCollections").addEventListener("click", () => selectTab("collections"));
+$("tabExtract").addEventListener("click", () => selectTab("extract"));
 
 async function loadBatches() {
   $("adminErr").classList.add("hidden");
