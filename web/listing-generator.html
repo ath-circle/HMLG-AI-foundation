@@ -163,6 +163,10 @@
   .chk input{margin:0}
   .mp-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
   .mp-list.hidden{display:none}
+  .x-group{margin-top:10px;border:1px solid var(--line);border-radius:10px;padding:2px 12px 12px;background:var(--panel);width:100%}
+  .x-group>summary{cursor:pointer;font-weight:600;font-size:13px;padding:9px 0 2px}
+  .x-group .x-gl{font-weight:400;font-size:12px;margin-left:10px}
+  .xv{color:#8a8a8a;font-weight:400;font-size:12px;max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;vertical-align:bottom}
   .mp-list .chk{font-weight:400;padding:5px 11px;border:1px solid var(--line);border-radius:20px;background:var(--bg)}
   .mb{padding:14px 0;border-top:1px solid var(--line)}
   .mb:first-child{border-top:0;padding-top:0}
@@ -383,6 +387,15 @@
   <div class="card hidden" id="extractCard">
     <div class="hint" style="margin-bottom:14px;line-height:1.5" data-i18n="lg.x.intro">What the "Extract Data" marketplace puts in its JSON for each model (no AI is called). Pick the fields below, save, then run a batch with Marketplace = Extract Data. The JSON lands in the Product Description column of the results.</div>
 
+    <div style="margin-bottom:18px;padding-bottom:16px;border-bottom:1px solid var(--line)">
+      <label for="xModel"><span data-i18n="lg.x.lookup">Look up a model</span> <span class="hint" data-i18n="lg.x.lookupHint">— shows that model's value in grey next to every option below</span></label>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+        <input type="text" id="xModel" style="max-width:280px;flex:1;padding:7px 10px;font-size:12.5px" spellcheck="false">
+        <button id="xLookup" type="button" data-i18n="lg.x.lookupBtn" style="background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:7px 12px;font-size:12.5px">Look up</button>
+        <button id="xClear" type="button" class="hidden" data-i18n="lg.x.clear" style="background:transparent;color:var(--ink);border:1px solid var(--line);padding:7px 12px;font-size:12.5px">Clear</button>
+      </div>
+    </div>
+
     <label><span data-i18n="lg.x.facts">Facts</span> <span class="hint" data-i18n="lg.x.factsHint">— the same names a prompt's "Fact for AI" uses</span>
       <a href="#" class="x-all" data-x="facts" data-on="1" data-i18n="lg.x.all" style="margin-left:10px;font-weight:400;font-size:12px">all</a>
       <a href="#" class="x-all" data-x="facts" data-on="0" data-i18n="lg.x.none" style="margin-left:6px;font-weight:400;font-size:12px">none</a></label>
@@ -397,7 +410,7 @@
     <div class="mp-list" id="xColl"></div>
 
     <div style="margin-top:20px">
-      <label class="chk"><input type="checkbox" id="xImage"> <span data-i18n="lg.x.image">Include the R2 image link</span></label>
+      <label class="chk"><input type="checkbox" id="xImage"> <span data-i18n="lg.x.image">Include the R2 image link</span><span id="xImgBox"><span class="xv" data-xv="image"></span></span></label>
       <div class="hint" style="margin-top:4px" data-i18n="lg.x.imageHint">The model's uploaded photo as the resized link (the one the AI is shown); null when the model has no photo.</div>
     </div>
 
@@ -613,6 +626,8 @@ addStrings({
     'lg.x.image': '包含 R2 图片链接',
     'lg.x.imageHint': '该型号已上传照片的缩放链接（与给 AI 看的同一张）；没有照片时为 null。',
     'lg.x.coll': 'Collection names', 'lg.x.collHint': '— 勾选要输出 collection name 的 marketplace（该 collection 没有名字时为 null）',
+    'lg.x.lookup': '查询型号', 'lg.x.lookupHint': '— 在下面每个选项旁用灰字显示该型号的值', 'lg.x.lookupBtn': '查询', 'lg.x.clear': '清除',
+    'lg.x.notFound': '找不到型号 {m}',
     'lg.x.save': '保存',
     'lg.x.saved': '已保存 · {when} · {who}',
     'lg.tab.collections': 'Collection 名称',
@@ -830,6 +845,8 @@ addStrings({
     'lg.x.image': 'Include the R2 image link',
     'lg.x.imageHint': 'The model\'s uploaded photo as the resized link (the one the AI is shown); null when the model has no photo.',
     'lg.x.coll': 'Collection names', 'lg.x.collHint': '— tick the marketplaces whose collection name to include (null where a collection has none)',
+    'lg.x.lookup': 'Look up a model', 'lg.x.lookupHint': '— shows that model\'s value in grey next to every option below', 'lg.x.lookupBtn': 'Look up', 'lg.x.clear': 'Clear',
+    'lg.x.notFound': 'Model {m} not found',
     'lg.x.save': 'Save',
     'lg.x.saved': 'Saved · {when} · {who}',
     'lg.tab.collections': 'Collection Names',
@@ -1474,12 +1491,86 @@ function selectTab(name) {
 // Extract Data tab (admin) — which facts / attributes / image link the "Extract Data" marketplace
 // puts into its JSON. Stored in Supabase (extract_data_config); the batch itself calls no AI.
 // ---------------------------------------------------------------
+// Rough groups for the long Facts / Attributes lists. Anything not named here lands in "Other".
+const X_FACT_GROUPS = [
+  ["Identity", ["model_number", "description", "internal_category_code", "mbs_type", "sellable_standalone", "variant_group_key", "collection_name", "product_style", "product_type", "country_of_origin"]],
+  ["Copy", ["long_description", "features", "selling_features", "collection_marketing_copy"]],
+  ["Size & packing", ["setup_size_raw", "carton_dimension_raw", "cbf", "gross_weight", "net_weight", "pieces_per_carton", "case_pack"]],
+  ["Fabric", ["fabric_type", "fabric_color", "fabric_content", "fabric_cleaning_code"]],
+  ["Set pieces", ["bundle_components"]],
+];
+function xAttrGroup(n) {
+  if (n.startsWith("filter_")) return "Marketplace filters";
+  if (n === "assembly_required" || n === "swivel") return "Other";
+  return "Dimensions";
+}
+function xGroups(boxId, options) {
+  if (boxId === "xFacts") {
+    const named = new Set(X_FACT_GROUPS.flatMap(([, l]) => l));
+    const out = X_FACT_GROUPS.map(([g, l]) => [g, l.filter((n) => options.includes(n))]);
+    out.push(["Other", options.filter((n) => !named.has(n))]);
+    return out.filter(([, l]) => l.length);
+  }
+  if (boxId === "xAttrs") {
+    const by = {};
+    options.forEach((n) => (by[xAttrGroup(n)] ||= []).push(n));
+    return ["Dimensions", "Marketplace filters", "Other"].filter((g) => by[g]).map((g) => [g, by[g]]);
+  }
+  return [["", options]];
+}
 function xRender(boxId, options, chosen) {
   const on = new Set(chosen);
-  $(boxId).innerHTML = options.map((n) =>
-    `<label class="chk"><input type="checkbox" value="${esc(n)}"${on.has(n) ? " checked" : ""}> ${esc(n)}</label>`
-  ).join("");
+  const pill = (n) => `<label class="chk"><input type="checkbox" value="${esc(n)}"${on.has(n) ? " checked" : ""}> ${esc(n)}<span class="xv" data-xv="${esc(n)}"></span></label>`;
+  const groups = xGroups(boxId, options);
+  $(boxId).innerHTML = groups.length === 1 && !groups[0][0]
+    ? options.map(pill).join("")
+    : groups.map(([g, l]) => `<details class="x-group" open><summary>${esc(g)} <span class="hint">(${l.length})</span>
+        <a href="#" class="x-gl" data-on="1">all</a><a href="#" class="x-gl" data-on="0">none</a></summary>
+        <div class="mp-list">${l.map(pill).join("")}</div></details>`).join("");
 }
+$("extractCard").addEventListener("click", (e) => {
+  const a = e.target.closest && e.target.closest(".x-gl");
+  if (!a) return;
+  e.preventDefault(); e.stopPropagation();
+  a.closest("details").querySelectorAll("input").forEach((i) => { i.checked = a.dataset.on === "1"; });
+});
+
+// Lookup: one model's value shown in grey next to each option (all options, ticked or not).
+function xValueText(v) {
+  if (v === null || v === undefined || v === "") return "";
+  if (Array.isArray(v)) return v.map((x) => (typeof x === "object" ? JSON.stringify(x) : String(x))).join("; ");
+  if (typeof v === "object") return "v" in v ? String(v.v) + (v.u ? " " + v.u : "") : JSON.stringify(v);
+  return String(v);
+}
+function xPaint(box, values) {
+  box.querySelectorAll("[data-xv]").forEach((s) => {
+    const txt = xValueText(values[s.dataset.xv]);
+    s.textContent = txt ? " · " + txt : " · —";
+    s.title = txt;
+  });
+}
+function xClearLookup() {
+  document.querySelectorAll("#extractCard [data-xv]").forEach((s) => { s.textContent = ""; s.title = ""; });
+  $("xClear").classList.add("hidden");
+}
+$("xLookup").addEventListener("click", async () => {
+  $("xErr").classList.add("hidden");
+  const m = $("xModel").value.trim();
+  if (!m) return;
+  $("xLookup").disabled = true;
+  try {
+    const r = await call({ action: "extract_lookup", model_number: m });
+    if (!r.found) { xClearLookup(); throw new Error(t("lg.x.notFound", { m })); }
+    xPaint($("xFacts"), r.facts || {});
+    xPaint($("xAttrs"), r.attributes || {});
+    xPaint($("xColl"), r.collection_names || {});
+    xPaint($("xImgBox"), { image: r.image_link || "" });
+    $("xClear").classList.remove("hidden");
+  } catch (e) { $("xErr").textContent = e.message; $("xErr").classList.remove("hidden"); }
+  finally { $("xLookup").disabled = false; }
+});
+$("xModel").addEventListener("keydown", (e) => { if (e.key === "Enter") $("xLookup").click(); });
+$("xClear").addEventListener("click", xClearLookup);
 const xChosen = (boxId) => [...$(boxId).querySelectorAll("input:checked")].map((i) => i.value);
 function xShow(cfg) {
   xRender("xFacts", cfg.fact_options || [], cfg.fact_fields || []);

@@ -3463,6 +3463,15 @@ Deno.serve(async (req) => {
       await requireAnyRole(req);
       return json(await rpc("extract_config_get", {}));
     }
+    // Extract Data tab: every option's value for one model, shown in grey next to the option.
+    if (action === "extract_lookup") {
+      await requireAnyRole(req);
+      const model = String(payload.model_number ?? "").trim();
+      if (!model) return json({ error: "Enter a model number." }, 400);
+      const r = await rpc("extract_lookup", { p_model: model }) as Record<string, unknown>;
+      if (r?.photo_key) r.image_link = r2ResizeUrl(String(r.photo_key));
+      return json(r);
+    }
     if (action === "extract_config_save") {
       const who = await callerRole(req);
       await requireAnyRole(req);
