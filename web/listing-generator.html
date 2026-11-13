@@ -199,7 +199,7 @@
     <button class="tab-btn active" id="tabGenerate" type="button" data-i18n="lg.tab.generate">Generate</button>
     <button class="tab-btn" id="tabAdmin" type="button" data-i18n="lg.tab.payload">Payload Viewer</button>
     <button class="tab-btn" id="tabUpload" type="button" data-i18n="lg.tab.upload">Upload Catalog</button>
-    <button class="tab-btn hidden" id="tabExtract" type="button" data-i18n="lg.tab.extract">Extract Data</button>
+    <button class="tab-btn" id="tabExtract" type="button" data-i18n="lg.tab.extract">Extract Data</button>
   </div>
 
   <div class="card hidden" id="resumeCard" style="padding:10px 16px;margin-bottom:14px">
@@ -392,6 +392,9 @@
       <a href="#" class="x-all" data-x="attrs" data-on="1" data-i18n="lg.x.all" style="margin-left:10px;font-weight:400;font-size:12px">all</a>
       <a href="#" class="x-all" data-x="attrs" data-on="0" data-i18n="lg.x.none" style="margin-left:6px;font-weight:400;font-size:12px">none</a></label>
     <div class="mp-list" id="xAttrs"></div>
+
+    <label style="margin-top:20px"><span data-i18n="lg.x.coll">Collection names</span> <span class="hint" data-i18n="lg.x.collHint">— tick the marketplaces whose collection name to include (null where a collection has none)</span></label>
+    <div class="mp-list" id="xColl"></div>
 
     <div style="margin-top:20px">
       <label class="chk"><input type="checkbox" id="xImage"> <span data-i18n="lg.x.image">Include the R2 image link</span></label>
@@ -609,6 +612,7 @@ addStrings({
     'lg.x.all': '全选', 'lg.x.none': '全不选',
     'lg.x.image': '包含 R2 图片链接',
     'lg.x.imageHint': '该型号已上传照片的缩放链接（与给 AI 看的同一张）；没有照片时为 null。',
+    'lg.x.coll': 'Collection names', 'lg.x.collHint': '— 勾选要输出 collection name 的 marketplace（该 collection 没有名字时为 null）',
     'lg.x.save': '保存',
     'lg.x.saved': '已保存 · {when} · {who}',
     'lg.tab.collections': 'Collection 名称',
@@ -825,6 +829,7 @@ addStrings({
     'lg.x.all': 'all', 'lg.x.none': 'none',
     'lg.x.image': 'Include the R2 image link',
     'lg.x.imageHint': 'The model\'s uploaded photo as the resized link (the one the AI is shown); null when the model has no photo.',
+    'lg.x.coll': 'Collection names', 'lg.x.collHint': '— tick the marketplaces whose collection name to include (null where a collection has none)',
     'lg.x.save': 'Save',
     'lg.x.saved': 'Saved · {when} · {who}',
     'lg.tab.collections': 'Collection Names',
@@ -1354,7 +1359,6 @@ async function refreshRole(session) {
   $("collPromptAdmin").classList.toggle("hidden", !isAdmin);
   $("tabUpload").classList.toggle("hidden", !isEditorUp);
   $("tabAdmin").classList.toggle("hidden", !isAdmin);
-  $("tabExtract").classList.toggle("hidden", !isAdmin);
   // A tab that just got hidden (role changed, or someone signed out) can't
   // stay the active one — fall back to Generate, which every role can see.
   const active = Object.keys(TAB_BTNS).find((k) => TAB_BTNS[k].classList.contains("active"));
@@ -1480,6 +1484,7 @@ const xChosen = (boxId) => [...$(boxId).querySelectorAll("input:checked")].map((
 function xShow(cfg) {
   xRender("xFacts", cfg.fact_options || [], cfg.fact_fields || []);
   xRender("xAttrs", cfg.attribute_options || [], cfg.attribute_fields || []);
+  xRender("xColl", cfg.collection_options || [], cfg.collection_marketplaces || []);
   $("xImage").checked = cfg.include_image_link !== false;
   $("xLine").textContent = cfg.updated_at
     ? t("lg.x.saved").replace("{when}", new Date(cfg.updated_at).toLocaleString()).replace("{who}", cfg.updated_by || "—")
@@ -1497,6 +1502,7 @@ $("xSave").addEventListener("click", async () => {
     xShow(await call({
       action: "extract_config_save",
       fact_fields: xChosen("xFacts"), attribute_fields: xChosen("xAttrs"), include_image_link: $("xImage").checked,
+      collection_marketplaces: xChosen("xColl"),
     }));
   } catch (e) { $("xErr").textContent = e.message; $("xErr").classList.remove("hidden"); }
   finally { $("xSave").disabled = false; }

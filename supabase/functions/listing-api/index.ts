@@ -1890,6 +1890,7 @@ const EXTRACT_MARKETPLACE = "Extract Data";
 interface ExtractItem {
   batch_item_id: string; model_number: string;
   facts: Record<string, unknown>; attributes: Record<string, unknown>;
+  collection_names: Record<string, string | null> | null;
   photo_key: string | null; include_image_link: boolean;
 }
 
@@ -1900,6 +1901,7 @@ async function handleProcessExtract(payload: ProcessPayload) {
   let generated = 0, failed = 0;
   for (const item of items ?? []) {
     const out: Record<string, unknown> = { facts: item.facts ?? {}, attributes: item.attributes ?? {} };
+    if (item.collection_names) out.collection_names = item.collection_names;
     if (item.include_image_link) out.image_link = item.photo_key ? r2ResizeUrl(item.photo_key) : null;
     await rpc("wf2_write_result", {
       p_batch_item_id: item.batch_item_id,
@@ -3456,20 +3458,22 @@ Deno.serve(async (req) => {
       return json(await rpc("wf2_batch_collections", { p_batch_id: payload.batch_id }));
     }
     // One row per model for the Payload Viewer's "Export batch CSV" (sql/113).
-    // Extract Data tab (admin): which facts / attributes / image link the "Extract Data" marketplace puts in its JSON.
+    // Extract Data tab (any signed-in role): which facts / attributes / image link the "Extract Data" marketplace puts in its JSON.
     if (action === "extract_config_get") {
-      await requireAdminRole(req);
+      await requireAnyRole(req);
       return json(await rpc("extract_config_get", {}));
     }
     if (action === "extract_config_save") {
-      const admin = await requireAdminRole(req);
+      const who = await callerRole(req);
+      await requireAnyRole(req);
       const list = (v: unknown) => (Array.isArray(v) ? v.map((x) => String(x)) : []);
       try {
         return json(await rpc("extract_config_save", {
           p_fact_fields: list(payload.fact_fields),
           p_attribute_fields: list(payload.attribute_fields),
           p_include_image_link: payload.include_image_link !== false,
-          p_updated_by: admin.display_name || "",
+          p_collection_marketplaces: list(payload.collection_marketplaces),
+          p_updated_by: (who as { display_name?: string } | null)?.display_name || "",
         }));
       } catch (err) {
         return json({ error: err instanceof Error ? err.message : String(err) }, 400);
