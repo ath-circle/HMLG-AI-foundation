@@ -1,24 +1,32 @@
-"""Split the live one-call prompt rows (prompt_rows) into per-field rules (field_prompt_rules, sql/137).
+"""Split the live one-call prompt rows (prompt_rows) into per-field rules (field_prompt_rules, sql/137 + sql/141).
 
     python scripts/split_prompt_rows_to_fields.py              dry run: writes the rules to a JSON file, touches nothing
     python scripts/split_prompt_rows_to_fields.py --write      upsert them into field_prompt_rules
 
-Every rule is written with the switch OFF (use_field_prompts = false on the marketplace's ALL cell), so nothing
-changes in generation until someone turns a marketplace on. Re-running overwrites the cells it writes (and only
-those), so hand edits to a split cell are lost on a re-run — edit the prompt row, or stop re-running.
+Every field gets its own Call 1 and Call 2 (mode 'plan', 2 calls); nothing is shared between fields except the
+'*' texts each call is prefixed with. Production marketplaces are written with the switch OFF
+(use_field_prompts = false on the ALL cell). The Overstock-test1030 pilot is rebuilt too, keeping its switch,
+its hand-written '*' Call 2 rules and its brand voice. Re-running overwrites the cells it writes, so hand edits
+to a split cell are lost on a re-run — edit the prompt row, or stop re-running.
 
 How one prompt row becomes cells:
-  scopes          "ALL — ..." -> (marketplace, Default, Default); "Seating" -> category; "Seating | Sofas" -> item type
-  plan            Call 1 as-is: system prompt + optimization preferences, user template, facts, attributes,
-                  required_any_of, output schema, model, photo
-  '*'             Call 2 sections that belong to no single field (ROLE, GENERAL WRITING STYLE, SET COPY RULES),
-                  Call 2 model; the ALL cell also gets use_field_prompts = false
-  a field         its own Call 2 section (# PRODUCT TITLE / # ITEM HIGHLIGHT / # PRODUCT DESCRIPTION /
-                  # FEATURE BULLETS, or Wholesale's "# product_description — ..."), its validation rules, bullet count
-  dropped         "# OUTPUT" (each field has its own schema now) and Overstock's "# PRODUCT DESCRIPTION HTML" (the
-                  HTML is built in code from the 'assembly' template, copied from the Overstock-test1030 pilot)
-Test rows (marketplace name containing "test") are skipped.
+  scopes     "ALL — ..." -> (marketplace, Default, Default); "Seating" -> category; "Seating | Sofas" -> item type
+  '*'        plan_system_prompt = Call 1's shared sections (ROLE, GLOBAL SELECTION LOGIC, SOURCE & ACCURACY RULES,
+             SET / MULTI-PIECE PRODUCT) + Optimization Preferences; Call 1 user template / facts / attributes /
+             required / model / photo as defaults; system_prompt = Call 2's shared sections (ROLE, writing style,
+             set rules, output rules); Call 2 model
+  a field    plan_system_prompt = its Call 1 section(s), plan_output_schema = its part of Call 1's schema,
+             system_prompt = its Call 2 section, validation, bullet count
+               TITLE -> product_name   ITEM HIGHLIGHT -> item_highlight   FEATURE BULLETS -> feature_bullets
+               DESCRIPTION, PRODUCT DIMENSIONS, CARE INSTRUCTION -> product_description
+  attributes Wholesale only: 1 call from the facts, returns status / review_flags / attributes (plan_record, so the
+             exports keep reading them where they did); its prompt = Call 1's shared sections + FILTER ATTRIBUTES +
+             HOW THE TEAM HAS LABELLED PAST PRODUCTS
+  dropped    Call 2 "# OUTPUT" JSON lines (each field has its own schema) and Overstock's
+             "# PRODUCT DESCRIPTION HTML" (the HTML is built in code from 'assembly', taken from the pilot)
+The old shared 'plan' cells of the marketplaces written here are deleted.
 """
+import copy
 import json
 import os
 import re
@@ -37,12 +45,20 @@ for line in open(os.path.join(ROOT, ".env"), encoding="utf-8"):
 
 # prompt_rows.marketplace -> marketplaces.marketplace_code (same as _shared/marketplaces.ts)
 MARKETPLACE_CODE = {"Wayfair": "WFAIR", "Amazon": "AMZLEX", "Home Depot": "HD", "Overstock": "OVSTK",
-                    "Walmart": "WMDV", "website-wholesale": "website-wholesale"}
+                    "Walmart": "WMDV", "website-wholesale": "website-wholesale",
+                    "Overstock-test1030": "Overstock-test1030"}
+PILOT = "Overstock-test1030"
 PHOTO_ATTEMPTS = {"Always attach": 2, "First attempt only": 1, "Never attach": 0}
-OVERSTOCK_PILOT = "Overstock-test1030"
-ALL_FIELDS = ("product_name", "item_highlight", "product_description", "feature_bullets")
+COPY_FIELDS = ("product_name", "item_highlight", "product_description", "feature_bullets")
 FIELD_NOTE = ("You are writing only the part of the listing described below. "
-              "The other parts are written separately, from the same content plan.")
+              "The other parts are written separately.")
+PLAN_NOTE = ("Plan only the part of the listing described below. "
+             "The other parts are planned and written separately.")
+# Call 1 schema keys -> the field whose plan holds them
+SCHEMA_FIELD = {"title": "product_name", "item_highlight": "item_highlight", "description": "product_description",
+                "product_dimensions": "product_description", "care_code": "product_description",
+                "feature_bullets": "feature_bullets",
+                "status": "attributes", "review_flags": "attributes", "attributes": "attributes"}
 
 
 def sql(q):
@@ -73,43 +89,61 @@ def as_json(v):
     return v
 
 
-def section_target(heading):
-    h = heading.strip().lower()
-    if h.startswith("output") or h.startswith("product description html"):
-        return None                                   # dropped
-    if h.startswith("product title"):
-        return "product_name"
-    if h.startswith("item highlight"):
-        return "item_highlight"
-    if h.startswith("product description") or h.startswith("product_description"):
-        return "product_description"
-    if h.startswith("feature bullets") or h.startswith("feature_bullets"):
-        return "feature_bullets"
+def sections(text):
+    """[(heading or None, full section text)] from the level-1 headings."""
+    out = []
+    for part in re.split(r"(?m)^(?=# )", text or ""):
+        if part.strip():
+            m = re.match(r"# (.+)", part)
+            out.append((m.group(1).strip() if m else None, part.strip()))
+    return out
+
+
+def call1_target(h):
+    h = (h or "").lower()
+    if h.startswith("title"): return "product_name"
+    if h.startswith("item highlight"): return "item_highlight"
+    if h.startswith(("description", "product dimensions", "care instruction")): return "product_description"
+    if h.startswith("feature bullets"): return "feature_bullets"
+    if h.startswith(("filter attributes", "how the team has labelled")): return "attributes"
     return "*"
 
 
-def split_sections(text):
-    """{target: text} from the level-1 headings of a Call 2 system prompt."""
+def call2_target(h):
+    h = (h or "").lower()
+    if h.startswith("output") or h.startswith("product description html"): return None
+    if h.startswith("product title"): return "product_name"
+    if h.startswith("item highlight"): return "item_highlight"
+    if h.startswith(("product description", "product_description")): return "product_description"
+    if h.startswith(("feature bullets", "feature_bullets")): return "feature_bullets"
+    return "*"
+
+
+def group(text, target):
     out, dropped = {}, []
-    parts = re.split(r"(?m)^(?=# )", text or "")
-    for part in parts:
-        if not part.strip():
-            continue
-        m = re.match(r"# (.+)", part)
-        target = section_target(m.group(1)) if m else "*"
-        if m and m.group(1).strip().lower().startswith("output"):
-            # The JSON shape goes (each field has its own schema); any other rule in it stays as a shared rule.
-            keep = [ln for ln in part.splitlines()[1:]
+    for h, body in sections(text):
+        t = target(h)
+        if h and h.lower().startswith("output") and target is call2_target:
+            keep = [ln for ln in body.splitlines()[1:]
                     if ln.strip() and not ln.lstrip().startswith(("-", "Return ONLY", "Return only"))]
             dropped.append("OUTPUT (JSON format lines)")
             if keep:
                 out["*"] = (out.get("*", "") + "\n\n# OUTPUT RULES\n\n" + "\n\n".join(x.strip() for x in keep)).strip()
             continue
-        if target is None:
-            dropped.append(m.group(1).strip())
+        if t is None:
+            dropped.append(h)
             continue
-        out[target] = (out.get(target, "") + "\n\n" + part.strip()).strip()
+        out[t] = (out.get(t, "") + "\n\n" + body).strip()
     return out, dropped
+
+
+def sub_schema(schema, field):
+    props = {k: v for k, v in (schema.get("properties") or {}).items() if SCHEMA_FIELD.get(k) == field}
+    if not props:
+        return None
+    return {"type": "object", "properties": props,
+            "required": [k for k in (schema.get("required") or list(props)) if k in props],
+            "additionalProperties": False}
 
 
 def scope_cells(scopes):
@@ -127,76 +161,102 @@ def main():
     write = "--write" in sys.argv
     rows = sql("select * from prompt_rows order by prompt_code::int")
     pilot = {r["field"]: r["settings"] for r in sql(
-        f"select field, settings from field_prompt_rules where marketplace_code = '{OVERSTOCK_PILOT}' "
+        f"select field, settings from field_prompt_rules where marketplace_code = '{PILOT}' "
         "and category is null and item_type is null")}
+    pilot_assembly = (pilot.get("product_description") or {}).get("assembly")
+    if pilot_assembly:
+        pilot_assembly = pilot_assembly.replace("plan.title.marketplace_collection_name", "facts.marketplace_collection_name")
 
     cells, problems, report = {}, [], []
     for r in rows:
         mp = r["marketplace"]
-        if "test" in mp.lower():
+        if "test" in mp.lower() and mp != PILOT:
             continue
         code = MARKETPLACE_CODE.get(mp)
         if not code:
             problems.append(f"row {r['prompt_code']} {r['name']}: unknown marketplace {mp!r}")
             continue
-        sections, dropped = split_sections(r["call2_system_prompt"])
+        overstock = code in ("OVSTK", PILOT)
+        c1, _ = group(r["call1_system_prompt"], call1_target)
+        c2, dropped = group(r["call2_system_prompt"], call2_target)
+        c1_schema = as_json(r["call1_output_schema"]) or {}
         valid = as_json(r["call2_validation_rules"]) or {}
-        overstock = code == "OVSTK"
-        c1_schema = as_json(r["call1_output_schema"])
+        photo = PHOTO_ATTEMPTS.get(r["call1_photo"] or "", 1)
+        shared_c1 = "\n\n".join(x for x in (c1.get("*", ""), (r["call1_optimization_preferences"] or "").strip()) if x)
 
-        plan = {
-            "system_prompt": "\n\n".join(x.strip() for x in (r["call1_system_prompt"], r["call1_optimization_preferences"])
-                                         if (x or "").strip()),
-            "user_template": r["call1_user_template"] or "",
-            "facts": r["call1_fact_for_ai"] or [],
-            "attributes": r["call1_attributes_for_ai"] or [],
-            "required_any_of": r["call1_required_any_of"] or [],
-            "output_schema": c1_schema or {},
-            "model": r["call1_model"] or "gpt-6.1-terra",
-            "image_attempts": PHOTO_ATTEMPTS.get(r["call1_photo"] or "", 1),
+        star = {
+            "mode": "plan",
+            "system_prompt": "\n\n".join(x for x in (c2.get("*", ""), FIELD_NOTE) if x),
+            "model": r["call2_model"] or "gpt-6-luna",
+            "plan_system_prompt": "\n\n".join(x for x in (shared_c1, PLAN_NOTE) if x),
+            "plan_user_template": r["call1_user_template"] or "",
+            "plan_facts": r["call1_fact_for_ai"] or [],
+            "plan_attributes": r["call1_attributes_for_ai"] or [],
+            "plan_required_any_of": r["call1_required_any_of"] or [],
+            "plan_model": r["call1_model"] or "gpt-6.1-terra",
+            "plan_image_attempts": photo,
         }
-        star = {"system_prompt": "\n\n".join(x for x in (sections.get("*", ""), FIELD_NOTE) if x),
-                "model": r["call2_model"] or "gpt-6-luna"}
         fields = {}
-        for f in ALL_FIELDS:
-            if f not in sections:
+        for f in COPY_FIELDS:
+            if f not in c2:
                 continue
-            s = {"system_prompt": sections[f]}
+            s = {"enabled": True, "mode": "plan", "system_prompt": c2[f],
+                 "plan_system_prompt": c1.get(f, ""), "plan_output_schema": sub_schema(c1_schema, f) or {}}
+            if not s["plan_system_prompt"]:
+                problems.append(f"row {r['prompt_code']} {r['name']}: no Call 1 section for {f}")
             if overstock:
-                for k in ("validation", "items", "assembly", "lookups"):
+                for k in ("validation", "items", "lookups"):
                     if k in pilot.get(f, {}):
                         s[k] = pilot[f][k]
+                if f == "product_description" and pilot_assembly:
+                    s["assembly"] = pilot_assembly
             elif isinstance(valid.get(f), dict):
                 s["validation"] = valid[f]
             if f == "feature_bullets" and "items" not in s:
                 n = (s.get("validation") or {}).get("exact_items")
-                fb = ((c1_schema or {}).get("properties") or {}).get("feature_bullets") or {}
+                fb = (c1_schema.get("properties") or {}).get("feature_bullets") or {}
                 if not n and fb.get("minItems") and fb.get("minItems") == fb.get("maxItems"):
                     n = fb["minItems"]
                 if n:
                     s["items"] = n
             fields[f] = s
+        attr_schema = sub_schema(c1_schema, "attributes")
+        if attr_schema:
+            fields["attributes"] = {
+                "enabled": True, "mode": "direct", "use_shared_rules": False, "taxonomy_preference": False,
+                "plan_record": True, "output": "object", "output_schema": attr_schema,
+                "label": "attributes and review flags",
+                "system_prompt": "\n\n".join(x for x in (shared_c1, c1.get("attributes", ""),
+                    "Return only the fields in the output schema: the review status and flags"
+                    + (" and the filter attributes." if "attributes" in attr_schema["properties"] else ".")) if x),
+                "user_template": r["call1_user_template"] or "",
+                "facts": r["call1_fact_for_ai"] or [], "attributes": r["call1_attributes_for_ai"] or [],
+                "required_any_of": r["call1_required_any_of"] or [],
+                "model": r["call1_model"] or "gpt-6.1-terra", "image_attempts": photo,
+            }
 
+        names = list(COPY_FIELDS) + (["attributes"] if attr_schema else [])
         for cat, it in scope_cells(r["scopes"]):
-            # Every output field is named on every cell, on or off, so a Global default never adds a field
-            # this marketplace does not have (Amazon's item highlight elsewhere, a title on Wholesale).
-            per_field = {f: {**fields[f], "enabled": True} if f in fields else {"enabled": False} for f in ALL_FIELDS}
-            for field, settings in [("plan", plan), ("*", star), *per_field.items()]:
-                s = dict(settings)
+            # Every field is named on every cell, on or off, so a Global default never adds a field this
+            # marketplace does not have (Amazon's item highlight elsewhere, a title on Wholesale).
+            per_field = {f: fields.get(f, {"enabled": False}) for f in names}
+            for field, settings in [("*", star), *per_field.items()]:
+                s = copy.deepcopy(settings)
                 if field == "*" and cat is None:
-                    s["use_field_prompts"] = False
+                    s["use_field_prompts"] = code == PILOT
+                    if code == PILOT:   # keep the pilot's own hand-written Call 2 rules, voice and photo setting
+                        for k in ("system_prompt", "brand_voice", "plan_image_attempts"):
+                            if k in pilot.get("*", {}):
+                                s[k] = pilot["*"][k]
                 key = (code, cat, it, field)
                 if key in cells:
-                    problems.append(f"row {r['prompt_code']} {r['name']}: cell {key} already written by "
-                                    f"{cells[key]['notes']}")
+                    problems.append(f"row {r['prompt_code']} {r['name']}: cell {key} already written by {cells[key]['notes']}")
                     continue
                 cells[key] = {"marketplace_code": code, "category": cat, "item_type": it, "field": field,
                               "settings": s, "notes": f"Split from {r['name']} ({r['prompt_code']})"}
-        report.append(f"{r['prompt_code']:>3} {r['name']:<28} -> {code:<17} scopes={len(r['scopes'] or [])} "
-                      f"fields={','.join(fields)} dropped={dropped}")
+        report.append(f"{r['prompt_code']:>3} {r['name']:<28} -> {code:<18} scopes={len(r['scopes'] or [])} "
+                      f"fields={','.join(f for f in names if f in fields)} dropped={dropped}")
 
-    # Amazon's item highlight needs the Global defaults the other three fields already have. Off by default,
-    # so a marketplace that never names it (the Overstock-test1030 pilot) does not start writing one.
     cells[(None, None, None, "item_highlight")] = {
         "marketplace_code": None, "category": None, "item_type": None, "field": "item_highlight",
         "settings": {"label": "item highlight", "output": "text", "plan_keys": ["item_highlight"], "enabled": False},
@@ -215,7 +275,9 @@ def main():
         print("dry run: nothing written to the database (add --write)")
         return
 
+    codes = sorted({c[0] for c in cells if c[0]})
     sql(f"""
+      delete from field_prompt_rules where field = 'plan' and marketplace_code in ({",".join(repr(c) for c in codes)});
       insert into field_prompt_rules (marketplace_code, category, item_type, field, settings, notes, updated_by)
       select marketplace_code, category, item_type, field, settings, notes, 'split_prompt_rows_to_fields'
       from jsonb_to_recordset({lit(list(cells.values()))})

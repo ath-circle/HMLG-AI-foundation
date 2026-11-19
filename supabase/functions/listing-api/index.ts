@@ -1457,11 +1457,17 @@ function withPhotoLabels(msg: string, item: ItemCtx): string {
 }
 
 // -------------------------------------------------------------
-// Per-field prompts (sql/137): Marketplace → Category → Item type → Field.
-// A scope switched on with use_field_prompts writes each output field with its own call. The shared
-// content plan ('plan', Call 1) runs once per product when at least one field is in 'plan' mode (2 calls);
-// 'direct' fields (1 call) write straight from their own facts. The results are merged into the same
-// parsed object the one-call path writes, so everything downstream stays the same.
+// Per-field prompts (sql/137, sql/141): Marketplace → Category → Item type → Field.
+// A scope switched on with use_field_prompts writes every output field on its own. Each field picks:
+//   mode 'plan'    2 calls: its OWN Call 1 (plan_* settings) makes a content plan, then Call 2 writes from it
+//   mode 'direct'  1 call: writes straight from the product facts
+// No plan is shared between fields. Fields run in parallel; a field's two calls run in order.
+// '*' holds what every field of the cell shares: system_prompt (in front of each Call 2 / direct call),
+// plan_system_prompt (in front of each Call 1), and defaults for any other key.
+// A field with plan_record = true (Wholesale's attributes + review flags) is not copy: its JSON goes into
+// the stored plan record (last_selection_parsed) at the top level, where the exports already read it.
+// The copy is merged into the same parsed object the one-call path writes, so everything downstream
+// stays the same.
 // -------------------------------------------------------------
 // deno-lint-ignore no-explicit-any
 type FieldSettings = Record<string, any>;
@@ -1471,8 +1477,8 @@ interface FieldCtx {
   config: { fields: Record<string, FieldSettings>; sources: Record<string, Record<string, string>> };
   facts: Record<string, unknown>;
   attributes: Record<string, { v?: string; n?: number; u?: string }>;
-  brand_voice?: string | null;                              // sql/138-139: put in front of every field's system prompt
-  taxonomy_preference?: Record<string, unknown> | null;     // sql/138-139: attached to the plan (Call 1) input
+  brand_voice?: string | null;                              // sql/138-139: in front of each writing call's system prompt
+  taxonomy_preference?: Record<string, unknown> | null;     // sql/138-139: attached to the call that reads the facts
 }
 
 // The taxonomy preference JSON as a block at the end of a user message.
@@ -1488,18 +1494,24 @@ async function loadFieldContext(batchId: string, items: ItemCtx[]): Promise<Map<
 }
 
 const FIELD_ORDER = ["product_name", "item_highlight", "product_description", "feature_bullets"];
-// Output fields after inheritance, '*' applied: its system_prompt goes in front of the field's own, its
-// other keys are defaults. Fields switched off (enabled: false) are left out.
+const STAR_ONLY = ["system_prompt", "plan_system_prompt", "use_field_prompts", "brand_voice", "rules_from"];
+const joinText = (...xs: unknown[]) => xs.map((x) => String(x ?? "").trim()).filter(Boolean).join("\n\n");
+
+// Every enabled field after inheritance, with the '*' defaults applied and the shared texts put in front:
+//   system_prompt       '*'.system_prompt + brand voice + the field's own   (unless use_shared_rules is false)
+//   plan_system_prompt  '*'.plan_system_prompt + the field's own            (unless use_shared_rules is false)
 function fieldList(cfg: FieldCtx["config"], brandVoice?: string | null): [string, FieldSettings][] {
   const all = cfg.fields ?? {};
   const star = all["*"] ?? {};
-  const { system_prompt: starSystem, use_field_prompts: _sw, brand_voice: _bv, ...starDefaults } = star;
+  const starDefaults = Object.fromEntries(Object.entries(star).filter(([k]) => !STAR_ONLY.includes(k)));
   const out: [string, FieldSettings][] = [];
   for (const [name, s] of Object.entries(all)) {
     if (name === "*" || name === "plan") continue;
     const eff: FieldSettings = { ...starDefaults, ...s };
     if (eff.enabled === false) continue;
-    eff.system_prompt = [starSystem, brandVoice, s.system_prompt].map((x) => String(x ?? "").trim()).filter(Boolean).join("\n\n");
+    const shared = eff.use_shared_rules !== false;
+    eff.system_prompt = shared ? joinText(star.system_prompt, brandVoice, s.system_prompt) : joinText(s.system_prompt);
+    eff.plan_system_prompt = shared ? joinText(star.plan_system_prompt, s.plan_system_prompt) : joinText(s.plan_system_prompt);
     out.push([name, eff]);
   }
   const rank = (n: string) => (FIELD_ORDER.indexOf(n) + 1 || 99);
@@ -1518,18 +1530,18 @@ function hasAnyRequired(fc: FieldCtx, keys: unknown): boolean {
   const list = Array.isArray(keys) ? keys.map(String) : [];
   return list.length === 0 || list.some((k) => isFilled(fc.facts[k]) || isFilled(fc.attributes[k]));
 }
-function fieldModelConfig(s: FieldSettings, schemaName: string): PromptModelConfig {
+function fieldModelConfig(model: unknown, maxTokens: unknown, schemaName: string): PromptModelConfig {
   return {
     provider: "openai",
-    model: String(s.model || "gpt-6-luna"),
-    max_completion_tokens: Number(s.max_completion_tokens) || 10000,
+    model: String(model || "gpt-6-luna"),
+    max_completion_tokens: Number(maxTokens) || 10000,
     response_format: "json_schema",
     schema_name: schemaName,
   };
 }
 
 // The tiny template language of a field's `assembly` (e.g. the description's HTML):
-//   {{path}}                          value at path (value, plan.x.y, fields.name, facts.name), HTML-escaped
+//   {{path}}                          value at path (value, plan.x.y, plans.<field>.x, fields.name, facts.name), HTML-escaped
 //   {{path|label}} / {{path|after_label}}   the part before / after the first ":" of a "Benefit: fact" line
 //   {{path|lookup:name}}              lookups[name][value]
 //   {{#each path}}...{{.}}...{{/each}}   once per list item ({{.}} = the item, filters work on it too)
@@ -1561,131 +1573,126 @@ function fieldAssemble(tpl: string, ctx: Record<string, unknown>, lookups: Recor
 }
 
 interface FieldResult {
-  name: string; raw: string; value?: unknown; trace?: ValidationTrace; system: string; user: string; model: string; error?: string;
+  name: string; s: FieldSettings; value?: unknown; trace?: ValidationTrace; error?: string;
+  raw: string; system: string; user: string; model: string;
+  plan?: Record<string, unknown> | null; planRaw?: string; planSystem?: string; planUser?: string; planModel?: string;
+}
+
+// The JSON schema of what a writing call returns: { <field>: text | list | object }.
+function fieldOutputSchema(name: string, s: FieldSettings): Record<string, unknown> {
+  if (s.output === "object" && s.output_schema && typeof s.output_schema === "object") return s.output_schema;
+  const n = Number(s.items) || 0;
+  return {
+    type: "object",
+    properties: { [name]: s.output === "list" ? { type: "array", items: { type: "string" }, ...(n ? { minItems: n, maxItems: n } : {}) } : { type: "string" } },
+    required: [name], additionalProperties: false,
+  };
+}
+
+// One field: its own Call 1 (mode 'plan'), then the call that writes it.
+async function runField(item: ItemCtx, fc: FieldCtx, name: string, s: FieldSettings): Promise<FieldResult> {
+  const base = { name, s, raw: "", system: "", user: "", model: "" };
+  const prefs = s.taxonomy_preference !== false;
+  let plan: Record<string, unknown> | null = null;
+  let planInfo: Partial<FieldResult> = {};
+
+  if ((s.mode ?? "plan") === "plan") {
+    if (!String(s.plan_system_prompt ?? "").trim()) return { ...base, error: "2-call mode but no Call 1 prompt" };
+    if (!hasAnyRequired(fc, s.plan_required_any_of)) return { ...base, error: "required facts for Call 1 are empty" };
+    const attempts = Number(s.plan_image_attempts ?? 1);
+    const alwaysPhoto = PHOTO_REQUIRED && attempts >= 2;
+    if (alwaysPhoto && (item.image_urls ?? []).length === 0) return { ...base, error: "no product photo in R2 and Call 1 photo is Always attach" };
+    const planUserBase = renderTemplate(String(s.plan_user_template ?? ""), pickKeys(fc.facts, s.plan_facts), pickKeys(fc.attributes, s.plan_attributes));
+    const planUser = withPhotoLabels(prefs ? withTaxonomyPreference(planUserBase, fc) : planUserBase, item);
+    const mc = fieldModelConfig(s.plan_model || "gpt-6.1-terra", s.plan_max_completion_tokens, `${name}_plan`);
+    const out = await callLLMWithRetries(String(s.plan_system_prompt), planUser, mc, s.plan_output_schema ?? {},
+      attempts > 0 ? item.image_urls ?? [] : [], attempts, alwaysPhoto);
+    plan = out.parsed;
+    planInfo = { planRaw: out.raw, planSystem: String(s.plan_system_prompt), planUser, planModel: mc.model, plan };
+    if (!plan) return { ...base, ...planInfo, error: "Call 1 response could not be read as JSON" };
+  }
+
+  const tpl = String(s.user_template ?? "{content_plan}").replaceAll("{field_label}", String(s.label ?? name.replace(/_/g, " ")));
+  const system = String(s.system_prompt ?? "");
+  const mc = fieldModelConfig(s.model, s.max_completion_tokens, name);
+  let user: string, images: string[] = [], attempts = 0;
+  if (plan) {
+    const keys = Array.isArray(s.plan_keys) && s.plan_keys.length ? s.plan_keys.map(String) : null;
+    const slice = keys ? Object.fromEntries(keys.filter((k: string) => k in plan!).map((k: string) => [k, plan![k]])) : plan;
+    user = renderTemplate(tpl, {}, {}, slice);
+  } else {
+    if (!hasAnyRequired(fc, s.required_any_of)) return { ...base, error: "required facts are empty" };
+    const own = renderTemplate(tpl, pickKeys(fc.facts, s.facts), pickKeys(fc.attributes, s.attributes));
+    user = withPhotoLabels(prefs ? withTaxonomyPreference(own, fc) : own, item);
+    attempts = Number(s.image_attempts ?? 0);
+    images = attempts > 0 ? item.image_urls ?? [] : [];
+  }
+  const out = await callLLMWithRetries(system, user, mc, fieldOutputSchema(name, s), images, attempts);
+  const info = { ...base, ...planInfo, raw: out.raw, system, user, model: mc.model! };
+  if (!out.parsed) return { ...info, error: "response could not be read" };
+  if (s.output === "object") return { ...info, value: out.parsed };
+  const value = out.parsed[name];
+  if (value === undefined) return { ...info, error: "response could not be read" };
+  const pseudo = { system_prompt: system, model_config: mc, validation_config: s.validation ? { [name]: s.validation } : {} } as unknown as PromptCtx;
+  const v = await runValidationWithRetries(pseudo, user, { [name]: value });
+  return { ...info, value: v.parsed[name], trace: v.trace };
 }
 
 async function processFieldItem(
   item: ItemCtx, fc: FieldCtx, airtableBatchId: string, marketplace: string, createdBy: string,
 ): Promise<"generated" | "failed"> {
   const fields = fieldList(fc.config, fc.brand_voice);
-  const planCfg = fc.config.fields?.plan ?? null;
-  const usesPlan = fields.some(([, s]) => (s.mode ?? "plan") === "plan");
-  const recordFail = async (rawText: string, status: string, note: string, extra: Record<string, unknown> = {}) => {
-    await rpc("wf2_write_result", { p_batch_item_id: item.batch_item_id, p_raw_text: rawText, p_parsed: null, ...extra });
-    if (airtableBatchId) {
-      await queueItem("recording a field-prompt failure", {
-        "Model Number": item.model_number, Batch: [airtableBatchId], Marketplace: marketplace, "Created By": createdBy,
-        Status: status, "Supabase Item ID": item.batch_item_id, "Prompt Used": `fields · ${marketplace}`, Notes: note,
-      });
-    }
-    return "failed" as const;
-  };
+  const results = await Promise.all(fields.map(([name, s]) => runField(item, fc, name, s)));
 
-  // Call 1: the shared content plan.
-  let plan: Record<string, unknown> | null = null;
-  let planRaw = "", planUser = "", planSystem = "";
-  let planModel: PromptModelConfig | null = null;
-  if (usesPlan) {
-    if (!planCfg) {
-      return await recordFail("SKIPPED: a field is in plan mode but this scope has no 'plan' rule", "Error",
-        "A field is set to write from the content plan, but no plan (Call 1) rule covers this marketplace/category.");
-    }
-    if (!hasAnyRequired(fc, planCfg.required_any_of)) {
-      return await recordFail("SKIPPED: required product facts for content planning are empty", "Missing Info",
-        "No facts available for the content-planning (plan) stage, so nothing was sent to the AI.");
-    }
-    const attempts = Number(planCfg.image_attempts ?? 1);
-    const alwaysPhoto = PHOTO_REQUIRED && attempts >= 2;
-    if (alwaysPhoto && (item.image_urls ?? []).length === 0) {
-      return await recordFail("SKIPPED: no product photo in R2 and this plan's photo is Always attach", "Missing Info",
-        "No product photo in R2 for this model, and the plan is set to Always attach the photo, so nothing was sent to the AI.");
-    }
-    planSystem = String(planCfg.system_prompt ?? "");
-    planUser = withPhotoLabels(withTaxonomyPreference(renderTemplate(String(planCfg.user_template ?? ""),
-      pickKeys(fc.facts, planCfg.facts), pickKeys(fc.attributes, planCfg.attributes)), fc), item);
-    planModel = fieldModelConfig(planCfg, "content_plan");
-    const out = await callLLMWithRetries(planSystem, planUser, planModel, planCfg.output_schema ?? {},
-      attempts > 0 ? item.image_urls ?? [] : [], attempts, alwaysPhoto);
-    planRaw = out.raw;
-    plan = out.parsed;
-    if (!plan) {
-      return await recordFail("SKIPPED: the plan stage failed to produce a valid content plan", "Error",
-        "The content-planning (plan) response could not be read as JSON, even after a retry. No field was written.",
-        { p_selection_raw: planRaw, p_selection_sent_system: planSystem, p_selection_sent_user: planUser, p_selection_model_config: planModel });
-    }
-  }
+  const failed = results.filter((r) => r.error);
+  const copy = results.filter((r) => !r.error && r.s.plan_record !== true);
+  const records = results.filter((r) => !r.error && r.s.plan_record === true);
+  const values: Record<string, unknown> = Object.fromEntries(copy.map((r) => [r.name, r.value]));
+  const plans: Record<string, unknown> = Object.fromEntries(results.filter((r) => r.plan).map((r) => [r.name, r.plan]));
 
-  // Call 2: every field at once.
-  const results: FieldResult[] = await Promise.all(fields.map(async ([name, s]): Promise<FieldResult> => {
-    const list = s.output === "list";
-    const n = Number(s.items) || 0;
-    const schema = {
-      type: "object",
-      properties: { [name]: list ? { type: "array", items: { type: "string" }, ...(n ? { minItems: n, maxItems: n } : {}) } : { type: "string" } },
-      required: [name], additionalProperties: false,
-    };
-    const tpl = String(s.user_template ?? "{content_plan}").replaceAll("{field_label}", String(s.label ?? name.replace(/_/g, " ")));
-    const system = String(s.system_prompt ?? "");
-    const mc = fieldModelConfig(s, name);
-    let user: string, images: string[] = [], attempts = 0;
-    if ((s.mode ?? "plan") === "plan") {
-      const keys = Array.isArray(s.plan_keys) && s.plan_keys.length ? s.plan_keys.map(String) : null;
-      const slice = keys ? Object.fromEntries(keys.filter((k: string) => plan && k in plan).map((k: string) => [k, plan![k]])) : plan;
-      user = renderTemplate(tpl, {}, {}, slice);
-    } else {
-      if (!hasAnyRequired(fc, s.required_any_of)) return { name, raw: "", system, user: "", model: mc.model!, error: "required facts are empty" };
-      // No plan to carry the category preferences, so a direct-mode field gets them itself.
-      const own = renderTemplate(tpl, pickKeys(fc.facts, s.facts), pickKeys(fc.attributes, s.attributes));
-      user = withPhotoLabels(usesPlan ? own : withTaxonomyPreference(own, fc), item);
-      attempts = Number(s.image_attempts ?? 0);
-      images = attempts > 0 ? item.image_urls ?? [] : [];
-    }
-    const out = await callLLMWithRetries(system, user, mc, schema, images, attempts);
-    const value = out.parsed?.[name];
-    if (value === undefined) return { name, raw: out.raw, system, user, model: mc.model!, error: "response could not be read" };
-    const pseudo = { system_prompt: system, model_config: mc, validation_config: s.validation ? { [name]: s.validation } : {} } as unknown as PromptCtx;
-    const v = await runValidationWithRetries(pseudo, user, { [name]: value });
-    return { name, raw: out.raw, value: v.parsed[name], trace: v.trace, system, user, model: mc.model! };
-  }));
-
-  const failedFields = results.filter((r) => r.error);
-  const values: Record<string, unknown> = Object.fromEntries(results.filter((r) => !r.error).map((r) => [r.name, r.value]));
   let parsed: Record<string, unknown> | null = null;
-  if (!failedFields.length) {
+  if (!failed.length) {
     parsed = { ...values };
-    for (const [name, s] of fields) {
-      if (s.assembly) {
-        parsed[name] = fieldAssemble(String(s.assembly), { value: values[name], plan, fields: values, facts: fc.facts }, s.lookups ?? {});
+    for (const r of copy) {
+      if (r.s.assembly) {
+        parsed[r.name] = fieldAssemble(String(r.s.assembly),
+          { value: values[r.name], plan: r.plan ?? null, plans, fields: values, facts: fc.facts }, r.s.lookups ?? {});
       }
     }
   }
+  // The stored plan record: every field's own plan under "plans", plus plan_record fields at the top level
+  // (Wholesale's status / review_flags / attributes, where the exports and color followers read them).
+  const planRecord: Record<string, unknown> | null = (Object.keys(plans).length || records.length)
+    ? Object.assign({ plans }, ...records.map((r) => r.value as Record<string, unknown>))
+    : null;
+
   const traces = results.map((r) => r.trace).filter((t): t is ValidationTrace => !!t);
   const validation: ValidationTrace = {
-    valid: traces.every((t) => t.valid),
-    errors: traces.flatMap((t) => t.errors),
-    retries: traces.reduce((n, t) => n + t.retries, 0),
+    valid: traces.every((t) => t.valid), errors: traces.flatMap((t) => t.errors), retries: traces.reduce((n, t) => n + t.retries, 0),
   };
-  const section = (pick: (r: FieldResult) => string) => results.map((r) => `### ${r.name}\n${pick(r)}`).join("\n\n");
-  const rawText = section((r) => r.error ? `ERROR: ${r.error}\n${r.raw}` : r.raw);
+  const section = (rs: FieldResult[], pick: (r: FieldResult) => string | undefined) =>
+    rs.filter((r) => pick(r) !== undefined).map((r) => `### ${r.name}\n${pick(r)}`).join("\n\n");
+  const rawText = section(results, (r) => r.error ? `ERROR: ${r.error}\n${r.raw}` : r.raw);
+  const withPlan = results.filter((r) => r.planUser !== undefined);
 
   await rpc("wf2_write_result", {
     p_batch_item_id: item.batch_item_id,
     p_raw_text: rawText,
     p_parsed: parsed,
-    p_sent_system: section((r) => r.system),
-    p_sent_user: section((r) => r.user),
-    p_selection_raw: plan ? planRaw : null,
-    p_selection_parsed: plan,
-    p_selection_sent_system: plan ? planSystem : null,
-    p_selection_sent_user: plan ? planUser : null,
+    p_sent_system: section(results, (r) => r.system),
+    p_sent_user: section(results, (r) => r.user),
+    p_selection_raw: withPlan.length ? section(withPlan, (r) => r.planRaw) : null,
+    p_selection_parsed: planRecord,
+    p_selection_sent_system: withPlan.length ? section(withPlan, (r) => r.planSystem) : null,
+    p_selection_sent_user: withPlan.length ? section(withPlan, (r) => r.planUser) : null,
     p_validation: validation,
     p_model_config: { mode: "fields", fields: Object.fromEntries(results.map((r) => [r.name, r.model])) },
-    p_selection_model_config: planModel,
+    p_selection_model_config: withPlan.length ? { mode: "fields", fields: Object.fromEntries(withPlan.map((r) => [r.name, r.planModel])) } : null,
   });
 
   if (airtableBatchId) {
     const bullets = parsed?.["feature_bullets"];
-    await queueItem("writing a generated result", {
+    await queueItem(parsed ? "writing a generated result" : "recording a field-prompt failure", {
       "Model Number": item.model_number, Batch: [airtableBatchId], Marketplace: marketplace, "Created By": createdBy,
       Status: parsed ? "Needs Review" : "Error",
       "Product Name": String(parsed?.["product_name"] ?? ""),
@@ -1693,14 +1700,14 @@ async function processFieldItem(
       "Product Description": String(parsed?.["product_description"] ?? ""),
       "Feature Bullets": Array.isArray(bullets) ? bullets.join("\n") : "",
       "Raw AI Output": rawText.slice(0, 100_000),
-      ...(plan ? { "Call 1 Raw Outcome": planRaw.slice(0, 100_000) } : {}),
+      ...(withPlan.length ? { "Call 1 Raw Outcome": section(withPlan, (r) => r.planRaw).slice(0, 100_000) } : {}),
       "Prompt Used": `fields · ${marketplace}`,
       "Supabase Item ID": item.batch_item_id,
       "Image URL": item.image_url ?? "",
       ...(item.selection_result ? { "Selection Result": SELECTION_LABEL[item.selection_result] ?? item.selection_result } : {}),
       ...(parsed
         ? (validationNote(validation) ? { Notes: validationNote(validation)! } : {})
-        : { Notes: `These fields could not be written: ${failedFields.map((r) => `${r.name} (${r.error})`).join(", ")}.` }),
+        : { Notes: `These fields could not be written: ${failed.map((r) => `${r.name} (${r.error})`).join(", ")}.` }),
     });
   }
   return parsed ? "generated" : "failed";

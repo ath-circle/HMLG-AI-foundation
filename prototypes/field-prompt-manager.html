@@ -108,6 +108,7 @@ button{font:inherit;color:inherit}
 .fcard.open .fbody{display:block}
 .fdesc{padding:10px 16px 0;color:var(--muted);font-size:12.5px}
 
+.grp{padding:10px 16px 6px;font-size:11.5px;font-weight:800;letter-spacing:.05em;color:var(--accent-text);background:var(--panel2);border-bottom:1px solid var(--line);border-top:1px solid var(--line)}
 .row{display:grid;grid-template-columns:170px minmax(0,1fr);gap:14px;padding:12px 16px;border-bottom:1px dashed var(--line)}
 .row:last-child{border-bottom:0}
 @media (max-width:760px){.row{grid-template-columns:1fr;gap:6px}}
@@ -166,6 +167,8 @@ button{font:inherit;color:inherit}
 .seg-block.bv{border-color:#9b6bb3}
 .seg-block.gen{border-color:var(--info)}
 .seg-block.fld{border-color:var(--accent)}
+.callhd{font-size:12.5px;font-weight:700;margin:4px 0 8px}
+.callhd.sub{font-size:11.5px;letter-spacing:.04em;color:var(--accent-text);border-top:1px solid var(--line);padding-top:10px;margin-top:12px}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:12px;margin-top:10px}
 .kv dt{color:var(--muted)}
 .kv dd{margin:0;word-break:break-word}
@@ -334,24 +337,34 @@ const MODELS = ['gpt-6-sol','gpt-6-luna'];
 const KEYS = {
   use_field_prompts:{label:'在这个范围启用字段 Prompt', help:'总开关。关着时这里继续用旧的「一次生成整套」。', type:'bool'},
   enabled:{label:'生成这个字段', help:'关掉后，这一层和下面都不生成它。', type:'bool'},
-  mode:{label:'生成方式', help:'先规划：从 Call 1 的要点里写，更一致。直接写：跳过规划，读原始资料。', type:'seg', opts:[['plan','先规划再写'],['direct','直接写']]},
+  mode:{label:'调用次数', help:'2 次：这个字段先用自己的 Call 1 规划，再用 Call 2 写。1 次：直接读产品资料写。', type:'seg', opts:[['plan','2 次（先规划再写）'],['direct','1 次（直接写）']]},
+  plan_system_prompt:{label:'规划指令', help:'Call 1 的要求：这个字段要从资料里挑什么、怎么组织。', type:'text', call:1},
+  plan_user_template:{label:'规划输入模板', help:'怎么把产品资料交给 Call 1。', type:'text', call:1},
+  plan_model:{label:'规划模型', help:'', type:'select', opts:MODELS, call:1},
+  plan_facts:{label:'规划读哪些资料', help:'ERP 里的 Fact 字段。', type:'list', opts:FACTS, call:1},
+  plan_attributes:{label:'规划读哪些属性', help:'Attribute 字段（尺寸、材质等）。', type:'list', opts:ATTRS, call:1},
+  plan_image_attempts:{label:'规划时看产品图', help:'', type:'seg', opts:[[0,'不看'],[1,'只第一次'],[2,'每次都看']], call:1},
   system_prompt:{label:'写作指令', help:'给模型的要求。只写这一层要补充或改掉的。', type:'text'},
-  user_template:{label:'输入模板', help:'怎么把资料塞给模型。{content_plan}、{field_label} 会被替换。', type:'text'},
-  model:{label:'模型', help:'', type:'select', opts:MODELS},
+  user_template:{label:'输入模板', help:'2 次时 {content_plan} = 这个字段自己的规划；1 次时填产品资料。', type:'text'},
+  model:{label:'写作模型', help:'', type:'select', opts:MODELS},
   max_completion_tokens:{label:'输出上限 (token)', help:'', type:'num'},
-  plan_keys:{label:'用规划里的哪几块', help:'Call 1 的要点里，只把这些交给这个字段。', type:'list', opts:PLAN_KEYS},
-  facts:{label:'读哪些产品资料', help:'ERP 里的 Fact 字段。', type:'list', opts:FACTS},
-  attributes:{label:'读哪些属性', help:'Attribute 字段（尺寸、材质等）。', type:'list', opts:ATTRS},
-  image_attempts:{label:'看产品图', help:'', type:'seg', opts:[[0,'不看'],[1,'只第一次'],[2,'每次都看']]},
+  facts:{label:'读哪些产品资料', help:'1 次调用时直接读的 Fact 字段。', type:'list', opts:FACTS, call:'direct'},
+  attributes:{label:'读哪些属性', help:'1 次调用时直接读的 Attribute 字段。', type:'list', opts:ATTRS, call:'direct'},
+  image_attempts:{label:'看产品图', help:'', type:'seg', opts:[[0,'不看'],[1,'只第一次'],[2,'每次都看']], call:'direct'},
+  taxonomy_preference:{label:'附上类目偏好', help:'把类目偏好 JSON 附在读资料的那次调用里（2 次时是 Call 1）。', type:'bool'},
   items:{label:'条数', help:'卖点要几条。', type:'num', platform:true},
-  validation:{label:'长度规则', help:'不合格会自动重写一次。', type:'valid', platform:true},
+  validation:{label:'长度目标', help:'只写进指令给模型参考，不会自动检查。', type:'valid', platform:true},
 };
+// '#...' entries are group headings; mode decides which groups show.
+const CALL1 = ['#Call 1 · 规划', 'plan_system_prompt', 'plan_model', 'plan_facts', 'plan_attributes', 'plan_image_attempts'];
+const CALL2 = ['#Call 2 · 写作', 'system_prompt', 'model', 'facts', 'attributes', 'image_attempts'];
 const FIELDS = [
-  {id:'*', name:'通用规则', desc:'对这一层的所有字段都生效：总开关、所有字段共用的指令和默认模型。', keys:['use_field_prompts','system_prompt','model']},
-  {id:'plan', name:'内容规划 · Call 1', desc:'每个产品先跑一次：读资料和图片，列出要点（JSON），后面「先规划再写」的字段都从这里取。', keys:['enabled','system_prompt','model','facts','attributes','image_attempts','max_completion_tokens']},
-  {id:'product_name', name:'标题', desc:'Product name / Title', keys:['enabled','mode','system_prompt','model','plan_keys','validation','max_completion_tokens']},
-  {id:'product_description', name:'描述', desc:'Product description（之后套 HTML 模板）', keys:['enabled','mode','system_prompt','model','plan_keys','validation','max_completion_tokens']},
-  {id:'feature_bullets', name:'卖点', desc:'Feature bullets', keys:['enabled','mode','system_prompt','model','plan_keys','items','validation','max_completion_tokens']},
+  {id:'*', name:'通用规则', desc:'这一层所有字段共用：总开关；放在每个字段 Call 1 前面的共用规划规则；放在每个字段 Call 2 前面的共用写作规则；以及各项默认值（模型、读哪些资料等）。', keys:['use_field_prompts','#所有字段的 Call 1 前面都加', 'plan_system_prompt','plan_model','plan_facts','plan_attributes','plan_image_attempts','#所有字段的 Call 2 前面都加','system_prompt','model']},
+  {id:'product_name', name:'标题', desc:'Product name / Title', keys:['enabled','mode','taxonomy_preference', ...CALL1, ...CALL2, 'validation']},
+  {id:'item_highlight', name:'Item Highlight', desc:'Amazon 专用，其他平台关闭', keys:['enabled','mode','taxonomy_preference', ...CALL1, ...CALL2, 'validation']},
+  {id:'product_description', name:'描述', desc:'Product description（Overstock 之后套 HTML 模板）', keys:['enabled','mode','taxonomy_preference', ...CALL1, ...CALL2, 'validation']},
+  {id:'feature_bullets', name:'卖点', desc:'Feature bullets', keys:['enabled','mode','taxonomy_preference', ...CALL1, ...CALL2, 'items','validation']},
+  {id:'attributes', name:'属性和审核标记', desc:'Wholesale 专用：1 次调用，出筛选属性和 status / review_flags，不出文案。', keys:['enabled','mode', ...CALL1, ...CALL2]},
 ];
 const VALID_FIELDS = {product_name:['max_chars'], product_description:['min_chars','max_chars'], feature_bullets:['item_max_chars']};
 const VALID_LABEL = {min_chars:'最少字符', max_chars:'最多字符', item_max_chars:'每条最多字符'};
@@ -360,18 +373,28 @@ const VALID_LABEL = {min_chars:'最少字符', max_chars:'最多字符', item_ma
    Sample rules: one row = one cell (marketplace, category, item type, field)
 ---------------------------------------------------------------- */
 const SEED = [
-  {mk:null,cat:null,it:null,f:'*', s:{use_field_prompts:false, model:'gpt-6-luna',
+  {mk:null,cat:null,it:null,f:'*', s:{use_field_prompts:false, model:'gpt-6-luna', plan_model:'gpt-6.1-terra', plan_image_attempts:1, taxonomy_preference:true,
+    plan_system_prompt:'# ROLE\nYou are a SEO merchandising content planner. Use the supplied product information as the factual basis.\nPlan only the part of the listing described below. The other parts are planned and written separately.',
+    plan_facts:['model_number','collection_name','marketplace_collection_name','product_type','description','features','selling_features','fabric_type','setup_size_raw','bundle_components'],
+    plan_attributes:['seat_height','seat_depth','weight_capacity','assembly_required'],
     system_prompt:'You write product content for Homelegance furniture listings.\nUse only the facts given. Never invent materials, dimensions, certifications or warranties.\nUS English. No exclamation marks.'}},
-  {mk:null,cat:null,it:null,f:'plan', s:{enabled:true, model:'gpt-6-sol', image_attempts:1, max_completion_tokens:8000,
-    system_prompt:'Read the product facts and photos. Return a JSON plan: identity, key_features, materials, dimensions, use_cases, care, set_contents.\nMark anything you are not sure of as unknown instead of guessing.',
-    facts:['model_number','collection_name','marketplace_collection_name','product_type','description','features','selling_features','fabric_type','setup_size_raw','bundle_components'],
-    attributes:['seat_height','seat_depth','weight_capacity','assembly_required']}},
-  {mk:null,cat:null,it:null,f:'product_name', s:{enabled:true, mode:'plan', plan_keys:['identity','key_features'], max_completion_tokens:800,
+  {mk:null,cat:null,it:null,f:'product_name', s:{enabled:true, mode:'plan',
+    plan_system_prompt:'# TITLE — CONTENT SELECTION\nSelect: marketplace_collection_name, product_type, and 2 key features (2-5 words each).\nWidth: the number only, in inches.',
     system_prompt:'Write the product title.\nOrder: collection name, item type, then one or two concrete descriptors (color, material, size).\nNo promotional words (best, perfect, luxury).', validation:{max_chars:150}}},
-  {mk:null,cat:null,it:null,f:'product_description', s:{enabled:true, mode:'plan', plan_keys:['identity','key_features','materials','use_cases','care'], max_completion_tokens:3000,
+  {mk:null,cat:null,it:null,f:'item_highlight', s:{enabled:false, mode:'plan'}},
+  {mk:null,cat:null,it:null,f:'product_description', s:{enabled:true, mode:'plan',
+    plan_system_prompt:'# DESCRIPTION — SELLING STORY PLANNING\nPick a primary_angle and 4 ordered story_beats (visual_identity, material_finish, core_function, usage_context ...).',
     system_prompt:'Write a description of 3 short paragraphs: what it is and the style, how it is built, where it fits in a home.\nEvery claim must come from the plan.', validation:{min_chars:600,max_chars:2000}}},
-  {mk:null,cat:null,it:null,f:'feature_bullets', s:{enabled:true, mode:'plan', plan_keys:['key_features','materials','dimensions','set_contents'], items:5, max_completion_tokens:1500,
+  {mk:null,cat:null,it:null,f:'feature_bullets', s:{enabled:true, mode:'plan', items:5,
+    plan_system_prompt:'# FEATURE BULLETS — CONTENT SELECTION\nSelect 5 distinct selling points; for each: benefit, fact, use_case.',
     system_prompt:'Write feature bullets. Each starts with a 2-4 word benefit in caps, then one sentence of proof from the plan.\nNo bullet about assembly unless assembly is part of the selling story.', validation:{item_max_chars:250}}},
+  {mk:null,cat:null,it:null,f:'attributes', s:{enabled:false, mode:'direct', taxonomy_preference:false}},
+  {mk:'website-wholesale',cat:null,it:null,f:'product_name', s:{enabled:false}},
+  {mk:'website-wholesale',cat:null,it:null,f:'attributes', s:{enabled:true, mode:'direct', model:'gpt-6.1-terra', image_attempts:2,
+    system_prompt:'# FILTER ATTRIBUTES\nPick filter values only from the allowed lists. Set status to review_required and add review_flags when the source facts conflict.'}},
+  {mk:'Amazon',cat:null,it:null,f:'item_highlight', s:{enabled:true,
+    plan_system_prompt:'# ITEM HIGHLIGHT — CONTENT SELECTION\nPick the one product point that is not already in the title: fact + shopper_value.',
+    system_prompt:'Write one short standalone Item Highlight from the approved fact and shopper value.'}},
 
   {mk:null,cat:'Seating',it:null,f:'product_description', s:{system_prompt:'Talk about comfort with facts: seat depth, cushion fill, back style. Describe how it feels to sit in only when the facts support it.'}},
   {mk:null,cat:'Seating',it:null,f:'product_name', s:{validation:{max_chars:200}}},
@@ -420,7 +443,7 @@ function resolve(sc, f, key){
   const ch = chainFor(sc, f, key);
   if (ch.length) return {value: ch[0].s[key], from: ch[0], own: isHere(ch[0], sc)};
   // '*' supplies defaults for every field (model etc.)
-  if (f !== '*' && key !== 'system_prompt' && key !== 'use_field_prompts'){
+  if (f !== '*' && !['system_prompt','plan_system_prompt','use_field_prompts'].includes(key)){
     const c = chainFor(sc, '*', key);
     if (c.length) return {value: c[0].s[key], from: c[0], own:false, viaStar:true};
   }
@@ -571,10 +594,18 @@ function renderFields(){
 }
 
 function renderRow(f, key){
+  const mode = f.id === '*' ? null : (resolve(scope, f.id, 'mode').value || 'plan');
+  if (key.startsWith('#')){
+    if (onlyOwn) return '';
+    if (mode === 'direct' && key.startsWith('#Call 1')) return '';
+    const label = mode === 'direct' && key.startsWith('#Call 2') ? '唯一一次调用 · 直接从资料写' : key.slice(1);
+    return `<div class="grp">${esc(label)}</div>`;
+  }
   const def = KEYS[key];
+  if (mode && def.call === 1 && mode !== 'plan') return '';
+  if (mode && def.call === 'direct' && mode !== 'direct') return '';
   const r = resolve(scope, f.id, key);
   if (onlyOwn && !r.own) return '';
-  if (key === 'mode' && f.id === 'plan') return '';
   const isRoot = scope.mk === null && !scope.cat;
   const editable = r.own || (isRoot && r.value === undefined);
   const chainOpen = openChain === `${f.id}|${key}`;
@@ -730,25 +761,38 @@ function renderPreview(){
   $('#pvField').innerHTML = FIELDS.filter(f => f.id !== '*').map(f => `<option value="${f.id}" ${f.id===pvField?'selected':''}>${esc(f.name)} · ${f.id}</option>`).join('');
   const f = pvField;
   if (resolve(scope, f, 'enabled').value === false){ $('#pv').innerHTML = '<div class="seg-block"><div class="txt">这个范围不生成这个字段。</div></div>'; return; }
-  const bv = voiceText(scope.mk);
-  const star = resolve(scope, '*', 'system_prompt');
-  const own = resolve(scope, f, 'system_prompt');
-  const ownChain = chainFor(scope, f, 'system_prompt');
-  let h = '';
-  h += `<div class="seg-block bv"><div class="lab">品牌语气 · ${esc(scope.mk ? mkName(scope.mk) : 'Homelegance 通用')}</div><div class="txt">${esc(bv)}</div></div>`;
-  if (star.value) h += `<div class="seg-block gen"><div class="lab">通用规则 · ${esc(cellName(star.from))}</div><div class="txt">${esc(star.value)}</div></div>`;
-  if (f === 'plan'){
+  const mode = resolve(scope, f, 'mode').value || 'plan';
+  const prefsOn = resolve(scope, f, 'taxonomy_preference').value !== false;
+  const block = (cls, lab, txt) => `<div class="seg-block ${cls}"><div class="lab">${lab}</div><div class="txt">${esc(txt)}</div></div>`;
+  const textPart = (cell, key, cls, lab) => {
+    const r = resolve(scope, cell, key);
+    return r.value ? block(cls, `${lab} · ${esc(cellName(r.from))}`, r.value) : '';
+  };
+  const prefsBlock = () => {
+    if (!prefsOn) return block('pref', '类目偏好', '这个字段关掉了类目偏好。');
     const pj = prefJSON(scope.cat, scope.it);
-    h += pj ? `<div class="seg-block pref"><div class="lab">类目偏好 JSON · 附在输入里</div><pre class="json">${esc(JSON.stringify(pj, null, 2))}</pre></div>`
-            : `<div class="seg-block pref"><div class="lab">类目偏好</div><div class="txt">这个范围没有偏好。</div></div>`;
+    return pj ? `<div class="seg-block pref"><div class="lab">类目偏好 JSON · 附在输入末尾</div><pre class="json">${esc(JSON.stringify(pj, null, 2))}</pre></div>`
+              : block('pref', '类目偏好', '这个范围没有偏好。');
+  };
+  const kv = (keys) => {
+    const out = [];
+    for (const [k, lab] of keys){ const r = resolve(scope, f, k); if (r.value !== undefined) out.push([lab, fmtVal(k, r.value), r.from]); }
+    return `<dl class="kv">${out.map(([a,b,fr]) => `<dt>${esc(a)}</dt><dd>${esc(b)} <span class="muted" style="font-size:11px">· ${esc(fr ? cellName(fr) : '')}</span></dd>`).join('')}</dl>`;
+  };
+  const voice = block('bv', `品牌语气 · ${esc(scope.mk ? mkName(scope.mk) : 'Homelegance 通用')}`, voiceText(scope.mk));
+  let h = `<div class="callhd">${mode === 'plan' ? '2 次调用：这个字段自己的 Call 1 → Call 2' : '1 次调用：直接从产品资料写'}</div>`;
+  if (mode === 'plan'){
+    h += `<div class="callhd sub">Call 1 · 规划</div>`;
+    h += textPart('*', 'plan_system_prompt', 'gen', '共用规划规则') + textPart(f, 'plan_system_prompt', 'fld', '这个字段的规划指令') + prefsBlock();
+    h += kv([['plan_model','模型'],['plan_facts','资料'],['plan_attributes','属性'],['plan_image_attempts','看图']]);
+    h += `<div class="callhd sub">Call 2 · 写作（只读 Call 1 的结果）</div>`;
+    h += textPart('*', 'system_prompt', 'gen', '共用写作规则') + voice + textPart(f, 'system_prompt', 'fld', '这个字段的写作指令');
+    h += kv([['model','模型'],['items','条数'],['validation','长度目标']]);
+  } else {
+    h += textPart('*', 'system_prompt', 'gen', '共用写作规则') + voice + textPart(f, 'system_prompt', 'fld', '这个字段的指令') + prefsBlock();
+    h += kv([['model','模型'],['facts','资料'],['attributes','属性'],['image_attempts','看图'],['items','条数'],['validation','长度目标']]);
   }
-  if (own.value) h += `<div class="seg-block fld"><div class="lab">字段指令 · ${esc(cellName(own.from))}${ownChain.length > 1 ? ` <span>（另有 ${ownChain.length-1} 层被它盖住）</span>` : ''}</div><div class="txt">${esc(own.value)}</div></div>`;
-  const kv = [];
-  const add = (k, lab) => { const r = resolve(scope, f, k); if (r.value !== undefined) kv.push([lab, fmtVal(k, r.value), r.from]); };
-  add('mode','生成方式'); add('model','模型'); add('plan_keys','用到的规划'); add('items','条数'); add('validation','长度'); add('max_completion_tokens','输出上限');
-  if (f === 'plan'){ add('facts','资料'); add('attributes','属性'); add('image_attempts','看图'); }
-  h += `<dl class="kv">${kv.map(([a,b,fr]) => `<dt>${esc(a)}</dt><dd>${esc(b)} <span class="muted" style="font-size:11px">· ${esc(fr ? cellName(fr) : '')}</span></dd>`).join('')}</dl>`;
-  h += `<div class="legend">紫 = 品牌语气（在「品牌语气」页改）　蓝 = 通用规则　绿 = 类目偏好（只附在内容规划 Call 1）　橙 = 这个字段自己的指令。字段指令按「最具体的那层」整段生效，不会拼接各层。</div>`;
+  h += `<div class="legend">紫 = 品牌语气　蓝 = 这一层所有字段共用的规则（「通用规则」卡片）　橙 = 这个字段自己的指令　绿 = 类目偏好。指令按「最具体的那层」整段生效，不会拼接各层。</div>`;
   $('#pv').innerHTML = h;
 }
 $('#pvField').addEventListener('change', e => { pvField = e.target.value; renderPreview(); });
