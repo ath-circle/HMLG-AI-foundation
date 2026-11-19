@@ -1471,6 +1471,14 @@ interface FieldCtx {
   config: { fields: Record<string, FieldSettings>; sources: Record<string, Record<string, string>> };
   facts: Record<string, unknown>;
   attributes: Record<string, { v?: string; n?: number; u?: string }>;
+  brand_voice?: string | null;                              // sql/138-139: put in front of every field's system prompt
+  taxonomy_preference?: Record<string, unknown> | null;     // sql/138-139: attached to the plan (Call 1) input
+}
+
+// The taxonomy preference JSON as a block at the end of a user message.
+function withTaxonomyPreference(msg: string, fc: FieldCtx): string {
+  if (!fc.taxonomy_preference) return msg;
+  return `${msg}\n\n## CATEGORY PREFERENCES\n\nPreferred points and shopper keywords for this kind of product. Use one only when the product info above confirms it.\n\n\`\`\`json\n${JSON.stringify(fc.taxonomy_preference, null, 2)}\n\`\`\``;
 }
 
 async function loadFieldContext(batchId: string, items: ItemCtx[]): Promise<Map<string, FieldCtx>> {
@@ -1482,16 +1490,16 @@ async function loadFieldContext(batchId: string, items: ItemCtx[]): Promise<Map<
 const FIELD_ORDER = ["product_name", "item_highlight", "product_description", "feature_bullets"];
 // Output fields after inheritance, '*' applied: its system_prompt goes in front of the field's own, its
 // other keys are defaults. Fields switched off (enabled: false) are left out.
-function fieldList(cfg: FieldCtx["config"]): [string, FieldSettings][] {
+function fieldList(cfg: FieldCtx["config"], brandVoice?: string | null): [string, FieldSettings][] {
   const all = cfg.fields ?? {};
   const star = all["*"] ?? {};
-  const { system_prompt: starSystem, use_field_prompts: _sw, ...starDefaults } = star;
+  const { system_prompt: starSystem, use_field_prompts: _sw, brand_voice: _bv, ...starDefaults } = star;
   const out: [string, FieldSettings][] = [];
   for (const [name, s] of Object.entries(all)) {
     if (name === "*" || name === "plan") continue;
     const eff: FieldSettings = { ...starDefaults, ...s };
     if (eff.enabled === false) continue;
-    eff.system_prompt = [starSystem, s.system_prompt].map((x) => String(x ?? "").trim()).filter(Boolean).join("\n\n");
+    eff.system_prompt = [starSystem, brandVoice, s.system_prompt].map((x) => String(x ?? "").trim()).filter(Boolean).join("\n\n");
     out.push([name, eff]);
   }
   const rank = (n: string) => (FIELD_ORDER.indexOf(n) + 1 || 99);
@@ -1559,7 +1567,7 @@ interface FieldResult {
 async function processFieldItem(
   item: ItemCtx, fc: FieldCtx, airtableBatchId: string, marketplace: string, createdBy: string,
 ): Promise<"generated" | "failed"> {
-  const fields = fieldList(fc.config);
+  const fields = fieldList(fc.config, fc.brand_voice);
   const planCfg = fc.config.fields?.plan ?? null;
   const usesPlan = fields.some(([, s]) => (s.mode ?? "plan") === "plan");
   const recordFail = async (rawText: string, status: string, note: string, extra: Record<string, unknown> = {}) => {
@@ -1593,8 +1601,8 @@ async function processFieldItem(
         "No product photo in R2 for this model, and the plan is set to Always attach the photo, so nothing was sent to the AI.");
     }
     planSystem = String(planCfg.system_prompt ?? "");
-    planUser = withPhotoLabels(renderTemplate(String(planCfg.user_template ?? ""),
-      pickKeys(fc.facts, planCfg.facts), pickKeys(fc.attributes, planCfg.attributes)), item);
+    planUser = withPhotoLabels(withTaxonomyPreference(renderTemplate(String(planCfg.user_template ?? ""),
+      pickKeys(fc.facts, planCfg.facts), pickKeys(fc.attributes, planCfg.attributes)), fc), item);
     planModel = fieldModelConfig(planCfg, "content_plan");
     const out = await callLLMWithRetries(planSystem, planUser, planModel, planCfg.output_schema ?? {},
       attempts > 0 ? item.image_urls ?? [] : [], attempts, alwaysPhoto);
@@ -1626,7 +1634,9 @@ async function processFieldItem(
       user = renderTemplate(tpl, {}, {}, slice);
     } else {
       if (!hasAnyRequired(fc, s.required_any_of)) return { name, raw: "", system, user: "", model: mc.model!, error: "required facts are empty" };
-      user = withPhotoLabels(renderTemplate(tpl, pickKeys(fc.facts, s.facts), pickKeys(fc.attributes, s.attributes)), item);
+      // No plan to carry the category preferences, so a direct-mode field gets them itself.
+      const own = renderTemplate(tpl, pickKeys(fc.facts, s.facts), pickKeys(fc.attributes, s.attributes));
+      user = withPhotoLabels(usesPlan ? own : withTaxonomyPreference(own, fc), item);
       attempts = Number(s.image_attempts ?? 0);
       images = attempts > 0 ? item.image_urls ?? [] : [];
     }
