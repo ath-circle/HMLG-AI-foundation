@@ -26,6 +26,12 @@
       "port": 8532
     },
     {
+      "name": "prototypes",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8534", "--directory", "prototypes"],
+      "port": 8534
+    },
+    {
       "name": "prompt-assistant-dev",
       "runtimeExecutable": "node",
       "runtimeArgs": [
