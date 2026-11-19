@@ -112,16 +112,18 @@ GRANT ALL ON SCHEMA public TO postgres, anon, authenticated, service_role;
 | Prompt Manager 实际内容（每个平台的 System Prompt / User Template / Validation Rules / Scope） | ✅ `airtable-backup/prompt-manager.json` | 同上，人工把内容抄回新表 |
 | Taxonomy / Fact / Attribute Fields 三张参考表 | ✅ `airtable-backup/*-fields.json` | Taxonomy 还能靠 `scripts/setup_18_push_taxonomy.ps1` 从 Supabase 现有数据重新生成；Fact/Attribute 没有生成脚本，只能照 JSON 手动重建 |
 | Cloudflare Pages 项目本身（项目名、自定义域名绑定） | ❌ | `wrangler pages project create` 之后手动重新绑域名 |
+| Supabase 里的 Prompt 配置：prompt_rows + 三张参考表、字段规则（field_prompt_rules）、品牌语气、类目偏好、合规规则 | ✅ `airtable-backup/prompt-rows.json` | `python scripts/export_prompt_rows.py --restore` 灌回去（upsert，不会发布） |
 
-**`airtable-backup/` 不会自动保持最新**——每次改了 Prompt Manager 的内容、或者改了
-base 的表结构/字段/选项之后，重新跑一次：
+**“update backup” 现在只备份 Supabase**（2026-11-19 起，Airtable 不再备份；上面三行
+Airtable 的文件停在最后一次导出时的样子）。改了 Prompt 配置之后跑：
 
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\export_airtable_config.ps1
+```bash
+python scripts/export_prompt_rows.py
+python scripts/regenerate_all_in_one.py
 ```
 
-然后把 `airtable-backup/` 的改动提交到 git。这一步不会自动发生，跟 SQL 文件一样
-靠人工纪律。
+然后把 `airtable-backup/prompt-rows.json` 和 `sql/ALL_IN_ONE.sql` 的改动提交到 git。
+这一步不会自动发生，跟 SQL 文件一样靠人工纪律。
 
 **重建 Airtable base 后最大的坑**：新建的表/字段会拿到全新的 ID，跟代码里硬编码的
 （`app22cYroH3sMU0e7`、`tblGj0WbHiRVzbIkl`、`fldR88m663I8SIvk6` 这种）完全对不上。

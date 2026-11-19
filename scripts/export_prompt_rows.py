@@ -1,11 +1,14 @@
-"""Backup of the prompt rows kept in Supabase (sql/121): prompt_rows and the three reference lists, to
-airtable-backup/prompt-rows.json (committed to git like the Airtable snapshot beside it).
+"""Backup of the prompt configuration kept in Supabase, to airtable-backup/prompt-rows.json (in git):
+  prompt_rows + its three reference lists (sql/121), and the field-prompt configuration:
+  field_prompt_rules (sql/137), marketplace_brand_voice, taxonomy_preferences, compliance_rules (sql/138).
 
   python scripts/export_prompt_rows.py             write the snapshot
-  python scripts/export_prompt_rows.py --restore   put the snapshot's rows back (upsert by Prompt Code; the
-                                                   publish flag is restored as false, nothing is published)
+  python scripts/export_prompt_rows.py --restore   put the snapshot's rows back (upserts; prompt rows by Prompt Code
+                                                   with publish restored as false, nothing is published; the other
+                                                   tables by their own keys)
 
-scripts/export_airtable_config.ps1 (the "update backup" routine) runs this after the Airtable export.
+This is the "update backup" routine (with scripts/regenerate_all_in_one.py). The Airtable export
+(scripts/export_airtable_config.ps1) is no longer part of it.
 """
 import json
 import os
@@ -46,6 +49,16 @@ if "--restore" in sys.argv:
     sql(f"insert into prompt_rows ({', '.join(cols)}) select {', '.join(cols)} from jsonb_populate_recordset(null::prompt_rows, {lit(rows)}) "
         f"on conflict (prompt_code) do update set {', '.join(f'{c} = excluded.{c}' for c in cols if c != 'prompt_code')}")
     print(f"restored {len(rows)} prompt rows")
+    # Field-prompt configuration (only in snapshots taken after sql/137-138).
+    for table, key in (("field_prompt_rules", "id"), ("marketplace_brand_voice", "marketplace_code"),
+                       ("taxonomy_preferences", "id"), ("compliance_rules", "id")):
+        data = snap.get(table)
+        if not data:
+            continue
+        cols = list(data[0])
+        sql(f"insert into {table} ({', '.join(cols)}) select {', '.join(cols)} from jsonb_populate_recordset(null::{table}, {lit(data)}) "
+            f"on conflict ({key}) do update set {', '.join(f'{c} = excluded.{c}' for c in cols if c != key)}")
+        print(f"restored {len(data)} {table} rows")
     sys.exit(0)
 
 snap = {
@@ -54,8 +67,15 @@ snap = {
     "taxonomy": sql("select * from prompt_ref_taxonomy order by scope"),
     "fact_fields": sql("select * from prompt_ref_fact_fields order by name"),
     "attribute_fields": sql("select * from prompt_ref_attribute_fields order by name"),
+    "field_prompt_rules": sql("select * from field_prompt_rules order by coalesce(marketplace_code, ''), "
+                              "coalesce(category, ''), coalesce(item_type, ''), field"),
+    "marketplace_brand_voice": sql("select * from marketplace_brand_voice order by marketplace_code"),
+    "taxonomy_preferences": sql("select * from taxonomy_preferences order by coalesce(category, ''), coalesce(item_type, '')"),
+    "compliance_rules": sql("select * from compliance_rules order by topic"),
 }
 with open(OUT, "w", encoding="utf-8", newline="\n") as f:
     json.dump(snap, f, ensure_ascii=False, indent=1)
     f.write("\n")
-print(f"  wrote prompt-rows.json ({len(snap['prompt_rows'])} rows, source = {snap['source']})")
+print(f"  wrote prompt-rows.json ({len(snap['prompt_rows'])} prompt rows, source = {snap['source']}; "
+      f"{len(snap['field_prompt_rules'])} field rules, {len(snap['marketplace_brand_voice'])} brand voices, "
+      f"{len(snap['taxonomy_preferences'])} taxonomy preferences, {len(snap['compliance_rules'])} compliance rules)")
