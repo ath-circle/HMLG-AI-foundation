@@ -10,25 +10,21 @@
                            "name":  "Model Number"
                        },
                        {
-                           "type":  "multilineText",
-                           "id":  "fldQgqzWq69nD939W",
-                           "name":  "Product Name"
-                       },
-                       {
-                           "type":  "multilineText",
-                           "id":  "fldDX9S0cRNHtHaZg",
-                           "name":  "Product Description"
-                       },
-                       {
-                           "type":  "multilineText",
-                           "id":  "fldF2ZPxPbh39CGao",
-                           "name":  "Feature Bullets"
-                       },
-                       {
                            "type":  "singleLineText",
                            "id":  "fldW105TS8kwfJrqr",
                            "name":  "Created By",
                            "description":  "[Written by the system] Name typed into the \"Your name\" field on the web Generate page when the batch was submitted. One value per batch, copied onto every item row that batch produces."
+                       },
+                       {
+                           "type":  "multipleRecordLinks",
+                           "options":  {
+                                           "linkedTableId":  "tbln1E5n57DPZSh7I",
+                                           "isReversed":  false,
+                                           "prefersSingleRecordLink":  false,
+                                           "inverseLinkFieldId":  "fldaO7CPsKJYbtPwA"
+                                       },
+                           "id":  "fldcCrJkxz00I99FL",
+                           "name":  "Batch"
                        },
                        {
                            "type":  "singleSelect",
@@ -76,7 +72,7 @@
                                                            },
                                                            {
                                                                "id":  "sel4cyzyluOEDqONt",
-                                                               "name":  "Wayfair-test1002",
+                                                               "name":  "Wayfair-test1111",
                                                                "color":  "tealLight2"
                                                            },
                                                            {
@@ -95,15 +91,19 @@
                            "name":  "Marketplace"
                        },
                        {
-                           "type":  "multipleRecordLinks",
-                           "options":  {
-                                           "linkedTableId":  "tbln1E5n57DPZSh7I",
-                                           "isReversed":  false,
-                                           "prefersSingleRecordLink":  false,
-                                           "inverseLinkFieldId":  "fldaO7CPsKJYbtPwA"
-                                       },
-                           "id":  "fldcCrJkxz00I99FL",
-                           "name":  "Batch"
+                           "type":  "multilineText",
+                           "id":  "fldQgqzWq69nD939W",
+                           "name":  "Product Name"
+                       },
+                       {
+                           "type":  "multilineText",
+                           "id":  "fldDX9S0cRNHtHaZg",
+                           "name":  "Product Description"
+                       },
+                       {
+                           "type":  "multilineText",
+                           "id":  "fldF2ZPxPbh39CGao",
+                           "name":  "Feature Bullets"
                        },
                        {
                            "type":  "singleLineText",
@@ -775,86 +775,6 @@
         "views":  [
                       {
                           "id":  "viwcWBu8V14XMIdYv",
-                          "name":  "Grid view",
-                          "type":  "grid"
-                      }
-                  ]
-    },
-    {
-        "id":  "tblhqtoAvpRaG9kIr",
-        "name":  "Marketplace Collection Names",
-        "description":  "生成/维护每个 collection 在各个 marketplace 上使用的名字。对应 Supabase collection_marketplace_names 表。",
-        "primaryFieldId":  "fldFtlrhVNSWrq50q",
-        "fields":  [
-                       {
-                           "type":  "singleLineText",
-                           "id":  "fldFtlrhVNSWrq50q",
-                           "name":  "Collection Name"
-                       },
-                       {
-                           "type":  "singleLineText",
-                           "id":  "fldW4zBeRFgIq5QHG",
-                           "name":  "Marketplace"
-                       },
-                       {
-                           "type":  "singleLineText",
-                           "id":  "flda6DXOpeAV5g4yg",
-                           "name":  "Final Name"
-                       },
-                       {
-                           "type":  "singleSelect",
-                           "options":  {
-                                           "choices":  [
-                                                           {
-                                                               "id":  "selWfJ5tCh6rq6YW2",
-                                                               "name":  "Confirmed",
-                                                               "color":  "grayLight2"
-                                                           }
-                                                       ]
-                                       },
-                           "id":  "fldkvsxUFpXsKYZlF",
-                           "name":  "Status"
-                       },
-                       {
-                           "type":  "singleLineText",
-                           "id":  "fld8L81OnWAFuf6TO",
-                           "name":  "Generated Name"
-                       },
-                       {
-                           "type":  "singleLineText",
-                           "id":  "fldBU3ROH15zqchpH",
-                           "name":  "Confirmed By"
-                       },
-                       {
-                           "type":  "singleLineText",
-                           "id":  "fldQK0N9vZeODZ89A",
-                           "name":  "Supabase Row ID"
-                       },
-                       {
-                           "type":  "createdTime",
-                           "options":  {
-                                           "result":  {
-                                                          "type":  "dateTime",
-                                                          "options":  {
-                                                                          "dateFormat":  {
-                                                                                             "name":  "local",
-                                                                                             "format":  "l"
-                                                                                         },
-                                                                          "timeFormat":  {
-                                                                                             "name":  "12hour",
-                                                                                             "format":  "h:mma"
-                                                                                         },
-                                                                          "timeZone":  "client"
-                                                                      }
-                                                      }
-                                       },
-                           "id":  "flduBhBwWgjjVwAgJ",
-                           "name":  "Created Date"
-                       }
-                   ],
-        "views":  [
-                      {
-                          "id":  "viw4e2YaspGUIeRQW",
                           "name":  "Grid view",
                           "type":  "grid"
                       }
