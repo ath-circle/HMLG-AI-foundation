@@ -558,7 +558,7 @@ const MODALS = {
         <div class="willdo"><div class="wd"><span class="ok">${ic('check')}</span><div>${tr('复制 ' + n + ' 个格子和全部设置（白名单、Schema、长度变量、模型）', 'Copy ' + n + ' ' + plural(n, 'cell', 'cells') + ' and all settings (whitelist, Schema, length variables, model)')}</div></div>
           <div class="wd"><span class="add">${ic('plus')}</span><div>${tr('Airtable：在 Prompt Manager、Generation Items 两张表里新增 Marketplace 选项「', 'Airtable: add the Marketplace option “')}<span id="fork-mp">${esc(mp)}</span>${tr('」', '” in the Prompt Manager and Generation Items tables')}</div></div>
           <div class="wd"><span class="add">${ic('plus')}</span><div>${tr('Supabase：登记这个 marketplace（Publish 时自动完成）', 'Supabase: register this marketplace (done automatically on Publish)')}</div></div>
-          <div class="wd"><span class="ok">${ic('check')}</span><div>${tr('测试时：在 Listing Generator 里选「Other…」，输入这个名字就能用测试 prompt 生成', 'To test: in the Listing Generator pick “Other…” and type this name to generate with the test prompt')}</div></div></div>`,
+          <div class="wd"><span class="ok">${ic('check')}</span><div>${tr('测试时：在 Product Content Generation 里选「Other…」，输入这个名字就能用测试 prompt 生成', 'To test: in the Product Content Generation pick “Other…” and type this name to generate with the test prompt')}</div></div></div>`,
       foot: `<button class="btn" data-act="modal-close">${tr('取消', 'Cancel')}</button><button class="btn primary" id="fork-go" data-act="fork-go" ${prob ? 'disabled' : ''}>${tr('创建测试模板', 'Create the test prompt')}</button>`,
     };
   },

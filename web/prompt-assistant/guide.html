@@ -349,7 +349,7 @@
     <div class="tablewrap"><table class="t">
       <tr><th>写法</th><th>谁来填</th><th>出现在哪</th></tr>
       <tr><td><code class="v">⟦…⟧</code></td><td>这个工具。推送时展开成最终文字，Airtable 里看不到它</td><td>System Prompt、Optimization、Output Schema、Validation Rules</td></tr>
-      <tr><td><code>{slot}</code>，如 <code>{attributes}</code></td><td>Listing Generator，生成时按产品填</td><td>User Template</td></tr>
+      <tr><td><code>{slot}</code>，如 <code>{attributes}</code></td><td>Product Content Generation，生成时按产品填</td><td>User Template</td></tr>
       <tr><td><code>{{…}}</code></td><td>没有任何程序会填它，原样发给模型。页面标警告，可以替换成一段文字或停用那一格</td><td>任何地方（多是历史遗留）</td></tr>
       <tr><td><code>{x}</code></td><td>System Prompt 不替换花括号，原样发给模型。页面标「{ } 原样」</td><td>System Prompt</td></tr>
     </table></div>
@@ -493,7 +493,7 @@
     <ol class="steps">
       <li><span class="n">1</span><span class="t">在生产 prompt 上点 <span class="ui">Fork 成测试</span>，起个后缀（如 <code>test0930</code> 或你的名字）。测试的 Marketplace 是「原名-后缀」。它复制所有格子和设置；<b>共享块默认变成各自的本地文字</b>，改测试不会影响生产（勾「测试副本继续共享这些块」才继续共享，那样在测试里改共享块会连生产一起改）。</span></li>
       <li><span class="n">2</span><span class="t">Fork 本身不碰 Airtable。第一次推送这个测试 prompt 时，才会在 Prompt Manager 新建一行（有权限的话顺带创建 Marketplace 选项）。</span></li>
-      <li><span class="n">3</span><span class="t">试：在 Listing Generator 里 Marketplace 选「Other…」，输入这个测试名，就会用测试 prompt 生成。</span></li>
+      <li><span class="n">3</span><span class="t">试：在 Product Content Generation 里 Marketplace 选「Other…」，输入这个测试名，就会用测试 prompt 生成。</span></li>
       <li><span class="n">4</span><span class="t">做好了，在测试 prompt 上点 <span class="ui">合回生产</span>：列出它和生产模板的差异，勾选要搬回去的改动，<span class="ui">应用到生产模板</span>。<b>这只改工具里的生产模板</b>；Airtable 里的生产那一行还没动。要让它生效，到生产模板里「推到 Airtable」，需要的话再 Publish。</span></li>
     </ol>
 <figure class="shot"><a href="img/fork.png" target="_blank" rel="noopener"><img src="img/fork.png" alt="Fork 成测试" loading="lazy"></a><figcaption>Fork 成测试：起个后缀，看清会做什么。</figcaption></figure>
@@ -507,7 +507,7 @@
     <figure class="shot"><a href="img/new.png" target="_blank" rel="noopener"><img src="img/new.png" alt="新建模板" loading="lazy"></a><figcaption>新建模板：先选从哪里开始，再选分类。</figcaption></figure>
 
     <p>左上 <span class="ui">新建</span>：① 从哪里开始：任何一个现有模板，或空白；② 分类：Marketplace（或新 Marketplace）、环境（生产 / 测试，测试要填后缀）、1 / 2 calls、Scope、Prompt Name。从另一个 marketplace 的模板复制时，可以勾选把文字里的 marketplace 名一起换掉。</p>
-    <p>新建的 prompt 在第一次推送之前只存在 Supabase 里（草稿）；第一次推送才会在 Airtable 新建一行。新 Marketplace 先作为自定义名使用（和 Listing Generator 的「Other…」一样）；要成为正式 marketplace，还需要开发者把它加进 <code>supabase/functions/_shared/marketplaces.ts</code>。</p>
+    <p>新建的 prompt 在第一次推送之前只存在 Supabase 里（草稿）；第一次推送才会在 Airtable 新建一行。新 Marketplace 先作为自定义名使用（和 Product Content Generation 的「Other…」一样）；要成为正式 marketplace，还需要开发者把它加进 <code>supabase/functions/_shared/marketplaces.ts</code>。</p>
 
     <h3>删除：先停用，再确认两次</h3>
     <figure class="shot"><a href="img/delete.png" target="_blank" rel="noopener"><img src="img/delete.png" alt="删除" loading="lazy"></a><figcaption>删除：第 1 步先停用，第 2 步勾选清单，再输入名字确认。</figcaption></figure>
@@ -679,7 +679,7 @@
     <div class="tablewrap"><table class="t">
       <tr><th>Written as</th><th>Who fills it in</th><th>Where it appears</th></tr>
       <tr><td><code class="v">⟦…⟧</code></td><td>This tool. It is expanded into the final text when you push; you never see it in Airtable</td><td>System Prompt, Optimization, Output Schema, Validation Rules</td></tr>
-      <tr><td><code>{slot}</code>, e.g. <code>{attributes}</code></td><td>The Listing Generator, per product when listings are generated</td><td>User Template</td></tr>
+      <tr><td><code>{slot}</code>, e.g. <code>{attributes}</code></td><td>The Product Content Generation, per product when listings are generated</td><td>User Template</td></tr>
       <tr><td><code>{{…}}</code></td><td>Nothing fills it in; it goes to the model as it is. The page flags a warning, and you can replace it with a piece of text or turn that cell off</td><td>Anywhere (mostly left over from the past)</td></tr>
       <tr><td><code>{x}</code></td><td>A System Prompt does not fill in curly braces; it goes to the model as it is. The page marks it “{ } as is”</td><td>System Prompt</td></tr>
     </table></div>
@@ -823,7 +823,7 @@
     <ol class="steps">
       <li><span class="n">1</span><span class="t">On a production prompt click <span class="ui">Fork as test</span> and give a suffix (such as <code>test0930</code> or your name). The test's Marketplace is “name-suffix”. It copies every cell and setting; <b>shared blocks become local text by default</b>, so editing the test does not affect production (tick “The test copy keeps sharing these blocks” to keep sharing, in which case editing a shared block in the test changes production too).</span></li>
       <li><span class="n">2</span><span class="t">The fork itself does not touch Airtable. Only the first time you push this test prompt is a row created in the Prompt Manager (along with the Marketplace option, if you have the permission).</span></li>
-      <li><span class="n">3</span><span class="t">To try it: in the Listing Generator choose “Other…” as the Marketplace and type this test name; listings are then generated with the test prompt.</span></li>
+      <li><span class="n">3</span><span class="t">To try it: in the Product Content Generation choose “Other…” as the Marketplace and type this test name; listings are then generated with the test prompt.</span></li>
       <li><span class="n">4</span><span class="t">When it is good, click <span class="ui">Merge back to production</span> on the test prompt: it lists the differences from the production prompt, you tick the changes to move back and click <span class="ui">Apply to the production prompt</span>. <b>This only changes the production prompt in the tool</b>; the production row in Airtable has not been touched. To make it take effect, open the production prompt, “Push to Airtable”, and Publish if needed.</span></li>
     </ol>
 <figure class="shot"><a href="img/en/fork.png" target="_blank" rel="noopener"><img src="img/en/fork.png" alt="Fork as test" loading="lazy"></a><figcaption>Fork as test: give a suffix and see what will be done.</figcaption></figure>
@@ -837,7 +837,7 @@
     <figure class="shot"><a href="img/en/new.png" target="_blank" rel="noopener"><img src="img/en/new.png" alt="New prompt" loading="lazy"></a><figcaption>New prompt: first choose where to start from, then the classification.</figcaption></figure>
 
     <p><span class="ui">New</span> at the top left: ① where to start from: any existing prompt, or blank; ② classification: Marketplace (or a new Marketplace), Env (production / test; a test needs a suffix), 1 / 2 calls, Scope, Prompt Name. When copying from another marketplace's prompt you can tick to replace the marketplace name in the text too.</p>
-    <p>Until its first push a new prompt exists only in Supabase (a draft); the first push creates the row in Airtable. A new Marketplace is used as a custom name for now (like “Other…” in the Listing Generator); to become an official marketplace a developer also has to add it to <code>supabase/functions/_shared/marketplaces.ts</code>.</p>
+    <p>Until its first push a new prompt exists only in Supabase (a draft); the first push creates the row in Airtable. A new Marketplace is used as a custom name for now (like “Other…” in the Product Content Generation); to become an official marketplace a developer also has to add it to <code>supabase/functions/_shared/marketplaces.ts</code>.</p>
 
     <h3>Delete: retire first, then confirm twice</h3>
     <figure class="shot"><a href="img/en/delete.png" target="_blank" rel="noopener"><img src="img/en/delete.png" alt="Delete" loading="lazy"></a><figcaption>Delete: step 1 is to retire, step 2 to tick the checklist, then type the name to confirm.</figcaption></figure>

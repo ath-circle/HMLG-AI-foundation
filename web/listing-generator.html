@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Listing Generator</title>
+<title>Product Content Generation</title>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;600;700&family=Noto+Sans+SC:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
@@ -192,11 +192,11 @@
 
   <div id="lgHead">
     <p class="kicker" data-i18n="lg.kicker">Listing Automation</p>
-    <h1 data-i18n="lg.title">Listing Generator</h1>
+    <h1 data-i18n="lg.title">Product Content Generation</h1>
     <p class="sub" data-i18n="lg.sub">Paste model numbers, pick a marketplace, and the AI writes the listing copy. Results land in Airtable for review.</p>
   </div>
 
-  <div class="card hidden" id="signedOutCard" style="margin-top:26px" data-i18n="lg.signIn.body">Sign in at the top right to use the Listing Generator — every account (reviewer, editor, or admin) can generate copy; editor and admin get extra tabs.</div>
+  <div class="card hidden" id="signedOutCard" style="margin-top:26px" data-i18n="lg.signIn.body">Sign in at the top right to use the Product Content Generation — every account (reviewer, editor, or admin) can generate copy; editor and admin get extra tabs.</div>
 
   <div class="tabs hidden" id="tabs">
     <button class="tab-btn" id="tabCollections" type="button" data-i18n="lg.tab.collections">Collection Names</button>
@@ -554,9 +554,9 @@ addStrings({
   zh: {
     'lg.guide': '使用说明',
     'lg.kicker': '文案自动化',
-    'lg.title': 'Listing 文案生成器',
+    'lg.title': '产品内容生成',
     'lg.sub': '粘贴型号、选一个平台，AI 帮你写好 listing 文案，结果会写进 Airtable 等你审核。',
-    'lg.signIn.body': '右上角登录后才能使用 Listing Generator——reviewer、editor、admin 账号都能生成文案；editor 和 admin 能看到更多标签页。',
+    'lg.signIn.body': '右上角登录后才能使用 Product Content Generation——reviewer、editor、admin 账号都能生成文案；editor 和 admin 能看到更多标签页。',
     'lg.resume': '恢复批次',
     'lg.resumePh': '例如 WF-...-bs8f',
     'lg.resumeTitle': '粘贴 Batch Code，回到这个批次的进度条和取消按钮。',
@@ -773,9 +773,9 @@ addStrings({
   en: {
     'lg.guide': 'Guide',
     'lg.kicker': 'Listing Automation',
-    'lg.title': 'Listing Generator',
+    'lg.title': 'Product Content Generation',
     'lg.sub': 'Paste model numbers, pick a marketplace, and the AI writes the listing copy. Results land in Airtable for review.',
-    'lg.signIn.body': 'Sign in at the top right to use the Listing Generator — every account (reviewer, editor, or admin) can generate copy; editor and admin get extra tabs.',
+    'lg.signIn.body': 'Sign in at the top right to use the Product Content Generation — every account (reviewer, editor, or admin) can generate copy; editor and admin get extra tabs.',
     'lg.resume': 'Resume a batch',
     'lg.resumePh': 'e.g. WF-...-bs8f',
     'lg.resumeTitle': 'Paste a Batch Code to get back to its progress bar and Cancel button.',
@@ -1231,7 +1231,7 @@ var tour = initTour({
   onEnd: tourRestoreSnap,
   steps: [
     { target: "#lgHead", enter: () => tourView("generate"),
-      title: { zh: "Listing 文案生成器", en: "Listing Generator" },
+      title: { zh: "产品内容生成", en: "Product Content Generation" },
       body: { zh: "<p>这个页面做两件事：</p><ul><li><b>Collection Names</b>：给每个平台生成并确认各自的系列名（Collection Name）。</li><li><b>Listing 生成</b>：贴型号、选平台，AI 按该平台提示词写标题、卖点、描述，结果落到 Airtable 供 review。</li></ul><p>导览会先带你走一遍 Collection Names，再回来走 Listing 生成。中间会出现<b>示例数据</b>，只是演示，不会真的提交。</p>",
               en: "<p>This page does two things:</p><ul><li><b>Collection Names</b> — generate and confirm each marketplace's own collection name.</li><li><b>Listing generation</b> — paste model numbers, pick a marketplace, and the AI writes the title, bullets and description with that marketplace's prompt. Results land in Airtable for review.</li></ul><p>The tour walks Collection Names first, then listing generation. Screens that appear <b>after</b> a click use <b>sample data</b> — it's only a demo, nothing is submitted.</p>" } },
     { target: "#auth", enter: () => tourView("generate"),

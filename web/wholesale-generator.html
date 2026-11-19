@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Wholesale Generator</title>
+<title>Wholesale Content Generation</title>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;600;700&family=Noto+Sans+SC:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
@@ -29,7 +29,7 @@
     --ok:#7fa683; --warn:#d4b25c; --warn-soft:#332c17; --bad:#d98080;
     color-scheme: dark;
   }
-  /* Same top bar as the Listing Generator: back link on the left, then
+  /* Same top bar as the Product Content Generation: back link on the left, then
      language / theme / sign-in / Guide on the right. Scoped to .topbar so this
      page's own global button / input rules don't stretch the small controls. */
   .topbar{
@@ -169,12 +169,12 @@
 
   <div id="wgHead">
     <p class="kicker" data-i18n="wg.kicker">Listing Automation</p>
-    <h1 data-i18n="wg.title">Wholesale Generator</h1>
+    <h1 data-i18n="wg.title">Wholesale Content Generation</h1>
     <p class="sub" data-i18n="wg.sub">Paste model numbers and the AI writes the website-wholesale listing copy. Results land in Airtable for review.</p>
   </div>
 
-  <div class="card hidden" id="signedOutCard" style="margin-top:26px" data-i18n="wg.signIn.body">Sign in at the top right to use the Wholesale Generator — it is for editor and admin accounts; admin also gets the Payload Viewer.</div>
-  <div class="card hidden" id="noAccessCard" style="margin-top:26px" data-i18n="wg.noAccess">Your account can't use the Wholesale Generator — it is for editor and admin accounts. Ask an admin for editor access.</div>
+  <div class="card hidden" id="signedOutCard" style="margin-top:26px" data-i18n="wg.signIn.body">Sign in at the top right to use the Wholesale Content Generation — it is for editor and admin accounts; admin also gets the Payload Viewer.</div>
+  <div class="card hidden" id="noAccessCard" style="margin-top:26px" data-i18n="wg.noAccess">Your account can't use the Wholesale Content Generation — it is for editor and admin accounts. Ask an admin for editor access.</div>
 
   <div class="tabs hidden" id="tabs">
     <button class="tab-btn active" id="tabGenerate" type="button" data-i18n="wg.tab.generate">Generate</button>
@@ -324,10 +324,10 @@ addStrings({
   zh: {
     'wg.guide': '使用说明',
     'wg.kicker': '文案自动化',
-    'wg.title': 'Wholesale 文案生成器',
+    'wg.title': 'Wholesale 内容生成',
     'wg.sub': '粘贴型号，AI 帮你写 website-wholesale 的 listing 文案，结果会写进 Airtable 等你审核。「内容导入」标签页把每月的 New Arrival 文案和 New Template 属性存进数据库，「导出生成内容」标签页再把它们导出成 Excel。',
-    'wg.signIn.body': '右上角登录后才能使用 Wholesale Generator——只有 editor 和 admin 账号可以用；admin 还能看到 Payload 查看器。',
-    'wg.noAccess': '你的账号不能使用 Wholesale Generator——只有 editor 和 admin 账号可以用。需要的话请找 admin 开通 editor 权限。',
+    'wg.signIn.body': '右上角登录后才能使用 Wholesale Content Generation——只有 editor 和 admin 账号可以用；admin 还能看到 Payload 查看器。',
+    'wg.noAccess': '你的账号不能使用 Wholesale Content Generation——只有 editor 和 admin 账号可以用。需要的话请找 admin 开通 editor 权限。',
     'wg.resume': '恢复批次',
     'wg.resumePh': '例如 WS-...-bs8f',
     'wg.resumeTitle': '粘贴 Batch Code，回到这个批次的进度条和取消按钮。',
@@ -437,10 +437,10 @@ addStrings({
   en: {
     'wg.guide': 'Guide',
     'wg.kicker': 'Listing Automation',
-    'wg.title': 'Wholesale Generator',
+    'wg.title': 'Wholesale Content Generation',
     'wg.sub': 'Paste model numbers and the AI writes the website-wholesale listing copy. Results land in Airtable for review. The Content Import tab saves each month\'s New Arrival copy and New Template attributes into the database; the Export Generated Content tab exports them back to Excel.',
-    'wg.signIn.body': 'Sign in at the top right to use the Wholesale Generator — it is for editor and admin accounts; admin also gets the Payload Viewer.',
-    'wg.noAccess': "Your account can't use the Wholesale Generator — it is for editor and admin accounts. Ask an admin for editor access.",
+    'wg.signIn.body': 'Sign in at the top right to use the Wholesale Content Generation — it is for editor and admin accounts; admin also gets the Payload Viewer.',
+    'wg.noAccess': "Your account can't use the Wholesale Content Generation — it is for editor and admin accounts. Ask an admin for editor access.",
     'wg.resume': 'Resume a batch',
     'wg.resumePh': 'e.g. WS-...-bs8f',
     'wg.resumeTitle': 'Paste a Batch Code to get back to its progress bar and Cancel button.',
@@ -640,14 +640,14 @@ var tour = initTour({
   onEnd: () => { contentImport?.demoOff(); selectTab("generate"); },
   steps: [
     { target: "#wgHead", enter: viewGenerate, section: TOUR_SEC_GENERATE,
-      title: { zh: "Wholesale 文案生成器", en: "Wholesale Generator" },
+      title: { zh: "Wholesale 内容生成", en: "Wholesale Content Generation" },
       body: { zh: "<p>贴型号，AI 按 <b>website-wholesale</b> 的提示词写标题、卖点、描述，结果落到 Airtable 供 review。</p>", en: "<p>Paste model numbers and the AI writes the title, bullets and description with the <b>website-wholesale</b> prompt. Results land in Airtable for review.</p>" } },
     { target: "#auth", enter: viewGenerate, section: TOUR_SEC_GENERATE,
       title: { zh: "先登录", en: "Sign in first" },
       body: { zh: "用公司账号邮箱 + 密码登录。生成文案会写入数据，需要登录。", en: "Sign in with your company email and password. Generating copy writes data, so you need to be signed in." } },
     { target: "#mpChip", enter: viewGenerate, section: TOUR_SEC_GENERATE,
       title: { zh: "平台是固定的", en: "The marketplace is fixed" },
-      body: { zh: "这个页面只做 <b>website-wholesale</b>，不用选平台。其他平台请用 Listing Generator。", en: "This page only does <b>website-wholesale</b> — there is nothing to pick. Use the Listing Generator for other marketplaces." } },
+      body: { zh: "这个页面只做 <b>website-wholesale</b>，不用选平台。其他平台请用 Product Content Generation。", en: "This page only does <b>website-wholesale</b> — there is nothing to pick. Use the Product Content Generation for other marketplaces." } },
     { target: "#models", enter: viewGenerate, section: TOUR_SEC_GENERATE,
       title: { zh: "贴型号", en: "Paste model numbers" },
       body: { zh: "<p><b>一行一个</b>，可以直接从 Excel 整列复制。右上角实时显示识别到几个。</p><p>系统会从产品库取这些型号的资料，再交给 AI 写。</p>", en: "<p><b>One per line</b> — paste a whole Excel column. The counter shows how many were recognised.</p><p>The system pulls each model's product data from the catalog and hands it to the AI.</p>" } },
@@ -1063,7 +1063,7 @@ let currentAirtableBatchId = "";
 let cancelRequested = false;
 
 // Persisted so a page refresh while a batch is still running doesn't lose
-// track of it. Its own key (not "activeBatch"): the Listing Generator is on
+// track of it. Its own key (not "activeBatch"): the Product Content Generation is on
 // the same origin and would otherwise pick up — and clear — this page's batch.
 const ACTIVE_BATCH_KEY = "activeBatch:" + MARKETPLACE;
 function saveActiveBatch(batchId, batchCode, airtableBatchId) {

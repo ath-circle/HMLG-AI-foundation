@@ -1,5 +1,5 @@
 // =============================================================
-// content-import.js · the "Content Import" tab of the Listing Generator
+// content-import.js · the "Content Import" tab of the Product Content Generation
 //
 // Upload a New Arrival or New Template workbook -> parse it here in the
 // browser (content-parse.js) -> save it as a STAGED batch and show the preview

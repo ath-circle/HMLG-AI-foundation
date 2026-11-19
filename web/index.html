@@ -27,7 +27,7 @@
     --bad:#d98080;
     color-scheme: dark;
   }
-  /* Top bar: same structure as the Dropbox Export / Listing Generator pages —
+  /* Top bar: same structure as the Dropbox Export / Product Content Generation pages —
      language and theme switches, then sign-in, grouped on the right. */
   .topbar{
     display:flex; align-items:center; gap:14px; padding:10px 20px;
@@ -158,7 +158,7 @@
     <a class="app-card" href="/listing-generator">
       <span class="num">01</span>
       <span class="body">
-        <h2 data-i18n="home.lg.title">Listing Generator</h2>
+        <h2 data-i18n="home.lg.title">Product Content Generation</h2>
         <p data-i18n="home.lg.desc">Paste model numbers, pick a marketplace, and the AI writes the listing copy. Results land in Airtable for review.</p>
       </span>
       <span class="arrow">&rarr;</span>
@@ -166,7 +166,7 @@
     <a class="app-card hidden" id="wgCard" href="/wholesale-generator">
       <span class="num">02</span>
       <span class="body">
-        <h2 data-i18n="home.wg.title">Wholesale Generator</h2>
+        <h2 data-i18n="home.wg.title">Wholesale Content Generation</h2>
         <p data-i18n="home.wg.desc">Paste model numbers and the AI writes the website-wholesale listing copy. Results land in Airtable for review.</p>
       </span>
       <span class="arrow">&rarr;</span>
@@ -230,9 +230,9 @@ import { setRemember } from '/export-template/auth-storage.js';
 addStrings({
   zh: {
     'home.kicker': 'HMLG 内部工具', 'home.title': 'PIM 平台', 'home.sub': '选一个工具。',
-    'home.lg.title': 'Listing 文案生成器',
+    'home.lg.title': '产品内容生成',
     'home.lg.desc': '粘贴型号、选一个平台，AI 帮你写好 listing 文案，结果会写进 Airtable 等你审核。',
-    'home.wg.title': 'Wholesale 文案生成器',
+    'home.wg.title': 'Wholesale 内容生成',
     'home.wg.desc': '粘贴型号，AI 帮你写 website-wholesale 的 listing 文案，结果会写进 Airtable 等你审核。',
     'home.r2.title': '照片上传到 Cloud',
     'home.r2.desc': '把整个产品照片文件夹拖进来，逐张检查路径里的内部型号，通过的直接传到 Cloud。',
@@ -260,9 +260,9 @@ addStrings({
   },
   en: {
     'home.kicker': 'HMLG Internal', 'home.title': 'PIM Platform', 'home.sub': 'Pick a tool.',
-    'home.lg.title': 'Listing Generator',
+    'home.lg.title': 'Product Content Generation',
     'home.lg.desc': 'Paste model numbers, pick a marketplace, and the AI writes the listing copy. Results land in Airtable for review.',
-    'home.wg.title': 'Wholesale Generator',
+    'home.wg.title': 'Wholesale Content Generation',
     'home.wg.desc': 'Paste model numbers and the AI writes the website-wholesale listing copy. Results land in Airtable for review.',
     'home.r2.title': 'Photo Upload to Cloud',
     'home.r2.desc': 'Drop a whole folder of product photos; each one is checked against the model numbers in the system, then uploaded straight to the cloud.',
@@ -318,7 +318,7 @@ function applyGate(session) {
   setTimeout(() => refreshAdminTools(who), 0);
 }
 
-// Prompt Assistant and Wholesale Generator are listed for active editors and admins; reviewers never see them. UI
+// Prompt Assistant and Wholesale Content Generation are listed for active editors and admins; reviewers never see them. UI
 // only: the tool's page and its Edge Function check the role again. A signed-in
 // user may read their own app_users row (policy app_users_self_read), which is all this needs.
 const adminCards = [document.getElementById("paCard"), document.getElementById("wgCard")];
