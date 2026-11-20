@@ -123,6 +123,14 @@ select,input[type=search],input[type=text],textarea{background:var(--bg);border:
 .tabulator .tabulator-header .tabulator-col.tabulator-range-highlight{background:var(--sel-bg)!important;box-shadow:inset 0 -3px 0 var(--accent)}
 .tabulator .tabulator-header .tabulator-col.tabulator-range-highlight .tabulator-col-content,
 .tabulator .tabulator-header .tabulator-col.tabulator-range-highlight .tabulator-col-title{color:var(--sel-ink)!important}
+/* a simple "working" spinner: on the Generate button, over the new-batch sheet, and while a batch loads */
+#grid{position:relative}
+.spinner{display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;vertical-align:-2px;animation:rvspin .8s linear infinite}
+.spinner.big{width:38px;height:38px;border-width:4px;color:var(--accent)}
+.btn.loading::before{content:"";display:inline-block;width:11px;height:11px;margin-right:7px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;vertical-align:-1px;animation:rvspin .8s linear infinite}
+.draft-busy{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;border-radius:10px;
+  background:color-mix(in srgb,var(--bg) 72%,transparent);backdrop-filter:blur(1.5px);color:var(--ink);font-weight:600}
+@media (prefers-reduced-motion:reduce){.spinner,.btn.loading::before{animation-duration:2.4s}}
 /* a new batch: what is still missing gets a red frame */
 #dMp.invalid,.draftwrap.invalid{outline:2px solid #e5484d;outline-offset:1px;animation:rvshake .35s}
 .draftwrap.invalid{outline-offset:-2px}
@@ -258,6 +266,7 @@ const TXT = {
     fieldLabels:{product_name:'产品名称', item_highlight:'亮点', product_description:'产品描述', feature_bullets:'卖点', romance_copy:'产品描述'},
     newBatch:'+ 新批次', dTitle:'新批次', dPickMp:'选择平台', dClear:'清空', dCancel:'取消', dGo:'生成',
     dHint:'从 Excel 复制一列型号，点第一格粘贴；也可以一格一格输入。重复的型号会自动去掉。', dPaste:'在这里粘贴型号…',
+    dStarting:'正在创建批次…',
     dNeedMp:'先选平台', dNeedModels:'先输入或粘贴型号',
     dCount:'{n} 个型号', dTooMany:'一次最多 {max} 个', dConfirm:'生成 {n} 个型号（{mp}）？每个型号会调用 AI。', dStarted:'已开始：{code}',
     progress:'生成中 {done}/{total}', progressDone:'生成完成：成功 {ok}，失败 {bad}',
@@ -290,6 +299,7 @@ const TXT = {
     fieldLabels:{product_name:'Product Name', item_highlight:'Item Highlight', product_description:'Product Description', feature_bullets:'Feature Bullets', romance_copy:'Product Description'},
     newBatch:'+ New batch', dTitle:'New batch', dPickMp:'Pick a marketplace', dClear:'Clear', dCancel:'Cancel', dGo:'Generate',
     dHint:'Copy a column of model numbers from Excel and paste into the first cell, or type them one by one. Duplicates are dropped.', dPaste:'Paste model numbers here…',
+    dStarting:'Creating the batch…',
     dNeedMp:'Pick a marketplace first', dNeedModels:'Enter or paste model numbers first',
     dCount:'{n} model(s)', dTooMany:'At most {max} at a time', dConfirm:'Generate {n} model(s) for {mp}? Each one calls the AI.', dStarted:'Started: {code}',
     progress:'Generating {done}/{total}', progressDone:'Done: {ok} generated, {bad} failed',
@@ -708,14 +718,24 @@ async function draftGo(){
     toast(t(!code ? 'dNeedMp' : 'dNeedModels'), 3500); return;
   }
   if (!confirm(t('dConfirm', { n:models.length, mp:mpName(code) }))) return;
-  $('#dGo').disabled = true;
+  setDraftBusy(true);
   try {
     const res = await API({ action:'start', marketplace:START_NAME[code], model_numbers:models, created_by:ME.name });
     toast(t('dStarted', { code:res.batch_code }), 4000);
     BATCHES.unshift({ batch_id:res.batch_id, batch_code:res.batch_code, marketplace_code:code, created_by:ME.name || null, item_count:res.accepted ?? models.length, created_at:new Date().toISOString() });
     leaveDraft(); $('#mp').value = code; fillCreators(); $('#by').value = ''; fillBatches(); $('#batch').value = res.batch_id;
     await loadBatch();            // opens the batch (Waiting rows) and starts watching it
-  } catch (e) { toast(t('fail', {m:e.message}), 8000); draftCounts(); }
+  } catch (e) { toast(t('fail', {m:e.message}), 8000); }
+  finally { setDraftBusy(false); }
+}
+// while the batch is being created (a few seconds) the page shows a spinner instead of looking frozen
+function setDraftBusy(on){
+  const g = $('#grid'); g.querySelector('.draft-busy')?.remove();
+  if (on) g.insertAdjacentHTML('beforeend', `<div class="draft-busy"><span class="spinner big"></span><div>${esc(t('dStarting'))}</div></div>`);
+  for (const id of ['dGo', 'dClear', 'dCancel', 'dMp']) $('#' + id).disabled = on;
+  $('#dGo').classList.toggle('loading', on); $('#dGo').textContent = on ? t('dStarting') : t('dGo');
+  g.querySelectorAll('table.draft input, table.draft button').forEach(el => { el.disabled = on; });
+  if (!on && draft) draftCounts();
 }
 
 // ---------------------------------------------------------------- watching a batch that is still generating
@@ -880,7 +900,7 @@ async function loadBatch(){
   $('#expBtn').disabled = !id;
   anchor = null; hideFab();
   if (!id) { if (table) { table.destroy(); table = null; } $('#grid').innerHTML = `<div class="empty">${esc(t('empty'))}</div>`; closePanel(); return; }
-  $('#grid').innerHTML = `<div class="empty">${esc(t('loading'))}</div>`;
+  $('#grid').innerHTML = `<div class="empty"><span class="spinner"></span> ${esc(t('loading'))}</div>`;
   try {
     const d = await API({ action:'review_load', batch_id:id });
     ME = d.me; $('#who').textContent = ME.name; closePanel(); drawGrid(d.rows); updateCounts(); updateBulk(); $('#expBtn').disabled = false; watchIfRunning(id);
