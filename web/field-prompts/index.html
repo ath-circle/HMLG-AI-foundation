@@ -1305,10 +1305,9 @@ function applyData(d){
   $('#roBadge').classList.toggle('hidden', CAN_EDIT);
   $('#who').textContent = d.me.email || d.me.displayName || '';
 
-  // marketplaces: Global, the production ones, then any other that has rules (test marketplaces)
+  // marketplaces: Global, then the six in use (Wholesale, Wayfair, Home Depot, Amazon, Overstock, Walmart); test marketplaces are not listed
   const names = Object.fromEntries(d.marketplaces.map(m => [m.code, m.name]));
-  const withRules = [...new Set(d.rules.map(r => r.marketplace_code).filter(Boolean))];
-  const codes = [...PROD, ...withRules.filter(c => !PROD.includes(c)).sort()];
+  const codes = [...PROD];
   MARKETPLACES.length = 0;
   MARKETPLACES.push({code:null, name:'Global', sub:'所有平台的默认'}, ...codes.map(c => ({code:c, name: c === 'website-wholesale' ? 'Wholesale' : (names[c] || c)})));
 

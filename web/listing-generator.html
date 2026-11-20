@@ -203,7 +203,7 @@
     <button class="tab-btn active" id="tabGenerate" type="button" data-i18n="lg.tab.generate">Generate</button>
     <button class="tab-btn" id="tabAdmin" type="button" data-i18n="lg.tab.payload">Payload Viewer</button>
     <button class="tab-btn" id="tabUpload" type="button" data-i18n="lg.tab.upload">Upload Catalog</button>
-    <button class="tab-btn" id="tabExtract" type="button" data-i18n="lg.tab.extract">Extract Data</button>
+    <button class="tab-btn hidden" id="tabExtract" type="button" data-i18n="lg.tab.extract">Extract Data</button>
   </div>
 
   <div class="card hidden" id="resumeCard" style="padding:10px 16px;margin-bottom:14px">
@@ -226,9 +226,6 @@
           <option>Home Depot</option>
           <option>Overstock</option>
           <option>Walmart</option>
-          <option>Website</option>
-          <option>Extract Data</option>
-          <option value="__other__" data-i18n="lg.other">Other&hellip;</option>
         </select>
         <input type="text" id="mpOther" class="hidden" style="margin-top:8px">
         <div class="hint hidden" id="mpOtherHint" style="margin-top:6px;line-height:1.4" data-i18n="lg.mpOtherHint">Must already exist as a Marketplace option in Airtable</div>

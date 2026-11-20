@@ -501,19 +501,22 @@ function renderPanel(){
 
 // ---------------------------------------------------------------- loading
 let BATCHES = [];
+// the marketplaces in use, in this order (codes as stored in the database)
+const MARKETPLACES = [['website-wholesale','Wholesale'], ['WFAIR','Wayfair'], ['HD','Home Depot'], ['AMZLEX','Amazon'], ['OVSTK','Overstock'], ['WMDV','Walmart']];
+const mpName = (code) => (MARKETPLACES.find(m => m[0] === code) || [code, code])[1];
 async function loadBatches(){
-  try { BATCHES = await API({ action:'list_batches', limit:60 }); } catch (e) { toast(t('fail', {m:e.message}), 5000); BATCHES = []; }
-  const mps = [...new Set(BATCHES.map(b => b.marketplace_code))].sort();
+  try { BATCHES = (await API({ action:'list_batches', limit:200 })).filter(b => MARKETPLACES.some(m => m[0] === b.marketplace_code)); }
+  catch (e) { toast(t('fail', {m:e.message}), 5000); BATCHES = []; }
   const cur = $('#mp').value;
-  $('#mp').innerHTML = `<option value="">${esc(t('pickMp'))}</option>` + mps.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join('');
-  $('#mp').value = mps.includes(cur) ? cur : '';
+  $('#mp').innerHTML = `<option value="">${esc(t('pickMp'))}</option>` + MARKETPLACES.map(([c, n]) => `<option value="${esc(c)}">${esc(n)}</option>`).join('');
+  $('#mp').value = MARKETPLACES.some(m => m[0] === cur) ? cur : '';
   fillBatches();
 }
 function fillBatches(){
   const mp = $('#mp').value, cur = $('#batch').value;
   const list = BATCHES.filter(b => !mp || b.marketplace_code === mp);
   $('#batch').innerHTML = `<option value="">${esc(t('pickBatch'))}</option>` + list.map(b =>
-    `<option value="${esc(b.batch_id)}">${esc(b.batch_code)} · ${esc(b.marketplace_code)} · ${esc(b.item_count)} · ${esc(new Date(b.created_at).toLocaleDateString())}</option>`).join('');
+    `<option value="${esc(b.batch_id)}">${esc(b.batch_code)} · ${esc(mpName(b.marketplace_code))} · ${esc(b.item_count)} · ${esc(new Date(b.created_at).toLocaleDateString())}</option>`).join('');
   if (list.some(b => b.batch_id === cur)) $('#batch').value = cur;
 }
 async function loadBatch(){
