@@ -25,16 +25,19 @@ API = f"https://api.supabase.com/v1/projects/{ref}/functions"
 HEAD = {"Authorization": "Bearer " + token, "User-Agent": "curl/8"}
 
 
-def call(url, data=None, headers=None, method="GET"):
+def call(url, data=None, headers=None, method="GET", missing_ok=False):
     req = urllib.request.Request(url, data=data, method=method, headers={**HEAD, **(headers or {})})
     try:
         return json.loads(urllib.request.urlopen(req, timeout=120).read() or "null")
     except urllib.error.HTTPError as e:
+        if missing_ok and e.code == 404:
+            return {}
         print(e.code, e.read().decode()[:3000])
         sys.exit(1)
 
 
-cur = call(f"{API}/{slug}")
+# A function that does not exist yet is created with verify_jwt off (every function here checks the caller itself).
+cur = call(f"{API}/{slug}", missing_ok=True)
 print("current:", {k: cur.get(k) for k in ("version", "verify_jwt", "status")})
 meta = {"entrypoint_path": rels[0], "name": slug, "verify_jwt": bool(cur.get("verify_jwt"))}
 boundary = uuid.uuid4().hex

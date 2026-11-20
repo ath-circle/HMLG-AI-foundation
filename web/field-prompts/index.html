@@ -1,0 +1,1261 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>字段 Prompt 管理 · Homelegance PIM Platform</title>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<style>
+:root{
+  --bg:#f5eee6; --panel:#fffbf6; --panel2:#f9f2ea; --ink:#2b1d12; --muted:#7a6553;
+  --line:#e3d3c2; --accent:#c57535; --accent-text:#9a531d; --accent-ink:#fff;
+  --ok:#3a5a40; --bad:#9b3232; --warn:#8a6d1f; --info:#3d5a80;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#120b06; --panel:#1c130c; --panel2:#24190f; --ink:#f0e6da; --muted:#b3a08e;
+    --line:#3b2e23; --accent:#e08f50; --accent-text:#e08f50; --accent-ink:#1f1108;
+    --ok:#7fa683; --bad:#d98080; --warn:#d3b268; --info:#8fb0d6;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#120b06; --panel:#1c130c; --panel2:#24190f; --ink:#f0e6da; --muted:#b3a08e;
+  --line:#3b2e23; --accent:#e08f50; --accent-text:#e08f50; --accent-ink:#1f1108;
+  --ok:#7fa683; --bad:#d98080; --warn:#d3b268; --info:#8fb0d6;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 ui-sans-serif,-apple-system,"Segoe UI","Microsoft YaHei",Roboto,sans-serif}
+button{font:inherit;color:inherit}
+.mono{font-family:ui-monospace,"Cascadia Code",Consolas,monospace;font-size:12.5px}
+.muted{color:var(--muted)}
+.hidden{display:none!important}
+
+/* top bar */
+.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+  padding:10px 20px;background:color-mix(in srgb,var(--panel) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+.top h1{font-size:16px;margin:0;letter-spacing:-.01em}
+.top h1 small{font-weight:400;color:var(--muted);margin-left:6px;font-size:12px}
+.tabs{display:inline-flex;border:1px solid var(--line);border-radius:20px;overflow:hidden;background:var(--bg)}
+.tabs button{border:0;background:transparent;padding:6px 14px;cursor:pointer;color:var(--muted);font-weight:600;font-size:13px}
+.tabs button.on{background:var(--accent);color:var(--accent-ink)}
+.spacer{flex:1}
+.dirty{font-size:12.5px;color:var(--warn)}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 12px;cursor:pointer;font-size:13px}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.btn.primary:disabled{opacity:.45;cursor:not-allowed}
+.btn.sm{padding:3px 9px;font-size:12px;border-radius:6px}
+.btn.ghost{background:transparent}
+.btn.link{border:0;background:none;padding:0;color:var(--accent-text);cursor:pointer;font-size:12px;text-decoration:underline;text-underline-offset:2px}
+
+/* layout */
+.layout{display:grid;grid-template-columns:250px minmax(0,1fr) 360px;gap:18px;padding:18px 20px 60px;max-width:1560px;margin:0 auto}
+@media (max-width:1180px){.layout{grid-template-columns:230px minmax(0,1fr)}.preview{grid-column:1 / -1}}
+@media (max-width:760px){.layout{grid-template-columns:1fr;padding:14px 16px 60px}}
+.side,.preview-in{position:sticky;top:64px;max-height:calc(100vh - 80px);overflow:auto}
+@media (max-width:1180px){.preview-in{position:static;max-height:none}}
+@media (max-width:760px){.side{position:static;max-height:none}}
+.card{border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.side .card{padding:12px}
+.h3{font-size:11.5px;font-weight:700;color:var(--muted);letter-spacing:.05em;text-transform:uppercase;margin:0 0 6px}
+.mk-list{display:flex;flex-direction:column;gap:2px;margin-bottom:14px}
+.mk{display:flex;align-items:center;gap:8px;border:0;background:transparent;text-align:left;padding:6px 9px;border-radius:7px;cursor:pointer}
+.mk:hover{background:var(--panel2)}
+.mk.on{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent-text);font-weight:600}
+.mk .st{margin-left:auto;font-size:10.5px;padding:0 6px;border-radius:10px;border:1px solid var(--line);color:var(--muted);font-weight:500}
+.mk .st.live{border-color:color-mix(in srgb,var(--ok) 50%,transparent);color:var(--ok)}
+.tree{display:flex;flex-direction:column;gap:1px}
+.node{display:flex;align-items:center;gap:6px;border:0;background:transparent;text-align:left;padding:4px 8px;border-radius:6px;cursor:pointer;font-size:13px;width:100%}
+.node:hover{background:var(--panel2)}
+.node.on{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent-text);font-weight:600}
+.node.it{padding-left:28px;font-size:12.5px}
+.node .tw{width:14px;color:var(--muted);font-size:10px;flex:none;text-align:center}
+.node .cnt{margin-left:auto;min-width:18px;height:18px;border-radius:9px;background:var(--accent);color:var(--accent-ink);font-size:10.5px;display:grid;place-items:center;padding:0 5px;font-weight:700}
+.search{width:100%;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:7px;padding:6px 9px;font:inherit;font-size:13px;margin-bottom:6px}
+
+/* main */
+.scope-head{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.crumb{font-size:19px;font-weight:650;letter-spacing:-.01em;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.crumb .sep{color:var(--muted);font-weight:400}
+.crumb .def{color:var(--muted);font-weight:500}
+.scope-sub{color:var(--muted);font-size:12.5px;margin-top:2px}
+.viewtog{margin-left:auto}
+.banner{border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--panel)}
+.banner.off{border-color:color-mix(in srgb,var(--warn) 45%,transparent);background:color-mix(in srgb,var(--warn) 8%,var(--panel))}
+.banner.on{border-color:color-mix(in srgb,var(--ok) 45%,transparent);background:color-mix(in srgb,var(--ok) 8%,var(--panel))}
+.banner b{font-weight:650}
+.banner .txt{flex:1;min-width:220px;font-size:13px}
+.tools{display:flex;gap:10px;align-items:center;margin:4px 0 10px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
+.tools label{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+
+.fcard{margin-bottom:12px;overflow:hidden}
+.fhead{display:flex;align-items:center;gap:10px;padding:12px 16px;cursor:pointer;user-select:none}
+.fhead:hover{background:var(--panel2)}
+.fhead .chev{color:var(--muted);transition:transform .15s;font-size:11px;width:12px}
+.fcard.open .fhead .chev{transform:rotate(90deg)}
+.fname{font-weight:650;font-size:14.5px}
+.fcode{color:var(--muted)}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;padding:1px 8px;border-radius:20px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.chip.own{border-color:color-mix(in srgb,var(--accent) 55%,transparent);color:var(--accent-text);background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.chip.ok{border-color:color-mix(in srgb,var(--ok) 50%,transparent);color:var(--ok)}
+.chip.off{border-color:color-mix(in srgb,var(--bad) 45%,transparent);color:var(--bad)}
+.chip.plat{border-color:color-mix(in srgb,var(--info) 50%,transparent);color:var(--info)}
+.fsum{padding:0 16px 12px 38px;color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fcard.open .fsum{display:none}
+.fbody{display:none;border-top:1px solid var(--line)}
+.fcard.open .fbody{display:block}
+.fdesc{padding:10px 16px 0;color:var(--muted);font-size:12.5px}
+
+.grp{padding:10px 16px 6px;font-size:11.5px;font-weight:800;letter-spacing:.05em;color:var(--accent-text);background:var(--panel2);border-bottom:1px solid var(--line);border-top:1px solid var(--line)}
+.row{display:grid;grid-template-columns:170px minmax(0,1fr);gap:14px;padding:12px 16px;border-bottom:1px dashed var(--line)}
+.row:last-child{border-bottom:0}
+@media (max-width:760px){.row{grid-template-columns:1fr;gap:6px}}
+.rl{font-size:13px;font-weight:600}
+.rl .help{display:block;font-weight:400;color:var(--muted);font-size:11.5px;line-height:1.4;margin-top:2px}
+.rv{min-width:0}
+.rv.inh .val{opacity:.72}
+.src{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px;font-size:11.5px;color:var(--muted)}
+.src .from{border:0;background:none;padding:0;cursor:pointer;color:var(--muted);text-decoration:underline dotted;text-underline-offset:3px;font-size:11.5px}
+.src .from:hover{color:var(--ink)}
+.val textarea,.val input[type=text],.val input[type=number],.val select{
+  width:100%;background:var(--bg);border:1px solid var(--line);color:var(--ink);border-radius:7px;padding:7px 9px;font:inherit;font-size:13px}
+.val textarea{min-height:92px;resize:vertical;line-height:1.5;font-family:ui-monospace,"Cascadia Code",Consolas,monospace;font-size:12.5px}
+.val input[type=number]{width:110px}
+.val :disabled{cursor:default}
+.val textarea:focus,.val input:focus,.val select:focus{outline:2px solid color-mix(in srgb,var(--accent) 45%,transparent);outline-offset:0}
+.readv{background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:7px 10px;font-size:12.5px;white-space:pre-wrap;word-break:break-word;max-height:160px;overflow:auto}
+.readv.mono{font-size:12px}
+.unset{color:var(--muted);font-style:italic;font-size:12.5px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--bg);flex-wrap:wrap}
+.seg button{border:0;background:transparent;padding:5px 11px;cursor:pointer;color:var(--muted);font-size:12.5px}
+.seg button.on{background:var(--accent);color:var(--accent-ink);font-weight:600}
+.seg.ro button{cursor:default}
+.seg.ro button.on{background:color-mix(in srgb,var(--accent) 30%,var(--panel2));color:var(--ink)}
+.sw{position:relative;display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:13px}
+.sw input{position:absolute;opacity:0;pointer-events:none}
+.sw .tr{width:36px;height:20px;border-radius:12px;background:var(--line);position:relative;transition:background .15s;flex:none}
+.sw .tr::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s;box-shadow:0 1px 2px #0003}
+.sw input:checked + .tr{background:var(--ok)}
+.sw input:checked + .tr::after{transform:translateX(16px)}
+.sw input:disabled + .tr{opacity:.55}
+.tags{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.tag{display:inline-flex;align-items:center;gap:3px;padding:1px 3px 1px 9px;border-radius:20px;border:1px solid var(--line);background:var(--bg);font-size:12px}
+.tag button{border:0;background:none;color:var(--muted);cursor:pointer;padding:0 5px}
+.tag button:hover{color:var(--bad)}
+.tag.ro{padding-right:9px}
+.tagin{border:1px dashed var(--line);background:transparent;border-radius:20px;padding:2px 10px;font:inherit;font-size:12px;color:var(--ink);width:150px}
+.vgrid{display:flex;gap:14px;flex-wrap:wrap}
+.vgrid label{display:flex;flex-direction:column;gap:3px;font-size:11.5px;color:var(--muted)}
+.chain{margin-top:8px;border:1px solid var(--line);border-radius:8px;overflow:hidden;font-size:12px}
+.chain .ch{display:grid;grid-template-columns:22px 190px minmax(0,1fr);gap:8px;padding:6px 10px;border-bottom:1px solid var(--line);align-items:start}
+.chain .ch:last-child{border-bottom:0}
+.chain .ch.win{background:color-mix(in srgb,var(--ok) 10%,transparent)}
+.chain .ch .n{color:var(--muted);text-align:right}
+.chain .ch .v{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted)}
+.chain .ch.win .v{color:var(--ink)}
+.chain .note{padding:6px 10px;background:var(--panel2);color:var(--muted)}
+
+/* preview */
+.preview-in{padding:14px}
+.preview h2{font-size:14px;margin:0 0 4px}
+.pv-sel{width:100%;margin:8px 0 10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:7px;padding:6px 8px;font:inherit;font-size:13px}
+.seg-block{border-left:3px solid var(--line);padding:6px 10px;margin-bottom:8px;background:var(--panel2);border-radius:0 7px 7px 0}
+.seg-block .lab{font-size:11px;font-weight:700;letter-spacing:.03em;color:var(--muted);display:flex;gap:6px;flex-wrap:wrap;margin-bottom:3px}
+.seg-block .txt{white-space:pre-wrap;font-family:ui-monospace,"Cascadia Code",Consolas,monospace;font-size:11.8px;line-height:1.5;word-break:break-word}
+.seg-block.bv{border-color:#9b6bb3}
+.seg-block.gen{border-color:var(--info)}
+.seg-block.fld{border-color:var(--accent)}
+.callhd{font-size:12.5px;font-weight:700;margin:4px 0 8px}
+.callhd.sub{font-size:11.5px;letter-spacing:.04em;color:var(--accent-text);border-top:1px solid var(--line);padding-top:10px;margin-top:12px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:12px;margin-top:10px}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0;word-break:break-word}
+.legend{font-size:11.5px;color:var(--muted);margin-top:12px;line-height:1.6}
+
+/* overview */
+.ov{overflow:auto}
+.ov table{border-collapse:collapse;width:100%;font-size:12.5px}
+.ov th,.ov td{border-bottom:1px solid var(--line);padding:7px 10px;text-align:center;white-space:nowrap}
+.ov th{font-size:11.5px;color:var(--muted);font-weight:700;position:sticky;top:0;background:var(--panel)}
+.ov td:first-child,.ov th:first-child{text-align:left}
+.ov tr.it td:first-child{padding-left:26px;color:var(--muted)}
+.ov td.c{cursor:pointer}
+.ov td.c:hover{background:var(--panel2)}
+.dot{display:inline-grid;place-items:center;min-width:22px;height:20px;border-radius:10px;font-size:11px;font-weight:700;padding:0 6px}
+.dot.y{background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--accent-text)}
+.dot.n{color:var(--line)}
+.dot.x{background:color-mix(in srgb,var(--bad) 15%,transparent);color:var(--bad)}
+
+/* brand voice */
+.bv-layout{display:grid;grid-template-columns:250px minmax(0,1fr) 360px;gap:18px;padding:18px 20px 60px;max-width:1560px;margin:0 auto}
+@media (max-width:1180px){.bv-layout{grid-template-columns:230px minmax(0,1fr)}.bv-layout .preview{grid-column:1 / -1}}
+@media (max-width:760px){.bv-layout{grid-template-columns:1fr;padding:14px 16px 60px}}
+.bv-form{padding:16px 18px}
+.bv-form .fld{margin-bottom:16px}
+.bv-form .fl{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:13px;font-weight:600;margin-bottom:4px}
+.bv-form .fl .muted{font-weight:400;font-size:11.5px}
+.bv-form textarea,.bv-form input[type=text]{width:100%;background:var(--bg);border:1px solid var(--line);color:var(--ink);border-radius:7px;padding:7px 9px;font:inherit;font-size:13px}
+.bv-form textarea{min-height:70px;resize:vertical;line-height:1.5}
+.bv-form textarea::placeholder,.bv-form input::placeholder{color:var(--muted);opacity:.75}
+.tonebox{display:flex;flex-wrap:wrap;gap:6px}
+.tone{border:1px solid var(--line);background:var(--bg);border-radius:20px;padding:4px 11px;cursor:pointer;font-size:12.5px;color:var(--muted)}
+.tone.on{background:color-mix(in srgb,#9b6bb3 18%,transparent);border-color:#9b6bb3;color:var(--ink);font-weight:600}
+.inhnote{font-size:11.5px;color:var(--muted);margin-top:4px}
+.inhnote b{color:var(--ink);font-weight:600}
+
+/* preference */
+.pgroup{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px;background:var(--bg)}
+.pgroup .ph{display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:12.5px;font-weight:650}
+.prio{display:inline-grid;place-items:center;min-width:26px;height:20px;border-radius:6px;font-size:11px;font-weight:800;color:#fff;padding:0 6px}
+.prio.P1{background:var(--accent)}
+.prio.P2{background:var(--info)}
+.prio.P3{background:var(--muted)}
+.tag.inh{opacity:.7;border-style:dashed;padding-right:9px}
+.tag.inh small{color:var(--muted);margin-left:4px;font-size:10.5px}
+.addrow{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.addrow input{flex:1;min-width:180px}
+.addrow select{width:auto;background:var(--bg);border:1px solid var(--line);color:var(--ink);border-radius:7px;padding:6px 8px;font:inherit;font-size:12.5px}
+pre.json{margin:0;white-space:pre-wrap;word-break:break-word;font-family:ui-monospace,"Cascadia Code",Consolas,monospace;font-size:11.8px;line-height:1.5}
+.seg-block.pref{border-color:var(--ok)}
+.seg-block.sel{border-color:#2f8f9d}
+.seg-block.note{border-color:var(--line);opacity:.8}
+.home{color:var(--muted);text-decoration:none;font-size:13px}
+.home:hover{color:var(--ink)}
+.who{font-size:12px;color:var(--muted)}
+.boot{padding:60px 20px;text-align:center;color:var(--muted)}
+body.ro #save,body.ro #undoAll,body.ro [data-override],body.ro [data-clear],body.ro #turnOn,body.ro .addrow,
+body.ro .tag button,body.ro .tagin,body.ro #bvReset{display:none!important}
+body.ro textarea,body.ro input,body.ro select,body.ro .seg button,body.ro .tone,body.ro .sw{pointer-events:none}
+body.ro textarea,body.ro input[type=text]{opacity:.85}
+.modal-bg{position:fixed;inset:0;background:#0008;display:grid;place-items:center;z-index:60;padding:16px}
+.modal{background:var(--panel);border:1px solid var(--line);border-radius:12px;max-width:520px;width:100%;padding:18px 20px}
+.modal h3{margin:0 0 8px;font-size:16px}
+.modal p{margin:0 0 10px;font-size:13.5px}
+.modal ul{margin:0 0 12px;padding-left:20px;font-size:13.5px}
+.modal .acts{display:flex;gap:8px;justify-content:flex-end}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);opacity:0;transition:.2s;background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:9px;font-size:13px;z-index:50;pointer-events:none;max-width:calc(100% - 32px)}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.proto{font-size:11px;padding:1px 7px;border-radius:10px;background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn);font-weight:700}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <a class="home" href="/" title="回到首页">← 首页</a>
+  <h1>字段 Prompt 管理 <small>Marketplace › Category › Field</small></h1>
+  <span class="proto hidden" id="roBadge">只读 · editor</span>
+  <div class="tabs" id="tabs">
+    <button data-tab="fields" class="on">字段 Prompt</button>
+    <button data-tab="sel">选择规则 Selection Rules</button>
+    <button data-tab="voice">品牌语气 Brand Voice</button>
+    <button data-tab="pref">类目偏好 Preference</button>
+  </div>
+  <div class="spacer"></div>
+  <span class="dirty" id="dirty"></span>
+  <button class="btn ghost" id="undoAll">撤销全部</button>
+  <button class="btn primary" id="save" disabled>保存</button>
+  <span class="who" id="who"></span>
+  <button class="btn ghost sm" id="signout">退出</button>
+</header>
+
+<!-- ================= 字段 Prompt ================= -->
+<div id="view-fields" class="layout">
+  <aside class="side"><div class="card">
+    <p class="h3">平台 Marketplace</p>
+    <div class="mk-list" id="mkList"></div>
+    <p class="h3">类目 Category › 品类 Item type</p>
+    <input class="search" id="treeSearch" placeholder="搜索类目 / 品类…">
+    <div class="tree" id="tree"></div>
+  </div></aside>
+
+  <main>
+    <div class="scope-head">
+      <div>
+        <div class="crumb" id="crumb"></div>
+        <div class="scope-sub" id="scopeSub"></div>
+      </div>
+      <div class="tabs viewtog" id="viewTog">
+        <button data-v="edit" class="on">编辑</button>
+        <button data-v="overview">总览：哪里改过</button>
+      </div>
+    </div>
+    <div id="banner"></div>
+    <div id="editView">
+      <div class="tools">
+        <label><input type="checkbox" id="onlyOwn"> 只显示本层改过的设置</label>
+        <span>·</span>
+        <button class="btn link" id="expandAll">全部展开</button>
+        <button class="btn link" id="collapseAll">全部收起</button>
+      </div>
+      <div id="fields"></div>
+    </div>
+    <div id="overView" class="hidden card ov"></div>
+  </main>
+
+  <aside class="preview"><div class="card preview-in">
+    <h2>模型实际收到的指令</h2>
+    <div class="muted" style="font-size:12px">按当前范围把三层合起来之后的结果。颜色 = 来自哪里。</div>
+    <select class="pv-sel" id="pvField"></select>
+    <div id="pv"></div>
+  </div></aside>
+</div>
+
+<!-- ================= Brand Voice ================= -->
+<div id="view-sel" class="bv-layout hidden">
+  <aside class="side"><div class="card">
+    <p class="h3">平台 Marketplace</p>
+    <div class="mk-list" id="selList"></div>
+    <div class="muted" style="font-size:12px;line-height:1.5">「通用」写所有平台都一样的部分（角色、总原则），平台里只写它自己的挑选重点。两段都会用上：通用在前，平台在后。</div>
+  </div></aside>
+  <main><div class="card bv-form" id="selForm"></div></main>
+  <aside class="preview"><div class="card preview-in">
+    <h2>放进 Call 1 的样子</h2>
+    <div class="muted" style="font-size:12px;margin-bottom:10px">每个字段的 Call 1（规划）最前面都是这一段；1 次调用的字段也会带上。</div>
+    <div id="selPv"></div>
+  </div></aside>
+</div>
+
+<div id="view-voice" class="bv-layout hidden">
+  <aside class="side"><div class="card">
+    <p class="h3">平台 Marketplace</p>
+    <div class="mk-list" id="bvList"></div>
+    <div class="muted" style="font-size:12px;line-height:1.5">「Homelegance 通用」是所有平台的底稿；平台里空着的项沿用通用的写法。</div>
+  </div></aside>
+  <main><div class="card bv-form" id="bvForm"></div></main>
+  <aside class="preview"><div class="card preview-in">
+    <h2>放进 Prompt 的样子</h2>
+    <div class="muted" style="font-size:12px;margin-bottom:10px">这一段会放在这个平台每个字段指令的最前面。</div>
+    <div id="bvPv"></div>
+  </div></aside>
+</div>
+
+<!-- ================= Taxonomy Preference ================= -->
+<div id="view-pref" class="bv-layout hidden">
+  <aside class="side"><div class="card">
+    <p class="h3">类目 Category › 品类 Item type</p>
+    <input class="search" id="prefSearch" placeholder="搜索类目 / 品类…">
+    <div class="tree" id="prefTree"></div>
+  </div></aside>
+  <main><div class="card bv-form" id="prefForm"></div></main>
+  <aside class="preview"><div class="card preview-in">
+    <h2>附进 Prompt 的 JSON</h2>
+    <div class="muted" style="font-size:12px;margin-bottom:10px">所有平台共用。这一小段会附在 Call 1（内容规划）的输入里，只是「如果资料里有，就优先写」。</div>
+    <div id="prefPv"></div>
+  </div></aside>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ---------------------------------------------------------------
+   Reference data (names taken from the live taxonomy / prompt rows)
+---------------------------------------------------------------- */
+const MARKETPLACES = [];   // [{code, name}], code null = Global; filled from the server
+const TAXONOMY = {};       // category -> [item types]; filled from the server
+const FACTS = [];
+const ATTRS = [];
+const PLAN_KEYS = ['identity','key_features','materials','dimensions','use_cases','care','set_contents'];
+const MODELS = ['gpt-6-sol','gpt-6-luna'];
+
+/* Settings keys: friendly name, help, editor type. platform = resolved marketplace-first (sql/137). */
+const KEYS = {
+  use_field_prompts:{label:'在这个范围启用字段 Prompt', help:'总开关。关着时这里继续用旧的「一次生成整套」。', type:'bool'},
+  enabled:{label:'生成这个字段', help:'关掉后，这一层和下面都不生成它。', type:'bool'},
+  mode:{label:'调用次数', help:'2 次：这个字段先用自己的 Call 1 规划，再用 Call 2 写。1 次：直接读产品资料写。', type:'seg', opts:[['plan','2 次（先规划再写）'],['direct','1 次（直接写）']]},
+  plan_system_prompt:{label:'规划指令', help:'Call 1 的要求：这个字段要从资料里挑什么、怎么组织。', type:'text', call:1},
+  plan_user_template:{label:'规划输入模板', help:'怎么把产品资料交给 Call 1。', type:'text', call:1},
+  plan_model:{label:'规划模型', help:'', type:'select', opts:MODELS, call:1},
+  plan_facts:{label:'规划读哪些资料', help:'ERP 里的 Fact 字段。', type:'list', opts:FACTS, call:1},
+  plan_attributes:{label:'规划读哪些属性', help:'Attribute 字段（尺寸、材质等）。', type:'list', opts:ATTRS, call:1},
+  plan_image_attempts:{label:'规划时看产品图', help:'', type:'seg', opts:[[0,'不看'],[1,'只第一次'],[2,'每次都看']], call:1},
+  system_prompt:{label:'写作指令', help:'给模型的要求。只写这一层要补充或改掉的。', type:'text'},
+  user_template:{label:'输入模板', help:'2 次时 {content_plan} = 这个字段自己的规划；1 次时填产品资料。', type:'text'},
+  model:{label:'写作模型', help:'', type:'select', opts:MODELS},
+  max_completion_tokens:{label:'输出上限 (token)', help:'', type:'num'},
+  facts:{label:'读哪些产品资料', help:'1 次调用时直接读的 Fact 字段。', type:'list', opts:FACTS, call:'direct'},
+  attributes:{label:'读哪些属性', help:'1 次调用时直接读的 Attribute 字段。', type:'list', opts:ATTRS, call:'direct'},
+  image_attempts:{label:'看产品图', help:'', type:'seg', opts:[[0,'不看'],[1,'只第一次'],[2,'每次都看']], call:'direct'},
+  taxonomy_preference:{label:'附上类目偏好', help:'把类目偏好 JSON 附在读资料的那次调用里（2 次时是 Call 1）。', type:'bool'},
+  items:{label:'条数', help:'卖点要几条。', type:'num', platform:true},
+  validation:{label:'长度目标', help:'只写进指令给模型参考，不会自动检查。', type:'valid', platform:true},
+};
+// '#...' entries are group headings; mode decides which groups show.
+const CALL1 = ['#Call 1 · 规划', 'plan_system_prompt', 'plan_model', 'plan_facts', 'plan_attributes', 'plan_image_attempts'];
+const CALL2 = ['#Call 2 · 写作', 'system_prompt', 'model', 'facts', 'attributes', 'image_attempts'];
+const FIELDS = [
+  {id:'*', name:'这一格共用', desc:'总开关和各项默认值（模型、读哪些资料等）。选择规则和品牌语气在各自的页面按平台写；这里只放这一格特有、所有字段都要的规则，例如套装品类的「SET 规则」。', keys:['use_field_prompts','#所有字段的 Call 1 都加（选择规则之后）', 'plan_system_prompt','plan_model','plan_facts','plan_attributes','plan_image_attempts','#所有字段的 Call 2 都加（品牌语气之后）','system_prompt','model']},
+  {id:'product_name', name:'标题', desc:'Product name / Title', keys:['enabled','mode','taxonomy_preference', ...CALL1, ...CALL2, 'validation']},
+  {id:'item_highlight', name:'Item Highlight', desc:'Amazon 专用，其他平台关闭', keys:['enabled','mode','taxonomy_preference', ...CALL1, ...CALL2, 'validation']},
+  {id:'product_description', name:'描述', desc:'Product description（Overstock 之后套 HTML 模板）', keys:['enabled','mode','taxonomy_preference', ...CALL1, ...CALL2, 'validation']},
+  {id:'feature_bullets', name:'卖点', desc:'Feature bullets', keys:['enabled','mode','taxonomy_preference', ...CALL1, ...CALL2, 'items','validation']},
+  {id:'attributes', name:'属性和审核标记', desc:'Wholesale 专用：1 次调用，出筛选属性和 status / review_flags，不出文案。', keys:['enabled','mode', ...CALL1, ...CALL2]},
+];
+const VALID_FIELDS = {product_name:['max_chars'], product_description:['min_chars','max_chars'], feature_bullets:['item_max_chars']};
+const VALID_LABEL = {min_chars:'最少字符', max_chars:'最多字符', item_max_chars:'每条最多字符'};
+
+/* ---------------------------------------------------------------
+   Sample rules: one row = one cell (marketplace, category, item type, field)
+---------------------------------------------------------------- */
+
+const cellKey = (mk,cat,it,f) => [mk||'',cat||'',it||'',f].join('|');
+let rules = {};      // cellKey -> {mk,cat,it,f,s}
+let saved = '';      // snapshot for dirty check
+
+
+/* ---------------------------------------------------------------
+   Inheritance (same order as field_rules_resolve in sql/137)
+   content keys:  item type > category > Default, marketplace before Global within each
+   platform keys: marketplace before Global, then item type > category > Default
+---------------------------------------------------------------- */
+const lvlOf = r => r.it ? 2 : r.cat ? 1 : 0;
+function score(r, key){ const mk = r.mk ? 1 : 0, l = lvlOf(r); return KEYS[key]?.platform ? mk*10 + l : l*10 + mk; }
+function candidates(sc, f){
+  return Object.values(rules).filter(r => r.f === f
+    && (r.mk === null || r.mk === sc.mk)
+    && (r.cat === null || r.cat === sc.cat)
+    && (r.it === null || (r.it === sc.it && r.cat === sc.cat)));
+}
+function chainFor(sc, f, key){
+  return candidates(sc, f).filter(r => key in r.s).sort((a,b) => score(b,key) - score(a,key));
+}
+function resolve(sc, f, key){
+  const ch = chainFor(sc, f, key);
+  if (ch.length) return {value: ch[0].s[key], from: ch[0], own: isHere(ch[0], sc)};
+  // '*' supplies defaults for every field (model etc.)
+  if (f !== '*' && !['system_prompt','plan_system_prompt','use_field_prompts'].includes(key)){
+    const c = chainFor(sc, '*', key);
+    if (c.length) return {value: c[0].s[key], from: c[0], own:false, viaStar:true};
+  }
+  return {value: undefined, from: null, own:false};
+}
+// A field is generated only when some cell in reach has a rule for it and it is not switched off (as listing-api does).
+const fieldOn = fid => candidates(scope, fid).length > 0 && resolve(scope, fid, 'enabled').value !== false;
+const isHere = (r, sc) => r.mk === sc.mk && r.cat === sc.cat && r.it === sc.it;
+const cellName = r => `${r.mk ? mkName(r.mk) : 'Global'} / ${r.cat || 'Default'} / ${r.it || 'Default'}`;
+const mkName = code => (MARKETPLACES.find(m => m.code === code) || {name:code}).name;
+
+function getCell(sc, f, create){
+  const k = cellKey(sc.mk, sc.cat, sc.it, f);
+  if (!rules[k] && create) rules[k] = {mk:sc.mk, cat:sc.cat, it:sc.it, f, s:{}};
+  return rules[k];
+}
+function setKey(f, key, value){ getCell(scope, f, true).s[key] = value; changed(); }
+function clearKey(f, key){
+  const c = getCell(scope, f, false); if (!c) return;
+  delete c.s[key];
+  if (!Object.keys(c.s).length) delete rules[cellKey(c.mk,c.cat,c.it,c.f)];
+  changed();
+}
+function ownCount(mk, cat, it, f){
+  let n = 0;
+  for (const r of Object.values(rules)) if (r.mk === mk && r.cat === cat && r.it === it && (!f || r.f === f)) n += Object.keys(r.s).length;
+  return n;
+}
+function ownCountUnder(mk, cat){
+  let n = 0;
+  for (const r of Object.values(rules)) if (r.mk === mk && r.cat === cat) n += Object.keys(r.s).length;
+  return n;
+}
+
+/* ---------------------------------------------------------------
+   State
+---------------------------------------------------------------- */
+let scope = {mk:'WFAIR', cat:'Seating', it:null};
+let openFields = new Set(['product_name']);
+let openChain = null;               // "field|key"
+let onlyOwn = false;
+let view = 'edit';
+let treeOpen = new Set(['Seating']);
+let treeQ = '';
+let pvField = 'feature_bullets';
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2600); }
+
+/* ---------------------------------------------------------------
+   Sidebar
+---------------------------------------------------------------- */
+function liveState(mk){
+  const v = resolve({mk, cat:null, it:null}, '*', 'use_field_prompts').value;
+  return v ? 'live' : '';
+}
+function renderSide(){
+  $('#mkList').innerHTML = MARKETPLACES.map(m => {
+    const st = m.code === null ? '<span class="st">底稿</span>' : (liveState(m.code) ? '<span class="st live">已启用</span>' : '<span class="st">旧流程</span>');
+    return `<button class="mk ${m.code === scope.mk ? 'on':''}" data-mk="${esc(m.code ?? '')}">${esc(m.name)}${st}</button>`;
+  }).join('');
+  const q = treeQ.trim().toLowerCase();
+  let h = node(null, null, 'Default（所有类目）', ownCount(scope.mk, null, null), '');
+  for (const [cat, items] of Object.entries(TAXONOMY)){
+    const hitItems = q ? items.filter(i => i.toLowerCase().includes(q)) : items;
+    if (q && !cat.toLowerCase().includes(q) && !hitItems.length) continue;
+    const open = q ? true : treeOpen.has(cat);
+    h += node(cat, null, cat, ownCountUnder(scope.mk, cat), open ? '▾' : '▸');
+    if (open) for (const it of (q && !cat.toLowerCase().includes(q) ? hitItems : items)) h += node(cat, it, it, ownCount(scope.mk, cat, it), '', true);
+  }
+  $('#tree').innerHTML = h;
+}
+function node(cat, it, label, cnt, tw, isIt){
+  const on = scope.cat === cat && scope.it === (it || null);
+  return `<button class="node ${isIt?'it':''} ${on?'on':''}" data-cat="${esc(cat ?? '')}" data-it="${esc(it ?? '')}">
+    ${isIt ? '' : `<span class="tw" data-tw="${esc(cat ?? '')}">${tw}</span>`}<span>${esc(label)}</span>${cnt ? `<span class="cnt" title="这一层改了 ${cnt} 项">${cnt}</span>` : ''}</button>`;
+}
+$('#mkList').addEventListener('click', e => {
+  const b = e.target.closest('.mk'); if (!b) return;
+  scope.mk = b.dataset.mk || null; openChain = null; renderAll();
+});
+$('#tree').addEventListener('click', e => {
+  const b = e.target.closest('.node'); if (!b) return;
+  const cat = b.dataset.cat || null, it = b.dataset.it || null;
+  if (e.target.dataset.tw !== undefined && cat){ treeOpen.has(cat) ? treeOpen.delete(cat) : treeOpen.add(cat); renderSide(); return; }
+  if (cat && !it) treeOpen.add(cat);
+  scope.cat = cat; scope.it = it; openChain = null; renderAll();
+});
+$('#treeSearch').addEventListener('input', e => { treeQ = e.target.value; renderSide(); });
+
+/* ---------------------------------------------------------------
+   Main: header + banner
+---------------------------------------------------------------- */
+function renderHead(){
+  const parts = [
+    scope.mk ? esc(mkName(scope.mk)) : 'Global',
+    scope.cat ? esc(scope.cat) : '<span class="def">Default</span>',
+    scope.it ? esc(scope.it) : '<span class="def">Default</span>'];
+  $('#crumb').innerHTML = parts.join('<span class="sep">›</span>');
+  const lower = [];
+  if (scope.mk) lower.push(`没改的项沿用 Global`);
+  if (scope.cat) lower.push(scope.it ? `${esc(scope.cat)}、Default` : 'Default');
+  $('#scopeSub').innerHTML = scope.mk === null && !scope.cat
+    ? '这是最底层：这里写的就是所有平台、所有类目的默认值。'
+    : `在这里改的只影响 <b>${parts.join(' › ').replace(/<[^>]+>/g,'')}</b>${scope.it || scope.cat ? '' : ' 下面的所有类目'}；没改的项从上一层继承。`;
+
+  const on = resolve(scope, '*', 'use_field_prompts');
+  const where = on.from ? cellName(on.from) : '';
+  if (on.value){
+    $('#banner').innerHTML = `<div class="banner on"><div class="txt"><b>已启用字段 Prompt。</b> 这个范围的产品按下面的字段一个个生成。<span class="muted">（开关来自 ${esc(where)}）</span></div></div>`;
+  } else {
+    $('#banner').innerHTML = `<div class="banner off"><div class="txt"><b>这里还在用旧流程</b>（一行 Prompt 一次生成整套）。下面的设置可以先改好，打开开关后才生效。</div>
+      <button class="btn sm" id="turnOn">在这一层打开</button></div>`;
+    $('#turnOn').onclick = () => { setKey('*','use_field_prompts',true); openFields.add('*'); renderAll(); toast('已在这一层打开，点「保存」后生效'); };
+  }
+}
+
+/* ---------------------------------------------------------------
+   Field cards
+---------------------------------------------------------------- */
+function summaryOf(f){
+  if (f.id !== '*' && !fieldOn(f.id)) return '这一层不生成这个字段';
+  const sp = resolve(scope, f.id, 'system_prompt').value || '';
+  return sp.split('\n')[0] || '（没有写作指令）';
+}
+function renderFields(){
+  const h = [];
+  for (const f of FIELDS){
+    const own = ownCount(scope.mk, scope.cat, scope.it, f.id);
+    const en = f.id === '*' ? true : fieldOn(f.id);
+    const open = openFields.has(f.id);
+    const rows = f.keys.map(k => renderRow(f, k)).filter(Boolean);
+    if (onlyOwn && !own) continue;
+    h.push(`<section class="card fcard ${open?'open':''}" data-f="${esc(f.id)}">
+      <div class="fhead" data-toggle="${esc(f.id)}">
+        <span class="chev">▶</span>
+        <span class="fname">${esc(f.name)}</span>
+        <span class="mono fcode">${esc(f.id)}</span>
+        <span style="flex:1"></span>
+        ${f.id !== '*' ? (en ? '<span class="chip ok">生成</span>' : '<span class="chip off">不生成</span>') : ''}
+        ${own ? `<span class="chip own">本层改了 ${own} 项</span>` : '<span class="chip">全部继承</span>'}
+      </div>
+      <div class="fsum">${esc(summaryOf(f))}</div>
+      <div class="fbody"><div class="fdesc">${esc(f.desc)}</div>${rows.join('') || '<div class="row"><span class="muted">本层没有改过的设置。</span></div>'}</div>
+    </section>`);
+  }
+  $('#fields').innerHTML = h.join('') || '<div class="card muted" style="padding:18px">这一层什么都没改，全部继承。取消勾选「只显示本层改过的设置」查看全部。</div>';
+}
+
+function renderRow(f, key){
+  const mode = f.id === '*' ? null : (resolve(scope, f.id, 'mode').value || 'plan');
+  if (key.startsWith('#')){
+    if (onlyOwn) return '';
+    if (mode === 'direct' && key.startsWith('#Call 1')) return '';
+    const label = mode === 'direct' && key.startsWith('#Call 2') ? '唯一一次调用 · 直接从资料写' : key.slice(1);
+    return `<div class="grp">${esc(label)}</div>`;
+  }
+  const def = KEYS[key];
+  if (mode && def.call === 1 && mode !== 'plan') return '';
+  if (mode && def.call === 'direct' && mode !== 'direct') return '';
+  const r = resolve(scope, f.id, key);
+  if (onlyOwn && !r.own) return '';
+  const isRoot = scope.mk === null && !scope.cat;
+  const editable = CAN_EDIT && (r.own || (isRoot && r.value === undefined));
+  const chainOpen = openChain === `${f.id}|${key}`;
+  let src = '';
+  if (r.own) src = `<span class="chip own">本层设置</span>${chainFor(scope,f.id,key).length > 1 ? `<button class="from" data-chain="${esc(f.id)}|${key}">覆盖了上一层的值</button>` : ''}<button class="btn link" data-clear="${esc(f.id)}|${key}">${isRoot ? '清空' : '恢复继承'}</button>`;
+  else if (r.from) src = `<button class="from" data-chain="${esc(f.id)}|${key}">继承自 ${esc(cellName(r.from))}${r.viaStar ? ' · 通用规则' : ''}</button><button class="btn link" data-override="${esc(f.id)}|${key}">在这一层改</button>`;
+  else src = isRoot ? '' : `<span>上面都没设</span><button class="btn link" data-override="${esc(f.id)}|${key}">在这一层设置</button>`;
+  if (def.platform) src += `<span class="chip plat" title="长度、条数这类平台硬规则：平台的值优先于类目的值">平台规则</span>`;
+
+  return `<div class="row">
+    <div class="rl">${esc(def.label)}${def.help ? `<span class="help">${esc(def.help)}</span>` : ''}</div>
+    <div class="rv ${editable ? '' : 'inh'}">
+      <div class="val">${editor(f.id, key, r.value, editable)}</div>
+      <div class="src">${src}</div>
+      ${chainOpen ? renderChain(f.id, key) : ''}
+    </div>
+  </div>`;
+}
+
+function editor(fid, key, v, ed){
+  const def = KEYS[key], id = `${fid}|${key}`;
+  switch (def.type){
+    case 'bool':
+      return `<label class="sw"><input type="checkbox" data-k="${esc(id)}" ${v ? 'checked':''} ${ed?'':'disabled'}><span class="tr"></span><span>${v ? '开' : v === false ? '关' : '<span class=unset>未设置</span>'}</span></label>`;
+    case 'seg':
+      return `<div class="seg ${ed?'':'ro'}">${def.opts.map(([val,lab]) => `<button ${ed?'':'disabled'} data-k="${esc(id)}" data-val="${esc(JSON.stringify(val))}" class="${v === val ? 'on':''}">${esc(lab)}</button>`).join('')}</div>`;
+    case 'select':
+      if (!ed) return v ? `<span class="readv mono" style="display:inline-block">${esc(v)}</span>` : '<span class="unset">未设置</span>';
+      return `<select data-k="${esc(id)}" style="width:auto">${def.opts.map(o => `<option ${o===v?'selected':''}>${esc(o)}</option>`).join('')}</select>`;
+    case 'num':
+      if (!ed) return v != null ? `<span class="readv" style="display:inline-block">${esc(v)}</span>` : '<span class="unset">未设置</span>';
+      return `<input type="number" data-k="${esc(id)}" value="${esc(v ?? '')}">`;
+    case 'text':
+      if (!ed) return v ? `<div class="readv mono">${esc(v)}</div>` : '<span class="unset">未设置</span>';
+      return `<textarea data-k="${esc(id)}" placeholder="只写这一层要补充或改掉的要求…">${esc(v ?? '')}</textarea>`;
+    case 'list': {
+      const arr = Array.isArray(v) ? v : [];
+      if (!ed) return arr.length ? `<div class="tags">${arr.map(x => `<span class="tag ro mono">${esc(x)}</span>`).join('')}</div>` : '<span class="unset">未设置</span>';
+      const rest = def.opts.filter(o => !arr.includes(o));
+      return `<div class="tags">${arr.map(x => `<span class="tag mono">${esc(x)}<button data-rm="${esc(id)}" data-val="${esc(x)}" title="去掉">×</button></span>`).join('')}
+        ${rest.length ? `<select class="tagin" data-add="${esc(id)}"><option value="">+ 添加…</option>${rest.map(o => `<option>${esc(o)}</option>`).join('')}</select>` : ''}</div>`;
+    }
+    case 'valid': {
+      const subs = VALID_FIELDS[fid] || ['max_chars'];
+      const obj = v || {};
+      if (!ed) return Object.keys(obj).length ? `<div class="tags">${subs.filter(s => obj[s] != null).map(s => `<span class="tag ro">${VALID_LABEL[s]} <b>${esc(obj[s])}</b></span>`).join('')}</div>` : '<span class="unset">未设置</span>';
+      return `<div class="vgrid">${subs.map(s => `<label>${VALID_LABEL[s]}<input type="number" data-vk="${esc(id)}" data-sub="${s}" value="${esc(obj[s] ?? '')}"></label>`).join('')}</div>`;
+    }
+  }
+}
+
+function fmtVal(key, v){
+  if (v === undefined) return '—';
+  if (KEYS[key].type === 'valid') return Object.entries(v).map(([k,x]) => `${VALID_LABEL[k] || k} ${x}`).join('，');
+  if (KEYS[key].type === 'bool') return v ? '开' : '关';
+  if (KEYS[key].type === 'seg') return (KEYS[key].opts.find(o => o[0] === v) || [0, v])[1];
+  if (Array.isArray(v)) return v.join(', ');
+  return String(v).split('\n')[0];
+}
+function renderChain(fid, key){
+  const ch = chainFor(scope, fid, key);
+  const plat = KEYS[key].platform;
+  const note = plat
+    ? '平台规则：先看平台（Wayfair 等）再看 Global，同一平台里品类 > 类目 > Default。所以类目设的长度不会压过平台自己的限制。'
+    : '内容设置：品类 > 类目 > Default，同一层里平台的值优先于 Global。';
+  if (!ch.length) return `<div class="chain"><div class="note">${note}<br>没有任何一层设置了这一项。</div></div>`;
+  return `<div class="chain">${ch.map((r,i) => `<div class="ch ${i===0?'win':''}"><span class="n">${i===0?'✓':i+1}</span><span>${esc(cellName(r))}${isHere(r,scope)?' <b>(本层)</b>':''}</span><span class="v" title="${esc(fmtVal(key, r.s[key]))}">${esc(fmtVal(key, r.s[key]))}</span></div>`).join('')}<div class="note">${note}</div></div>`;
+}
+
+/* field card events */
+$('#fields').addEventListener('click', e => {
+  const t = e.target;
+  const tog = t.closest('[data-toggle]');
+  if (tog){ const id = tog.dataset.toggle; openFields.has(id) ? openFields.delete(id) : openFields.add(id); pvField = id === '*' ? pvField : id; renderFields(); renderPreview(); return; }
+  if (t.dataset.chain){ openChain = openChain === t.dataset.chain ? null : t.dataset.chain; renderFields(); return; }
+  if (t.dataset.override){
+    const [f, k] = t.dataset.override.split('|');
+    const cur = resolve(scope, f, k).value;
+    const def = KEYS[k];
+    let start = cur !== undefined ? structuredClone(cur) : def.type === 'bool' ? true : def.type === 'list' ? [] : def.type === 'valid' ? {} : def.type === 'seg' ? def.opts[0][0] : def.type === 'select' ? def.opts[0] : '';
+    setKey(f, k, start); renderAll();
+    const el = document.querySelector(`[data-k="${CSS.escape(t.dataset.override)}"]`); if (el && el.focus) el.focus();
+    return;
+  }
+  if (t.dataset.clear){ const [f,k] = t.dataset.clear.split('|'); clearKey(f,k); renderAll(); return; }
+  if (t.dataset.rm){ const [f,k] = t.dataset.rm.split('|'); const a = (resolve(scope,f,k).value || []).filter(x => x !== t.dataset.val); setKey(f,k,a); renderFields(); renderPreview(); return; }
+  if (t.dataset.val !== undefined && t.dataset.k){ const [f,k] = t.dataset.k.split('|'); setKey(f,k,JSON.parse(t.dataset.val)); renderAll(); return; }
+});
+$('#fields').addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.add){ if (!t.value) return; const [f,k] = t.dataset.add.split('|'); setKey(f,k,[...(resolve(scope,f,k).value || []), t.value]); renderFields(); renderPreview(); return; }
+  if (t.type === 'checkbox' && t.dataset.k){ const [f,k] = t.dataset.k.split('|'); setKey(f,k,t.checked); renderAll(); return; }
+  if (t.tagName === 'SELECT' && t.dataset.k){ const [f,k] = t.dataset.k.split('|'); setKey(f,k,t.value); renderPreview(); }
+});
+$('#fields').addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset.vk){
+    const [f,k] = t.dataset.vk.split('|');
+    const obj = {...(resolve(scope,f,k).value || {})};
+    if (t.value === '') delete obj[t.dataset.sub]; else obj[t.dataset.sub] = Number(t.value);
+    setKey(f,k,obj); renderPreview(); return;
+  }
+  if (!t.dataset.k || t.type === 'checkbox' || t.tagName === 'SELECT') return;
+  const [f,k] = t.dataset.k.split('|');
+  setKey(f, k, t.type === 'number' ? (t.value === '' ? null : Number(t.value)) : t.value);
+  renderPreview();
+  const sum = document.querySelector(`.fcard[data-f="${CSS.escape(f)}"] .fsum`); if (sum) sum.textContent = summaryOf(FIELDS.find(x => x.id === f));
+});
+$('#onlyOwn').addEventListener('change', e => { onlyOwn = e.target.checked; renderFields(); });
+$('#expandAll').onclick = () => { FIELDS.forEach(f => openFields.add(f.id)); renderFields(); };
+$('#collapseAll').onclick = () => { openFields.clear(); renderFields(); };
+
+/* ---------------------------------------------------------------
+   Overview: categories x fields, count of settings changed at this marketplace
+---------------------------------------------------------------- */
+function renderOverview(){
+  const mk = scope.mk;
+  const cell = (cat, it, f) => {
+    const c = rules[cellKey(mk,cat,it,f)];
+    if (!c) return `<td class="c" data-go="${esc(cat??'')}|${esc(it??'')}|${f}"><span class="dot n">·</span></td>`;
+    const n = Object.keys(c.s).length, off = c.s.enabled === false;
+    return `<td class="c" data-go="${esc(cat??'')}|${esc(it??'')}|${f}" title="${esc(Object.keys(c.s).map(k => KEYS[k]?.label || k).join('、'))}"><span class="dot ${off?'x':'y'}">${off ? '关' : n}</span></td>`;
+  };
+  let h = `<table><thead><tr><th>${esc(mk ? mkName(mk) : 'Global')} 下的类目</th>${FIELDS.map(f => `<th>${esc(f.name)}</th>`).join('')}</tr></thead><tbody>`;
+  const row = (cat, it, lab) => `<tr class="${it?'it':''}"><td>${esc(lab)}</td>${FIELDS.map(f => cell(cat, it, f.id)).join('')}</tr>`;
+  h += row(null, null, 'Default（所有类目）');
+  for (const [cat, items] of Object.entries(TAXONOMY)){
+    h += row(cat, null, cat);
+    for (const it of items) if (FIELDS.some(f => rules[cellKey(mk,cat,it,f.id)])) h += row(cat, it, it);
+  }
+  h += `</tbody></table><div class="legend" style="padding:10px 12px">数字 = 这一格在这个平台上改了几项；「关」= 在这里关掉了这个字段；「·」= 全部继承。只列出改过东西的品类。点格子跳去编辑。</div>`;
+  $('#overView').innerHTML = h;
+}
+$('#overView').addEventListener('click', e => {
+  const td = e.target.closest('[data-go]'); if (!td) return;
+  const [cat, it, f] = td.dataset.go.split('|');
+  scope.cat = cat || null; scope.it = it || null; if (cat) treeOpen.add(cat);
+  openFields.add(f); pvField = f === '*' ? pvField : f; setView('edit');
+});
+function setView(v){
+  view = v;
+  document.querySelectorAll('#viewTog button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  $('#editView').classList.toggle('hidden', v !== 'edit');
+  $('#overView').classList.toggle('hidden', v !== 'overview');
+  renderAll();
+}
+$('#viewTog').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setView(b.dataset.v); });
+
+/* ---------------------------------------------------------------
+   Preview: what the model gets for one field
+---------------------------------------------------------------- */
+function renderPreview(){
+  $('#pvField').innerHTML = FIELDS.filter(f => f.id !== '*').map(f => `<option value="${f.id}" ${f.id===pvField?'selected':''}>${esc(f.name)} · ${f.id}</option>`).join('');
+  const f = pvField;
+  if (!fieldOn(f)){ $('#pv').innerHTML = '<div class="seg-block"><div class="txt">这个范围不生成这个字段。</div></div>'; return; }
+  const mode = resolve(scope, f, 'mode').value || 'plan';
+  const prefsOn = resolve(scope, f, 'taxonomy_preference').value !== false;
+  const block = (cls, lab, txt) => `<div class="seg-block ${cls}"><div class="lab">${lab}</div><div class="txt">${esc(txt)}</div></div>`;
+  const textPart = (cell, key, cls, lab) => {
+    const r = resolve(scope, cell, key);
+    return r.value ? block(cls, `${lab} · ${esc(cellName(r.from))}`, r.value) : '';
+  };
+  const prefsBlock = () => {
+    if (!prefsOn) return block('pref', '类目偏好', '这个字段关掉了类目偏好。');
+    const pj = prefJSON(scope.cat, scope.it);
+    return pj ? `<div class="seg-block pref"><div class="lab">类目偏好 JSON · 附在输入末尾</div><pre class="json">${esc(JSON.stringify(pj, null, 2))}</pre></div>`
+              : block('pref', '类目偏好', '这个范围没有偏好。');
+  };
+  const kv = (keys) => {
+    const out = [];
+    for (const [k, lab] of keys){ const r = resolve(scope, f, k); if (r.value !== undefined) out.push([lab, fmtVal(k, r.value), r.from]); }
+    return `<dl class="kv">${out.map(([a,b,fr]) => `<dt>${esc(a)}</dt><dd>${esc(b)} <span class="muted" style="font-size:11px">· ${esc(fr ? cellName(fr) : '')}</span></dd>`).join('')}</dl>`;
+  };
+  const voice = block('bv', `品牌语气 · ${esc(scope.mk ? mkName(scope.mk) : 'Homelegance 通用')}（「品牌语气」页）`, voiceText(scope.mk));
+  const sel = block('sel', `选择规则 · ${esc(scope.mk ? mkName(scope.mk) : '通用')}（「选择规则」页）`, selectionText(scope.mk) || '（还没写）');
+  const label = ({product_name:'product title', item_highlight:'item highlight', product_description:'product description paragraph', feature_bullets:'feature bullets', attributes:'attributes and review flags'})[f] || f.replace(/_/g, ' ');
+  let h = `<div class="callhd">${mode === 'plan' ? '2 次调用：这个字段自己的 Call 1 → Call 2' : '1 次调用：直接从产品资料写'}</div>`;
+  if (mode === 'plan'){
+    h += `<div class="callhd sub">Call 1 · 规划</div>`;
+    h += sel + textPart('*', 'plan_system_prompt', 'gen', '这一格共用（如套装规则）') + textPart(f, 'plan_system_prompt', 'fld', '这个字段的规划指令')
+       + block('note', '自动加的一句', `Plan only the ${label}. The other parts of the listing are planned and written separately.`) + prefsBlock();
+    h += kv([['plan_model','模型'],['plan_facts','资料'],['plan_attributes','属性'],['plan_image_attempts','看图']]);
+    h += `<div class="callhd sub">Call 2 · 写作（读 Call 1 的结果）</div>`;
+    h += voice + textPart('*', 'system_prompt', 'gen', '这一格共用（如套装写法）') + textPart(f, 'system_prompt', 'fld', '这个字段的写作指令')
+       + block('note', '自动加的一句', `Write only the ${label}. The other parts of the listing are written separately.`) + prefsBlock();
+    h += kv([['model','模型'],['items','条数'],['validation','长度目标']]);
+  } else {
+    h += sel + voice + textPart('*', 'system_prompt', 'gen', '这一格共用') + textPart(f, 'system_prompt', 'fld', '这个字段的指令') + prefsBlock();
+    h += kv([['model','模型'],['facts','资料'],['attributes','属性'],['image_attempts','看图'],['items','条数'],['validation','长度目标']]);
+  }
+  h += `<div class="legend">青 = 选择规则　紫 = 品牌语气　蓝 = 这一格共用（套装规则等）　橙 = 这个字段自己的指令　绿 = 类目偏好（Call 1 和 Call 2 都附）。字段指令按「最具体的那层」整段生效，不会拼接各层。</div>`;
+  $('#pv').innerHTML = h;
+}
+$('#pvField').addEventListener('change', e => { pvField = e.target.value; renderPreview(); });
+
+/* ---------------------------------------------------------------
+   Brand voice
+---------------------------------------------------------------- */
+/* Seed from prompt_hints_merged.xlsx (scripts/build_prompt_manager_seed.py fills this block) */
+
+/* Brand voice keeps positioning, expression and emphasis only; lengths and counts live in the field rules. */
+const VOICE_FIELDS = [
+  {k:'brand', label:'品牌 / 定位', hint:'这个平台上用哪个品牌、是什么定位', type:'text', en:'Brand'},
+  {k:'shopper', label:'买家', hint:'谁在买、怎么逛；回车添加', type:'words', en:'Shopper'},
+  {k:'goal', label:'目标', hint:'一句话', type:'text', en:'Goal'},
+  {k:'rewards', label:'平台看重', hint:'平台的算法 / 运营奖励什么', type:'words', en:'Rewards'},
+  {k:'emphasize', label:'重点强调', hint:'', type:'words', en:'Emphasize'},
+  {k:'sound', label:'语气', hint:'读起来是什么感觉', type:'words', en:'Sound'},
+  {k:'rules', label:'规则 / 不要', hint:'', type:'words', en:'Rules'},
+  {k:'writing_style', label:'写作风格', hint:'自由文字：段落结构、人称、不要怎样写', type:'area', en:'Writing style'},
+];
+let sels = {}, selsSaved = '{}', selMk = 'WFAIR';
+function selectionText(mk){ return [sels[''], mk ? sels[mk] : ''].map(x => (x || '').trim()).filter(Boolean).join('\n\n'); }
+
+let voices = {}, voicesSaved = '{}', bvMk = 'WFAIR';
+
+function voiceOf(mk){
+  const base = voices[''], own = voices[mk ?? ''] || {};
+  const out = {}, from = {};
+  for (const {k} of VOICE_FIELDS){
+    const v = own[k], empty = v == null || v === '' || (Array.isArray(v) && !v.length);
+    out[k] = empty ? base[k] : v; from[k] = (empty && mk) ? 'base' : 'own';
+  }
+  return {v: out, from};
+}
+function voiceText(mk){
+  const {v} = voiceOf(mk), L = [];
+  L.push('Brand voice' + (mk ? ` (${mkName(mk)})` : '') + ':');
+  for (const f of VOICE_FIELDS){
+    const x = v[f.k];
+    if (!(Array.isArray(x) ? x.length : x)) continue;
+    L.push(f.type === 'area' ? `\n${f.en}:\n${x}` : `${f.en}: ${Array.isArray(x) ? x.join('; ') : x}`);
+  }
+  return L.length > 1 ? L.join('\n') : '（还没写品牌语气）';
+}
+/* Selection rules module */
+function renderSel(){
+  const list = [{code:'', name:'通用（所有平台）'}, ...MARKETPLACES.filter(m => m.code)];
+  $('#selList').innerHTML = list.map(m => {
+    const has = (sels[m.code] || '').trim();
+    return `<button class="mk ${m.code === selMk ? 'on':''}" data-sel="${esc(m.code)}">${esc(m.name)}<span class="st ${has ? 'live':''}">${has ? '已写' : '空'}</span></button>`;
+  }).join('');
+  const isBase = selMk === '';
+  $('#selForm').innerHTML = `<div class="crumb">${esc(isBase ? '通用' : mkName(selMk))}<span class="sep">·</span><span class="def" style="font-size:14px">选择规则</span></div>
+    <div class="scope-sub" style="margin-bottom:12px">${isBase ? '所有平台共用，放在最前面。' : '只写这个平台自己的挑选原则；通用那段会自动放在前面。'}告诉模型从产品资料里优先挑什么。各字段自己挑什么（标题挑哪些词、卖点挑几条）写在「字段 Prompt」里。</div>
+    <div class="fld"><div class="fl"><span>选择规则</span><span class="muted">自由文字，可以用 # 标题分段</span></div>
+    <textarea id="selText" style="min-height:320px;font-family:ui-monospace,Consolas,monospace;font-size:12.5px">${esc(sels[selMk] || '')}</textarea></div>`;
+  renderSelPv();
+}
+function renderSelPv(){
+  const mk = selMk || null;
+  $('#selPv').innerHTML = `<div class="seg-block gen"><div class="lab">选择规则 · ${esc(mk ? mkName(mk) : '通用')}</div><div class="txt">${esc(selectionText(mk) || '（还没写）')}</div></div>`;
+}
+$('#selList').addEventListener('click', e => { const b = e.target.closest('[data-sel]'); if (!b) return; selMk = b.dataset.sel; renderSel(); });
+$('#selForm').addEventListener('input', e => { if (e.target.id !== 'selText') return; sels[selMk] = e.target.value; renderSelPv(); renderDirty();
+  const st = document.querySelector(`[data-sel="${CSS.escape(selMk)}"] .st`); if (st){ const has = e.target.value.trim(); st.textContent = has ? '已写' : '空'; st.classList.toggle('live', !!has); } });
+
+function renderVoiceList(){
+  const list = [{code:'', name:'Homelegance 通用'}, ...MARKETPLACES.filter(m => m.code)];
+  $('#bvList').innerHTML = list.map(m => {
+    const own = voices[m.code] || {};
+    const n = VOICE_FIELDS.filter(f => { const v = own[f.k]; return !(v == null || v === '' || (Array.isArray(v) && !v.length)); }).length;
+    return `<button class="mk ${m.code === (bvMk ?? '') ? 'on':''}" data-bv="${esc(m.code)}">${esc(m.name)}<span class="st ${n ? 'live':''}">${m.code ? (n ? `自定 ${n} 项` : '全沿用') : '底稿'}</span></button>`;
+  }).join('');
+}
+function renderVoiceForm(){
+  const key = bvMk ?? '';
+  const own = voices[key] || (voices[key] = {});
+  const base = voices[''];
+  const isBase = key === '';
+  const h = [`<div class="lr-head" style="margin-bottom:14px"><div class="crumb">${esc(isBase ? 'Homelegance 通用' : mkName(key))}<span class="sep">·</span><span class="def" style="font-size:14px">品牌语气</span></div>
+    <div class="scope-sub">${isBase ? '所有平台的底稿。平台页面里空着的项会用这里的写法。' : '只填和通用不一样的地方；空着 = 沿用「Homelegance 通用」。'}</div></div>`];
+  for (const f of VOICE_FIELDS){
+    const v = own[f.k];
+    const bval = base[f.k];
+    const hasB = Array.isArray(bval) ? bval.length : bval;
+    const inh = !isBase && hasB ? `<div class="inhnote">空着时用通用：<b>${esc(Array.isArray(bval) ? bval.join('; ') : bval)}</b></div>` : '';
+    let ctl = '';
+    if (f.type === 'area') ctl = `<textarea data-bvk="${f.k}" placeholder="${esc(isBase ? '' : (bval || ''))}">${esc(v || '')}</textarea>`;
+    if (f.type === 'text') ctl = `<input type="text" data-bvk="${f.k}" value="${esc(v || '')}" placeholder="${esc(isBase ? '' : (bval || ''))}">`;
+    if (f.type === 'words'){ const arr = v || []; ctl = `<div class="tags">${arr.map(w => `<span class="tag">${esc(w)}<button data-wrm="${f.k}" data-w="${esc(w)}">×</button></span>`).join('')}<input class="tagin" data-wadd="${f.k}" placeholder="+ 输入后回车"></div>`; }
+    const showInh = !isBase && (v == null || v === '' || (Array.isArray(v) && !v.length));
+    h.push(`<div class="fld"><div class="fl"><span>${esc(f.label)}</span><span class="muted">${esc(f.hint)}</span></div>${ctl}${showInh ? inh : ''}</div>`);
+  }
+  if (!isBase) h.push(`<button class="btn sm" id="bvReset">这个平台全部改回沿用通用</button>`);
+  $('#bvForm').innerHTML = h.join('');
+  const rs = $('#bvReset'); if (rs) rs.onclick = () => { voices[key] = {}; voiceChanged(true); };
+}
+function renderVoicePv(){
+  const mk = bvMk || null;
+  const {from} = voiceOf(mk);
+  const inh = VOICE_FIELDS.filter(f => from[f.k] === 'base').map(f => f.label);
+  $('#bvPv').innerHTML = `<div class="seg-block bv"><div class="lab">品牌语气 · ${esc(mk ? mkName(mk) : 'Homelegance 通用')}</div><div class="txt">${esc(voiceText(mk))}</div></div>
+    ${inh.length ? `<div class="legend">沿用通用的项：${esc(inh.join('、'))}</div>` : ''}
+    <div class="legend">品牌语气只管定位、表达和重点。字数、条数这类格式规则在「字段 Prompt」里按平台设。</div>`;
+}
+function voiceChanged(full){ if (full) renderVoiceForm(); renderVoiceList(); renderVoicePv(); renderDirty(); }
+$('#bvList').addEventListener('click', e => { const b = e.target.closest('[data-bv]'); if (!b) return; bvMk = b.dataset.bv; voiceChanged(true); });
+$('#bvForm').addEventListener('input', e => { const k = e.target.dataset.bvk; if (!k) return; voices[bvMk ?? ''][k] = e.target.value; voiceChanged(false); });
+$('#bvForm').addEventListener('click', e => {
+  const t = e.target, o = voices[bvMk ?? ''];
+  if (t.dataset.wrm){ o[t.dataset.wrm] = (o[t.dataset.wrm] || []).filter(x => x !== t.dataset.w); voiceChanged(true); }
+});
+$('#bvForm').addEventListener('keydown', e => {
+  const k = e.target.dataset.wadd; if (!k || e.key !== 'Enter') return;
+  e.preventDefault(); const w = e.target.value.trim(); if (!w) return;
+  const o = voices[bvMk ?? '']; o[k] = [...new Set([...(o[k] || []), w])]; voiceChanged(true);
+  const inp = document.querySelector(`[data-wadd="${k}"]`); if (inp) inp.focus();
+});
+
+/* ---------------------------------------------------------------
+   Taxonomy preference: ALL › Category › Item type, items add up down the tree
+---------------------------------------------------------------- */
+const PRIOS = ['P1','P2','P3'];
+const PRIO_HELP = {P1:'资料里有就一定写，放前面', P2:'有就写，排在 P1 后面', P3:'篇幅够再提'};
+const pKey = (cat, it) => `${cat || ''}|${it || ''}`;
+let prefs = {}, prefsSaved = '{}';
+let prefScope = {cat:'Seating', it:'Recliners'};
+let prefOpen = new Set(['Seating']);
+let prefQ = '';
+
+function prefTax(){
+  const t = {};
+  for (const p of Object.values(prefs)) if (p.cat){ t[p.cat] = t[p.cat] || []; if (p.it && !t[p.cat].includes(p.it)) t[p.cat].push(p.it); }
+  return t;
+}
+function prefRow(cat, it, create){
+  const k = pKey(cat, it);
+  if (!prefs[k] && create) prefs[k] = {cat, it, features:{}, keywords:[], inherit:true};
+  return prefs[k];
+}
+function prefChain(cat, it){
+  // most specific first; stop climbing at a row that says "don't inherit"
+  const steps = it ? [[cat, it], [cat, null], [null, null]] : cat ? [[cat, null], [null, null]] : [[null, null]];
+  const out = [];
+  for (const [c, i] of steps){ const r = prefs[pKey(c, i)]; if (r) out.push(r); if (r && r.inherit === false) break; }
+  return out;
+}
+const prefName = r => `${r.cat || 'ALL'} · ${r.it || 'ALL'}`;
+function prefMerged(cat, it){
+  const ch = prefChain(cat, it).reverse();   // general first, so the order reads top-down
+  const feat = {}, kw = [], seenF = new Set(), seenK = new Set();
+  for (const r of ch){
+    for (const p of PRIOS) for (const x of (r.features[p] || [])){ if (seenF.has(x.toLowerCase())) continue; seenF.add(x.toLowerCase()); (feat[p] = feat[p] || []).push({x, from:r}); }
+    for (const x of r.keywords){ if (seenK.has(x.toLowerCase())) continue; seenK.add(x.toLowerCase()); kw.push({x, from:r}); }
+  }
+  return {feat, kw};
+}
+function prefGuidance(cat, it){ return prefChain(cat, it).reverse().map(r => (r.guidance || '').trim()).filter(Boolean); }
+function prefJSON(cat, it){
+  const {feat, kw} = prefMerged(cat, it);
+  const guide = prefGuidance(cat, it);
+  if (!Object.keys(feat).length && !kw.length && !guide.length) return null;
+  const pf = {}; for (const p of PRIOS) if (feat[p]) pf[p] = feat[p].map(o => o.x);
+  const o = {category: cat || 'ALL', item_type: it || 'ALL',
+    how_to_use: 'Only use a point when the product info confirms it. Write P1 points first. "A ≠ B" means keep A and B apart; "(meaning: ...)" explains a term.'};
+  if (guide.length) o.category_guidance = guide;
+  if (Object.keys(pf).length) o.preferred_features = pf;
+  if (kw.length) o.preferred_keywords = kw.map(o => o.x);
+  return {taxonomy_preference: o};
+}
+const prefCount = r => r ? PRIOS.reduce((n, p) => n + (r.features[p] || []).length, 0) + r.keywords.length + ((r.guidance || '').trim() ? 1 : 0) : 0;
+
+function renderPrefTree(){
+  const q = prefQ.trim().toLowerCase(), t = prefTax();
+  const nd = (cat, it, label, isIt, tw) => {
+    const on = prefScope.cat === cat && prefScope.it === it, n = prefCount(prefs[pKey(cat, it)]);
+    return `<button class="node ${isIt?'it':''} ${on?'on':''}" data-pc="${esc(cat ?? '')}" data-pi="${esc(it ?? '')}">${isIt ? '' : `<span class="tw" data-ptw="${esc(cat ?? '')}">${tw || ''}</span>`}<span>${esc(label)}</span>${n ? `<span class="cnt" title="这一层写了 ${n} 条">${n}</span>` : ''}</button>`;
+  };
+  let h = nd(null, null, 'ALL（所有类目）', false, '');
+  for (const cat of Object.keys(t)){
+    const its = q ? t[cat].filter(i => i.toLowerCase().includes(q)) : t[cat];
+    const catHit = !q || cat.toLowerCase().includes(q);
+    if (!catHit && !its.length) continue;
+    const open = q ? true : prefOpen.has(cat);
+    h += nd(cat, null, cat, false, open ? '▾' : '▸');
+    if (open) for (const it of (catHit ? t[cat] : its)) h += nd(cat, it, it, true);
+  }
+  $('#prefTree').innerHTML = h;
+}
+$('#prefTree').addEventListener('click', e => {
+  const b = e.target.closest('.node'); if (!b) return;
+  const cat = b.dataset.pc || null, it = b.dataset.pi || null;
+  if (e.target.dataset.ptw !== undefined && cat){ prefOpen.has(cat) ? prefOpen.delete(cat) : prefOpen.add(cat); renderPrefTree(); return; }
+  if (cat && !it) prefOpen.add(cat);
+  prefScope = {cat, it}; renderPref();
+});
+$('#prefSearch').addEventListener('input', e => { prefQ = e.target.value; renderPrefTree(); });
+
+function renderPrefForm(){
+  const {cat, it} = prefScope;
+  const own = prefRow(cat, it, false) || {features:{}, keywords:[], inherit:true};
+  const isRoot = !cat && !it;
+  const above = prefChain(cat, it).filter(r => !(r.cat === cat && r.it === it));
+  const inhF = {}, inhK = [];
+  if (own.inherit !== false){
+    const m = prefMerged(cat, it);
+    for (const p of PRIOS) inhF[p] = (m.feat[p] || []).filter(o => !(o.from.cat === cat && o.from.it === it));
+    inhK.push(...m.kw.filter(o => !(o.from.cat === cat && o.from.it === it)));
+  }
+  const tagOwn = (x, kind, p) => `<span class="tag">${esc(x)}<button data-prm="${kind}" data-p="${p || ''}" data-x="${esc(x)}" title="去掉">×</button></span>`;
+  const tagInh = o => `<span class="tag inh" title="来自 ${esc(prefName(o.from))}">${esc(o.x)}<small>${esc(prefName(o.from))}</small></span>`;
+  const h = [`<div class="crumb">${esc(cat || 'ALL')}<span class="sep">›</span>${it ? esc(it) : '<span class="def">ALL</span>'}</div>
+    <div class="scope-sub" style="margin-bottom:12px">${isRoot ? '对所有类目都生效。' : '这里写的会<b>加在</b>上层（' + esc(above.map(prefName).join('、') || '无') + '）的后面，不会覆盖。'}只在产品资料里真的有时才用。</div>`];
+  if (!isRoot) h.push(`<label class="sw" style="margin-bottom:14px"><input type="checkbox" id="prefInherit" ${own.inherit !== false ? 'checked' : ''}><span class="tr"></span><span>带上上层的偏好</span></label>`);
+  h.push(`<div class="fld"><div class="fl"><span>优先卖点 Preferred features</span><span class="muted">「A ≠ B」= 要分清；「(meaning: …)」= 给模型解释术语</span></div>`);
+  for (const p of PRIOS){
+    const mine = own.features[p] || [], inh = inhF[p] || [];
+    if (p === 'P3' && !mine.length && !inh.length) continue;
+    h.push(`<div class="pgroup"><div class="ph"><span class="prio ${p}">${p}</span><span class="muted" style="font-weight:400">${PRIO_HELP[p]}</span></div>
+      <div class="tags">${inh.map(tagInh).join('')}${mine.map(x => tagOwn(x, 'f', p)).join('')}${!inh.length && !mine.length ? '<span class="unset">还没有</span>' : ''}</div></div>`);
+  }
+  h.push(`<div class="addrow"><select id="prefPrio">${PRIOS.map(p => `<option>${p}</option>`).join('')}</select><input type="text" id="prefFeatIn" placeholder="例如：wall-hugger (meaning: reclines with N in. of back clearance)"><button class="btn sm" id="prefFeatAdd">添加</button></div></div>`);
+  h.push(`<div class="fld"><div class="fl"><span>优先关键词 Preferred keywords</span><span class="muted">买家真实搜索词；回车添加</span></div>
+    <div class="pgroup"><div class="tags">${inhK.map(tagInh).join('')}${own.keywords.map(x => tagOwn(x, 'k')).join('')}<input class="tagin" id="prefKwIn" placeholder="+ 输入后回车"></div></div></div>`);
+  const upGuide = own.inherit !== false ? prefChain(cat, it).filter(r => !(r.cat === cat && r.it === it) && (r.guidance || '').trim()) : [];
+  h.push(`<div class="fld"><div class="fl"><span>类目写作重点 Category guidance</span><span class="muted">自由文字：这类产品该先讲什么；上层的也会一起带上</span></div>
+    ${upGuide.map(r => `<div class="inhnote">来自 <b>${esc(prefName(r))}</b>：${esc(r.guidance.slice(0, 120))}${r.guidance.length > 120 ? '…' : ''}</div>`).join('')}
+    <textarea id="prefGuide" placeholder="例如：Functional seating: lead with the mechanism (power recline, sleeper, storage) when supported.">${esc(own.guidance || '')}</textarea></div>`);
+  $('#prefForm').innerHTML = h.join('');
+}
+function renderPrefPv(){
+  const {cat, it} = prefScope, j = prefJSON(cat, it);
+  const ch = prefChain(cat, it).reverse();
+  $('#prefPv').innerHTML = j
+    ? `<div class="seg-block pref"><div class="lab">类目偏好 · ${esc(cat || 'ALL')} › ${esc(it || 'ALL')}</div><pre class="json">${esc(JSON.stringify(j, null, 2))}</pre></div>
+       <div class="legend">合并了：${esc(ch.map(prefName).join(' → '))}。重复的条目只留一次。</div>`
+    : '<div class="seg-block pref"><div class="txt">这里没有任何偏好，不附 JSON。</div></div>';
+}
+function renderPref(){ renderPrefTree(); renderPrefForm(); renderPrefPv(); renderDirty(); }
+function prefAdd(kind, val, p){
+  val = val.trim(); if (!val) return;
+  const r = prefRow(prefScope.cat, prefScope.it, true);
+  if (kind === 'k'){ if (!r.keywords.includes(val)) r.keywords.push(val); }
+  else { r.features[p] = r.features[p] || []; if (!r.features[p].includes(val)) r.features[p].push(val); }
+  renderPref();
+}
+$('#prefForm').addEventListener('click', e => {
+  const t = e.target;
+  if (t.id === 'prefFeatAdd'){ prefAdd('f', $('#prefFeatIn').value, $('#prefPrio').value); $('#prefFeatIn')?.focus(); return; }
+  if (t.dataset.prm){
+    const r = prefRow(prefScope.cat, prefScope.it, false); if (!r) return;
+    if (t.dataset.prm === 'k') r.keywords = r.keywords.filter(x => x !== t.dataset.x);
+    else r.features[t.dataset.p] = (r.features[t.dataset.p] || []).filter(x => x !== t.dataset.x);
+    renderPref();
+  }
+});
+$('#prefForm').addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  if (e.target.id === 'prefKwIn'){ e.preventDefault(); prefAdd('k', e.target.value); $('#prefKwIn')?.focus(); }
+  if (e.target.id === 'prefFeatIn'){ e.preventDefault(); prefAdd('f', e.target.value, $('#prefPrio').value); $('#prefFeatIn')?.focus(); }
+});
+$('#prefForm').addEventListener('input', e => {
+  if (e.target.id !== 'prefGuide') return;
+  prefRow(prefScope.cat, prefScope.it, true).guidance = e.target.value; renderPrefTree(); renderPrefPv(); renderDirty();
+});
+$('#prefForm').addEventListener('change', e => {
+  if (e.target.id !== 'prefInherit') return;
+  prefRow(prefScope.cat, prefScope.it, true).inherit = e.target.checked; renderPref();
+});
+
+/* ---------------------------------------------------------------
+   Dirty / save / tabs
+---------------------------------------------------------------- */
+function countChanges(){
+  const a = JSON.parse(saved), b = rules; let n = 0;
+  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (JSON.stringify(a[k]?.s) !== JSON.stringify(b[k]?.s)) n++;
+  const va = JSON.parse(voicesSaved);
+  for (const k of Object.keys(voices)){
+    const x = va[k] || {}, y = voices[k] || {};
+    const norm = o => JSON.stringify(Object.fromEntries(Object.entries(o).filter(([,v]) => !(v == null || v === '' || (Array.isArray(v) && !v.length))).sort()));
+    if (norm(x) !== norm(y)) n++;
+  }
+  const sa = JSON.parse(selsSaved);
+  for (const k of new Set([...Object.keys(sa), ...Object.keys(sels)])) if ((sa[k] || '') !== (sels[k] || '')) n++;
+  const pa = JSON.parse(prefsSaved);
+  for (const k of new Set([...Object.keys(pa), ...Object.keys(prefs)])) if (JSON.stringify(pa[k] || null) !== JSON.stringify(prefs[k] || null) && (pa[k] || prefCount(prefs[k]) || prefs[k]?.inherit === false)) n++;
+  return n;
+}
+function renderDirty(){
+  const n = countChanges();
+  $('#dirty').textContent = n ? `${n} 处未保存` : '';
+  $('#save').disabled = !n;
+  $('#undoAll').classList.toggle('hidden', !n);
+}
+function changed(){ renderDirty(); }
+$('#tabs').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const tab = b.dataset.tab;
+  document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
+  for (const v of ['fields','sel','voice','pref']) $('#view-' + v).classList.toggle('hidden', tab !== v);
+  if (tab === 'sel'){ selMk = scope.mk ?? ''; renderSel(); }
+  if (tab === 'voice'){ bvMk = scope.mk ?? ''; voiceChanged(true); }
+  else if (tab === 'pref'){ if (scope.cat){ prefScope = {cat:scope.cat, it:scope.it}; prefOpen.add(scope.cat); } renderPref(); }
+  else renderAll();
+});
+
+function renderAll(){
+  renderSide(); renderHead();
+  if (view === 'edit') renderFields(); else renderOverview();
+  renderPreview(); renderDirty();
+}
+/* ---------------------------------------------------------------
+   Live data: load from / save to the Edge Function field-prompts (admin writes, editor reads)
+---------------------------------------------------------------- */
+let SB = null, CAN_EDIT = false;
+const PROD = ['WFAIR', 'AMZLEX', 'HD', 'OVSTK', 'WMDV', 'website-wholesale'];
+const VOICE_COLS = ['brand', 'goal', 'shopper', 'rewards', 'emphasize', 'sound', 'rules', 'writing_style'];
+
+async function api(body){
+  const { data, error } = await SB.functions.invoke('field-prompts', { body });
+  if (error){
+    let msg = error.message;
+    try { const j = await error.context.json(); msg = j.error || msg; } catch { /* not JSON */ }
+    throw new Error(msg);
+  }
+  return data;
+}
+
+function applyData(d){
+  CAN_EDIT = !!d.me.canEdit;
+  document.body.classList.toggle('ro', !CAN_EDIT);
+  $('#roBadge').classList.toggle('hidden', CAN_EDIT);
+  $('#who').textContent = d.me.email || d.me.displayName || '';
+
+  // marketplaces: Global, the production ones, then any other that has rules (test marketplaces)
+  const names = Object.fromEntries(d.marketplaces.map(m => [m.code, m.name]));
+  const withRules = [...new Set(d.rules.map(r => r.marketplace_code).filter(Boolean))];
+  const codes = [...PROD, ...withRules.filter(c => !PROD.includes(c)).sort()];
+  MARKETPLACES.length = 0;
+  MARKETPLACES.push({code:null, name:'Global', sub:'所有平台的默认'}, ...codes.map(c => ({code:c, name: c === 'website-wholesale' ? 'Wholesale' : (names[c] || c)})));
+
+  for (const k of Object.keys(TAXONOMY)) delete TAXONOMY[k];
+  const addTax = (c, i) => { if (!c) return; (TAXONOMY[c] = TAXONOMY[c] || []); if (i && !TAXONOMY[c].includes(i)) TAXONOMY[c].push(i); };
+  for (const t of d.taxonomy) addTax(t.category, t.item_type);
+  for (const r of d.rules) addTax(r.category, r.item_type);
+  for (const c of Object.keys(TAXONOMY)) TAXONOMY[c].sort();
+  FACTS.length = 0; FACTS.push(...d.facts);
+  ATTRS.length = 0; ATTRS.push(...d.attributes);
+
+  rules = {};
+  for (const r of d.rules) rules[cellKey(r.marketplace_code, r.category, r.item_type, r.field)] =
+    {mk: r.marketplace_code, cat: r.category, it: r.item_type, f: r.field, s: r.settings || {}, by: r.updated_by, at: r.updated_at};
+  saved = JSON.stringify(rules);
+
+  sels = Object.fromEntries(d.selection.map(r => [r.marketplace_code, r.rules || '']));
+  selsSaved = JSON.stringify(sels);
+
+  voices = {'': {}};
+  for (const c of codes) voices[c] = {};
+  for (const v of d.voices) voices[v.marketplace_code] = Object.fromEntries(VOICE_COLS.map(k => [k, v[k] ?? (k === 'brand' || k === 'goal' || k === 'writing_style' ? '' : [])]));
+  voicesSaved = JSON.stringify(voices);
+
+  prefs = {};
+  for (const p of d.preferences) prefs[pKey(p.category, p.item_type)] =
+    {cat: p.category, it: p.item_type, features: p.features || {}, keywords: p.keywords || [], inherit: p.inherit !== false, guidance: p.guidance || ''};
+  prefsSaved = JSON.stringify(prefs);
+}
+
+// What changed since the last load/save, in the shape sql/143 field_prompts_save takes.
+function collectChanges(){
+  const ch = {rules: [], selection: [], voices: [], preferences: []};
+  const a = JSON.parse(saved);
+  for (const k of new Set([...Object.keys(a), ...Object.keys(rules)])){
+    const before = a[k]?.s, now = rules[k]?.s;
+    if (JSON.stringify(before ?? {}) === JSON.stringify(now ?? {})) continue;
+    const r = rules[k] || a[k];
+    ch.rules.push({marketplace_code: r.mk, category: r.cat, item_type: r.it, field: r.f, settings: now || {}});
+  }
+  const sa = JSON.parse(selsSaved);
+  for (const k of new Set([...Object.keys(sa), ...Object.keys(sels)]))
+    if ((sa[k] || '') !== (sels[k] || '')) ch.selection.push({marketplace_code: k, rules: sels[k] || ''});
+  const va = JSON.parse(voicesSaved);
+  for (const k of Object.keys(voices)){
+    const x = va[k] || {}, y = voices[k] || {};
+    if (VOICE_COLS.every(c => JSON.stringify(x[c] ?? '') === JSON.stringify(y[c] ?? ''))) continue;
+    const row = {marketplace_code: k};
+    for (const c of VOICE_COLS) row[c] = y[c] ?? (c === 'brand' || c === 'goal' || c === 'writing_style' ? '' : []);
+    ch.voices.push(row);
+  }
+  const pa = JSON.parse(prefsSaved);
+  for (const k of new Set([...Object.keys(pa), ...Object.keys(prefs)])){
+    if (JSON.stringify(pa[k] || null) === JSON.stringify(prefs[k] || null)) continue;
+    const p = prefs[k];
+    if (!p){ const o = pa[k]; ch.preferences.push({category: o.cat, item_type: o.it, delete: true}); continue; }
+    ch.preferences.push({category: p.cat, item_type: p.it, features: p.features, keywords: p.keywords, inherit: p.inherit !== false, guidance: p.guidance || ''});
+  }
+  return ch;
+}
+
+// Production marketplaces whose switch this save turns on or off.
+function switchChanges(ch){
+  const out = [];
+  for (const r of ch.rules){
+    if (r.field !== '*' || r.category || r.item_type || !PROD.includes(r.marketplace_code)) continue;
+    const before = !!JSON.parse(saved)[cellKey(r.marketplace_code, null, null, '*')]?.s?.use_field_prompts;
+    const after = !!r.settings.use_field_prompts;
+    if (before !== after) out.push({code: r.marketplace_code, on: after});
+  }
+  return out;
+}
+
+function confirmBox(title, html, okText){
+  return new Promise(res => {
+    const bg = document.createElement('div');
+    bg.className = 'modal-bg';
+    bg.innerHTML = `<div class="modal"><h3>${esc(title)}</h3>${html}<div class="acts"><button class="btn" data-x="0">取消</button><button class="btn primary" data-x="1">${esc(okText)}</button></div></div>`;
+    bg.addEventListener('click', e => { const b = e.target.closest('[data-x]'); if (!b) return; bg.remove(); res(b.dataset.x === '1'); });
+    document.body.appendChild(bg);
+  });
+}
+
+async function doSave(){
+  const ch = collectChanges();
+  const n = ch.rules.length + ch.selection.length + ch.voices.length + ch.preferences.length;
+  if (!n){ renderDirty(); return; }
+  const sw = switchChanges(ch);
+  if (sw.length){
+    const on = sw.filter(s => s.on), off = sw.filter(s => !s.on);
+    const ok = await confirmBox('确认切换正式平台',
+      (on.length ? `<p>保存后，下面的平台<b>马上改用字段 Prompt</b>（新开始的批次生效）：</p><ul>${on.map(s => `<li>${esc(mkName(s.code))}</li>`).join('')}</ul>` : '') +
+      (off.length ? `<p>保存后，下面的平台<b>回到旧的一次生成</b>：</p><ul>${off.map(s => `<li>${esc(mkName(s.code))}</li>`).join('')}</ul>` : '') +
+      '<p class="muted">随时可以在这里关回去。</p>', '确认并保存');
+    if (!ok) return;
+  }
+  $('#save').disabled = true; $('#save').textContent = '保存中…';
+  try {
+    const d = await api({action: 'save', changes: ch});
+    applyData(d);
+    renderAll(); voiceChanged(true); renderPref(); renderSel();
+    toast(`已保存 ${n} 处`);
+  } catch (err){
+    toast('没能保存：' + err.message);
+  } finally {
+    $('#save').textContent = '保存'; renderDirty();
+  }
+}
+$('#save').onclick = doSave;
+$('#undoAll').onclick = () => {
+  rules = JSON.parse(saved); voices = JSON.parse(voicesSaved); prefs = JSON.parse(prefsSaved); sels = JSON.parse(selsSaved);
+  renderAll(); voiceChanged(true); renderPref(); renderSel(); toast('已撤销所有未保存的改动');
+};
+window.addEventListener('beforeunload', e => { if (CAN_EDIT && countChanges()){ e.preventDefault(); e.returnValue = ''; } });
+
+window.FP_boot = async (sb) => {
+  SB = sb;
+  const toLogin = () => location.replace('/?next=' + encodeURIComponent(location.pathname + location.search));
+  const { data } = await sb.auth.getSession();
+  if (!data.session){ toLogin(); return; }
+  sb.auth.onAuthStateChange((_e, s) => { if (!s) toLogin(); });
+  $('#signout').onclick = () => sb.auth.signOut();
+  $('#fields').innerHTML = '<div class="boot">正在读取…</div>';
+  try {
+    applyData(await api({action: 'load'}));
+  } catch (err){
+    $('#fields').innerHTML = `<div class="boot"><b>没能打开</b><br>${esc(err.message)}</div>`;
+    return;
+  }
+  renderAll();
+};
+
+</script>
+<script type="module">
+import { sb } from '/export-template/shared.js';
+window.FP_boot(sb);
+</script>
+</body>
+</html>

@@ -1,6 +1,7 @@
 """Backup of the prompt configuration kept in Supabase, to airtable-backup/prompt-rows.json (in git):
   prompt_rows + its three reference lists (sql/121), and the field-prompt configuration:
-  field_prompt_rules (sql/137), marketplace_brand_voice, taxonomy_preferences, compliance_rules (sql/138).
+  field_prompt_rules (sql/137), marketplace_brand_voice, taxonomy_preferences, compliance_rules (sql/138),
+  marketplace_selection_rules (sql/142).
 
   python scripts/export_prompt_rows.py             write the snapshot
   python scripts/export_prompt_rows.py --restore   put the snapshot's rows back (upserts; prompt rows by Prompt Code
@@ -51,6 +52,7 @@ if "--restore" in sys.argv:
     print(f"restored {len(rows)} prompt rows")
     # Field-prompt configuration (only in snapshots taken after sql/137-138).
     for table, key in (("field_prompt_rules", "id"), ("marketplace_brand_voice", "marketplace_code"),
+                       ("marketplace_selection_rules", "marketplace_code"),
                        ("taxonomy_preferences", "id"), ("compliance_rules", "id")):
         data = snap.get(table)
         if not data:
@@ -70,6 +72,7 @@ snap = {
     "field_prompt_rules": sql("select * from field_prompt_rules order by coalesce(marketplace_code, ''), "
                               "coalesce(category, ''), coalesce(item_type, ''), field"),
     "marketplace_brand_voice": sql("select * from marketplace_brand_voice order by marketplace_code"),
+    "marketplace_selection_rules": sql("select * from marketplace_selection_rules order by marketplace_code"),
     "taxonomy_preferences": sql("select * from taxonomy_preferences order by coalesce(category, ''), coalesce(item_type, '')"),
     "compliance_rules": sql("select * from compliance_rules order by topic"),
 }
@@ -78,4 +81,5 @@ with open(OUT, "w", encoding="utf-8", newline="\n") as f:
     f.write("\n")
 print(f"  wrote prompt-rows.json ({len(snap['prompt_rows'])} prompt rows, source = {snap['source']}; "
       f"{len(snap['field_prompt_rules'])} field rules, {len(snap['marketplace_brand_voice'])} brand voices, "
+      f"{len(snap['marketplace_selection_rules'])} selection rules, "
       f"{len(snap['taxonomy_preferences'])} taxonomy preferences, {len(snap['compliance_rules'])} compliance rules)")

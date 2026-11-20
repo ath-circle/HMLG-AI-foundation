@@ -1457,13 +1457,15 @@ function withPhotoLabels(msg: string, item: ItemCtx): string {
 }
 
 // -------------------------------------------------------------
-// Per-field prompts (sql/137, sql/141): Marketplace → Category → Item type → Field.
+// Per-field prompts (sql/137, 141, 142): Marketplace → Category → Item type → Field.
 // A scope switched on with use_field_prompts writes every output field on its own. Each field picks:
 //   mode 'plan'    2 calls: its OWN Call 1 (plan_* settings) makes a content plan, then Call 2 writes from it
 //   mode 'direct'  1 call: writes straight from the product facts
 // No plan is shared between fields. Fields run in parallel; a field's two calls run in order.
-// '*' holds what every field of the cell shares: system_prompt (in front of each Call 2 / direct call),
-// plan_system_prompt (in front of each Call 1), and defaults for any other key.
+// Every call is built from modules: selection rules (marketplace) lead each call that reads the facts, brand
+// voice (marketplace) each writing call, the category preference JSON goes into every call's input. '*' holds
+// what every field of a cell shares (system_prompt / plan_system_prompt: the set rules on set cells) and
+// defaults for any other key.
 // A field with plan_record = true (Wholesale's attributes + review flags) is not copy: its JSON goes into
 // the stored plan record (last_selection_parsed) at the top level, where the exports already read it.
 // The copy is merged into the same parsed object the one-call path writes, so everything downstream
@@ -1477,8 +1479,9 @@ interface FieldCtx {
   config: { fields: Record<string, FieldSettings>; sources: Record<string, Record<string, string>> };
   facts: Record<string, unknown>;
   attributes: Record<string, { v?: string; n?: number; u?: string }>;
-  brand_voice?: string | null;                              // sql/138-139: in front of each writing call's system prompt
-  taxonomy_preference?: Record<string, unknown> | null;     // sql/138-139: attached to the call that reads the facts
+  brand_voice?: string | null;                              // sql/138, 142: first in each writing call's system prompt
+  selection_rules?: string | null;                          // sql/142: first in each call that reads the facts
+  taxonomy_preference?: Record<string, unknown> | null;     // sql/138, 142: attached to every call's input
 }
 
 // The taxonomy preference JSON as a block at the end of a user message.
@@ -1494,13 +1497,16 @@ async function loadFieldContext(batchId: string, items: ItemCtx[]): Promise<Map<
 }
 
 const FIELD_ORDER = ["product_name", "item_highlight", "product_description", "feature_bullets"];
-const STAR_ONLY = ["system_prompt", "plan_system_prompt", "use_field_prompts", "brand_voice", "rules_from"];
+const STAR_ONLY = ["system_prompt", "plan_system_prompt", "use_field_prompts", "brand_voice", "selection_rules", "rules_from"];
 const joinText = (...xs: unknown[]) => xs.map((x) => String(x ?? "").trim()).filter(Boolean).join("\n\n");
 
-// Every enabled field after inheritance, with the '*' defaults applied and the shared texts put in front:
-//   system_prompt       '*'.system_prompt + brand voice + the field's own   (unless use_shared_rules is false)
-//   plan_system_prompt  '*'.plan_system_prompt + the field's own            (unless use_shared_rules is false)
-function fieldList(cfg: FieldCtx["config"], brandVoice?: string | null): [string, FieldSettings][] {
+// Every enabled field after inheritance with the '*' defaults applied. The texts each call is built from
+// (see runField):
+//   Call 1        selection rules + '*'.plan_system_prompt (set rules) + the field's plan_system_prompt
+//   Call 2        brand voice + '*'.system_prompt (set copy rules) + the field's system_prompt
+//   direct call   selection rules + brand voice + '*'.system_prompt + the field's system_prompt
+// use_shared_rules = false leaves out the brand voice and the '*' texts (the selection rules stay).
+function fieldList(cfg: FieldCtx["config"]): [string, FieldSettings][] {
   const all = cfg.fields ?? {};
   const star = all["*"] ?? {};
   const starDefaults = Object.fromEntries(Object.entries(star).filter(([k]) => !STAR_ONLY.includes(k)));
@@ -1509,9 +1515,8 @@ function fieldList(cfg: FieldCtx["config"], brandVoice?: string | null): [string
     if (name === "*" || name === "plan") continue;
     const eff: FieldSettings = { ...starDefaults, ...s };
     if (eff.enabled === false) continue;
-    const shared = eff.use_shared_rules !== false;
-    eff.system_prompt = shared ? joinText(star.system_prompt, brandVoice, s.system_prompt) : joinText(s.system_prompt);
-    eff.plan_system_prompt = shared ? joinText(star.plan_system_prompt, s.plan_system_prompt) : joinText(s.plan_system_prompt);
+    eff.star_system_prompt = star.system_prompt ?? "";
+    eff.star_plan_system_prompt = star.plan_system_prompt ?? "";
     out.push([name, eff]);
   }
   const rank = (n: string) => (FIELD_ORDER.indexOf(n) + 1 || 99);
@@ -1593,11 +1598,21 @@ function fieldOutputSchema(name: string, s: FieldSettings): Record<string, unkno
 async function runField(item: ItemCtx, fc: FieldCtx, name: string, s: FieldSettings): Promise<FieldResult> {
   const base = { name, s, raw: "", system: "", user: "", model: "" };
   const prefs = s.taxonomy_preference !== false;
+  const shared = s.use_shared_rules !== false;
+  const label = String(s.label ?? name.replace(/_/g, " "));
+  const twoCalls = (s.mode ?? "plan") === "plan";
+  // Each call says which part it is for, since the other parts are planned and written in their own calls.
+  const planLine = `Plan only the ${label}. The other parts of the listing are planned and written separately.`;
+  const writeLine = s.plan_record === true ? "" : `Write only the ${label}. The other parts of the listing are written separately.`;
+  const planSystem = joinText(fc.selection_rules, shared ? s.star_plan_system_prompt : "", s.plan_system_prompt, planLine);
+  const system = twoCalls
+    ? joinText(shared ? fc.brand_voice : "", shared ? s.star_system_prompt : "", s.system_prompt, writeLine)
+    : joinText(fc.selection_rules, shared ? fc.brand_voice : "", shared ? s.star_system_prompt : "", s.system_prompt, writeLine);
   let plan: Record<string, unknown> | null = null;
   let planInfo: Partial<FieldResult> = {};
 
-  if ((s.mode ?? "plan") === "plan") {
-    if (!String(s.plan_system_prompt ?? "").trim()) return { ...base, error: "2-call mode but no Call 1 prompt" };
+  if (twoCalls) {
+    if (!String(s.plan_system_prompt ?? "").trim()) return { ...base, error: "2-call mode but no Call 1 prompt for this field" };
     if (!hasAnyRequired(fc, s.plan_required_any_of)) return { ...base, error: "required facts for Call 1 are empty" };
     const attempts = Number(s.plan_image_attempts ?? 1);
     const alwaysPhoto = PHOTO_REQUIRED && attempts >= 2;
@@ -1605,21 +1620,21 @@ async function runField(item: ItemCtx, fc: FieldCtx, name: string, s: FieldSetti
     const planUserBase = renderTemplate(String(s.plan_user_template ?? ""), pickKeys(fc.facts, s.plan_facts), pickKeys(fc.attributes, s.plan_attributes));
     const planUser = withPhotoLabels(prefs ? withTaxonomyPreference(planUserBase, fc) : planUserBase, item);
     const mc = fieldModelConfig(s.plan_model || "gpt-6.1-terra", s.plan_max_completion_tokens, `${name}_plan`);
-    const out = await callLLMWithRetries(String(s.plan_system_prompt), planUser, mc, s.plan_output_schema ?? {},
+    const out = await callLLMWithRetries(planSystem, planUser, mc, s.plan_output_schema ?? {},
       attempts > 0 ? item.image_urls ?? [] : [], attempts, alwaysPhoto);
     plan = out.parsed;
-    planInfo = { planRaw: out.raw, planSystem: String(s.plan_system_prompt), planUser, planModel: mc.model, plan };
+    planInfo = { planRaw: out.raw, planSystem, planUser, planModel: mc.model, plan };
     if (!plan) return { ...base, ...planInfo, error: "Call 1 response could not be read as JSON" };
   }
 
-  const tpl = String(s.user_template ?? "{content_plan}").replaceAll("{field_label}", String(s.label ?? name.replace(/_/g, " ")));
-  const system = String(s.system_prompt ?? "");
+  const tpl = String(s.user_template ?? "{content_plan}").replaceAll("{field_label}", label);
   const mc = fieldModelConfig(s.model, s.max_completion_tokens, name);
   let user: string, images: string[] = [], attempts = 0;
   if (plan) {
     const keys = Array.isArray(s.plan_keys) && s.plan_keys.length ? s.plan_keys.map(String) : null;
     const slice = keys ? Object.fromEntries(keys.filter((k: string) => k in plan!).map((k: string) => [k, plan![k]])) : plan;
-    user = renderTemplate(tpl, {}, {}, slice);
+    const fromPlan = renderTemplate(tpl, {}, {}, slice);
+    user = prefs ? withTaxonomyPreference(fromPlan, fc) : fromPlan;
   } else {
     if (!hasAnyRequired(fc, s.required_any_of)) return { ...base, error: "required facts are empty" };
     const own = renderTemplate(tpl, pickKeys(fc.facts, s.facts), pickKeys(fc.attributes, s.attributes));
@@ -1641,7 +1656,7 @@ async function runField(item: ItemCtx, fc: FieldCtx, name: string, s: FieldSetti
 async function processFieldItem(
   item: ItemCtx, fc: FieldCtx, airtableBatchId: string, marketplace: string, createdBy: string,
 ): Promise<"generated" | "failed"> {
-  const fields = fieldList(fc.config, fc.brand_voice);
+  const fields = fieldList(fc.config);
   const results = await Promise.all(fields.map(([name, s]) => runField(item, fc, name, s)));
 
   const failed = results.filter((r) => r.error);

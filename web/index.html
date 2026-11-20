@@ -210,8 +210,16 @@
       </span>
       <span class="arrow">&rarr;</span>
     </a>
-    <a class="app-card" href="https://po.homelegance.work/" target="_blank" rel="noopener noreferrer">
+    <a class="app-card hidden" id="fpCard" href="/field-prompts/">
       <span class="num">07</span>
+      <span class="body">
+        <h2><span data-i18n="home.fp.title">Field Prompt Manager</span><span class="badge" data-i18n="home.fp.badge">admin</span></h2>
+        <p data-i18n="home.fp.desc">Per-field prompts by marketplace and category, with selection rules, brand voice and category preferences.</p>
+      </span>
+      <span class="arrow">&rarr;</span>
+    </a>
+    <a class="app-card" href="https://po.homelegance.work/" target="_blank" rel="noopener noreferrer">
+      <span class="num">08</span>
       <span class="body">
         <h2 data-i18n="home.po.title">PO Dashboard</h2>
         <p data-i18n="home.po.desc">Open the purchase-order (PO) dashboard.</p>
@@ -243,6 +251,8 @@ addStrings({
     'home.po.title': 'PO Dashboard', 'home.po.desc': '打开采购订单（PO）看板。',
     'home.pa.title': 'Prompt 助手', 'home.pa.badge': '仅 admin',
     'home.pa.desc': '把 prompt 拆成格子、共享块和变量来编辑，检查没问题后直接发布。',
+    'home.fp.title': '字段 Prompt 管理', 'home.fp.badge': 'admin 编辑 · editor 查看',
+    'home.fp.desc': '按平台、类目、字段管理 prompt，以及选择规则、品牌语气和类目偏好。',
     'home.lr.title': 'Listing 需求单',
     'home.lr.desc': '给 account manager 用：按 section 写清楚平台 listing 要长什么样，做 prompt 的人直接照着做。',
     'home.ac.title': '账号管理', 'home.ac.desc': '创建和管理谁能登录这些工具，以及他们的角色。',
@@ -273,6 +283,8 @@ addStrings({
     'home.po.title': 'PO Dashboard', 'home.po.desc': 'Open the purchase-order (PO) dashboard.',
     'home.pa.title': 'Prompt Assistant', 'home.pa.badge': 'admin only',
     'home.pa.desc': "Build a prompt out of cells, shared blocks and variables, check it, and publish it.",
+    'home.fp.title': 'Field Prompt Manager', 'home.fp.badge': 'admin edits · editor views',
+    'home.fp.desc': 'Per-field prompts by marketplace and category, with selection rules, brand voice and category preferences.',
     'home.lr.title': "Listing Requirements",
     'home.lr.desc': "For account managers: spell out what a marketplace's listings must look like, section by section, so the prompt can be built from it.",
     'home.ac.title': 'Accounts', 'home.ac.desc': 'Create and manage who can sign in to the tools, and what role they have.',
@@ -321,7 +333,7 @@ function applyGate(session) {
 // Prompt Assistant and Wholesale Content Generation are listed for active editors and admins; reviewers never see them. UI
 // only: the tool's page and its Edge Function check the role again. A signed-in
 // user may read their own app_users row (policy app_users_self_read), which is all this needs.
-const adminCards = [document.getElementById("paCard"), document.getElementById("wgCard")];
+const adminCards = [document.getElementById("paCard"), document.getElementById("wgCard"), document.getElementById("fpCard")];
 let roleSeq = 0;
 let adminFor = null; // id of the user the cards were last shown for
 async function refreshAdminTools(session) {

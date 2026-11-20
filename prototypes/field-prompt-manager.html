@@ -219,6 +219,8 @@ button{font:inherit;color:inherit}
 .addrow select{width:auto;background:var(--bg);border:1px solid var(--line);color:var(--ink);border-radius:7px;padding:6px 8px;font:inherit;font-size:12.5px}
 pre.json{margin:0;white-space:pre-wrap;word-break:break-word;font-family:ui-monospace,"Cascadia Code",Consolas,monospace;font-size:11.8px;line-height:1.5}
 .seg-block.pref{border-color:var(--ok)}
+.seg-block.sel{border-color:#2f8f9d}
+.seg-block.note{border-color:var(--line);opacity:.8}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);opacity:0;transition:.2s;background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:9px;font-size:13px;z-index:50;pointer-events:none;max-width:calc(100% - 32px)}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 .proto{font-size:11px;padding:1px 7px;border-radius:10px;background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn);font-weight:700}
@@ -231,6 +233,7 @@ pre.json{margin:0;white-space:pre-wrap;word-break:break-word;font-family:ui-mono
   <span class="proto">原型 · 不写数据库</span>
   <div class="tabs" id="tabs">
     <button data-tab="fields" class="on">字段 Prompt</button>
+    <button data-tab="sel">选择规则 Selection Rules</button>
     <button data-tab="voice">品牌语气 Brand Voice</button>
     <button data-tab="pref">类目偏好 Preference</button>
   </div>
@@ -283,6 +286,20 @@ pre.json{margin:0;white-space:pre-wrap;word-break:break-word;font-family:ui-mono
 </div>
 
 <!-- ================= Brand Voice ================= -->
+<div id="view-sel" class="bv-layout hidden">
+  <aside class="side"><div class="card">
+    <p class="h3">平台 Marketplace</p>
+    <div class="mk-list" id="selList"></div>
+    <div class="muted" style="font-size:12px;line-height:1.5">「通用」写所有平台都一样的部分（角色、总原则），平台里只写它自己的挑选重点。两段都会用上：通用在前，平台在后。</div>
+  </div></aside>
+  <main><div class="card bv-form" id="selForm"></div></main>
+  <aside class="preview"><div class="card preview-in">
+    <h2>放进 Call 1 的样子</h2>
+    <div class="muted" style="font-size:12px;margin-bottom:10px">每个字段的 Call 1（规划）最前面都是这一段；1 次调用的字段也会带上。</div>
+    <div id="selPv"></div>
+  </div></aside>
+</div>
+
 <div id="view-voice" class="bv-layout hidden">
   <aside class="side"><div class="card">
     <p class="h3">平台 Marketplace</p>
@@ -359,7 +376,7 @@ const KEYS = {
 const CALL1 = ['#Call 1 · 规划', 'plan_system_prompt', 'plan_model', 'plan_facts', 'plan_attributes', 'plan_image_attempts'];
 const CALL2 = ['#Call 2 · 写作', 'system_prompt', 'model', 'facts', 'attributes', 'image_attempts'];
 const FIELDS = [
-  {id:'*', name:'通用规则', desc:'这一层所有字段共用：总开关；放在每个字段 Call 1 前面的共用规划规则；放在每个字段 Call 2 前面的共用写作规则；以及各项默认值（模型、读哪些资料等）。', keys:['use_field_prompts','#所有字段的 Call 1 前面都加', 'plan_system_prompt','plan_model','plan_facts','plan_attributes','plan_image_attempts','#所有字段的 Call 2 前面都加','system_prompt','model']},
+  {id:'*', name:'这一格共用', desc:'总开关和各项默认值（模型、读哪些资料等）。选择规则和品牌语气在各自的页面按平台写；这里只放这一格特有、所有字段都要的规则，例如套装品类的「SET 规则」。', keys:['use_field_prompts','#所有字段的 Call 1 都加（选择规则之后）', 'plan_system_prompt','plan_model','plan_facts','plan_attributes','plan_image_attempts','#所有字段的 Call 2 都加（品牌语气之后）','system_prompt','model']},
   {id:'product_name', name:'标题', desc:'Product name / Title', keys:['enabled','mode','taxonomy_preference', ...CALL1, ...CALL2, 'validation']},
   {id:'item_highlight', name:'Item Highlight', desc:'Amazon 专用，其他平台关闭', keys:['enabled','mode','taxonomy_preference', ...CALL1, ...CALL2, 'validation']},
   {id:'product_description', name:'描述', desc:'Product description（Overstock 之后套 HTML 模板）', keys:['enabled','mode','taxonomy_preference', ...CALL1, ...CALL2, 'validation']},
@@ -374,10 +391,12 @@ const VALID_LABEL = {min_chars:'最少字符', max_chars:'最多字符', item_ma
 ---------------------------------------------------------------- */
 const SEED = [
   {mk:null,cat:null,it:null,f:'*', s:{use_field_prompts:false, model:'gpt-6-luna', plan_model:'gpt-6.1-terra', plan_image_attempts:1, taxonomy_preference:true,
-    plan_system_prompt:'# ROLE\nYou are a SEO merchandising content planner. Use the supplied product information as the factual basis.\nPlan only the part of the listing described below. The other parts are planned and written separately.',
     plan_facts:['model_number','collection_name','marketplace_collection_name','product_type','description','features','selling_features','fabric_type','setup_size_raw','bundle_components'],
     plan_attributes:['seat_height','seat_depth','weight_capacity','assembly_required'],
-    system_prompt:'You write product content for Homelegance furniture listings.\nUse only the facts given. Never invent materials, dimensions, certifications or warranties.\nUS English. No exclamation marks.'}},
+    }},
+  {mk:null,cat:'Seating',it:'Living Room Set',f:'*', s:{
+    plan_system_prompt:'# SET / MULTI-PIECE PRODUCT\nThis is a multi-piece set. Plan around the set as a whole; keep piece counts and names exactly as supplied.',
+    system_prompt:'# SET COPY RULES\nKeep the piece count and piece names exactly as in the approved plan; say which piece a fact belongs to.'}},
   {mk:null,cat:null,it:null,f:'product_name', s:{enabled:true, mode:'plan',
     plan_system_prompt:'# TITLE — CONTENT SELECTION\nSelect: marketplace_collection_name, product_type, and 2 key features (2-5 words each).\nWidth: the number only, in inches.',
     system_prompt:'Write the product title.\nOrder: collection name, item type, then one or two concrete descriptors (color, material, size).\nNo promotional words (best, perfect, luxury).', validation:{max_chars:150}}},
@@ -779,20 +798,24 @@ function renderPreview(){
     for (const [k, lab] of keys){ const r = resolve(scope, f, k); if (r.value !== undefined) out.push([lab, fmtVal(k, r.value), r.from]); }
     return `<dl class="kv">${out.map(([a,b,fr]) => `<dt>${esc(a)}</dt><dd>${esc(b)} <span class="muted" style="font-size:11px">· ${esc(fr ? cellName(fr) : '')}</span></dd>`).join('')}</dl>`;
   };
-  const voice = block('bv', `品牌语气 · ${esc(scope.mk ? mkName(scope.mk) : 'Homelegance 通用')}`, voiceText(scope.mk));
+  const voice = block('bv', `品牌语气 · ${esc(scope.mk ? mkName(scope.mk) : 'Homelegance 通用')}（「品牌语气」页）`, voiceText(scope.mk));
+  const sel = block('sel', `选择规则 · ${esc(scope.mk ? mkName(scope.mk) : '通用')}（「选择规则」页）`, selectionText(scope.mk) || '（还没写）');
+  const label = ({product_name:'product title', item_highlight:'item highlight', product_description:'product description paragraph', feature_bullets:'feature bullets', attributes:'attributes and review flags'})[f] || f.replace(/_/g, ' ');
   let h = `<div class="callhd">${mode === 'plan' ? '2 次调用：这个字段自己的 Call 1 → Call 2' : '1 次调用：直接从产品资料写'}</div>`;
   if (mode === 'plan'){
     h += `<div class="callhd sub">Call 1 · 规划</div>`;
-    h += textPart('*', 'plan_system_prompt', 'gen', '共用规划规则') + textPart(f, 'plan_system_prompt', 'fld', '这个字段的规划指令') + prefsBlock();
+    h += sel + textPart('*', 'plan_system_prompt', 'gen', '这一格共用（如套装规则）') + textPart(f, 'plan_system_prompt', 'fld', '这个字段的规划指令')
+       + block('note', '自动加的一句', `Plan only the ${label}. The other parts of the listing are planned and written separately.`) + prefsBlock();
     h += kv([['plan_model','模型'],['plan_facts','资料'],['plan_attributes','属性'],['plan_image_attempts','看图']]);
-    h += `<div class="callhd sub">Call 2 · 写作（只读 Call 1 的结果）</div>`;
-    h += textPart('*', 'system_prompt', 'gen', '共用写作规则') + voice + textPart(f, 'system_prompt', 'fld', '这个字段的写作指令');
+    h += `<div class="callhd sub">Call 2 · 写作（读 Call 1 的结果）</div>`;
+    h += voice + textPart('*', 'system_prompt', 'gen', '这一格共用（如套装写法）') + textPart(f, 'system_prompt', 'fld', '这个字段的写作指令')
+       + block('note', '自动加的一句', `Write only the ${label}. The other parts of the listing are written separately.`) + prefsBlock();
     h += kv([['model','模型'],['items','条数'],['validation','长度目标']]);
   } else {
-    h += textPart('*', 'system_prompt', 'gen', '共用写作规则') + voice + textPart(f, 'system_prompt', 'fld', '这个字段的指令') + prefsBlock();
+    h += sel + voice + textPart('*', 'system_prompt', 'gen', '这一格共用') + textPart(f, 'system_prompt', 'fld', '这个字段的指令') + prefsBlock();
     h += kv([['model','模型'],['facts','资料'],['attributes','属性'],['image_attempts','看图'],['items','条数'],['validation','长度目标']]);
   }
-  h += `<div class="legend">紫 = 品牌语气　蓝 = 这一层所有字段共用的规则（「通用规则」卡片）　橙 = 这个字段自己的指令　绿 = 类目偏好。指令按「最具体的那层」整段生效，不会拼接各层。</div>`;
+  h += `<div class="legend">青 = 选择规则　紫 = 品牌语气　蓝 = 这一格共用（套装规则等）　橙 = 这个字段自己的指令　绿 = 类目偏好（Call 1 和 Call 2 都附）。字段指令按「最具体的那层」整段生效，不会拼接各层。</div>`;
   $('#pv').innerHTML = h;
 }
 $('#pvField').addEventListener('change', e => { pvField = e.target.value; renderPreview(); });
@@ -814,9 +837,27 @@ const VOICE_FIELDS = [
   {k:'rewards', label:'平台看重', hint:'平台的算法 / 运营奖励什么', type:'words', en:'Rewards'},
   {k:'emphasize', label:'重点强调', hint:'', type:'words', en:'Emphasize'},
   {k:'sound', label:'语气', hint:'读起来是什么感觉', type:'words', en:'Sound'},
-  {k:'rules', label:'规则 / 不要', hint:'生成后会检查', type:'words', en:'Rules'},
+  {k:'rules', label:'规则 / 不要', hint:'', type:'words', en:'Rules'},
+  {k:'writing_style', label:'写作风格', hint:'自由文字：段落结构、人称、不要怎样写', type:'area', en:'Writing style'},
 ];
 const VOICE_SEED = {'': {}, ...VOICE_SHEET};
+VOICE_SEED['website-wholesale'] = {...VOICE_SEED['website-wholesale'], writing_style:
+  'Write in a natural, engaging, consumer-friendly retail voice that feels helpful, inviting, and lightly persuasive, while remaining factual and specific.\n\nRecommended content flow:\n1. Open with a meaningful everyday benefit, lifestyle situation, distinctive feature, or product identity.\n2. Bring the design, materials, and functionality into the story, explaining why they matter.\n3. Connect supporting details to natural everyday use.\n\nWrite only customer-facing product copy. Never mention the content plan, review flags or verification status.'};
+
+/* Selection rules: what Call 1 picks from the facts. General text first, then the marketplace's own (both used). */
+const SEL_SEED = {
+  '': '# ROLE\n\nYou are a SEO merchandising content planner.\n\nDetermine WHAT product information to communicate, WHY it matters to shoppers, and WHERE it should appear.\n\nCreate the content plan only. Do not write the final copy or apply final formatting; those are handled in a separate copywriting step.',
+  'Wayfair': '# GLOBAL SELECTION LOGIC\n\nUse the supplied product information as the factual basis.\n\nPrioritize:\n1. Product-defining differentiators\n2. Purchase-relevant information\n3. Specific and concrete product facts\n4. Features that create meaningful shopper value\n5. Visually distinctive details when relevant',
+  'Amazon': '# GLOBAL SELECTION LOGIC\n\nPrioritize differentiating attributes a shopper compares on; keep intended use clear.',
+  'Home Depot': '# GLOBAL SELECTION LOGIC\n\nPrioritize specs, dimensions, materials and construction a task-driven shopper checks first.',
+  'Overstock': '# GLOBAL SELECTION LOGIC\n\nPrioritize what is included and what the shopper gets for the price.',
+  'Walmart': '# GLOBAL SELECTION LOGIC\n\nPrioritize the everyday problem the product solves and quality for the price.',
+  'website-wholesale': '# SOURCE & ACCURACY RULES\n\nUse only the supplied product information and visually observable photo details.\nIf input sources conflict, flag the conflict in review_flags and omit the disputed fact.',
+};
+let sels = structuredClone(SEL_SEED);
+let selsSaved = JSON.stringify(sels);
+let selMk = 'Wayfair';
+function selectionText(mk){ return [sels[''], mk ? sels[mk] : ''].map(x => (x || '').trim()).filter(Boolean).join('\n\n'); }
 for (const m of MARKETPLACES) if (m.code && !VOICE_SEED[m.code]) VOICE_SEED[m.code] = {};
 let voices = structuredClone(VOICE_SEED);
 let voicesSaved = JSON.stringify(voices);
@@ -836,10 +877,33 @@ function voiceText(mk){
   L.push('Brand voice' + (mk ? ` (${mkName(mk)})` : '') + ':');
   for (const f of VOICE_FIELDS){
     const x = v[f.k];
-    if (Array.isArray(x) ? x.length : x) L.push(`${f.en}: ${Array.isArray(x) ? x.join('; ') : x}`);
+    if (!(Array.isArray(x) ? x.length : x)) continue;
+    L.push(f.type === 'area' ? `\n${f.en}:\n${x}` : `${f.en}: ${Array.isArray(x) ? x.join('; ') : x}`);
   }
   return L.length > 1 ? L.join('\n') : '（还没写品牌语气）';
 }
+/* Selection rules module */
+function renderSel(){
+  const list = [{code:'', name:'通用（所有平台）'}, ...MARKETPLACES.filter(m => m.code)];
+  $('#selList').innerHTML = list.map(m => {
+    const has = (sels[m.code] || '').trim();
+    return `<button class="mk ${m.code === selMk ? 'on':''}" data-sel="${esc(m.code)}">${esc(m.name)}<span class="st ${has ? 'live':''}">${has ? '已写' : '空'}</span></button>`;
+  }).join('');
+  const isBase = selMk === '';
+  $('#selForm').innerHTML = `<div class="crumb">${esc(isBase ? '通用' : mkName(selMk))}<span class="sep">·</span><span class="def" style="font-size:14px">选择规则</span></div>
+    <div class="scope-sub" style="margin-bottom:12px">${isBase ? '所有平台共用，放在最前面。' : '只写这个平台自己的挑选原则；通用那段会自动放在前面。'}告诉模型从产品资料里优先挑什么。各字段自己挑什么（标题挑哪些词、卖点挑几条）写在「字段 Prompt」里。</div>
+    <div class="fld"><div class="fl"><span>选择规则</span><span class="muted">自由文字，可以用 # 标题分段</span></div>
+    <textarea id="selText" style="min-height:320px;font-family:ui-monospace,Consolas,monospace;font-size:12.5px">${esc(sels[selMk] || '')}</textarea></div>`;
+  renderSelPv();
+}
+function renderSelPv(){
+  const mk = selMk || null;
+  $('#selPv').innerHTML = `<div class="seg-block gen"><div class="lab">选择规则 · ${esc(mk ? mkName(mk) : '通用')}</div><div class="txt">${esc(selectionText(mk) || '（还没写）')}</div></div>`;
+}
+$('#selList').addEventListener('click', e => { const b = e.target.closest('[data-sel]'); if (!b) return; selMk = b.dataset.sel; renderSel(); });
+$('#selForm').addEventListener('input', e => { if (e.target.id !== 'selText') return; sels[selMk] = e.target.value; renderSelPv(); renderDirty();
+  const st = document.querySelector(`[data-sel="${CSS.escape(selMk)}"] .st`); if (st){ const has = e.target.value.trim(); st.textContent = has ? '已写' : '空'; st.classList.toggle('live', !!has); } });
+
 function renderVoiceList(){
   const list = [{code:'', name:'Homelegance 通用'}, ...MARKETPLACES.filter(m => m.code)];
   $('#bvList').innerHTML = list.map(m => {
@@ -900,7 +964,9 @@ const PRIOS = ['P1','P2','P3'];
 const PRIO_HELP = {P1:'资料里有就一定写，放前面', P2:'有就写，排在 P1 后面', P3:'篇幅够再提'};
 const pKey = (cat, it) => `${cat || ''}|${it || ''}`;
 let prefs = {};
-for (const r of PREF_SEED) prefs[pKey(r.cat, r.it)] = {cat:r.cat, it:r.it, features:structuredClone(r.features), keywords:[...r.keywords], inherit:true};
+for (const r of PREF_SEED) prefs[pKey(r.cat, r.it)] = {cat:r.cat, it:r.it, features:structuredClone(r.features), keywords:[...r.keywords], inherit:true, guidance:''};
+if (prefs[pKey('Seating', null)]) prefs[pKey('Seating', null)].guidance =
+  'Functional seating (recliners, sleepers, sectionals): prioritize defining mechanisms, adjustable functions, conversion, storage or charging when supported.\nAccent chairs and conventional seating: prioritize silhouette, upholstery, comfort construction and visual details.';
 let prefsSaved = JSON.stringify(prefs);
 let prefScope = {cat:'Seating', it:'Recliners'};
 let prefOpen = new Set(['Seating']);
@@ -933,17 +999,20 @@ function prefMerged(cat, it){
   }
   return {feat, kw};
 }
+function prefGuidance(cat, it){ return prefChain(cat, it).reverse().map(r => (r.guidance || '').trim()).filter(Boolean); }
 function prefJSON(cat, it){
   const {feat, kw} = prefMerged(cat, it);
-  if (!Object.keys(feat).length && !kw.length) return null;
+  const guide = prefGuidance(cat, it);
+  if (!Object.keys(feat).length && !kw.length && !guide.length) return null;
   const pf = {}; for (const p of PRIOS) if (feat[p]) pf[p] = feat[p].map(o => o.x);
   const o = {category: cat || 'ALL', item_type: it || 'ALL',
     how_to_use: 'Only use a point when the product info confirms it. Write P1 points first. "A ≠ B" means keep A and B apart; "(meaning: ...)" explains a term.'};
+  if (guide.length) o.category_guidance = guide;
   if (Object.keys(pf).length) o.preferred_features = pf;
   if (kw.length) o.preferred_keywords = kw.map(o => o.x);
   return {taxonomy_preference: o};
 }
-const prefCount = r => r ? PRIOS.reduce((n, p) => n + (r.features[p] || []).length, 0) + r.keywords.length : 0;
+const prefCount = r => r ? PRIOS.reduce((n, p) => n + (r.features[p] || []).length, 0) + r.keywords.length + ((r.guidance || '').trim() ? 1 : 0) : 0;
 
 function renderPrefTree(){
   const q = prefQ.trim().toLowerCase(), t = prefTax();
@@ -997,6 +1066,10 @@ function renderPrefForm(){
   h.push(`<div class="addrow"><select id="prefPrio">${PRIOS.map(p => `<option>${p}</option>`).join('')}</select><input type="text" id="prefFeatIn" placeholder="例如：wall-hugger (meaning: reclines with N in. of back clearance)"><button class="btn sm" id="prefFeatAdd">添加</button></div></div>`);
   h.push(`<div class="fld"><div class="fl"><span>优先关键词 Preferred keywords</span><span class="muted">买家真实搜索词；回车添加</span></div>
     <div class="pgroup"><div class="tags">${inhK.map(tagInh).join('')}${own.keywords.map(x => tagOwn(x, 'k')).join('')}<input class="tagin" id="prefKwIn" placeholder="+ 输入后回车"></div></div></div>`);
+  const upGuide = own.inherit !== false ? prefChain(cat, it).filter(r => !(r.cat === cat && r.it === it) && (r.guidance || '').trim()) : [];
+  h.push(`<div class="fld"><div class="fl"><span>类目写作重点 Category guidance</span><span class="muted">自由文字：这类产品该先讲什么；上层的也会一起带上</span></div>
+    ${upGuide.map(r => `<div class="inhnote">来自 <b>${esc(prefName(r))}</b>：${esc(r.guidance.slice(0, 120))}${r.guidance.length > 120 ? '…' : ''}</div>`).join('')}
+    <textarea id="prefGuide" placeholder="例如：Functional seating: lead with the mechanism (power recline, sleeper, storage) when supported.">${esc(own.guidance || '')}</textarea></div>`);
   $('#prefForm').innerHTML = h.join('');
 }
 function renderPrefPv(){
@@ -1030,6 +1103,10 @@ $('#prefForm').addEventListener('keydown', e => {
   if (e.target.id === 'prefKwIn'){ e.preventDefault(); prefAdd('k', e.target.value); $('#prefKwIn')?.focus(); }
   if (e.target.id === 'prefFeatIn'){ e.preventDefault(); prefAdd('f', e.target.value, $('#prefPrio').value); $('#prefFeatIn')?.focus(); }
 });
+$('#prefForm').addEventListener('input', e => {
+  if (e.target.id !== 'prefGuide') return;
+  prefRow(prefScope.cat, prefScope.it, true).guidance = e.target.value; renderPrefTree(); renderPrefPv(); renderDirty();
+});
 $('#prefForm').addEventListener('change', e => {
   if (e.target.id !== 'prefInherit') return;
   prefRow(prefScope.cat, prefScope.it, true).inherit = e.target.checked; renderPref();
@@ -1047,6 +1124,8 @@ function countChanges(){
     const norm = o => JSON.stringify(Object.fromEntries(Object.entries(o).filter(([,v]) => !(v == null || v === '' || (Array.isArray(v) && !v.length))).sort()));
     if (norm(x) !== norm(y)) n++;
   }
+  const sa = JSON.parse(selsSaved);
+  for (const k of new Set([...Object.keys(sa), ...Object.keys(sels)])) if ((sa[k] || '') !== (sels[k] || '')) n++;
   const pa = JSON.parse(prefsSaved);
   for (const k of new Set([...Object.keys(pa), ...Object.keys(prefs)])) if (JSON.stringify(pa[k] || null) !== JSON.stringify(prefs[k] || null) && (pa[k] || prefCount(prefs[k]) || prefs[k]?.inherit === false)) n++;
   return n;
@@ -1058,13 +1137,14 @@ function renderDirty(){
   $('#undoAll').classList.toggle('hidden', !n);
 }
 function changed(){ renderDirty(); }
-$('#save').onclick = () => { saved = JSON.stringify(rules); voicesSaved = JSON.stringify(voices); prefsSaved = JSON.stringify(prefs); renderDirty(); toast('原型：已记下，但没有写进数据库'); };
-$('#undoAll').onclick = () => { rules = JSON.parse(saved); voices = JSON.parse(voicesSaved); prefs = JSON.parse(prefsSaved); renderAll(); voiceChanged(true); renderPref(); toast('已撤销所有未保存的改动'); };
+$('#save').onclick = () => { saved = JSON.stringify(rules); voicesSaved = JSON.stringify(voices); prefsSaved = JSON.stringify(prefs); selsSaved = JSON.stringify(sels); renderDirty(); toast('原型：已记下，但没有写进数据库'); };
+$('#undoAll').onclick = () => { rules = JSON.parse(saved); voices = JSON.parse(voicesSaved); prefs = JSON.parse(prefsSaved); sels = JSON.parse(selsSaved); renderAll(); voiceChanged(true); renderPref(); renderSel(); toast('已撤销所有未保存的改动'); };
 $('#tabs').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const tab = b.dataset.tab;
   document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
-  for (const v of ['fields','voice','pref']) $('#view-' + v).classList.toggle('hidden', tab !== v);
+  for (const v of ['fields','sel','voice','pref']) $('#view-' + v).classList.toggle('hidden', tab !== v);
+  if (tab === 'sel'){ selMk = scope.mk ?? ''; renderSel(); }
   if (tab === 'voice'){ bvMk = scope.mk ?? ''; voiceChanged(true); }
   else if (tab === 'pref'){ if (scope.cat){ prefScope = {cat:scope.cat, it:scope.it}; prefOpen.add(scope.cat); } renderPref(); }
   else renderAll();

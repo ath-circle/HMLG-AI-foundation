@@ -1,29 +1,30 @@
-"""Split the live one-call prompt rows (prompt_rows) into per-field rules (field_prompt_rules, sql/137 + sql/141).
+"""Split the live one-call prompt rows (prompt_rows) into per-field rules (field_prompt_rules, sql/137, 141, 142).
 
     python scripts/split_prompt_rows_to_fields.py              dry run: writes the rules to a JSON file, touches nothing
     python scripts/split_prompt_rows_to_fields.py --write      upsert them into field_prompt_rules
 
-Every field gets its own Call 1 and Call 2 (mode 'plan', 2 calls); nothing is shared between fields except the
-'*' texts each call is prefixed with. Production marketplaces are written with the switch OFF
-(use_field_prompts = false on the ALL cell). The Overstock-test1030 pilot is rebuilt too, keeping its switch,
-its hand-written '*' Call 2 rules and its brand voice. Re-running overwrites the cells it writes, so hand edits
-to a split cell are lost on a re-run — edit the prompt row, or stop re-running.
+Every field gets its own Call 1 and Call 2 (mode 'plan', 2 calls). The shared parts are modules now, not copied
+into the cells: selection rules and brand voice per marketplace, category preference per category (sql/142;
+scripts/seed_prompt_modules.py filled them from these rows once). Production marketplaces are written with the
+switch OFF (use_field_prompts = false on the ALL cell). The Overstock-test1030 pilot is rebuilt too, keeping its
+switch, its borrowed modules and its photo setting. Re-running overwrites the cells it writes, so hand edits to a
+split cell are lost on a re-run — edit the prompt row, or stop re-running.
 
 How one prompt row becomes cells:
   scopes     "ALL — ..." -> (marketplace, Default, Default); "Seating" -> category; "Seating | Sofas" -> item type
-  '*'        plan_system_prompt = Call 1's shared sections (ROLE, GLOBAL SELECTION LOGIC, SOURCE & ACCURACY RULES,
-             SET / MULTI-PIECE PRODUCT) + Optimization Preferences; Call 1 user template / facts / attributes /
-             required / model / photo as defaults; system_prompt = Call 2's shared sections (ROLE, writing style,
-             set rules, output rules); Call 2 model
+  '*'        plan_system_prompt = Call 1 "SET / MULTI-PIECE PRODUCT" and system_prompt = Call 2 "SET COPY RULES"
+             (set cells only, otherwise empty); Call 1 user template / facts / attributes / required / model /
+             photo and the Call 2 model as defaults
   a field    plan_system_prompt = its Call 1 section(s), plan_output_schema = its part of Call 1's schema,
              system_prompt = its Call 2 section, validation, bullet count
                TITLE -> product_name   ITEM HIGHLIGHT -> item_highlight   FEATURE BULLETS -> feature_bullets
                DESCRIPTION, PRODUCT DIMENSIONS, CARE INSTRUCTION -> product_description
   attributes Wholesale only: 1 call from the facts, returns status / review_flags / attributes (plan_record, so the
-             exports keep reading them where they did); its prompt = Call 1's shared sections + FILTER ATTRIBUTES +
-             HOW THE TEAM HAS LABELLED PAST PRODUCTS
-  dropped    Call 2 "# OUTPUT" JSON lines (each field has its own schema) and Overstock's
-             "# PRODUCT DESCRIPTION HTML" (the HTML is built in code from 'assembly', taken from the pilot)
+             exports keep reading them where they did); its prompt = FILTER ATTRIBUTES + HOW THE TEAM HAS LABELLED
+             PAST PRODUCTS (the selection rules are put in front by listing-api)
+  dropped    Call 1 ROLE / GLOBAL SELECTION LOGIC / SOURCE & ACCURACY RULES (-> selection rules), Optimization
+             Preferences (-> category preference), Call 2 ROLE (-> brand voice), GENERAL WRITING STYLE and OUTPUT
+             (-> Wholesale brand voice), Overstock's "PRODUCT DESCRIPTION HTML" (built in code from 'assembly')
 The old shared 'plan' cells of the marketplaces written here are deleted.
 """
 import copy
@@ -50,10 +51,6 @@ MARKETPLACE_CODE = {"Wayfair": "WFAIR", "Amazon": "AMZLEX", "Home Depot": "HD", 
 PILOT = "Overstock-test1030"
 PHOTO_ATTEMPTS = {"Always attach": 2, "First attempt only": 1, "Never attach": 0}
 COPY_FIELDS = ("product_name", "item_highlight", "product_description", "feature_bullets")
-FIELD_NOTE = ("You are writing only the part of the listing described below. "
-              "The other parts are written separately.")
-PLAN_NOTE = ("Plan only the part of the listing described below. "
-             "The other parts are planned and written separately.")
 # Call 1 schema keys -> the field whose plan holds them
 SCHEMA_FIELD = {"title": "product_name", "item_highlight": "item_highlight", "description": "product_description",
                 "product_dimensions": "product_description", "care_code": "product_description",
@@ -101,6 +98,8 @@ def sections(text):
 
 def call1_target(h):
     h = (h or "").lower()
+    # The marketplace's selection rules (sql/142) replace these
+    if h.startswith(("role", "global selection", "source & accuracy")): return None
     if h.startswith("title"): return "product_name"
     if h.startswith("item highlight"): return "item_highlight"
     if h.startswith(("description", "product dimensions", "care instruction")): return "product_description"
@@ -111,7 +110,9 @@ def call1_target(h):
 
 def call2_target(h):
     h = (h or "").lower()
-    if h.startswith("output") or h.startswith("product description html"): return None
+    # The brand voice replaces ROLE; Wholesale's writing style and output rule are in its brand voice now;
+    # Overstock's HTML is built from 'assembly'.
+    if h.startswith(("role", "general writing style", "output", "product description html")): return None
     if h.startswith("product title"): return "product_name"
     if h.startswith("item highlight"): return "item_highlight"
     if h.startswith(("product description", "product_description")): return "product_description"
@@ -123,13 +124,6 @@ def group(text, target):
     out, dropped = {}, []
     for h, body in sections(text):
         t = target(h)
-        if h and h.lower().startswith("output") and target is call2_target:
-            keep = [ln for ln in body.splitlines()[1:]
-                    if ln.strip() and not ln.lstrip().startswith(("-", "Return ONLY", "Return only"))]
-            dropped.append("OUTPUT (JSON format lines)")
-            if keep:
-                out["*"] = (out.get("*", "") + "\n\n# OUTPUT RULES\n\n" + "\n\n".join(x.strip() for x in keep)).strip()
-            continue
         if t is None:
             dropped.append(h)
             continue
@@ -177,18 +171,20 @@ def main():
             problems.append(f"row {r['prompt_code']} {r['name']}: unknown marketplace {mp!r}")
             continue
         overstock = code in ("OVSTK", PILOT)
-        c1, _ = group(r["call1_system_prompt"], call1_target)
+        c1, dropped1 = group(r["call1_system_prompt"], call1_target)
         c2, dropped = group(r["call2_system_prompt"], call2_target)
+        dropped = dropped1 + dropped
         c1_schema = as_json(r["call1_output_schema"]) or {}
         valid = as_json(r["call2_validation_rules"]) or {}
         photo = PHOTO_ATTEMPTS.get(r["call1_photo"] or "", 1)
-        shared_c1 = "\n\n".join(x for x in (c1.get("*", ""), (r["call1_optimization_preferences"] or "").strip()) if x)
+        # The old Optimization Preferences (REFERENCE) are not carried over: the category preference replaces them
+        # (Wholesale's category priorities were moved there by scripts/seed_prompt_modules.py).
 
         star = {
             "mode": "plan",
-            "system_prompt": "\n\n".join(x for x in (c2.get("*", ""), FIELD_NOTE) if x),
+            "system_prompt": c2.get("*", ""),          # set copy rules on set cells, otherwise empty
             "model": r["call2_model"] or "gpt-6-luna",
-            "plan_system_prompt": "\n\n".join(x for x in (shared_c1, PLAN_NOTE) if x),
+            "plan_system_prompt": c1.get("*", ""),     # set rules on set cells, otherwise empty
             "plan_user_template": r["call1_user_template"] or "",
             "plan_facts": r["call1_fact_for_ai"] or [],
             "plan_attributes": r["call1_attributes_for_ai"] or [],
@@ -226,7 +222,7 @@ def main():
                 "enabled": True, "mode": "direct", "use_shared_rules": False, "taxonomy_preference": False,
                 "plan_record": True, "output": "object", "output_schema": attr_schema,
                 "label": "attributes and review flags",
-                "system_prompt": "\n\n".join(x for x in (shared_c1, c1.get("attributes", ""),
+                "system_prompt": "\n\n".join(x for x in (c1.get("attributes", ""),
                     "Return only the fields in the output schema: the review status and flags"
                     + (" and the filter attributes." if "attributes" in attr_schema["properties"] else ".")) if x),
                 "user_template": r["call1_user_template"] or "",
@@ -244,10 +240,11 @@ def main():
                 s = copy.deepcopy(settings)
                 if field == "*" and cat is None:
                     s["use_field_prompts"] = code == PILOT
-                    if code == PILOT:   # keep the pilot's own hand-written Call 2 rules, voice and photo setting
-                        for k in ("system_prompt", "brand_voice", "plan_image_attempts"):
+                    if code == PILOT:   # keep the pilot's borrowed modules (Overstock's) and its photo setting
+                        for k in ("brand_voice", "selection_rules", "plan_image_attempts"):
                             if k in pilot.get("*", {}):
                                 s[k] = pilot["*"][k]
+                        s.setdefault("selection_rules", s.get("brand_voice", "OVSTK"))
                 key = (code, cat, it, field)
                 if key in cells:
                     problems.append(f"row {r['prompt_code']} {r['name']}: cell {key} already written by {cells[key]['notes']}")
