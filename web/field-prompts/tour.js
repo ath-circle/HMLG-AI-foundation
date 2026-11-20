@@ -47,8 +47,8 @@ export function makeSteps({ show }) {
       section: SEC.field, target: '#fpick',
       title: { zh: '选字段', en: 'Pick a field' },
       body: {
-        zh: '<p>一次看一个字段。绿点 = 这个范围会生成它，灰点 = 不生成。「这一格共用」放这一格所有字段都要的东西，比如套装品类的 SET 规则和总开关。</p>',
-        en: '<p>One field at a time. Green dot = written in this scope, grey = not. “Shared in this cell” holds what every field of the cell needs, such as a set item type’s SET rules and the switch.</p>',
+        zh: '<p>一次看一个字段。绿点 = 这个范围会生成它。不生成的字段收在「未使用 +N」里。「这一格共用」放这一格所有字段都要的东西，比如套装品类的 SET 规则和总开关。</p><p>最右边的「总览」按类目 × 字段列出这个平台在哪些格子改过东西，点格子直接去编辑。</p>',
+        en: '<p>One field at a time. A green dot means it is written in this scope; fields that are not written are folded behind “Unused +N”. “Shared in this cell” holds what every field of the cell needs, such as a set item type’s SET rules and the switch.</p><p>“Overview” at the far right lists, by category × field, where this marketplace changes something; click a cell to edit it.</p>',
       },
     },
     {
@@ -63,24 +63,24 @@ export function makeSteps({ show }) {
       section: SEC.field, target: '#fields .fcard',
       title: { zh: '字段的设置和来源', en: 'A field’s settings and where they come from' },
       body: {
-        zh: '<p>每一项下面写着来源：「继承自 …」是上层的值，点「在这一层改」才会在这里覆盖；「本层设置」可以「恢复继承」。</p><p>选「2 次调用」时有 Call 1（规划）和 Call 2（写作）两组设置；选「1 次」只有一组。</p>',
-        en: '<p>Each setting says where it comes from: “inherited from …” is a value from above; “change at this level” overrides it here, and a value set here can “inherit again”.</p><p>With 2 calls there is a Call 1 (plan) and a Call 2 (write) group; with 1 call only one.</p>',
+        zh: '<p>上面三项并排：是否生成、调用次数、是否附类目偏好。下面是 Call 1（规划）和 Call 2（写作）两组设置；字段名、Call 1、Call 2 的标题都可以点一下收起或展开。选「1 次调用」时只有一组。</p><p>每一项下面写着来源：「继承自 …」是上层的值，点「在这一层改」才会在这里覆盖；「本层设置」可以「恢复继承」。</p>',
+        en: '<p>The first three sit side by side: whether it is written, the number of calls, and whether category preferences are attached. Below are the Call 1 (plan) and Call 2 (write) groups; click the field name or either heading to fold or unfold it. With 1 call there is a single group.</p><p>Each setting says where it comes from: “inherited from …” is a value from above; “change at this level” overrides it here, and a value set here can “inherit again”.</p>',
       },
     },
     {
       section: SEC.field, target: '.preview-in',
-      title: { zh: '模型实际收到什么', en: 'What the model actually gets' },
+      title: { zh: '查看：模型实际收到什么', en: 'View: what the model actually gets' },
       body: {
         zh: '<p>右边按调用顺序拼出完整的指令：选择规则、品牌语气、这一格共用、字段自己的指令、类目偏好，颜色表示来自哪里。</p>',
         en: '<p>The panel assembles the full instructions in call order: selection rules, brand voice, shared cell rules, the field’s own instructions and category preferences; colours show where each part comes from.</p>',
       },
     },
     {
-      section: SEC.field, target: '#viewTog',
-      title: { zh: '总览：哪里改过', en: 'Overview: what changed where' },
+      section: SEC.field, target: '#pvMode',
+      title: { zh: '测试：真的跑一个型号', en: 'Test: really run one model' },
       body: {
-        zh: '<p>按类目 × 字段的表格看这个平台在哪些格子改过东西，点格子直接跳去编辑。</p>',
-        en: '<p>A category × field table of where this marketplace changes something; click a cell to edit it.</p>',
+        zh: '<p>切到「测试」，填一个型号，点「保存并测试」：先把改动存进草稿，再用草稿里的规则跑这个型号，看每个字段会写出什么。不会存任何东西，类目取这个产品自己的。</p>',
+        en: '<p>Switch to “Test”, enter a model number and press “Save & test”: your changes are saved to the draft, then the draft rules are run on that model so you can see what each field would write. Nothing is stored; the category is the product’s own.</p>',
       },
     },
     {
@@ -108,11 +108,11 @@ export function makeSteps({ show }) {
       },
     },
     {
-      section: SEC.end, target: '#save', enter: () => show('fields'),
-      title: { zh: '保存', en: 'Save' },
+      section: SEC.end, target: '#actbar', enter: () => show('fields'),
+      title: { zh: '保存、发布、回滚', en: 'Save, publish, roll back' },
       body: {
-        zh: '<p>改动先留在页面上，点「保存」才写进系统，一次保存是一个整体。打开或关闭正式平台的开关时会先让你确认。</p><p>editor 账号只能查看，看不到这个按钮。</p>',
-        en: '<p>Changes stay on the page until you Save; one save is written as a whole. Switching a production marketplace on or off asks you to confirm first.</p><p>Editor accounts only view and do not see this button.</p>',
+        zh: '<p><b>保存</b>只存进草稿，不影响正在生成的内容。<b>发布</b>才把草稿变成正式规则，新开始的批次马上用，并记成一个新版本（打开或关闭正式平台的开关时会先让你确认）。<b>回滚</b>可以回到以前发布过的任何一个版本。</p><p>editor 账号只能查看和测试，看不到保存、发布、回滚。</p>',
+        en: '<p><b>Save</b> only stores the draft and does not touch what is being generated. <b>Publish</b> turns the draft into the published rules, which new batches use at once, and records a new version (switching a production marketplace on or off asks you to confirm). <b>Rollback</b> returns to any version published earlier.</p><p>Editor accounts can only view and test; they do not see Save, Publish or Rollback.</p>',
       },
     },
   ]

@@ -1482,6 +1482,7 @@ interface FieldCtx {
   brand_voice?: string | null;                              // sql/138, 142: first in each writing call's system prompt
   selection_rules?: string | null;                          // sql/142: first in each call that reads the facts
   taxonomy_preference?: Record<string, unknown> | null;     // sql/138, 142: attached to every call's input
+  rules_version?: number;                                   // sql/144: the published version this round used
 }
 
 // The taxonomy preference JSON as a block at the end of a user message.
@@ -1493,7 +1494,12 @@ function withTaxonomyPreference(msg: string, fc: FieldCtx): string {
 async function loadFieldContext(batchId: string, items: ItemCtx[]): Promise<Map<string, FieldCtx>> {
   if (!items.length) return new Map();
   const r = await rpc("wf2_field_context", { p_batch_id: batchId, p_item_ids: items.map((i) => i.batch_item_id) });
-  return new Map(Object.entries((r ?? {}) as Record<string, FieldCtx>));
+  const map = new Map(Object.entries((r ?? {}) as Record<string, FieldCtx>));
+  if (map.size) {
+    const rulesVersion = Number(await rpc("field_rules_version", {}));   // sql/144: which published version this round used
+    for (const fc of map.values()) fc.rules_version = rulesVersion;
+  }
+  return map;
 }
 
 const FIELD_ORDER = ["product_name", "item_highlight", "product_description", "feature_bullets"];
@@ -1701,7 +1707,7 @@ async function processFieldItem(
     p_selection_sent_system: withPlan.length ? section(withPlan, (r) => r.planSystem) : null,
     p_selection_sent_user: withPlan.length ? section(withPlan, (r) => r.planUser) : null,
     p_validation: validation,
-    p_model_config: { mode: "fields", fields: Object.fromEntries(results.map((r) => [r.name, r.model])) },
+    p_model_config: { mode: "fields", version: fc.rules_version ?? null, fields: Object.fromEntries(results.map((r) => [r.name, r.model])) },
     p_selection_model_config: withPlan.length ? { mode: "fields", fields: Object.fromEntries(withPlan.map((r) => [r.name, r.planModel])) } : null,
   });
 
@@ -1726,6 +1732,45 @@ async function processFieldItem(
     });
   }
   return parsed ? "generated" : "failed";
+}
+
+// -------------------------------------------------------------
+// action: field_test — the Field Prompt Manager's "Save & test": run the DRAFT rules (sql/144) on one model for one
+// marketplace and return what each field would write. Nothing is stored, no batch, no Airtable. The category and item
+// type are the product's own; only its own R2 photo is used (a set's piece photos are not).
+// -------------------------------------------------------------
+async function handleFieldTest(payload: Record<string, unknown>) {
+  const mp = String(payload.marketplace_code ?? "").trim();
+  const model = String(payload.model_number ?? "").trim();
+  if (!mp || !model) return json({ error: "Pick a marketplace and enter a model number." }, 400);
+  const ctx = await rpc("field_test_context_draft", { p_marketplace_code: mp, p_model_number: model }) as
+    (FieldCtx & { photo_key?: string | null }) | null;
+  if (!ctx) return json({ error: `There is no product ${model} or no marketplace ${mp}.` }, 404);
+  const item = attachPhotos({
+    batch_item_id: "test", model_number: model, photo_key: ctx.photo_key ?? null, component_photos: [], image_url: null,
+  } as unknown as ItemCtx);
+  const fields = fieldList(ctx.config);
+  if (!fields.length) return json({ error: `No field is written for ${mp} / ${ctx.category ?? "-"} / ${ctx.item_type ?? "-"} in the draft.` }, 400);
+  const results = await Promise.all(fields.map(([name, s]) => runField(item, ctx, name, s)));
+  const copy = results.filter((r) => !r.error && r.s.plan_record !== true);
+  const values: Record<string, unknown> = Object.fromEntries(copy.map((r) => [r.name, r.value]));
+  const plans: Record<string, unknown> = Object.fromEntries(results.filter((r) => r.plan).map((r) => [r.name, r.plan]));
+  const final: Record<string, unknown> = { ...values };
+  for (const r of copy) {
+    if (r.s.assembly) {
+      final[r.name] = fieldAssemble(String(r.s.assembly),
+        { value: values[r.name], plan: r.plan ?? null, plans, fields: values, facts: ctx.facts }, r.s.lookups ?? {});
+    }
+  }
+  return json({
+    model_number: model, marketplace_code: mp, category: ctx.category, item_type: ctx.item_type, photo: !!item.image_url,
+    fields: results.map((r) => ({
+      name: r.name, error: r.error ?? null, record: r.s.plan_record === true,
+      value: r.error ? null : (r.s.plan_record === true ? r.value : final[r.name]),
+      plan: r.plan ?? null, model: r.model || null, plan_model: r.planModel ?? null,
+      plan_system: r.planSystem ?? null, plan_user: r.planUser ?? null, system: r.system || null, user: r.user || null,
+    })),
+  });
 }
 
 // -------------------------------------------------------------
@@ -3578,6 +3623,10 @@ Deno.serve(async (req) => {
       if (!payload.batch_id) return json({ error: "batch_id is required" }, 400);
       await requireAnyRole(req);
       return await handleResumeChain(payload);
+    }
+    if (action === "field_test") {
+      await requireAnyRole(req);
+      return await handleFieldTest(payload);
     }
     if (action === "status") {
       if (!payload.batch_id) return json({ error: "batch_id is required" }, 400);

@@ -104,6 +104,25 @@
     '自由文字：段落结构、人称、不要怎样写': 'Free text: structure, voice, what to avoid', '空着时用通用：': 'Empty → uses general: ',
     '所有平台的底稿。平台页面里空着的项会用这里的写法。': 'The base for every marketplace. Items left empty on a marketplace use this wording.',
     '只填和通用不一样的地方；空着 = 沿用「Homelegance 通用」。': 'Fill in only what differs from the general voice; empty = uses “Homelegance general”.',
+    '2 次调用': '2 calls', '1 次调用': '1 call',
+    '回滚': 'Rollback', '回到以前发布过的某个版本': 'Go back to a version published earlier', '发布': 'Publish', '查看': 'View', '测试': 'Test',
+    '保存并测试': 'Save & test', '型号，例如 1198BP-1': 'Model number, e.g. 1198BP-1', '总览': 'Overview', '未使用 +': 'Unused +', '收起': 'Collapse',
+    '这个范围不生成的字段': 'Fields not written in this scope', '按类目 × 字段看这个平台在哪些格子改过东西': 'See which cells this marketplace changes, by category × field',
+    '处草稿未发布': 'unpublished draft changes', '已是最新': 'up to date', '字段：': 'Field: ',
+    '发布到正式': 'Publish', '这次改了什么（选填）': 'What changed (optional)', '回滚到以前的版本': 'Roll back to an earlier version', '回滚到这个': 'Roll back to this',
+    '当前': 'current', '关闭': 'Close', '起点': 'start',
+    '草稿里有': 'The draft has', '条字段规则、': 'field rules, ', '条选择规则、': 'selection rules, ', '条品牌语气、': 'brand voices, ', '条类目偏好没有发布。发布后，': 'category preferences not yet published. After publishing, ',
+    '新开始的批次': 'new batches', '马上用这套规则（会生成 v': ' use these rules at once (this makes v', '这些平台会': 'These marketplaces will ', '改用字段 Prompt': 'switch to field prompts',
+    '选一个版本，把它的整套规则恢复成正式规则和草稿。回滚本身也会记成一个新版本，所以随时还能再回来。': 'Pick a version to restore its whole rule set as the published rules and the draft. A rollback is recorded as a new version, so you can always come back.',
+    '回滚到 v': 'Roll back to v', '？': '? ', '正式规则和草稿都会换成 v': 'The published rules and the draft will both become v', '的内容，': ' content, ', '马上用它。现在草稿里没有发布的改动会丢掉。': 'use it at once. Unpublished draft changes will be lost.',
+    '填一个型号，点「保存并测试」。': 'Enter a model number and press “Save & test”.', '用的是草稿里的规则；类目取这个产品自己的。': 'It uses the draft rules; the category is the product’s own.',
+    '正在跑': 'Running', '大约 30–60 秒': 'About 30–60 seconds', '用了产品图': 'Product photo used', '没有产品图': 'No product photo', '规划结果': 'Plan',
+    '先填一个型号': 'Enter a model number first', '先在左边选一个平台（不是 Global）': 'Pick a marketplace on the left first (not Global)',
+    '已保存到草稿（': 'Saved to draft (', '）· 点「发布」才会用在生成上': ') · press Publish for it to be used in generation', '已发布 v': 'Published v', '已回滚，现在是 v': 'Rolled back, now v',
+    '没能发布：': 'Could not publish: ', '没能回滚：': 'Could not roll back: ', '没能读取版本：': 'Could not read the versions: ',
+    '查看：按当前范围把几层合起来之后，模型实际收到的指令。': 'View: the instructions the model receives, with the layers combined for the current scope.',
+    '字段指令按「最具体的那层」整段生效，不会拼接各层。': 'A field’s instructions come whole from the most specific layer; layers are not joined.',
+    '测试：用草稿里的规则，真的跑一个型号，看每个字段会写出什么。不会存任何东西。': 'Test: really runs one model with the draft rules and shows what each field would write. Nothing is stored.',
     '旧流程': 'old flow', '看上层的值': 'see layer above', '已启用字段 Prompt': 'Field prompts on',
     '这个范围还在用旧的「一行 Prompt 一次生成整套」。下面的设置可以先改好，打开开关后才生效。': 'This scope still uses the old one-row, one-call prompt. You can prepare the settings below; they take effect once the switch is on.',
     '这个范围的产品按下面的字段一个个生成。开关来自 ': 'Products in this scope are written field by field as set below. The switch comes from ',
@@ -138,7 +157,7 @@
   };
   const KEYS = Object.keys(D).sort((a, b) => b.length - a.length);
   const CJK = /[　-〿一-鿿＀-￯]/;
-  const SKIP = '.readv, .seg-block .txt, pre, .tag, textarea, input, .chain .v, [data-noi18n], .modal-user';
+  const SKIP = '.readv, .seg-block .txt, pre, .tag, textarea, input, .chain .v, .tres .v, [data-noi18n], .modal-user';
 
   function tr(s) {
     if (!CJK.test(s)) return s;

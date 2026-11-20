@@ -6,8 +6,13 @@
 // the browser; this function reads them with the service key after checking the caller's own token against
 // app_users (the same lookup as prompt-assistant and listing-api).
 //
-//   {action: "load"}                    everything the page shows + the reference lists + who you are
-//   {action: "save", changes: {...}}    admin only; one transaction (sql/143 field_prompts_save)
+//   {action: "load"}                    the DRAFT + the reference lists + who you are + version / pending status
+//   {action: "save", changes: {...}}    admin only; writes the draft in one transaction (sql/143, sql/144)
+//   {action: "publish", note}           admin only; draft -> published rules, a new version (sql/144)
+//   {action: "versions"}                the version history (newest first)
+//   {action: "rollback", version}       admin only; that version becomes the published rules and the draft
+//   {action: "discard"}                 admin only; the draft goes back to what is published
+// listing-api reads only the published tables; the page edits the draft (schema fp_draft).
 //
 // Deploy: python scripts/deploy_function.py field-prompts   (verify_jwt off: the function checks the caller)
 // =============================================================
@@ -61,11 +66,9 @@ async function rpc(fn: string, args: Record<string, unknown>): Promise<any> {
 }
 
 async function actionLoad(me: Caller) {
-  const [rules, selection, voices, preferences, compliance, marketplaces, taxonomy, facts, attrs] = await Promise.all([
-    get("field_prompt_rules?select=marketplace_code,category,item_type,field,settings,updated_at,updated_by"),
-    get("marketplace_selection_rules?select=marketplace_code,rules,updated_at,updated_by"),
-    get("marketplace_brand_voice?select=marketplace_code,brand,goal,shopper,rewards,emphasize,sound,rules,writing_style,updated_at,updated_by"),
-    get("taxonomy_preferences?select=category,item_type,features,keywords,inherit,guidance,updated_at,updated_by"),
+  const [doc, status, compliance, marketplaces, taxonomy, facts, attrs] = await Promise.all([
+    rpc("field_prompts_doc", { p_source: "draft" }),
+    rpc("field_prompts_status", {}),
     get("compliance_rules?select=topic,rule,source,applies_to,active&order=topic"),
     get("marketplaces?select=marketplace_code,marketplace_name,parent_marketplace_id,id,active&order=marketplace_code"),
     get("prompt_ref_taxonomy?select=category,item_type&category=not.is.null"),
@@ -74,7 +77,7 @@ async function actionLoad(me: Caller) {
   ]);
   return {
     me: { email: me.email, displayName: me.display_name, role: me.role, canEdit: me.role === "admin" },
-    rules, selection, voices, preferences, compliance,
+    rules: doc.rules, selection: doc.selection, voices: doc.voices, preferences: doc.preferences, compliance, status,
     marketplaces: marketplaces.map((m) => ({ code: m.marketplace_code, name: m.marketplace_name, active: m.active })),
     taxonomy, facts: facts.map((f) => f.name), attributes: attrs.map((a) => a.name),
   };
@@ -91,6 +94,27 @@ Deno.serve(async (req) => {
     switch (p?.action) {
       case "load":
         return json(await actionLoad(me));
+      case "versions":
+        return json({ versions: await get("field_prompt_versions?select=version,kind,note,published_by,published_at&order=version.desc&limit=50") });
+      case "publish": {
+        if (me.role !== "admin") throw new HttpError(403, "只有 admin 账号可以发布（你的账号只能查看）。", "NOT_ADMIN");
+        const by = me.email || me.display_name || me.user_id;
+        const published = await rpc("field_prompts_publish", { p_by: by, p_note: String(p.note ?? "").slice(0, 300) });
+        return json({ published, ...(await actionLoad(me)) });
+      }
+      case "rollback": {
+        if (me.role !== "admin") throw new HttpError(403, "只有 admin 账号可以回滚（你的账号只能查看）。", "NOT_ADMIN");
+        const v = Number(p.version);
+        if (!Number.isInteger(v) || v < 1) throw new HttpError(400, "version 不对");
+        const by = me.email || me.display_name || me.user_id;
+        const rolled = await rpc("field_prompts_rollback", { p_version: v, p_by: by });
+        return json({ rolled, ...(await actionLoad(me)) });
+      }
+      case "discard": {
+        if (me.role !== "admin") throw new HttpError(403, "只有 admin 账号可以放弃草稿（你的账号只能查看）。", "NOT_ADMIN");
+        await rpc("field_prompts_discard_draft", { p_by: me.email || me.display_name || me.user_id });
+        return json(await actionLoad(me));
+      }
       case "save": {
         if (me.role !== "admin") throw new HttpError(403, "只有 admin 账号可以修改（你的账号只能查看）。", "NOT_ADMIN");
         const changes = p.changes ?? {};

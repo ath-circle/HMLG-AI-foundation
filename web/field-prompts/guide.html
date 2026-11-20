@@ -217,7 +217,7 @@
       <a href="#layers"><span class="n">03</span><span data-zh="范围和继承">Scopes and inheritance</span></a>
       <a href="#fields"><span class="n">04</span><span data-zh="字段设置">Field settings</span></a>
       <a href="#modules"><span class="n">05</span><span data-zh="三个共用模块">The three shared modules</span></a>
-      <a href="#switch"><span class="n">06</span><span data-zh="保存和切换">Saving and switching</span></a>
+      <a href="#switch"><span class="n">06</span><span data-zh="草稿、测试、发布、回滚">Draft, test, publish, roll back</span></a>
     </nav>
     <p class="rail-foot" data-zh="内容按 2026-11-20 的页面整理。如果页面有变动，以实际界面为准。">Reflects the page as of 2026-11-20. If the page looks different, trust what is on screen over this guide.</p>
   </aside>
@@ -235,9 +235,9 @@
 <ol class="steps">
   <li><span class="n">1</span><span class="t" data-zh="在首页打开 <b>字段 Prompt 管理</b>。admin 能改，editor 只能看。">Open the <b>Field Prompt Manager</b> from the home page. Admins can edit; editors can only view.</span></li>
   <li><span class="n">2</span><span class="t" data-zh="左边先选<b>平台</b>，再选<b>类目</b>和<b>品类</b>。选 <code>Global</code> 和 <code>Default</code> 就是所有平台、所有类目的默认值。">On the left, pick a <b>marketplace</b>, then a <b>category</b> and <b>item type</b>. <code>Global</code> and <code>Default</code> are the defaults for every marketplace and category.</span></li>
-  <li><span class="n">3</span><span class="t" data-zh="在路径旁边点一个<b>字段</b>：这一格共用、标题、Item Highlight、描述、卖点、属性和审核标记。绿点表示这个范围会生成它。">Next to the breadcrumb, pick a <b>field</b>: Shared in this cell, Title, Item Highlight, Description, Bullets, Attributes &amp; review flags. A green dot means the field is written in this scope.</span></li>
+  <li><span class="n">3</span><span class="t" data-zh="在路径下面点一个<b>字段</b>：这一格共用、标题、描述、卖点等。绿点表示这个范围会生成它，不生成的收在「未使用 +N」里；最右边的「总览」看哪里改过。">Under the breadcrumb, pick a <b>field</b>: Shared in this cell, Title, Description, Bullets… A green dot means it is written in this scope; fields that are not written are folded behind “Unused +N”, and “Overview” at the right shows what changed where.</span></li>
   <li><span class="n">4</span><span class="t" data-zh="改设置。右边的预览会马上显示模型实际收到的完整指令。">Change the settings. The panel on the right immediately shows the full instructions the model will receive.</span></li>
-  <li><span class="n">5</span><span class="t" data-zh="点右上角 <code>保存</code>。没保存前随时可以 <code>撤销全部</code>。">Press <code>Save</code> at the top. Until then, <code>Undo all</code> drops every change.</span></li>
+  <li><span class="n">5</span><span class="t" data-zh="点 <code>保存</code> 存进草稿，在右边「测试」里跑一个型号看看，满意了再点 <code>发布</code>。没保存前随时可以 <code>撤销全部</code>，发布错了可以 <code>回滚</code>。">Press <code>Save</code> to store it in the draft, try a model in “Test” on the right, and press <code>Publish</code> when you are happy. <code>Undo all</code> drops unsaved changes, and <code>Rollback</code> undoes a publish.</span></li>
 </ol>
 <div class="callout" data-zh="<b>还没切换的平台</b>：开关关着的平台继续用旧的一次生成，这里改的设置先存着，打开开关后才生效。见第 06 节。"><b>Marketplaces not switched on yet</b> keep the old one-call prompt. Settings you change here are stored and take effect once the switch is on. See section 06.</div>
   </section>
@@ -289,15 +289,18 @@
   </section>
 
   <section class="chapter" id="switch">
-    <div class="chapter-head"><span class="chapter-num">06</span><h2 data-zh="保存和切换">Saving and switching</h2></div>
-    <p class="chapter-sub" data-zh="保存是一个整体；切换正式平台要确认。">One save is written as a whole; switching a production marketplace asks you first.</p>
+    <div class="chapter-head"><span class="chapter-num">06</span><h2 data-zh="草稿、测试、发布、回滚">Draft, test, publish, roll back</h2></div>
+    <p class="chapter-sub" data-zh="保存不会影响正在生成的内容；发布才会。">Saving does not touch what is being generated; publishing does.</p>
 <ol class="steps">
-  <li><span class="n">1</span><span class="t" data-zh="改动先留在页面上，右上角显示有几处没保存。离开页面前会提醒。">Changes stay on the page, and the top bar shows how many are unsaved. Leaving the page asks you first.</span></li>
-  <li><span class="n">2</span><span class="t" data-zh="<code>保存</code> 把所有改动一次写入；同时记下是谁改的。"><code>Save</code> writes every change at once and records who made it.</span></li>
-  <li><span class="n">3</span><span class="t" data-zh="<b>开关</b>在「这一格共用」里（或横幅上的 <code>在这一层打开</code>）。打开一个正式平台并保存后，它新开始的批次就改用字段 Prompt；关掉再保存就回到旧的一次生成。保存时会弹窗确认。"><b>The switch</b> is under “Shared in this cell” (or <code>Turn on at this level</code> on the banner). Once a production marketplace is switched on and saved, its new batches use field prompts; switching it off and saving goes back to the old one-call prompt. Saving asks you to confirm.</span></li>
-  <li><span class="n">4</span><span class="t" data-zh="<b>同款异色</b>的型号仍然是第一个正常生成、其余一次调用改颜色，不受这里的设置影响。"><b>Colour variants</b> still work as before: the first model is generated normally and the others are adapted in one call; the settings here do not change that.</span></li>
+  <li><span class="n">1</span><span class="t" data-zh="<b>保存</b>把改动存进<b>草稿</b>。右上角会显示「vN · M 处草稿未发布」。正在生成的批次仍然用上次发布的规则。"><b>Save</b> stores your changes in the <b>draft</b>. The bar shows “vN · M unpublished draft changes”. Batches being generated keep using the rules published last.</span></li>
+  <li><span class="n">2</span><span class="t" data-zh="<b>测试</b>：右边切到「测试」，填一个型号，点「保存并测试」。它先存草稿，再用草稿里的规则真的跑这个型号，列出每个字段会写出什么（可以展开看规划结果和写作指令）。不会存任何东西，类目取这个产品自己的，只用它自己的产品图。要先在左边选一个平台。"><b>Test</b>: switch the right panel to “Test”, enter a model number and press “Save &amp; test”. It saves the draft, then really runs that model with the draft rules and lists what each field would write (expand to see the plan and the writing instructions). Nothing is stored; the category is the product's own and only its own photo is used. Pick a marketplace on the left first.</span></li>
+  <li><span class="n">3</span><span class="t" data-zh="<b>发布</b>把草稿变成正式规则：<b>新开始的批次</b>马上用，并记成一个新版本（可以写一句备注）。发布前会列出有多少改动，以及哪些正式平台的开关会被打开或关掉。"><b>Publish</b> turns the draft into the published rules: <b>new batches</b> use them at once and a new version is recorded (add a short note if you like). Before publishing it lists how much changes and which production marketplaces get switched on or off.</span></li>
+  <li><span class="n">4</span><span class="t" data-zh="<b>回滚</b>列出所有发布过的版本；选一个，正式规则和草稿都会换成它的内容。回滚本身也记成一个新版本，所以随时还能回来。草稿里没发布的改动会丢掉。"><b>Rollback</b> lists every published version; pick one and both the published rules and the draft become its content. A rollback is itself recorded as a new version, so you can always come back. Unpublished draft changes are lost.</span></li>
+  <li><span class="n">5</span><span class="t" data-zh="<b>开关</b>在「这一格共用」里（或旧流程横幅上的 <code>在这一层打开</code>）。它和别的设置一样先进草稿，发布后才生效。"><b>The switch</b> is under “Shared in this cell” (or <code>Turn on at this level</code> on the old-flow banner). Like any other setting it goes into the draft and takes effect once published.</span></li>
+  <li><span class="n">6</span><span class="t" data-zh="每个生成结果都记着它用的是哪个版本。<b>同款异色</b>的型号仍然是第一个正常生成、其余一次调用改颜色，不受这里的设置影响。">Every generated result records the version it used. <b>Colour variants</b> still work as before: the first model is generated normally and the others are adapted in one call; the settings here do not change that.</span></li>
 </ol>
-<div class="callout" data-zh="两个人同时改同一处，后保存的会覆盖先保存的。改别人负责的平台前最好先说一声。">If two people change the same thing at the same time, the later save wins. Tell the owner before changing a marketplace someone else looks after.</div>
+<div class="callout" data-zh="两个人同时改草稿，后保存的会覆盖先保存的；草稿只有一份，所有人共用。改别人负责的平台前最好先说一声。">The draft is one shared copy, and if two people save at the same time the later save wins. Tell the owner before changing a marketplace someone else looks after.</div>
+<div class="callout" data-zh="<b>一个批次中途发布</b>：正在跑的批次每一轮都会重新读正式规则，所以批次进行到一半时发布，同一个批次的前后几个产品可能用的是不同版本。尽量等批次跑完再发布。"><b>Publishing in the middle of a batch</b>: a running batch re-reads the published rules every round, so products of the same batch may use different versions. Wait for the batch to finish when you can.</div>
   </section>
 
   <hr class="div">

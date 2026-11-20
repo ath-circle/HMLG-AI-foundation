@@ -169,7 +169,7 @@ button{font:inherit;color:inherit}
 /* preview */
 .preview-in{padding:14px}
 .preview h2{font-size:14px;margin:0 0 4px}
-.pv-sel{width:100%;margin:8px 0 10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:7px;padding:6px 8px;font:inherit;font-size:13px}
+.pv-sel{display:none;width:100%;margin:8px 0 10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:7px;padding:6px 8px;font:inherit;font-size:13px}
 .seg-block{border-left:3px solid var(--line);padding:6px 10px;margin-bottom:8px;background:var(--panel2);border-radius:0 7px 7px 0}
 .seg-block .lab{font-size:11px;font-weight:700;letter-spacing:.03em;color:var(--muted);display:flex;gap:6px;flex-wrap:wrap;margin-bottom:3px}
 .seg-block .txt{white-space:pre-wrap;font-family:ui-monospace,"Cascadia Code",Consolas,monospace;font-size:11.8px;line-height:1.5;word-break:break-word}
@@ -231,13 +231,14 @@ pre.json{margin:0;white-space:pre-wrap;word-break:break-word;font-family:ui-mono
 .seg-block.sel{border-color:#2f8f9d}
 .seg-block.note{border-color:var(--line);opacity:.8}
 /* top navigation: field prompts is the main view, the three modules are secondary */
-.nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.nav{display:flex;align-items:center;gap:14px;flex-wrap:nowrap}
 .nav button{border:1px solid var(--line);background:var(--panel);color:var(--muted);cursor:pointer;font:inherit}
 .nav .main{display:flex;flex-direction:column;align-items:flex-start;padding:5px 16px 4px;border-radius:12px;line-height:1.2}
 .nav .main b{font-size:14.5px;letter-spacing:-.01em}
 .nav .main small{font-size:10.5px;font-weight:500;opacity:.8}
 .nav .main.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);box-shadow:0 2px 10px color-mix(in srgb,var(--accent) 35%,transparent)}
-.navsep{font-size:11px;font-weight:700;letter-spacing:.05em;color:var(--muted);padding-left:10px;border-left:1px solid var(--line)}
+.modgroup{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding-left:14px;border-left:1px solid var(--line)}
+.modlab{font-size:10.5px;font-weight:700;letter-spacing:.06em;color:var(--muted);text-transform:none;line-height:1}
 .mods{display:inline-flex;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--bg)}
 .mods button{border:0;border-radius:0;background:transparent;padding:4px 11px;font-size:12px;font-weight:600}
 .mods button + button{border-left:1px solid var(--line)}
@@ -253,17 +254,57 @@ a.btn{text-decoration:none;color:var(--ink);display:inline-flex;align-items:cent
 .fpick button{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:18px;padding:4px 11px;cursor:pointer;font:inherit;font-size:12.5px;font-weight:600}
 .fpick button:hover{border-color:var(--muted)}
 .fpick button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-.fpick .dot{width:7px;height:7px;border-radius:50%;background:var(--ok);flex:none}
+.fpick .dot{display:inline-block;width:8px;height:8px;min-width:8px;min-height:8px;aspect-ratio:1;border-radius:50%;background:var(--ok);flex:none}
 .fpick .dot.off{background:var(--line)}
 .fpick .n{font-size:10.5px;font-weight:800;border-radius:9px;padding:0 5px;background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--accent-text)}
 .fpick button.on .n{background:color-mix(in srgb,var(--accent-ink) 25%,transparent);color:var(--accent-ink)}
-.fcard .fhead{cursor:default}
-.fcard .fhead .chev{display:none}
+.fcard .fhead{cursor:pointer}
+.fcard.collapsed .fbody{display:none}
+.fcard.collapsed .fhead .chev{transform:none}
+.fcard .fhead .chev{display:inline-block;font-size:10px;color:var(--muted);transition:transform .15s;transform:rotate(90deg);width:12px}
+.scope-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between;width:100%}
+.scope-head{display:block}
+.actslot{display:flex;justify-content:flex-end;margin:0 0 10px}
+.scope-top .actslot{margin:0}
+.actbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.stat{font-size:12px;color:var(--warn);white-space:nowrap}
+.stat.pub{color:var(--muted)}
+.stat.pub.pend{color:var(--accent-text);font-weight:600}
+.fpick{margin-top:10px}
+.fpick .more{border-style:dashed;color:var(--muted)}
+.fpick .ovp{margin-left:auto}
+.cells3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border-bottom:1px solid var(--line)}
+@media (max-width:900px){.cells3{grid-template-columns:1fr}}
+.cell3{padding:12px 16px;border-right:1px solid var(--line);min-width:0}
+.cell3:last-child{border-right:0}
+.cell3 .rl{margin-bottom:6px}
+.cell3 .src{margin-top:4px}
+.grp{cursor:pointer;display:flex;align-items:center;gap:8px}
+.grp .chev{font-size:10px;transition:transform .15s;transform:rotate(90deg);display:inline-block}
+.grp.collapsed .chev{transform:none}
+.pvhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.pvhead h2{margin:0}
+.testbar{display:flex;gap:8px;margin-bottom:10px}
+.testbar input{flex:1;min-width:0;background:var(--bg);border:1px solid var(--line);color:var(--ink);border-radius:7px;padding:6px 9px;font:inherit;font-size:13px}
+.tres{border:1px solid var(--line);border-radius:9px;padding:9px 11px;margin-bottom:9px;background:var(--panel2)}
+.tres h4{margin:0 0 4px;font-size:12px;letter-spacing:.04em;color:var(--accent-text)}
+.tres .v{white-space:pre-wrap;word-break:break-word;font-size:12.5px;line-height:1.5}
+.tres .v li{margin:2px 0}
+.tres details{margin-top:6px;font-size:11.5px;color:var(--muted)}
+.tres details pre{max-height:200px}
+.tmeta{font-size:12px;color:var(--muted);margin-bottom:8px}
+.tbusy{padding:20px 6px;text-align:center;color:var(--muted)}
+.vlist{display:flex;flex-direction:column;gap:6px;max-height:50vh;overflow:auto;margin:0 0 12px}
+.vrow{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:var(--panel2)}
+.vrow b{font-size:13px}
+.vrow .meta{font-size:11.5px;color:var(--muted)}
+.vrow .cur{font-size:11px;color:var(--ok);font-weight:700}
+.modal textarea,.modal input[type=text]{width:100%;background:var(--bg);border:1px solid var(--line);color:var(--ink);border-radius:7px;padding:7px 9px;font:inherit;font-size:13px;margin-bottom:10px}
 .home{color:var(--muted);text-decoration:none;font-size:13px}
 .home:hover{color:var(--ink)}
 .who{font-size:12px;color:var(--muted)}
 .boot{padding:60px 20px;text-align:center;color:var(--muted)}
-body.ro #save,body.ro #undoAll,body.ro [data-override],body.ro [data-clear],body.ro #turnOn,body.ro .addrow,
+body.ro #save,body.ro #undoAll,body.ro #publish,body.ro #rollbackBtn,body.ro [data-override],body.ro [data-clear],body.ro #turnOn,body.ro .addrow,
 body.ro .tag button,body.ro .tagin,body.ro #bvReset{display:none!important}
 body.ro textarea,body.ro input,body.ro select,body.ro .seg button,body.ro .tone,body.ro .sw{pointer-events:none}
 body.ro textarea,body.ro input[type=text]{opacity:.85}
@@ -286,17 +327,16 @@ body.ro textarea,body.ro input[type=text]{opacity:.85}
   <span class="proto hidden" id="roBadge">只读 · editor</span>
   <nav class="nav" id="tabs" aria-label="页面">
     <button data-tab="fields" class="main on"><b>字段 Prompt</b><small>Marketplace › Category › Field</small></button>
-    <span class="navsep">共用模块</span>
-    <span class="mods">
-      <button data-tab="sel">选择规则</button>
-      <button data-tab="voice">品牌语气</button>
-      <button data-tab="pref">类目偏好</button>
-    </span>
+    <div class="modgroup">
+      <span class="modlab">共用模块</span>
+      <span class="mods">
+        <button data-tab="sel">选择规则</button>
+        <button data-tab="voice">品牌语气</button>
+        <button data-tab="pref">类目偏好</button>
+      </span>
+    </div>
   </nav>
   <div class="spacer"></div>
-  <span class="dirty" id="dirty"></span>
-  <button class="btn ghost" id="undoAll">撤销全部</button>
-  <button class="btn primary" id="save" disabled>保存</button>
   <span class="topend">
     <button class="btn ghost sm hidden" id="tourbtn" type="button" title="按步骤带你认识这个页面">导览</button>
     <a class="btn ghost sm" id="guidelink" href="/field-prompts/guide" title="完整的使用说明">使用说明</a>
@@ -318,14 +358,20 @@ body.ro textarea,body.ro input[type=text]{opacity:.85}
 
   <main>
     <div class="scope-head">
-      <div>
-        <div class="headrow"><div class="crumb" id="crumb"></div><div class="fpick" id="fpick"></div></div>
-        <div class="scope-sub" id="scopeSub"></div>
+      <div class="scope-top">
+        <div class="headrow"><div class="crumb" id="crumb"></div></div>
+        <div class="actslot" id="actslot-fields">
+          <div class="actbar" id="actbar">
+            <span class="stat" id="dirty"></span>
+            <span class="stat pub" id="pubstat"></span>
+            <button class="btn ghost sm" id="undoAll">撤销全部</button>
+            <button class="btn sm" id="rollbackBtn" title="回到以前发布过的某个版本">回滚</button>
+            <button class="btn sm" id="save" disabled>保存</button>
+            <button class="btn primary sm" id="publish" disabled>发布</button>
+          </div>
+        </div>
       </div>
-      <div class="tabs viewtog" id="viewTog">
-        <button data-v="edit" class="on">编辑</button>
-        <button data-v="overview">总览：哪里改过</button>
-      </div>
+      <div class="fpick" id="fpick"></div>
     </div>
     <div id="banner"></div>
     <div id="editView">
@@ -338,10 +384,17 @@ body.ro textarea,body.ro input[type=text]{opacity:.85}
   </main>
 
   <aside class="preview"><div class="card preview-in">
-    <h2>模型实际收到的指令<i class="tip" tabindex="0" data-tip="按当前范围把几层合起来之后的结果。
+    <div class="pvhead">
+      <h2>模型实际收到的指令<i class="tip" tabindex="0" data-tip="查看：按当前范围把几层合起来之后，模型实际收到的指令。
 青 = 选择规则　紫 = 品牌语气　蓝 = 这一格共用（套装规则等）　橙 = 这个字段自己的指令　绿 = 类目偏好（Call 1 和 Call 2 都附）。
-字段指令按「最具体的那层」整段生效，不会拼接各层。">i</i></h2>
-    <select class="pv-sel" id="pvField"></select>
+字段指令按「最具体的那层」整段生效，不会拼接各层。
+测试：用草稿里的规则，真的跑一个型号，看每个字段会写出什么。不会存任何东西。">i</i></h2>
+      <div class="seg" id="pvMode"><button data-m="view" class="on">查看</button><button data-m="test">测试</button></div>
+    </div>
+    <div id="testBar" class="testbar hidden">
+      <input type="text" id="testModel" placeholder="型号，例如 1198BP-1" autocomplete="off" spellcheck="false">
+      <button class="btn primary sm" id="saveTest">保存并测试</button>
+    </div>
     <div id="pv"></div>
   </div></aside>
 </div>
@@ -352,7 +405,7 @@ body.ro textarea,body.ro input[type=text]{opacity:.85}
     <p class="h3">平台 Marketplace</p>
     <div class="mk-list" id="selList"></div>
   </div></aside>
-  <main><div class="card bv-form" id="selForm"></div></main>
+  <main><div class="actslot" id="actslot-sel"></div><div class="card bv-form" id="selForm"></div></main>
   <aside class="preview"><div class="card preview-in">
     <h2>放进 Call 1 的样子<i class="tip" tabindex="0" data-tip="每个字段的 Call 1（规划）最前面都是这一段；1 次调用的字段也会带上。">i</i></h2>
     <div id="selPv"></div>
@@ -364,7 +417,7 @@ body.ro textarea,body.ro input[type=text]{opacity:.85}
     <p class="h3">平台 Marketplace</p>
     <div class="mk-list" id="bvList"></div>
   </div></aside>
-  <main><div class="card bv-form" id="bvForm"></div></main>
+  <main><div class="actslot" id="actslot-voice"></div><div class="card bv-form" id="bvForm"></div></main>
   <aside class="preview"><div class="card preview-in">
     <h2>放进 Prompt 的样子<i class="tip" tabindex="0" data-tip="这一段会放在这个平台每个字段写作指令的最前面。">i</i></h2>
     <div id="bvPv"></div>
@@ -378,7 +431,7 @@ body.ro textarea,body.ro input[type=text]{opacity:.85}
     <input class="search" id="prefSearch" placeholder="搜索类目 / 品类…">
     <div class="tree" id="prefTree"></div>
   </div></aside>
-  <main><div class="card bv-form" id="prefForm"></div></main>
+  <main><div class="actslot" id="actslot-pref"></div><div class="card bv-form" id="prefForm"></div></main>
   <aside class="preview"><div class="card preview-in">
     <h2>附进 Prompt 的 JSON<i class="tip" tabindex="0" data-tip="所有平台共用。这一小段会附在每次调用的输入里，意思是「如果产品资料里有，就优先写」。">i</i></h2>
     <div id="prefPv"></div>
@@ -403,7 +456,7 @@ const MODELS = ['gpt-6-sol','gpt-6-luna'];
 const KEYS = {
   use_field_prompts:{label:'在这个范围启用字段 Prompt', help:'总开关。关着时这里继续用旧的「一次生成整套」。', type:'bool'},
   enabled:{label:'生成这个字段', help:'关掉后，这一层和下面都不生成它。', type:'bool'},
-  mode:{label:'调用次数', help:'2 次：这个字段先用自己的 Call 1 规划，再用 Call 2 写。1 次：直接读产品资料写。', type:'seg', opts:[['plan','2 次（先规划再写）'],['direct','1 次（直接写）']]},
+  mode:{label:'调用次数', help:'2 次：这个字段先用自己的 Call 1 规划，再用 Call 2 写。1 次：直接读产品资料写。', type:'seg', opts:[['plan','2 次调用'],['direct','1 次调用']]},
   plan_system_prompt:{label:'规划指令', help:'Call 1 的要求：这个字段要从资料里挑什么、怎么组织。', type:'text', call:1},
   plan_user_template:{label:'规划输入模板', help:'怎么把产品资料交给 Call 1。', type:'text', call:1},
   plan_model:{label:'规划模型', help:'', type:'select', opts:MODELS, call:1},
@@ -509,7 +562,6 @@ let onlyOwn = false;
 let view = 'edit';
 let treeOpen = new Set(['Seating']);
 let treeQ = '';
-let pvField = 'product_name';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -576,7 +628,7 @@ function renderHead(){
   const on = resolve(scope, '*', 'use_field_prompts');
   const where = on.from ? cellName(on.from) : '';
   if (on.value){
-    $('#banner').innerHTML = `<div class="banner on"><div class="txt"><b>已启用字段 Prompt</b>${tip('这个范围的产品按下面的字段一个个生成。开关来自 ' + where + '。')}</div></div>`;
+    $('#banner').innerHTML = '';
   } else {
     $('#banner').innerHTML = `<div class="banner off"><div class="txt"><b>旧流程</b>${tip('这个范围还在用旧的「一行 Prompt 一次生成整套」。下面的设置可以先改好，打开开关后才生效。')}</div>
       <button class="btn sm" id="turnOn">在这一层打开</button></div>`;
@@ -611,21 +663,34 @@ document.addEventListener('focusout', hideTip);
 document.addEventListener('click', e => { const t = e.target.closest?.('.tip'); if (t) { tipBox.classList.contains('on') && tipBox.textContent === t.dataset.tip ? hideTip() : showTip(t); } });
 document.addEventListener('scroll', hideTip, true);
 
-// The field picker beside the breadcrumb: one field on screen at a time.
-let curField = 'product_name';
+// The field picker beside the breadcrumb: one field on screen at a time. Fields that are not written in this scope
+// are folded away behind "+N"; "overview" is one more pill at the end of the row.
+let curField = 'product_name', unusedOpen = false;
 function renderPicker(){
-  $('#fpick').innerHTML = `<span class="lab">字段：</span>` + FIELDS.map(f => {
+  const used = f => f.id === '*' || fieldOn(f.id) || f.id === curField;
+  const shown = FIELDS.filter(f => used(f) || unusedOpen);
+  const hidden = FIELDS.length - FIELDS.filter(used).length;
+  const pill = f => {
     const own = ownCount(scope.mk, scope.cat, scope.it, f.id);
     const dot = f.id === '*' ? '' : `<i class="dot ${fieldOn(f.id) ? '' : 'off'}" title="${fieldOn(f.id) ? '生成' : '不生成'}"></i>`;
-    return `<button data-pick="${esc(f.id)}" class="${f.id === curField ? 'on' : ''}">${dot}${esc(f.name)}${own ? `<span class="n" title="本层改了 ${own} 项">${own}</span>` : ''}</button>`;
-  }).join('');
+    return `<button data-pick="${esc(f.id)}" class="${view === 'edit' && f.id === curField ? 'on' : ''}">${dot}${esc(f.name)}${own ? `<span class="n" title="本层改了 ${own} 项">${own}</span>` : ''}</button>`;
+  };
+  $('#fpick').innerHTML = `<span class="lab">字段：</span>` + shown.map(pill).join('') +
+    (hidden ? `<button class="more" data-more="1" title="这个范围不生成的字段">${unusedOpen ? '收起' : '未使用 +' + hidden}</button>` : '') +
+    `<button class="ovp ${view === 'overview' ? 'on' : ''}" data-pick="__overview" title="按类目 × 字段看这个平台在哪些格子改过东西">总览</button>`;
 }
 $('#fpick').addEventListener('click', e => {
+  if (e.target.closest('[data-more]')){ unusedOpen = !unusedOpen; renderPicker(); return; }
   const b = e.target.closest('[data-pick]'); if (!b) return;
+  if (b.dataset.pick === '__overview'){ setView(view === 'overview' ? 'edit' : 'overview'); return; }
   curField = b.dataset.pick; openChain = null;
-  if (curField !== '*') pvField = curField;
+  if (view !== 'edit') { setView('edit'); return; }
   renderPicker(); renderFields(); renderPreview();
 });
+
+// collapsed parts of the field card: "card", "call1", "call2" (per field)
+const folded = new Set();
+const foldKey = (f, part) => `${f}|${part}`;
 
 function renderFields(){
   const h = [];
@@ -633,10 +698,28 @@ function renderFields(){
   for (const f of FIELDS.filter(x => x.id === curField)){
     const own = ownCount(scope.mk, scope.cat, scope.it, f.id);
     const en = f.id === '*' ? true : fieldOn(f.id);
-    const open = true;
-    const rows = f.keys.map(k => renderRow(f, k)).filter(Boolean);
-    h.push(`<section class="card fcard ${open?'open':''}" data-f="${esc(f.id)}">
-      <div class="fhead" data-toggle="${esc(f.id)}">
+    const mode = f.id === '*' ? null : (resolve(scope, f.id, 'mode').value || 'plan');
+    // the first settings (on/off, calls, preferences) go side by side; then one block per call
+    const simple = [], groups = [];
+    for (const k of f.keys){
+      if (k.startsWith('#')){ groups.push({head: k.slice(1), keys: []}); continue; }
+      (groups.length ? groups[groups.length - 1].keys : simple).push(k);
+    }
+    const cells = simple.map(k => renderRow(f, k, true)).filter(Boolean);
+    const blocks = [];
+    for (const g of groups){
+      if (mode === 'direct' && g.head.startsWith('Call 1')) continue;
+      const part = g.head.startsWith('Call 1') ? 'call1' : g.head.startsWith('Call 2') ? 'call2' : 'shared' + groups.indexOf(g);
+      const rows = g.keys.map(k => renderRow(f, k)).filter(Boolean);
+      if (!rows.length) continue;
+      const label = mode === 'direct' && g.head.startsWith('Call 2') ? '唯一一次调用 · 直接从资料写' : g.head;
+      const fold = folded.has(foldKey(f.id, part));
+      blocks.push(`<div class="grp ${fold ? 'collapsed' : ''}" data-fold="${esc(foldKey(f.id, part))}"><span class="chev">▶</span>${esc(label)}</div>${fold ? '' : rows.join('')}`);
+    }
+    const body = (cells.length ? `<div class="cells3">${cells.join('')}</div>` : '') + blocks.join('');
+    const cardFold = folded.has(foldKey(f.id, 'card'));
+    h.push(`<section class="card fcard open ${cardFold ? 'collapsed' : ''}" data-f="${esc(f.id)}">
+      <div class="fhead" data-fold="${esc(foldKey(f.id, 'card'))}">
         <span class="chev">▶</span>
         <span class="fname">${esc(f.name)}${f.desc ? tip(f.desc) : ''}</span>
         <span class="mono fcode">${esc(f.id)}</span>
@@ -644,20 +727,14 @@ function renderFields(){
         ${f.id !== '*' ? (en ? '<span class="chip ok">生成</span>' : '<span class="chip off">不生成</span>') : ''}
         ${own ? `<span class="chip own">本层改了 ${own} 项</span>` : '<span class="chip">全部继承</span>'}
       </div>
-      <div class="fbody">${rows.join('') || `<div class="row"><span class="muted">${onlyOwn ? '这一层什么都没改，全部继承。取消勾选「只显示本层改过的设置」查看全部。' : '本层没有改过的设置。'}</span></div>`}</div>
+      <div class="fbody">${body || `<div class="row"><span class="muted">${onlyOwn ? '这一层什么都没改，全部继承。取消勾选「只显示本层改过的设置」查看全部。' : '本层没有改过的设置。'}</span></div>`}</div>
     </section>`);
   }
   $('#fields').innerHTML = h.join('');
 }
 
-function renderRow(f, key){
+function renderRow(f, key, cell){
   const mode = f.id === '*' ? null : (resolve(scope, f.id, 'mode').value || 'plan');
-  if (key.startsWith('#')){
-    if (onlyOwn) return '';
-    if (mode === 'direct' && key.startsWith('#Call 1')) return '';
-    const label = mode === 'direct' && key.startsWith('#Call 2') ? '唯一一次调用 · 直接从资料写' : key.slice(1);
-    return `<div class="grp">${esc(label)}</div>`;
-  }
   const def = KEYS[key];
   if (mode && def.call === 1 && mode !== 'plan') return '';
   if (mode && def.call === 'direct' && mode !== 'direct') return '';
@@ -672,7 +749,7 @@ function renderRow(f, key){
   else src = isRoot ? '' : `<span>上面都没设</span><button class="btn link" data-override="${esc(f.id)}|${key}">在这一层设置</button>`;
   if (def.platform) src += `<span class="chip plat" title="长度、条数这类平台硬规则：平台的值优先于类目的值">平台规则</span>`;
 
-  return `<div class="row">
+  return `<div class="${cell ? 'cell3' : 'row'}">
     <div class="rl">${esc(def.label)}${def.help ? tip(def.help) : ''}</div>
     <div class="rv ${editable ? '' : 'inh'}">
       <div class="val">${editor(f.id, key, r.value, editable)}</div>
@@ -735,8 +812,8 @@ function renderChain(fid, key){
 /* field card events */
 $('#fields').addEventListener('click', e => {
   const t = e.target;
-  const tog = t.closest('[data-toggle]');
-  if (tog) return;
+  const fold = t.closest('[data-fold]');
+  if (fold && !t.closest('.tip')){ const k = fold.dataset.fold; folded.has(k) ? folded.delete(k) : folded.add(k); renderFields(); return; }
   if (t.dataset.chain){ openChain = openChain === t.dataset.chain ? null : t.dataset.chain; renderFields(); return; }
   if (t.dataset.override){
     const [f, k] = t.dataset.override.split('|');
@@ -798,23 +875,63 @@ $('#overView').addEventListener('click', e => {
   const td = e.target.closest('[data-go]'); if (!td) return;
   const [cat, it, f] = td.dataset.go.split('|');
   scope.cat = cat || null; scope.it = it || null; if (cat) treeOpen.add(cat);
-  curField = f; pvField = f === '*' ? pvField : f; setView('edit');
+  curField = f; setView('edit');
 });
 function setView(v){
   view = v;
-  document.querySelectorAll('#viewTog button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
   $('#editView').classList.toggle('hidden', v !== 'edit');
   $('#overView').classList.toggle('hidden', v !== 'overview');
   renderAll();
 }
-$('#viewTog').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setView(b.dataset.v); });
 
 /* ---------------------------------------------------------------
    Preview: what the model gets for one field
 ---------------------------------------------------------------- */
+let pvMode = 'view', testState = null;
+function renderTest(){
+  if (!testState) return '<div class="tbusy">填一个型号，点「保存并测试」。<br>用的是草稿里的规则；类目取这个产品自己的。</div>';
+  if (testState.busy) return `<div class="tbusy">正在跑 <span data-noi18n>${esc(testState.model)}</span>…<br>大约 30–60 秒</div>`;
+  if (testState.error) return `<div class="tres"><div class="v" style="color:var(--bad)" data-noi18n>${esc(testState.error)}</div></div>`;
+  const d = testState.data, nm = id => (FIELDS.find(x => x.id === id) || {name: id}).name;
+  return `<div class="tmeta"><span data-noi18n>${esc(d.model_number)} · ${esc(d.category || '-')} › ${esc(d.item_type || '-')}</span><br>${d.photo ? '用了产品图' : '没有产品图'} · ${esc(mkName(d.marketplace_code))}</div>` +
+    d.fields.map(f => {
+      const v = f.value, body = f.error ? `<div class="v" style="color:var(--bad)" data-noi18n>${esc(f.error)}</div>`
+        : Array.isArray(v) ? `<ol class="v">${v.map(x => `<li>${esc(x)}</li>`).join('')}</ol>`
+        : (v && typeof v === 'object') ? `<pre>${esc(JSON.stringify(v, null, 2))}</pre>`
+        : `<div class="v">${esc(v)}</div>`;
+      const more = [f.plan ? `<details><summary>规划结果</summary><pre>${esc(JSON.stringify(f.plan, null, 2))}</pre></details>` : '',
+        f.system ? `<details><summary>写作指令</summary><pre>${esc(f.system)}</pre></details>` : ''].join('');
+      return `<div class="tres"><h4>${esc(nm(f.name))}</h4>${body}${more}</div>`;
+    }).join('');
+}
+async function runTest(){
+  const model = $('#testModel').value.trim();
+  if (!model){ toast('先填一个型号'); return; }
+  if (!scope.mk){ toast('先在左边选一个平台（不是 Global）'); return; }
+  if (CAN_EDIT && countChanges() && !(await doSave())) return;
+  testState = {busy: true, model}; renderPreview();
+  try {
+    const { data, error } = await SB.functions.invoke('listing-api', { body: { action: 'field_test', marketplace_code: scope.mk, model_number: model } });
+    if (error){
+      let msg = error.message; try { msg = (await error.context.json()).error || msg; } catch { /* not JSON */ }
+      throw new Error(msg);
+    }
+    testState = {data};
+  } catch (err){ testState = {error: err.message}; }
+  renderPreview();
+}
+$('#saveTest').onclick = runTest;
+$('#testModel').addEventListener('keydown', e => { if (e.key === 'Enter') runTest(); });
+$('#pvMode').addEventListener('click', e => {
+  const b = e.target.closest('[data-m]'); if (!b) return;
+  pvMode = b.dataset.m;
+  document.querySelectorAll('#pvMode button').forEach(x => x.classList.toggle('on', x === b));
+  $('#testBar').classList.toggle('hidden', pvMode !== 'test');
+  renderPreview();
+});
 function renderPreview(){
-  $('#pvField').innerHTML = FIELDS.filter(f => f.id !== '*').map(f => `<option value="${f.id}" ${f.id===pvField?'selected':''}>${esc(f.name)} · ${f.id}</option>`).join('');
-  const f = pvField;
+  if (pvMode === 'test'){ $('#pv').innerHTML = renderTest(); return; }
+  const f = curField === '*' ? 'product_name' : curField;
   if (!fieldOn(f)){ $('#pv').innerHTML = '<div class="seg-block"><div class="txt">这个范围不生成这个字段。</div></div>'; return; }
   const mode = resolve(scope, f, 'mode').value || 'plan';
   const prefsOn = resolve(scope, f, 'taxonomy_preference').value !== false;
@@ -853,7 +970,6 @@ function renderPreview(){
   }
   $('#pv').innerHTML = h;
 }
-$('#pvField').addEventListener('change', e => { pvField = curField = e.target.value; renderFields(); renderPreview(); });
 
 /* ---------------------------------------------------------------
    Brand voice
@@ -1141,11 +1257,17 @@ function renderDirty(){
   $('#dirty').textContent = n ? `${n} 处未保存` : '';
   $('#save').disabled = !n;
   $('#undoAll').classList.toggle('hidden', !n);
+  const pend = STATUS ? Object.values(STATUS.pending || {}).reduce((a, b) => a + Number(b || 0), 0) : 0;
+  const ps = $('#pubstat');
+  ps.textContent = STATUS ? (pend ? `v${STATUS.version} · ${pend} 处草稿未发布` : `v${STATUS.version} · 已是最新`) : '';
+  ps.classList.toggle('pend', pend > 0);
+  $('#publish').disabled = !(n || pend);
 }
 function changed(){ renderDirty(); }
 $('#tabs').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const tab = b.dataset.tab; if (!tab) return;
+  document.getElementById('actslot-' + tab)?.appendChild($('#actbar'));
   document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
   for (const v of ['fields','sel','voice','pref']) $('#view-' + v).classList.toggle('hidden', tab !== v);
   if (tab === 'sel'){ selMk = scope.mk ?? ''; renderSel(); }
@@ -1155,14 +1277,14 @@ $('#tabs').addEventListener('click', e => {
 });
 
 function renderAll(){
-  renderSide(); renderHead();
+  renderSide(); renderHead(); renderPicker();
   if (view === 'edit') renderFields(); else renderOverview();
   renderPreview(); renderDirty();
 }
 /* ---------------------------------------------------------------
    Live data: load from / save to the Edge Function field-prompts (admin writes, editor reads)
 ---------------------------------------------------------------- */
-let SB = null, CAN_EDIT = false;
+let SB = null, CAN_EDIT = false, STATUS = null;
 const PROD = ['WFAIR', 'AMZLEX', 'HD', 'OVSTK', 'WMDV', 'website-wholesale'];
 const VOICE_COLS = ['brand', 'goal', 'shopper', 'rewards', 'emphasize', 'sound', 'rules', 'writing_style'];
 
@@ -1178,6 +1300,7 @@ async function api(body){
 
 function applyData(d){
   CAN_EDIT = !!d.me.canEdit;
+  STATUS = d.status || null;
   document.body.classList.toggle('ro', !CAN_EDIT);
   $('#roBadge').classList.toggle('hidden', CAN_EDIT);
   $('#who').textContent = d.me.email || d.me.displayName || '';
@@ -1264,36 +1387,87 @@ function confirmBox(title, html, okText){
     const bg = document.createElement('div');
     bg.className = 'modal-bg';
     bg.innerHTML = `<div class="modal"><h3>${esc(title)}</h3>${html}<div class="acts"><button class="btn" data-x="0">取消</button><button class="btn primary" data-x="1">${esc(okText)}</button></div></div>`;
-    bg.addEventListener('click', e => { const b = e.target.closest('[data-x]'); if (!b) return; bg.remove(); res(b.dataset.x === '1'); });
+    bg.addEventListener('click', e => {
+      const b = e.target.closest('[data-x]'); if (!b) return;
+      const note = bg.querySelector('#pubNote')?.value ?? '';
+      bg.remove(); res(b.dataset.x === '1' ? {note} : null);
+    });
     document.body.appendChild(bg);
   });
 }
 
+// Save writes the draft only; nothing generated changes until Publish.
 async function doSave(){
   const ch = collectChanges();
   const n = ch.rules.length + ch.selection.length + ch.voices.length + ch.preferences.length;
-  if (!n){ renderDirty(); return; }
-  const sw = switchChanges(ch);
-  if (sw.length){
-    const on = sw.filter(s => s.on), off = sw.filter(s => !s.on);
-    const ok = await confirmBox('确认切换正式平台',
-      (on.length ? `<p>保存后，下面的平台<b>马上改用字段 Prompt</b>（新开始的批次生效）：</p><ul>${on.map(s => `<li>${esc(mkName(s.code))}</li>`).join('')}</ul>` : '') +
-      (off.length ? `<p>保存后，下面的平台<b>回到旧的一次生成</b>：</p><ul>${off.map(s => `<li>${esc(mkName(s.code))}</li>`).join('')}</ul>` : '') +
-      '<p class="muted">随时可以在这里关回去。</p>', '确认并保存');
-    if (!ok) return;
-  }
+  if (!n){ renderDirty(); return true; }
   $('#save').disabled = true; $('#save').textContent = '保存中…';
   try {
     const d = await api({action: 'save', changes: ch});
     applyData(d);
     renderAll(); voiceChanged(true); renderPref(); renderSel();
-    toast(`已保存 ${n} 处`);
+    toast(`已保存到草稿（${n} 处）· 点「发布」才会用在生成上`);
+    return true;
   } catch (err){
     toast('没能保存：' + err.message);
+    return false;
   } finally {
     $('#save').textContent = '保存'; renderDirty();
   }
 }
+
+async function doPublish(){
+  if (countChanges() && !(await doSave())) return;
+  const st = STATUS || {}, p = st.pending || {}, sw = st.switches || [];
+  const on = sw.filter(x => x.on), off = sw.filter(x => !x.on);
+  const ok = await confirmBox('发布到正式',
+    `<p>草稿里有 <b>${p.rules || 0}</b> 条字段规则、<b>${p.selection || 0}</b> 条选择规则、<b>${p.voices || 0}</b> 条品牌语气、<b>${p.preferences || 0}</b> 条类目偏好没有发布。发布后，<b>新开始的批次</b>马上用这套规则（会生成 v${(st.version || 0) + 1}）。</p>` +
+    (on.length ? `<p>这些平台会<b>改用字段 Prompt</b>：</p><ul>${on.map(x => `<li>${esc(mkName(x.code))}</li>`).join('')}</ul>` : '') +
+    (off.length ? `<p>这些平台会<b>回到旧的一次生成</b>：</p><ul>${off.map(x => `<li>${esc(mkName(x.code))}</li>`).join('')}</ul>` : '') +
+    `<input type="text" id="pubNote" placeholder="这次改了什么（选填）" maxlength="300">`, '发布');
+  if (!ok) return;
+  $('#publish').disabled = true;
+  try {
+    const d = await api({action: 'publish', note: ok.note});
+    applyData(d); renderAll(); voiceChanged(true); renderPref(); renderSel();
+    toast(`已发布 v${d.published?.version ?? ''}`);
+  } catch (err){
+    toast('没能发布：' + err.message);
+  } finally { renderDirty(); }
+}
+
+function modalBox(title, html){
+  return new Promise(res => {
+    const bg = document.createElement('div');
+    bg.className = 'modal-bg';
+    bg.innerHTML = `<div class="modal" style="max-width:640px"><h3>${esc(title)}</h3>${html}<div class="acts"><button class="btn" data-x="">关闭</button></div></div>`;
+    bg.addEventListener('click', e => {
+      const b = e.target.closest('[data-x]'); if (b){ bg.remove(); res(b.dataset.x); return; }
+      if (e.target === bg){ bg.remove(); res(''); }
+    });
+    document.body.appendChild(bg);
+  });
+}
+const KIND = {baseline: '起点', publish: '发布', rollback: '回滚'};
+async function doRollback(){
+  let list;
+  try { list = (await api({action: 'versions'})).versions; } catch (err){ toast('没能读取版本：' + err.message); return; }
+  const cur = STATUS?.version;
+  const rows = list.map(v => `<div class="vrow"><b>v${v.version}</b>
+      <div><div>${esc(KIND[v.kind] || v.kind)}${v.note ? ' · <span data-noi18n>' + esc(v.note) + '</span>' : ''}</div><div class="meta" data-noi18n>${esc(v.published_by || '')} · ${esc(new Date(v.published_at).toLocaleString())}</div></div>
+      ${v.version === cur ? '<span class="cur">当前</span>' : `<button class="btn sm" data-x="${v.version}">回滚到这个</button>`}</div>`).join('');
+  const pick = await modalBox('回滚到以前的版本', `<p class="muted">选一个版本，把它的整套规则恢复成正式规则和草稿。回滚本身也会记成一个新版本，所以随时还能再回来。</p><div class="vlist">${rows}</div>`);
+  if (!pick) return;
+  const ok = await confirmBox(`回滚到 v${pick}？`, `<p>正式规则和草稿都会换成 v${pick} 的内容，<b>新开始的批次</b>马上用它。现在草稿里没有发布的改动会丢掉。</p>`, '回滚');
+  if (!ok) return;
+  try {
+    const d = await api({action: 'rollback', version: Number(pick)});
+    applyData(d); renderAll(); voiceChanged(true); renderPref(); renderSel();
+    toast(`已回滚，现在是 v${d.rolled?.version ?? ''}`);
+  } catch (err){ toast('没能回滚：' + err.message); }
+}
+$('#publish').onclick = doPublish;
+$('#rollbackBtn').onclick = doRollback;
 $('#save').onclick = doSave;
 $('#undoAll').onclick = () => {
   rules = JSON.parse(saved); voices = JSON.parse(voicesSaved); prefs = JSON.parse(prefsSaved); sels = JSON.parse(selsSaved);
