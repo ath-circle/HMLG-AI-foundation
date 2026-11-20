@@ -440,7 +440,7 @@ body.ro textarea,body.ro input[type=text]{opacity:.85}
 
 <div class="toast" id="toast"></div>
 
-<script src="/field-prompts/i18n.js"></script>
+<script src="/field-prompts/i18n.js?v=2"></script>
 <script>
 /* ---------------------------------------------------------------
    Reference data (names taken from the live taxonomy / prompt rows)
@@ -1511,7 +1511,7 @@ window.FP_boot = async (sb) => {
 </script>
 <script type="module">
 import { sb, initPrefs, lang } from '/export-template/shared.js';
-import { makeSteps } from '/field-prompts/tour.js';
+import { makeSteps } from '/field-prompts/tour.js?v=2';
 FP_I18N.set(lang());
 // 中 / EN and light / dark, like the other tool pages (shared.js draws them into #prefs; /switch.js turns them into sliders)
 initPrefs(() => { FP_I18N.set(lang()); FP_rerender(); });
