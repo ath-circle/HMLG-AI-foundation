@@ -1796,7 +1796,17 @@ async function handleReview(req: Request, action: string, payload: Record<string
 
   if (action === "review_load") {
     if (!payload.batch_id) return json({ error: "batch_id is required" }, 400);
-    const rows = await rpc("review_rows", { p_batch_id: payload.batch_id });
+    const rows = await rpc("review_rows", { p_batch_id: payload.batch_id }) as Record<string, unknown>[];
+    // the model's R2 photo: a small thumbnail for the table and a larger one for the viewer
+    for (const r of rows) {
+      const key = r.photo_key ? String(r.photo_key) : "";
+      delete r.photo_key;
+      if (key) {
+        const path = key.split("/").map(encodeURIComponent).join("/");
+        r.photo_url = `${R2_IMAGE_BASE}/cdn-cgi/image/width=160,height=160,fit=cover,format=auto/${path}`;
+        r.photo_big = `${R2_IMAGE_BASE}/cdn-cgi/image/width=1200,height=1200,fit=scale-down,format=auto/${path}`;
+      }
+    }
     const b = await sbTable(`batches?id=eq.${encodeURIComponent(String(payload.batch_id))}&select=batch_code`) as { batch_code: string }[];
     return json({ batch_code: b?.[0]?.batch_code ?? "", rows, me: { name: who, can_regen: EXPORT_ROLES.includes(me.role) } });
   }

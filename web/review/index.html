@@ -105,6 +105,13 @@ select,input[type=search],input[type=text],textarea{background:var(--bg);border:
 .rs.approved{color:var(--ok);border-color:var(--ok)} .rs.returned{color:var(--bad);border-color:var(--bad)} .rs.pending{color:var(--muted)}
 .st-Generated{color:var(--ok)} .st-Failed{color:var(--bad)} .st-Waiting{color:var(--muted)}
 
+/* model photo from R2 */
+.thumb{display:block;width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--line);background:var(--panel2);cursor:zoom-in}
+.thumb.nothumb{display:grid;place-items:center;color:var(--muted);cursor:default}
+#lb{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:#000c;cursor:zoom-out}
+#lb figure{margin:0;text-align:center}
+#lb img{max-width:92vw;max-height:84vh;border-radius:10px;background:#fff}
+#lb figcaption{color:#fff;margin-top:8px;font-size:13px}
 /* the little toolbar that follows the selected cell */
 #fab{position:fixed;z-index:25;display:flex;gap:3px;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 6px 18px #0005}
 #fab button{width:30px;height:30px;border-radius:8px;border:1px solid transparent;background:transparent;display:grid;place-items:center;cursor:pointer;color:var(--muted);padding:0}
@@ -169,6 +176,7 @@ select,input[type=search],input[type=text],textarea{background:var(--bg);border:
   <div id="gridwrap"><div id="grid"><div class="empty" id="emptyMsg"></div></div></div>
   <aside id="panel" class="hidden"></aside>
 </div>
+<div id="lb" class="hidden"><figure><img alt=""><figcaption></figcaption></figure></div>
 <div id="fab" class="hidden">
   <button type="button" data-a="approve"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
   <button type="button" data-a="return"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
@@ -199,6 +207,7 @@ const TXT = {
     exportEmpty:'没有已批准的行可导出。先批准一些行，或改成「导出全部」。', exported:'已导出 {n} 行', exporting:'导出中…',
     tipRegen:'重新生成选中的格子（每个格子调用一次 AI）', tipApprove:'批准选中格子所在的行', tipReturn:'退回选中格子所在的行', tipAll:'批准当前显示的全部待审行',
     fieldLabels:{product_name:'产品名称', item_highlight:'亮点', product_description:'产品描述', feature_bullets:'卖点', romance_copy:'产品描述'},
+    photo:'照片', noPhoto:'R2 里没有这个型号的照片',
     review:'审核', rs:{pending:'待审', approved:'已批准', returned:'退回'}, allStatus:'全部状态',
     approve:'批准', returnIt:'退回', reset:'改回待审', approveSel:'批准（{n}）', returnSel:'退回（{n}）',
     approveShown:'批准全部待审（{n}）', reasonPrompt:'退回原因（可留空）：', confirmApprove:'批准 {n} 行？批准后它们的文案会进入导出。',
@@ -224,6 +233,7 @@ const TXT = {
     exportEmpty:'No approved rows to export. Approve some rows first, or switch to "Export all".', exported:'Exported {n} row(s)', exporting:'Exporting…',
     tipRegen:'Regenerate the selected cells (one AI call per cell)', tipApprove:'Approve the rows of the selected cells', tipReturn:'Return the rows of the selected cells', tipAll:'Approve every pending row shown',
     fieldLabels:{product_name:'Product Name', item_highlight:'Item Highlight', product_description:'Product Description', feature_bullets:'Feature Bullets', romance_copy:'Product Description'},
+    photo:'Photo', noPhoto:'No photo in R2 for this model',
     review:'Review', rs:{pending:'Pending', approved:'Approved', returned:'Returned'}, allStatus:'All statuses',
     approve:'Approve', returnIt:'Return', reset:'Back to pending', approveSel:'Approve ({n})', returnSel:'Return ({n})',
     approveShown:'Approve all pending ({n})', reasonPrompt:'Why is it returned? (optional):', confirmApprove:'Approve {n} row(s)? Their copy goes into the exports.',
@@ -300,6 +310,11 @@ function drawGrid(rows){
   $('#grid').innerHTML = '';
   if (!rows.length) { $('#grid').innerHTML = `<div class="empty">${esc(t('noRows'))}</div>`; return; }
   const cols = [
+    { title:t('photo'), field:'photo', frozen:true, width:88, headerSort:false, editable:false, formatter:(c)=>{
+        const r = byId.get(c.getRow().getData().id);
+        return r?.photo_url
+          ? `<img class="thumb" loading="lazy" src="${esc(r.photo_url)}" alt="" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'thumb nothumb',textContent:'—'}))">`
+          : `<div class="thumb nothumb" title="${esc(t('noPhoto'))}">—</div>`; } },
     { title:t('model'), field:'model_number', frozen:true, width:150, headerSort:true, editable:false,
       formatter:(c)=>{ const d = c.getRow().getData();
         const st = d.status !== 'Generated' ? ` <span class="rs ${d.status === 'Failed' ? 'returned' : 'pending'}">${esc(d.status)}</span>` : '';
@@ -319,7 +334,9 @@ function drawGrid(rows){
     placeholder:t('noRows'),
   });
   table.on('cellClick', (_e, cell) => {
-    const f = cell.getField(); if (!fields.some(x => x.name === f)) return;
+    const f = cell.getField();
+    if (f === 'photo') { const r = byId.get(cell.getRow().getData().id); if (r?.photo_big) openPhoto(r); return; }
+    if (!fields.some(x => x.name === f)) return;
     const id = cell.getRow().getData().id; anchor = { id, field:f };
     if (target) openPanel(id, f);
     updateBulk();
@@ -506,6 +523,12 @@ function updateStatusButtons(){
   if (!ME.can_regen) $('#bApprove').title = $('#bAll').title = t('needEditor');
 }
 
+// ---------------------------------------------------------------- photo viewer
+function openPhoto(r){
+  const lb = $('#lb'); lb.querySelector('img').src = r.photo_big; lb.querySelector('figcaption').textContent = r.model_number; lb.classList.remove('hidden');
+}
+function closePhoto(){ const lb = $('#lb'); lb.classList.add('hidden'); lb.querySelector('img').removeAttribute('src'); }
+
 // ---------------------------------------------------------------- export CSV
 // Same file as "Download results" on the generators (edited copy + a Review Status column); the scope picks which rows go in.
 async function exportCsv(){
@@ -641,8 +664,10 @@ window.RV_start = async (api, lang) => {
   $('#q').oninput = applyFilters; $('#onlyNotes').onchange = applyFilters; $('#bulk').onclick = bulkRegen;
   $('#fab').querySelectorAll('[data-a]').forEach(b => b.onclick = () => fabAct(b.dataset.a));
   document.addEventListener('mousedown', (e) => { if (anchor && !e.target.closest('#grid, #fab, #panel, .bar, .tabulator-edit-list')) { anchor = null; hideFab(); updateBulk(); } });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && anchor && !e.target.closest('textarea, input')) { anchor = null; hideFab(); try { table?.clearRangeSelection?.(); } catch {} updateBulk(); } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#lb').classList.contains('hidden')) { closePhoto(); return; }
+    if (e.key === 'Escape' && anchor && !e.target.closest('textarea, input')) { anchor = null; hideFab(); try { table?.clearRangeSelection?.(); } catch {} updateBulk(); } });
   window.addEventListener('resize', placeFab);
+  $('#lb').onclick = closePhoto;
   $('#expBtn').onclick = exportCsv;
   $('#bApprove').onclick = () => approveRows(selectedRowIds()); $('#bReturn').onclick = () => returnRows(selectedRowIds());
   $('#bAll').onclick = () => { const ids = shownPendingIds(); if (ids.length && confirm(t('confirmApproveAll', {n:ids.length}))) setStatus(ids, 'approved'); };
