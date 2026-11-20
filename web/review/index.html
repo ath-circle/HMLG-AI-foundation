@@ -40,6 +40,7 @@ button,select,input,textarea{font:inherit;color:inherit}
 .btn:hover{border-color:var(--muted)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
 .btn.sm{padding:3px 9px;font-size:12px}
+a.btn{color:var(--ink);text-decoration:none}
 .btn:disabled{opacity:.5;cursor:not-allowed}
 .btn.primary:disabled{background:var(--panel2);border-color:var(--line);color:var(--muted);opacity:.7}
 select,input[type=search],input[type=text],textarea{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:5px 9px}
@@ -172,14 +173,15 @@ table.draft input.dup{color:var(--bad);text-decoration:line-through}
 #toast.on{opacity:.95}
 @media (max-width:900px){#panel{position:fixed;right:0;top:0;bottom:0;z-index:30;box-shadow:-8px 0 24px #0005}}
 </style>
+<link rel="stylesheet" href="/hdr-icons.css">
 </head>
 <body>
 <header class="top">
   <a class="home" href="/" id="homeLink">← 首页</a>
   <h1 id="title">审核表</h1>
   <div class="spacer"></div>
-  <button class="btn sm hidden" id="tourbtn" type="button"></button>
-  <a class="btn sm" id="guidelink" href="/review/guide"></a>
+  <button class="btn sm hidden ic-tour" id="tourbtn" type="button"></button>
+  <a class="btn sm ic-guide" id="guidelink" href="/review/guide"></a>
   <span id="prefs"></span>
   <span class="muted" id="who"></span>
   <button class="btn sm" id="signout">退出</button>
@@ -958,5 +960,6 @@ else {
 }
 </script>
 <script src="/switch.js"></script>
+<script src="/hdr-icons.js"></script>
 </body>
 </html>

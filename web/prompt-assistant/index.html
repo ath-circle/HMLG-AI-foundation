@@ -13,14 +13,15 @@
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="/bg.css">
+<link rel="stylesheet" href="/hdr-icons.css">
 </head>
 <body>
 <header class="topbar">
   <a class="brand" href="/" title="回到首页">Homelegance PIM Platform</a>
   <span class="ptitle">Prompt Assistant</span>
   <span class="sp"></span>
-  <button class="btn ghost sm" id="tourbtn" data-act="tour" hidden title="按步骤带你认识这个页面">导览</button>
-  <a class="btn ghost sm" id="guidelink" href="/prompt-assistant/guide" title="完整的使用说明">使用说明</a>
+  <button class="btn ghost sm ic-tour" id="tourbtn" data-act="tour" hidden title="按步骤带你认识这个页面">导览</button>
+  <a class="btn ghost sm ic-guide" id="guidelink" href="/prompt-assistant/guide" title="完整的使用说明">使用说明</a>
   <span class="seg themeseg" role="group" aria-label="主题"><button data-act="theme" data-t="light">浅色</button><button data-act="theme" data-t="dark">深色</button></span>
   <button type="button" class="langsw" id="langsw" role="switch" aria-checked="false" aria-label="语言 / Language" title="拖动或点击，切换中文 / English"><span class="lz">中</span><span class="le">EN</span><i class="knob"></i></button>
   <span class="auth-pill" id="who"></span>
@@ -37,5 +38,6 @@
 <noscript>这个页面需要 JavaScript。 This page needs JavaScript.</noscript>
 <script type="module" src="boot.js"></script>
 <script src="/switch.js"></script>
+<script src="/hdr-icons.js"></script>
 </body>
 </html>

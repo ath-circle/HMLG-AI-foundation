@@ -139,7 +139,7 @@ export function initTour({ id, steps, autoOffer = true, offerDelay = 900, onStar
   function paintFab() {
     if (!fab) return
     fab.title = ui('fabTitle')
-    fab.innerHTML = `<i>?</i><span>${ui('fab')}</span>`
+    fab.innerHTML = `<i><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M16.2 7.8l-2.1 6.3-6.3 2.1 2.1-6.3z"/></svg></i><span>${ui('fab')}</span>`
   }
 
   // the "?" button: the intro video first, with a button that goes on to the step-by-step tour
