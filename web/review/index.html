@@ -106,8 +106,10 @@ select,input[type=search],input[type=text],textarea{background:var(--bg);border:
 .st-Generated{color:var(--ok)} .st-Failed{color:var(--bad)} .st-Waiting{color:var(--muted)}
 
 /* model photo from R2 */
-.thumb{display:block;width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--line);background:var(--panel2);cursor:zoom-in}
-.thumb.nothumb{display:grid;place-items:center;color:var(--muted);cursor:default}
+/* the photo fills its whole cell: no card, no border */
+.tabulator-row .tabulator-cell.photo-cell{padding:0;min-height:96px;position:relative;overflow:hidden}
+.thumb{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;cursor:zoom-in}
+.thumb.nothumb{display:grid;place-items:center;color:var(--muted);cursor:default;background:var(--panel2)}
 #lb{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:#000c;cursor:zoom-out}
 #lb figure{margin:0;text-align:center}
 #lb img{max-width:92vw;max-height:84vh;border-radius:10px;background:#fff}
@@ -310,7 +312,7 @@ function drawGrid(rows){
   $('#grid').innerHTML = '';
   if (!rows.length) { $('#grid').innerHTML = `<div class="empty">${esc(t('noRows'))}</div>`; return; }
   const cols = [
-    { title:t('photo'), field:'photo', frozen:true, width:88, headerSort:false, editable:false, formatter:(c)=>{
+    { title:t('photo'), field:'photo', frozen:true, width:96, headerSort:false, editable:false, cssClass:'photo-cell', formatter:(c)=>{
         const r = byId.get(c.getRow().getData().id);
         return r?.photo_url
           ? `<img class="thumb" loading="lazy" src="${esc(r.photo_url)}" alt="" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'thumb nothumb',textContent:'—'}))">`
