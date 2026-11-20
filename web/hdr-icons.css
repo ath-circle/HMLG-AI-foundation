@@ -4,7 +4,12 @@
    on it) but is not drawn; /hdr-icons.js keeps the tooltip (and aria-label) equal to that label. */
 .ic-tour, .ic-guide, .vid-btn, .sw2 { vertical-align: middle; align-self: center; }
 /* the box that holds the video / language / theme buttons: a centred row, not a text line (a text line staggers them by a few pixels) */
-#prefs, .prefs { display: inline-flex !important; align-items: center; gap: 8px; line-height: 0; }
+#prefs, .prefs { display: inline-flex !important; align-items: center; gap: 8px; }
+/* the language / theme pills and the sign-out button are the same 28px tall as the round buttons */
+#prefs .seg, .prefs .seg { height: 28px; box-sizing: border-box; align-items: stretch; }
+#prefs .seg button, .prefs .seg button { display: inline-flex; align-items: center; padding-top: 0; padding-bottom: 0; line-height: 1; }
+#signout { height: 28px; box-sizing: border-box; display: inline-flex; align-items: center; padding-top: 0 !important; padding-bottom: 0 !important; }
+#signout[hidden] { display: none; }
 .ic-tour, .ic-guide {
   display: inline-grid !important; place-items: center; flex: none; box-sizing: border-box;
   width: 28px; height: 28px; min-width: 0 !important; min-height: 0 !important; margin: 0; padding: 0 !important;
