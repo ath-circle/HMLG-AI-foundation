@@ -104,6 +104,17 @@
     '自由文字：段落结构、人称、不要怎样写': 'Free text: structure, voice, what to avoid', '空着时用通用：': 'Empty → uses general: ',
     '所有平台的底稿。平台页面里空着的项会用这里的写法。': 'The base for every marketplace. Items left empty on a marketplace use this wording.',
     '只填和通用不一样的地方；空着 = 沿用「Homelegance 通用」。': 'Fill in only what differs from the general voice; empty = uses “Homelegance general”.',
+    '旧流程': 'old flow', '看上层的值': 'see layer above', '已启用字段 Prompt': 'Field prompts on',
+    '这个范围还在用旧的「一行 Prompt 一次生成整套」。下面的设置可以先改好，打开开关后才生效。': 'This scope still uses the old one-row, one-call prompt. You can prepare the settings below; they take effect once the switch is on.',
+    '这个范围的产品按下面的字段一个个生成。开关来自 ': 'Products in this scope are written field by field as set below. The switch comes from ',
+    '在这里改的只影响 ': 'Changes here only affect ', '按当前范围把几层合起来之后的结果。': 'The layers combined for the current scope.',
+    '数字 = 本格改了几项　关 = 已关掉　· = 全部继承　（点格子去编辑）': 'Number = settings changed in the cell · off = switched off · · = all inherited (click a cell to edit)',
+    '所有平台共用，放在最前面。告诉模型从产品资料里优先挑什么。各字段自己挑什么（标题挑哪些词、卖点挑几条）写在「字段 Prompt」里。': 'Shared by every marketplace and placed first. Tells the model what to pick first from the product data. What each field picks (title words, number of bullets) belongs on Field Prompts.',
+    '只写这个平台自己的挑选原则；「通用」那段会自动放在前面，两段都会用上。': 'Write only this marketplace’s own selection principles; the “General” part is put in front automatically and both are used.',
+    '所有平台的底稿。平台页面里空着的项会用这里的写法。品牌语气只管定位、表达和重点；字数、条数这类格式规则在「字段 Prompt」里按平台设。': 'The base for every marketplace; items left empty on a marketplace use this wording. Brand voice covers positioning, expression and emphasis only; format rules such as length and count live on Field Prompts.',
+    '这一段会放在这个平台每个字段写作指令的最前面。': 'This leads every writing call of this marketplace.',
+    '所有平台共用。这一小段会附在每次调用的输入里，意思是「如果产品资料里有，就优先写」。': 'Shared by every marketplace. Attached to every call’s input, meaning “if the product data has it, write it first”.',
+    '合并了：': 'Merged: ', '。重复的条目只留一次。': '. Duplicates are kept once.',
     '自定': 'custom', '全沿用': 'all general', '这个平台全部改回沿用通用': 'Reset this marketplace to the general voice',
     '品牌语气只管定位、表达和重点。字数、条数这类格式规则在「字段 Prompt」里按平台设。': 'Brand voice covers positioning, expression and emphasis only. Format rules such as length and count live on Field Prompts.',
     '沿用通用的项：': 'Using the general voice: ', '（还没写品牌语气）': '(no brand voice yet)',
@@ -141,7 +152,7 @@
   function restore() {
     const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let n = w.nextNode(); n; n = w.nextNode()) if (n._zh !== undefined) { n.nodeValue = n._zh; delete n._zh; }
-    for (const a of ['placeholder', 'title']) document.querySelectorAll('[data-zh-' + a + ']').forEach(el => {
+    for (const a of ['placeholder', 'title', 'data-tip']) document.querySelectorAll('[data-zh-' + a + ']').forEach(el => {
       el.setAttribute(a, el.getAttribute('data-zh-' + a)); el.removeAttribute('data-zh-' + a);
     });
     if (ZH_TITLE) document.title = ZH_TITLE;
@@ -160,10 +171,10 @@
         if (n._zh === undefined) n._zh = n.nodeValue;   // so switching back to 中 can restore it
         n.nodeValue = tr(n.nodeValue);
       }
-      const els = root.querySelectorAll ? root.querySelectorAll('[placeholder],[title]') : [];
+      const els = root.querySelectorAll ? root.querySelectorAll('[placeholder],[title],[data-tip]') : [];
       for (const el of els) {
         if (el.closest('[data-noi18n]')) continue;
-        for (const a of ['placeholder', 'title']) {
+        for (const a of ['placeholder', 'title', 'data-tip']) {
           const v = el.getAttribute(a);
           if (v && CJK.test(v)) { if (!el.hasAttribute('data-zh-' + a)) el.setAttribute('data-zh-' + a, v); el.setAttribute(a, tr(v)); }
         }

@@ -83,7 +83,15 @@ button{font:inherit;color:inherit}
 .crumb{font-size:19px;font-weight:650;letter-spacing:-.01em;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .crumb .sep{color:var(--muted);font-weight:400}
 .crumb .def{color:var(--muted);font-weight:500}
-.scope-sub{color:var(--muted);font-size:12.5px;margin-top:2px}
+.scope-sub{display:none}
+.tip{display:inline-grid;place-items:center;width:15px;height:15px;margin-left:6px;border-radius:50%;border:1px solid var(--line);
+  color:var(--muted);font:700 10px/1 ui-sans-serif,sans-serif;font-style:normal;cursor:help;vertical-align:2px;flex:none;user-select:none}
+.tip:hover,.tip:focus{border-color:var(--accent);color:var(--accent-text);outline:none}
+#tipbox{position:fixed;z-index:80;max-width:340px;padding:9px 12px;border-radius:9px;background:var(--ink);color:var(--bg);
+  font-size:12.5px;line-height:1.5;box-shadow:0 6px 24px #0005;pointer-events:none;opacity:0;transition:opacity .12s;white-space:pre-line}
+#tipbox.on{opacity:1}
+.src{opacity:.7;transition:opacity .12s}
+.row:hover .src{opacity:1}
 .viewtog{margin-left:auto}
 .banner{border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--panel)}
 .banner.off{border-color:color-mix(in srgb,var(--warn) 45%,transparent);background:color-mix(in srgb,var(--warn) 8%,var(--panel))}
@@ -105,11 +113,9 @@ button{font:inherit;color:inherit}
 .chip.ok{border-color:color-mix(in srgb,var(--ok) 50%,transparent);color:var(--ok)}
 .chip.off{border-color:color-mix(in srgb,var(--bad) 45%,transparent);color:var(--bad)}
 .chip.plat{border-color:color-mix(in srgb,var(--info) 50%,transparent);color:var(--info)}
-.fsum{padding:0 16px 12px 38px;color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fcard.open .fsum{display:none}
 .fbody{display:none;border-top:1px solid var(--line)}
 .fcard.open .fbody{display:block}
-.fdesc{padding:10px 16px 0;color:var(--muted);font-size:12.5px}
+.fdesc{display:none}
 
 .grp{padding:10px 16px 6px;font-size:11.5px;font-weight:800;letter-spacing:.05em;color:var(--accent-text);background:var(--panel2);border-bottom:1px solid var(--line);border-top:1px solid var(--line)}
 .row{display:grid;grid-template-columns:170px minmax(0,1fr);gap:14px;padding:12px 16px;border-bottom:1px dashed var(--line)}
@@ -175,7 +181,7 @@ button{font:inherit;color:inherit}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:12px;margin-top:10px}
 .kv dt{color:var(--muted)}
 .kv dd{margin:0;word-break:break-word}
-.legend{font-size:11.5px;color:var(--muted);margin-top:12px;line-height:1.6}
+.legend{font-size:11px;color:var(--muted);margin-top:8px;line-height:1.5}
 
 /* overview */
 .ov{overflow:auto}
@@ -332,8 +338,9 @@ body.ro textarea,body.ro input[type=text]{opacity:.85}
   </main>
 
   <aside class="preview"><div class="card preview-in">
-    <h2>模型实际收到的指令</h2>
-    <div class="muted" style="font-size:12px">按当前范围把三层合起来之后的结果。颜色 = 来自哪里。</div>
+    <h2>模型实际收到的指令<i class="tip" tabindex="0" data-tip="按当前范围把几层合起来之后的结果。
+青 = 选择规则　紫 = 品牌语气　蓝 = 这一格共用（套装规则等）　橙 = 这个字段自己的指令　绿 = 类目偏好（Call 1 和 Call 2 都附）。
+字段指令按「最具体的那层」整段生效，不会拼接各层。">i</i></h2>
     <select class="pv-sel" id="pvField"></select>
     <div id="pv"></div>
   </div></aside>
@@ -344,12 +351,10 @@ body.ro textarea,body.ro input[type=text]{opacity:.85}
   <aside class="side"><div class="card">
     <p class="h3">平台 Marketplace</p>
     <div class="mk-list" id="selList"></div>
-    <div class="muted" style="font-size:12px;line-height:1.5">「通用」写所有平台都一样的部分（角色、总原则），平台里只写它自己的挑选重点。两段都会用上：通用在前，平台在后。</div>
   </div></aside>
   <main><div class="card bv-form" id="selForm"></div></main>
   <aside class="preview"><div class="card preview-in">
-    <h2>放进 Call 1 的样子</h2>
-    <div class="muted" style="font-size:12px;margin-bottom:10px">每个字段的 Call 1（规划）最前面都是这一段；1 次调用的字段也会带上。</div>
+    <h2>放进 Call 1 的样子<i class="tip" tabindex="0" data-tip="每个字段的 Call 1（规划）最前面都是这一段；1 次调用的字段也会带上。">i</i></h2>
     <div id="selPv"></div>
   </div></aside>
 </div>
@@ -358,12 +363,10 @@ body.ro textarea,body.ro input[type=text]{opacity:.85}
   <aside class="side"><div class="card">
     <p class="h3">平台 Marketplace</p>
     <div class="mk-list" id="bvList"></div>
-    <div class="muted" style="font-size:12px;line-height:1.5">「Homelegance 通用」是所有平台的底稿；平台里空着的项沿用通用的写法。</div>
   </div></aside>
   <main><div class="card bv-form" id="bvForm"></div></main>
   <aside class="preview"><div class="card preview-in">
-    <h2>放进 Prompt 的样子</h2>
-    <div class="muted" style="font-size:12px;margin-bottom:10px">这一段会放在这个平台每个字段指令的最前面。</div>
+    <h2>放进 Prompt 的样子<i class="tip" tabindex="0" data-tip="这一段会放在这个平台每个字段写作指令的最前面。">i</i></h2>
     <div id="bvPv"></div>
   </div></aside>
 </div>
@@ -377,8 +380,7 @@ body.ro textarea,body.ro input[type=text]{opacity:.85}
   </div></aside>
   <main><div class="card bv-form" id="prefForm"></div></main>
   <aside class="preview"><div class="card preview-in">
-    <h2>附进 Prompt 的 JSON</h2>
-    <div class="muted" style="font-size:12px;margin-bottom:10px">所有平台共用。这一小段会附在 Call 1（内容规划）的输入里，只是「如果资料里有，就优先写」。</div>
+    <h2>附进 Prompt 的 JSON<i class="tip" tabindex="0" data-tip="所有平台共用。这一小段会附在每次调用的输入里，意思是「如果产品资料里有，就优先写」。">i</i></h2>
     <div id="prefPv"></div>
   </div></aside>
 </div>
@@ -566,16 +568,17 @@ function renderHead(){
   const lower = [];
   if (scope.mk) lower.push(`没改的项沿用 Global`);
   if (scope.cat) lower.push(scope.it ? `${esc(scope.cat)}、Default` : 'Default');
-  $('#scopeSub').innerHTML = scope.mk === null && !scope.cat
+  const here = scope.mk === null && !scope.cat
     ? '这是最底层：这里写的就是所有平台、所有类目的默认值。'
-    : `在这里改的只影响 <b>${parts.join(' › ').replace(/<[^>]+>/g,'')}</b>${scope.it || scope.cat ? '' : ' 下面的所有类目'}；没改的项从上一层继承。`;
+    : `在这里改的只影响 ${parts.join(' › ').replace(/<[^>]+>/g,'')}${scope.it || scope.cat ? '' : ' 下面的所有类目'}；没改的项从上一层继承。`;
+  $('#crumb').innerHTML += tip(here);
 
   const on = resolve(scope, '*', 'use_field_prompts');
   const where = on.from ? cellName(on.from) : '';
   if (on.value){
-    $('#banner').innerHTML = `<div class="banner on"><div class="txt"><b>已启用字段 Prompt。</b> 这个范围的产品按下面的字段一个个生成。<span class="muted">（开关来自 ${esc(where)}）</span></div></div>`;
+    $('#banner').innerHTML = `<div class="banner on"><div class="txt"><b>已启用字段 Prompt</b>${tip('这个范围的产品按下面的字段一个个生成。开关来自 ' + where + '。')}</div></div>`;
   } else {
-    $('#banner').innerHTML = `<div class="banner off"><div class="txt"><b>这里还在用旧流程</b>（一行 Prompt 一次生成整套）。下面的设置可以先改好，打开开关后才生效。</div>
+    $('#banner').innerHTML = `<div class="banner off"><div class="txt"><b>旧流程</b>${tip('这个范围还在用旧的「一行 Prompt 一次生成整套」。下面的设置可以先改好，打开开关后才生效。')}</div>
       <button class="btn sm" id="turnOn">在这一层打开</button></div>`;
     $('#turnOn').onclick = () => { setKey('*','use_field_prompts',true); curField = '*'; renderAll(); toast('已在这一层打开，点「保存」后生效'); };
   }
@@ -589,6 +592,25 @@ function summaryOf(f){
   const sp = resolve(scope, f.id, 'system_prompt').value || '';
   return sp.split('\n')[0] || '（没有写作指令）';
 }
+// Explanations live in hover tips: a small "i" that shows its text in one floating box.
+function tip(text){ return text ? `<i class="tip" tabindex="0" data-tip="${esc(text)}">i</i>` : ''; }
+const tipBox = document.createElement('div'); tipBox.id = 'tipbox'; document.body.appendChild(tipBox);
+function showTip(el){
+  tipBox.textContent = el.dataset.tip || '';
+  tipBox.classList.add('on');
+  const r = el.getBoundingClientRect(), w = tipBox.offsetWidth, h = tipBox.offsetHeight;
+  let x = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), innerWidth - w - 8);
+  let y = r.bottom + 8; if (y + h > innerHeight - 8) y = Math.max(8, r.top - h - 8);
+  tipBox.style.left = x + 'px'; tipBox.style.top = y + 'px';
+}
+const hideTip = () => tipBox.classList.remove('on');
+document.addEventListener('mouseover', e => { const t = e.target.closest?.('.tip'); if (t) showTip(t); });
+document.addEventListener('mouseout', e => { if (e.target.closest?.('.tip')) hideTip(); });
+document.addEventListener('focusin', e => { const t = e.target.closest?.('.tip'); if (t) showTip(t); });
+document.addEventListener('focusout', hideTip);
+document.addEventListener('click', e => { const t = e.target.closest?.('.tip'); if (t) { tipBox.classList.contains('on') && tipBox.textContent === t.dataset.tip ? hideTip() : showTip(t); } });
+document.addEventListener('scroll', hideTip, true);
+
 // The field picker beside the breadcrumb: one field on screen at a time.
 let curField = 'product_name';
 function renderPicker(){
@@ -616,14 +638,13 @@ function renderFields(){
     h.push(`<section class="card fcard ${open?'open':''}" data-f="${esc(f.id)}">
       <div class="fhead" data-toggle="${esc(f.id)}">
         <span class="chev">▶</span>
-        <span class="fname">${esc(f.name)}</span>
+        <span class="fname">${esc(f.name)}${f.desc ? tip(f.desc) : ''}</span>
         <span class="mono fcode">${esc(f.id)}</span>
         <span style="flex:1"></span>
         ${f.id !== '*' ? (en ? '<span class="chip ok">生成</span>' : '<span class="chip off">不生成</span>') : ''}
         ${own ? `<span class="chip own">本层改了 ${own} 项</span>` : '<span class="chip">全部继承</span>'}
       </div>
-      <div class="fsum">${esc(summaryOf(f))}</div>
-      <div class="fbody"><div class="fdesc">${esc(f.desc)}</div>${rows.join('') || `<div class="row"><span class="muted">${onlyOwn ? '这一层什么都没改，全部继承。取消勾选「只显示本层改过的设置」查看全部。' : '本层没有改过的设置。'}</span></div>`}</div>
+      <div class="fbody">${rows.join('') || `<div class="row"><span class="muted">${onlyOwn ? '这一层什么都没改，全部继承。取消勾选「只显示本层改过的设置」查看全部。' : '本层没有改过的设置。'}</span></div>`}</div>
     </section>`);
   }
   $('#fields').innerHTML = h.join('');
@@ -646,13 +667,13 @@ function renderRow(f, key){
   const editable = CAN_EDIT && (r.own || (isRoot && r.value === undefined));
   const chainOpen = openChain === `${f.id}|${key}`;
   let src = '';
-  if (r.own) src = `<span class="chip own">本层设置</span>${chainFor(scope,f.id,key).length > 1 ? `<button class="from" data-chain="${esc(f.id)}|${key}">覆盖了上一层的值</button>` : ''}<button class="btn link" data-clear="${esc(f.id)}|${key}">${isRoot ? '清空' : '恢复继承'}</button>`;
+  if (r.own) src = `<span class="chip own">本层设置</span>${chainFor(scope,f.id,key).length > 1 ? `<button class="from" data-chain="${esc(f.id)}|${key}">看上层的值</button>` : ''}<button class="btn link" data-clear="${esc(f.id)}|${key}">${isRoot ? '清空' : '恢复继承'}</button>`;
   else if (r.from) src = `<button class="from" data-chain="${esc(f.id)}|${key}">继承自 ${esc(cellName(r.from))}${r.viaStar ? ' · 通用规则' : ''}</button><button class="btn link" data-override="${esc(f.id)}|${key}">在这一层改</button>`;
   else src = isRoot ? '' : `<span>上面都没设</span><button class="btn link" data-override="${esc(f.id)}|${key}">在这一层设置</button>`;
   if (def.platform) src += `<span class="chip plat" title="长度、条数这类平台硬规则：平台的值优先于类目的值">平台规则</span>`;
 
   return `<div class="row">
-    <div class="rl">${esc(def.label)}${def.help ? `<span class="help">${esc(def.help)}</span>` : ''}</div>
+    <div class="rl">${esc(def.label)}${def.help ? tip(def.help) : ''}</div>
     <div class="rv ${editable ? '' : 'inh'}">
       <div class="val">${editor(f.id, key, r.value, editable)}</div>
       <div class="src">${src}</div>
@@ -770,7 +791,7 @@ function renderOverview(){
     h += row(cat, null, cat);
     for (const it of items) if (FIELDS.some(f => rules[cellKey(mk,cat,it,f.id)])) h += row(cat, it, it);
   }
-  h += `</tbody></table><div class="legend" style="padding:10px 12px">数字 = 这一格在这个平台上改了几项；「关」= 在这里关掉了这个字段；「·」= 全部继承。只列出改过东西的品类。点格子跳去编辑。</div>`;
+  h += `</tbody></table><div class="legend" style="padding:8px 12px">数字 = 本格改了几项　关 = 已关掉　· = 全部继承　（点格子去编辑）</div>`;
   $('#overView').innerHTML = h;
 }
 $('#overView').addEventListener('click', e => {
@@ -830,7 +851,6 @@ function renderPreview(){
     h += sel + voice + textPart('*', 'system_prompt', 'gen', '这一格共用') + textPart(f, 'system_prompt', 'fld', '这个字段的指令') + prefsBlock();
     h += kv([['model','模型'],['facts','资料'],['attributes','属性'],['image_attempts','看图'],['items','条数'],['validation','长度目标']]);
   }
-  h += `<div class="legend">青 = 选择规则　紫 = 品牌语气　蓝 = 这一格共用（套装规则等）　橙 = 这个字段自己的指令　绿 = 类目偏好（Call 1 和 Call 2 都附）。字段指令按「最具体的那层」整段生效，不会拼接各层。</div>`;
   $('#pv').innerHTML = h;
 }
 $('#pvField').addEventListener('change', e => { pvField = curField = e.target.value; renderFields(); renderPreview(); });
@@ -884,8 +904,8 @@ function renderSel(){
   }).join('');
   const isBase = selMk === '';
   $('#selForm').innerHTML = `<div class="crumb">${esc(isBase ? '通用' : mkName(selMk))}<span class="sep">·</span><span class="def" style="font-size:14px">选择规则</span></div>
-    <div class="scope-sub" style="margin-bottom:12px">${isBase ? '所有平台共用，放在最前面。' : '只写这个平台自己的挑选原则；通用那段会自动放在前面。'}告诉模型从产品资料里优先挑什么。各字段自己挑什么（标题挑哪些词、卖点挑几条）写在「字段 Prompt」里。</div>
-    <div class="fld"><div class="fl"><span>选择规则</span><span class="muted">自由文字，可以用 # 标题分段</span></div>
+    ${tip(isBase ? '所有平台共用，放在最前面。告诉模型从产品资料里优先挑什么。各字段自己挑什么（标题挑哪些词、卖点挑几条）写在「字段 Prompt」里。' : '只写这个平台自己的挑选原则；「通用」那段会自动放在前面，两段都会用上。')}
+    <div class="fld"><div class="fl"><span>选择规则${tip('自由文字，可以用 # 标题分段')}</span></div>
     <textarea id="selText" style="min-height:320px;font-family:ui-monospace,Consolas,monospace;font-size:12.5px">${esc(sels[selMk] || '')}</textarea></div>`;
   renderSelPv();
 }
@@ -911,7 +931,7 @@ function renderVoiceForm(){
   const base = voices[''];
   const isBase = key === '';
   const h = [`<div class="lr-head" style="margin-bottom:14px"><div class="crumb">${esc(isBase ? 'Homelegance 通用' : mkName(key))}<span class="sep">·</span><span class="def" style="font-size:14px">品牌语气</span></div>
-    <div class="scope-sub">${isBase ? '所有平台的底稿。平台页面里空着的项会用这里的写法。' : '只填和通用不一样的地方；空着 = 沿用「Homelegance 通用」。'}</div></div>`];
+    ${tip(isBase ? '所有平台的底稿。平台页面里空着的项会用这里的写法。品牌语气只管定位、表达和重点；字数、条数这类格式规则在「字段 Prompt」里按平台设。' : '只填和通用不一样的地方；空着 = 沿用「Homelegance 通用」。')}</div>`];
   for (const f of VOICE_FIELDS){
     const v = own[f.k];
     const bval = base[f.k];
@@ -922,7 +942,7 @@ function renderVoiceForm(){
     if (f.type === 'text') ctl = `<input type="text" data-bvk="${f.k}" value="${esc(v || '')}" placeholder="${esc(isBase ? '' : (bval || ''))}">`;
     if (f.type === 'words'){ const arr = v || []; ctl = `<div class="tags">${arr.map(w => `<span class="tag">${esc(w)}<button data-wrm="${f.k}" data-w="${esc(w)}">×</button></span>`).join('')}<input class="tagin" data-wadd="${f.k}" placeholder="+ 输入后回车"></div>`; }
     const showInh = !isBase && (v == null || v === '' || (Array.isArray(v) && !v.length));
-    h.push(`<div class="fld"><div class="fl"><span>${esc(f.label)}</span><span class="muted">${esc(f.hint)}</span></div>${ctl}${showInh ? inh : ''}</div>`);
+    h.push(`<div class="fld"><div class="fl"><span>${esc(f.label)}${f.hint ? tip(f.hint) : ''}</span></div>${ctl}${showInh ? inh : ''}</div>`);
   }
   if (!isBase) h.push(`<button class="btn sm" id="bvReset">这个平台全部改回沿用通用</button>`);
   $('#bvForm').innerHTML = h.join('');
@@ -932,9 +952,7 @@ function renderVoicePv(){
   const mk = bvMk || null;
   const {from} = voiceOf(mk);
   const inh = VOICE_FIELDS.filter(f => from[f.k] === 'base').map(f => f.label);
-  $('#bvPv').innerHTML = `<div class="seg-block bv"><div class="lab">品牌语气 · ${esc(mk ? mkName(mk) : 'Homelegance 通用')}</div><div class="txt">${esc(voiceText(mk))}</div></div>
-    ${inh.length ? `<div class="legend">沿用通用的项：${esc(inh.join('、'))}</div>` : ''}
-    <div class="legend">品牌语气只管定位、表达和重点。字数、条数这类格式规则在「字段 Prompt」里按平台设。</div>`;
+  $('#bvPv').innerHTML = `<div class="seg-block bv"><div class="lab">品牌语气 · ${esc(mk ? mkName(mk) : 'Homelegance 通用')}</div><div class="txt">${esc(voiceText(mk))}</div></div>`;
 }
 function voiceChanged(full){ if (full) renderVoiceForm(); renderVoiceList(); renderVoicePv(); renderDirty(); }
 $('#bvList').addEventListener('click', e => { const b = e.target.closest('[data-bv]'); if (!b) return; bvMk = b.dataset.bv; voiceChanged(true); });
@@ -1043,20 +1061,20 @@ function renderPrefForm(){
   const tagOwn = (x, kind, p) => `<span class="tag">${esc(x)}<button data-prm="${kind}" data-p="${p || ''}" data-x="${esc(x)}" title="去掉">×</button></span>`;
   const tagInh = o => `<span class="tag inh" title="来自 ${esc(prefName(o.from))}">${esc(o.x)}<small>${esc(prefName(o.from))}</small></span>`;
   const h = [`<div class="crumb">${esc(cat || 'ALL')}<span class="sep">›</span>${it ? esc(it) : '<span class="def">ALL</span>'}</div>
-    <div class="scope-sub" style="margin-bottom:12px">${isRoot ? '对所有类目都生效。' : '这里写的会<b>加在</b>上层（' + esc(above.map(prefName).join('、') || '无') + '）的后面，不会覆盖。'}只在产品资料里真的有时才用。</div>`];
+${tip((isRoot ? '对所有类目都生效。' : '这里写的会加在上层（' + (above.map(prefName).join('、') || '无') + '）的后面，不会覆盖。') + '只在产品资料里真的有时才用。')}</div>`];
   if (!isRoot) h.push(`<label class="sw" style="margin-bottom:14px"><input type="checkbox" id="prefInherit" ${own.inherit !== false ? 'checked' : ''}><span class="tr"></span><span>带上上层的偏好</span></label>`);
-  h.push(`<div class="fld"><div class="fl"><span>优先卖点 Preferred features</span><span class="muted">「A ≠ B」= 要分清；「(meaning: …)」= 给模型解释术语</span></div>`);
+  h.push(`<div class="fld"><div class="fl"><span>优先卖点 Preferred features${tip('「A ≠ B」= 要分清；「(meaning: …)」= 给模型解释术语')}</span></div>`);
   for (const p of PRIOS){
     const mine = own.features[p] || [], inh = inhF[p] || [];
     if (p === 'P3' && !mine.length && !inh.length) continue;
-    h.push(`<div class="pgroup"><div class="ph"><span class="prio ${p}">${p}</span><span class="muted" style="font-weight:400">${PRIO_HELP[p]}</span></div>
+    h.push(`<div class="pgroup"><div class="ph"><span class="prio ${p}">${p}</span>${tip(PRIO_HELP[p])}</div>
       <div class="tags">${inh.map(tagInh).join('')}${mine.map(x => tagOwn(x, 'f', p)).join('')}${!inh.length && !mine.length ? '<span class="unset">还没有</span>' : ''}</div></div>`);
   }
   h.push(`<div class="addrow"><select id="prefPrio">${PRIOS.map(p => `<option>${p}</option>`).join('')}</select><input type="text" id="prefFeatIn" placeholder="例如：wall-hugger (meaning: reclines with N in. of back clearance)"><button class="btn sm" id="prefFeatAdd">添加</button></div></div>`);
-  h.push(`<div class="fld"><div class="fl"><span>优先关键词 Preferred keywords</span><span class="muted">买家真实搜索词；回车添加</span></div>
+  h.push(`<div class="fld"><div class="fl"><span>优先关键词 Preferred keywords${tip('买家真实搜索词；回车添加')}</span></div>
     <div class="pgroup"><div class="tags">${inhK.map(tagInh).join('')}${own.keywords.map(x => tagOwn(x, 'k')).join('')}<input class="tagin" id="prefKwIn" placeholder="+ 输入后回车"></div></div></div>`);
   const upGuide = own.inherit !== false ? prefChain(cat, it).filter(r => !(r.cat === cat && r.it === it) && (r.guidance || '').trim()) : [];
-  h.push(`<div class="fld"><div class="fl"><span>类目写作重点 Category guidance</span><span class="muted">自由文字：这类产品该先讲什么；上层的也会一起带上</span></div>
+  h.push(`<div class="fld"><div class="fl"><span>类目写作重点 Category guidance${tip('自由文字：这类产品该先讲什么；上层的也会一起带上')}</span></div>
     ${upGuide.map(r => `<div class="inhnote">来自 <b>${esc(prefName(r))}</b>：${esc(r.guidance.slice(0, 120))}${r.guidance.length > 120 ? '…' : ''}</div>`).join('')}
     <textarea id="prefGuide" placeholder="例如：Functional seating: lead with the mechanism (power recline, sleeper, storage) when supported.">${esc(own.guidance || '')}</textarea></div>`);
   $('#prefForm').innerHTML = h.join('');
@@ -1065,8 +1083,7 @@ function renderPrefPv(){
   const {cat, it} = prefScope, j = prefJSON(cat, it);
   const ch = prefChain(cat, it).reverse();
   $('#prefPv').innerHTML = j
-    ? `<div class="seg-block pref"><div class="lab">类目偏好 · ${esc(cat || 'ALL')} › ${esc(it || 'ALL')}</div><pre class="json">${esc(JSON.stringify(j, null, 2))}</pre></div>
-       <div class="legend">合并了：${esc(ch.map(prefName).join(' → '))}。重复的条目只留一次。</div>`
+    ? `<div class="seg-block pref"><div class="lab">类目偏好 · ${esc(cat || 'ALL')} › ${esc(it || 'ALL')}${tip('合并了：' + ch.map(prefName).join(' → ') + '。重复的条目只留一次。')}</div><pre class="json">${esc(JSON.stringify(j, null, 2))}</pre></div>`
     : '<div class="seg-block pref"><div class="txt">这里没有任何偏好，不附 JSON。</div></div>';
 }
 function renderPref(){ renderPrefTree(); renderPrefForm(); renderPrefPv(); renderDirty(); }
