@@ -2251,7 +2251,7 @@
      "weight_capacity",
      "assembly_required"
     ],
-    "use_field_prompts": false,
+    "use_field_prompts": true,
     "plan_system_prompt": "",
     "plan_user_template": "# Create content planCreate the Amazon content plan for the product below.\n\n## PRODUCT DATA\n\n{existing_long_description}\n\n{existing_features}\n\n{additional_verified_facts}\n\n{attributes}\n\nProduct Photo:\nUse the attached Product Photo according to the System Prompt.",
     "plan_image_attempts": 2,
@@ -2260,8 +2260,8 @@
     ]
    },
    "notes": "Split from Amazon-all (1)",
-   "updated_at": "2026-11-19 07:28:06.05724+00",
-   "updated_by": "split_prompt_rows_to_fields"
+   "updated_at": "2026-11-20 00:56:11.095836+00",
+   "updated_by": "claude: switch all production marketplaces to field prompts (user request 2026-11-20)"
   },
   {
    "id": "ab92f11f-f73b-4044-acb0-fabecbc7bebf",
@@ -4559,7 +4559,7 @@
      "doorway_width",
      "filter_color"
     ],
-    "use_field_prompts": false,
+    "use_field_prompts": true,
     "plan_system_prompt": "",
     "plan_user_template": "Create the The Home Depot content plan for the product below.\n\n## PRODUCT DATA\n\n{existing_long_description}\n\n{existing_features}\n\n{additional_verified_facts}\n\n{attributes}\n\nProduct Photo:\nUse the attached Product Photo according to the System Prompt.",
     "plan_image_attempts": 2,
@@ -4568,8 +4568,8 @@
     ]
    },
    "notes": "Split from THD-all (2)",
-   "updated_at": "2026-11-19 07:28:06.05724+00",
-   "updated_by": "split_prompt_rows_to_fields"
+   "updated_at": "2026-11-20 00:56:11.095836+00",
+   "updated_by": "claude: switch all production marketplaces to field prompts (user request 2026-11-20)"
   },
   {
    "id": "76fe85b6-c904-411b-b7c4-99628892f0bb",
@@ -8574,7 +8574,7 @@
      "fully_reclined_height",
      "required_back_clearance"
     ],
-    "use_field_prompts": false,
+    "use_field_prompts": true,
     "plan_system_prompt": "",
     "plan_user_template": "Create the Overstock content plan for the product below.\n\n## PRODUCT DATA\n\n{existing_long_description}\n\n{existing_features}\n\n{additional_verified_facts}\n\n{attributes}\n\nProduct Photo:\nUse the attached Product Photo according to the System Prompt.",
     "plan_image_attempts": 1,
@@ -8583,8 +8583,8 @@
     ]
    },
    "notes": "Split from Overstock-all (5)",
-   "updated_at": "2026-11-19 07:28:06.05724+00",
-   "updated_by": "split_prompt_rows_to_fields"
+   "updated_at": "2026-11-20 00:56:11.095836+00",
+   "updated_by": "claude: switch all production marketplaces to field prompts (user request 2026-11-20)"
   },
   {
    "id": "543033c2-c0e7-409b-9d71-90fa9a73fed1",
@@ -10568,15 +10568,15 @@
     "plan_model": "gpt-6.1-terra",
     "system_prompt": "",
     "plan_attributes": [],
-    "use_field_prompts": false,
+    "use_field_prompts": true,
     "plan_system_prompt": "",
     "plan_user_template": "# Create content plan## PRODUCT DATA\n\nCreate a wholesale product content plan for the following single SKU.\n\n{existing_features}\n\n{additional_verified_facts}\n\n{attributes}\n\nProduct Photo:\nUse the product photo only for visually observable design details. Flag any conflicts or insufficient facts. Do not draft the final copy.",
     "plan_image_attempts": 2,
     "plan_required_any_of": []
    },
    "notes": "Split from Wholesale-all (8)",
-   "updated_at": "2026-11-19 07:28:06.05724+00",
-   "updated_by": "split_prompt_rows_to_fields"
+   "updated_at": "2026-11-20 00:56:11.095836+00",
+   "updated_by": "claude: switch all production marketplaces to field prompts (user request 2026-11-20)"
   },
   {
    "id": "62b396b4-e0e3-4365-beb6-70d048d895d2",
@@ -17282,7 +17282,7 @@
      "assembly_required",
      "filter_style"
     ],
-    "use_field_prompts": false,
+    "use_field_prompts": true,
     "plan_system_prompt": "",
     "plan_user_template": "# Create content plan## PRODUCT DATA\n\n{existing_long_description}\n\n{existing_features}\n\n{additional_verified_facts}\n\n{attributes}\n\nProduct Photo:\nUse the attached Product Photo for [visual_identity].",
     "plan_image_attempts": 1,
@@ -17291,8 +17291,8 @@
     ]
    },
    "notes": "Split from Wayfair-all (7)",
-   "updated_at": "2026-11-19 07:28:06.05724+00",
-   "updated_by": "split_prompt_rows_to_fields"
+   "updated_at": "2026-11-20 00:56:11.095836+00",
+   "updated_by": "claude: switch all production marketplaces to field prompts (user request 2026-11-20)"
   },
   {
    "id": "7473be3d-3b16-4a76-814b-99ba5aacd3bd",
@@ -19383,7 +19383,7 @@
      "weight_capacity",
      "assembly_required"
     ],
-    "use_field_prompts": false,
+    "use_field_prompts": true,
     "plan_system_prompt": "",
     "plan_user_template": "Create the Walmart content plan for the product below.\n\n## PRODUCT DATA\n\n{existing_long_description}\n\n{existing_features}\n\n{additional_verified_facts}\n\n{attributes}\n\nProduct Photo:\nUse the attached Product Photo according to the System Prompt.",
     "plan_image_attempts": 1,
@@ -19392,8 +19392,8 @@
     ]
    },
    "notes": "Split from Walmart-all (3)",
-   "updated_at": "2026-11-19 07:28:06.05724+00",
-   "updated_by": "split_prompt_rows_to_fields"
+   "updated_at": "2026-11-20 00:56:11.095836+00",
+   "updated_by": "claude: switch all production marketplaces to field prompts (user request 2026-11-20)"
   },
   {
    "id": "e808d521-004d-45f6-b378-352a1a3601e8",
