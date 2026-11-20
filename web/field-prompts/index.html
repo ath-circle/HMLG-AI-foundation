@@ -300,6 +300,22 @@ a.btn{text-decoration:none;color:var(--ink);display:inline-flex;align-items:cent
 .preview{min-width:0}
 .tmeta{font-size:12px;color:var(--muted);margin-bottom:8px}
 .tbusy{padding:20px 6px;text-align:center;color:var(--muted)}
+.tgen{padding:4px 0}
+.tgen .top{display:flex;align-items:center;gap:10px;margin-bottom:12px;color:var(--muted);font-size:12.5px}
+.tgen .ring{width:18px;height:18px;border-radius:50%;border:2.5px solid var(--line);border-top-color:var(--accent);animation:tspin .8s linear infinite;flex:none}
+.tgen .el{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--accent-text);font-weight:600}
+.tgen .bar{height:3px;border-radius:2px;background:var(--line);overflow:hidden;margin-bottom:12px}
+.tgen .bar i{display:block;height:100%;width:35%;background:var(--accent);border-radius:2px;animation:tslide 1.4s ease-in-out infinite}
+.tgen .sk{border:1px solid var(--line);border-radius:9px;padding:10px 11px;margin-bottom:9px;background:var(--panel2)}
+.tgen .sk b,.tgen .sk s{display:block;border-radius:5px;background:linear-gradient(90deg,var(--line) 25%,color-mix(in srgb,var(--line) 40%,transparent) 50%,var(--line) 75%);background-size:200% 100%;animation:tshim 1.5s linear infinite}
+.tgen .sk b{width:30%;height:10px;margin-bottom:9px}
+.tgen .sk s{height:9px;margin-bottom:6px;text-decoration:none}
+.tgen .sk s:nth-child(3){width:92%}.tgen .sk s:nth-child(4){width:70%}
+.tgen .sk:nth-child(n+4){opacity:.7}
+@keyframes tspin{to{transform:rotate(360deg)}}
+@keyframes tslide{0%{margin-left:-35%}100%{margin-left:100%}}
+@keyframes tshim{0%{background-position:200% 0}100%{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){.tgen .ring,.tgen .bar i,.tgen .sk b,.tgen .sk s{animation:none}}
 .vlist{display:flex;flex-direction:column;gap:6px;max-height:50vh;overflow:auto;margin:0 0 12px}
 .vrow{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:var(--panel2)}
 .vrow b{font-size:13px}
@@ -895,7 +911,10 @@ function setView(v){
 let pvMode = 'view', testState = null;
 function renderTest(){
   if (!testState) return '<div class="tbusy">填一个型号，点「测试」。<br>可以测草稿（含你没保存的改动，不会保存）或已发布的规则；类目取这个产品自己的。</div>';
-  if (testState.busy) return `<div class="tbusy">正在跑 <span data-noi18n>${esc(testState.model)}</span>…<br>大约 30–60 秒</div>`;
+  if (testState.busy){
+    const sk = '<div class="sk"><b></b><s></s><s></s><s></s></div>';
+    return `<div class="tgen"><div class="top"><span class="ring"></span><span>正在跑 <span data-noi18n>${esc(testState.model)}</span>…　大约 30–60 秒</span><span class="el" data-noi18n id="tEl">0s</span></div><div class="bar"><i></i></div>${sk}${sk}${sk}</div>`;
+  }
   const srcNote = testState.data?.source === 'live' ? '用的是已发布的规则' : (testState.withEdits ? '用的是草稿 + 你还没保存的改动（只临时用，没有保存）' : '用的是草稿');
   if (testState.error) return `<div class="tres"><div class="v" style="color:var(--bad)" data-noi18n>${esc(testState.error)}</div></div>`;
   const d = testState.data, nm = id => (FIELDS.find(x => x.id === id) || {name: id}).name;
@@ -917,6 +936,8 @@ async function runTest(){
   const source = testSource;
   const withEdits = source === 'draft' && CAN_EDIT && countChanges() > 0;
   testState = {busy: true, model}; renderPreview();
+  const t0 = Date.now();
+  const tick = setInterval(() => { const el = document.getElementById('tEl'); if (el) el.textContent = Math.round((Date.now() - t0) / 1000) + 's'; }, 500);
   try {
     // nothing is saved: the unsaved edits travel with the request and are thrown away after the run
     const { data, error } = await SB.functions.invoke('listing-api', { body: { action: 'field_test', marketplace_code: scope.mk, model_number: model,
@@ -928,6 +949,7 @@ async function runTest(){
     data.source = source;
     testState = {data, withEdits};
   } catch (err){ testState = {error: err.message}; }
+  clearInterval(tick);
   renderPreview();
 }
 let testSource = 'draft';
