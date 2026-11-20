@@ -72,6 +72,8 @@ select,input[type=search],input[type=text],textarea{background:var(--bg);border:
 .tag.note{color:var(--warn);border-color:var(--warn)}
 .tag.busy{color:var(--accent-text);border-color:var(--accent)}
 .cell-note{box-shadow:inset 3px 0 0 var(--warn)}
+.rs{font-size:11px;border-radius:10px;padding:1px 8px;border:1px solid var(--line);white-space:nowrap}
+.rs.approved{color:var(--ok);border-color:var(--ok)} .rs.returned{color:var(--bad);border-color:var(--bad)} .rs.pending{color:var(--muted)}
 .st-Generated{color:var(--ok)} .st-Failed{color:var(--bad)} .st-Waiting{color:var(--muted)}
 
 /* side panel */
@@ -107,10 +109,15 @@ select,input[type=search],input[type=text],textarea{background:var(--bg);border:
   <select id="batch" style="min-width:230px"><option value="">—</option></select>
   <button class="btn sm" id="reload"></button>
   <input type="search" id="q" style="width:170px">
+  <select id="rsf"></select>
   <label><input type="checkbox" id="onlyNotes"><span id="onlyNotesL"></span></label>
   <span class="spacer"></span>
+  <span class="muted" id="counts"></span>
   <span class="muted" id="count"></span>
   <button class="btn sm" id="bulk" disabled></button>
+  <button class="btn sm" id="bApprove" disabled></button>
+  <button class="btn sm" id="bReturn" disabled></button>
+  <button class="btn sm primary" id="bAll" disabled></button>
 </div>
 
 <div class="main">
@@ -136,7 +143,13 @@ const TXT = {
     confirmBulk:'要重新生成 {n} 个格子。每个格子会调用 AI，花一点费用，确定吗？', tooMany:'一次最多 {n} 个格子。',
     flags:['待确认','事实不对','太长','太短','语气不对'], human:'人工', ai:'AI', regenSrc:'重新生成', you:'（你）',
     close:'关闭', cellOf:'{m} · {f}', sources:{ai:'AI 原文', human:'人工修改', regen:'重新生成'}, nothingSel:'没有选中格子。',
-    dblclick:'双击格子可直接修改；拖选多个格子后可批量重新生成。'
+    dblclick:'双击格子可直接修改；拖选多个格子后可批量重新生成。',
+    review:'审核', rs:{pending:'待审', approved:'已批准', returned:'退回'}, allStatus:'全部状态',
+    approve:'批准', returnIt:'退回', reset:'改回待审', approveSel:'批准选中的行（{n}）', returnSel:'退回选中的行（{n}）',
+    approveShown:'批准显示中的待审行（{n}）', reasonPrompt:'退回原因（可留空）：', confirmApprove:'批准 {n} 行？批准后它们的文案会进入导出。',
+    confirmApproveAll:'批准当前显示的 {n} 个待审行？', statusDone:'已更新 {n} 行', statusSkipped:'有 {n} 行没有文案，已跳过：{m}',
+    reopened:'这一行之前已批准，修改后退回「待审」，需要重新批准。', statusSec:'审核状态', pickRows:'先拖选一些格子，或点一个格子。',
+    counts:'待审 {p} · 已批准 {a} · 退回 {r}', needEditor:'批准只有 editor / admin 能用。', reasonLabel:'退回原因：',
   },
   en: {
     title:'Review Table', home:'← Home', signout:'Sign out', reload:'Reload', search:'Search model…', onlyNotes:'Only rows with open notes',
@@ -151,7 +164,13 @@ const TXT = {
     confirmBulk:'Regenerate {n} cells? Each one calls the AI and costs a little. Continue?', tooMany:'At most {n} cells at a time.',
     flags:['Needs checking','Facts wrong','Too long','Too short','Wrong tone'], human:'Person', ai:'AI', regenSrc:'Regenerate', you:'(you)',
     close:'Close', cellOf:'{m} · {f}', sources:{ai:'AI original', human:'Edited by a person', regen:'Regenerated'}, nothingSel:'No cells selected.',
-    dblclick:'Double-click a cell to edit it; drag over several cells to regenerate them together.'
+    dblclick:'Double-click a cell to edit it; drag over several cells to regenerate them together.',
+    review:'Review', rs:{pending:'Pending', approved:'Approved', returned:'Returned'}, allStatus:'All statuses',
+    approve:'Approve', returnIt:'Return', reset:'Back to pending', approveSel:'Approve selected rows ({n})', returnSel:'Return selected rows ({n})',
+    approveShown:'Approve the pending rows shown ({n})', reasonPrompt:'Why is it returned? (optional):', confirmApprove:'Approve {n} row(s)? Their copy goes into the exports.',
+    confirmApproveAll:'Approve the {n} pending rows shown?', statusDone:'Updated {n} row(s)', statusSkipped:'{n} row(s) have no copy and were skipped: {m}',
+    reopened:'This row was approved; after the change it is back to pending and needs approving again.', statusSec:'Review status', pickRows:'Drag over some cells or click one first.',
+    counts:'Pending {p} · Approved {a} · Returned {r}', needEditor:'Only editors and admins can approve.', reasonLabel:'Returned because:',
   }
 };
 let LANGV = 'zh';
@@ -201,7 +220,7 @@ function buildFields(rows){
   const names = [...seen].sort((a,b) => (FIELD_ORDER.indexOf(a)+1||99) - (FIELD_ORDER.indexOf(b)+1||99) || a.localeCompare(b));
   fields = names.map(name => ({ name, list: rows.some(r => Array.isArray(r.ai?.[name])) }));
 }
-function rowData(r){ const o = { id:r.batch_item_id, model_number:r.model_number, status:r.status, category:r.category }; for (const f of fields) o[f.name] = toText(cellInfo(r.batch_item_id, f.name).value); return o; }
+function rowData(r){ const o = { id:r.batch_item_id, model_number:r.model_number, status:r.status, category:r.category, review:r.review_status }; for (const f of fields) o[f.name] = toText(cellInfo(r.batch_item_id, f.name).value); return o; }
 
 function drawGrid(rows){
   byId = new Map(rows.map(r => [r.batch_item_id, r]));
@@ -212,6 +231,9 @@ function drawGrid(rows){
   const cols = [
     { title:t('model'), field:'model_number', frozen:true, width:150, headerSort:true, editable:false,
       formatter:(c)=>`<b>${esc(c.getValue())}</b><div class="muted" style="font-size:11px">${esc(c.getRow().getData().category||'')}</div>` },
+    { title:t('review'), field:'review', width:96, editable:false, formatter:(c)=>{
+        const r = byId.get(c.getRow().getData().id), st = r?.review_status || 'pending';
+        return `<span class="rs ${st}" ${r?.review_reason ? `title="${esc(t('reasonLabel') + ' ' + r.review_reason)}"` : ''}>${esc(t('rs')[st])}</span>`; } },
     { title:t('status'), field:'status', width:90, editable:false, formatter:(c)=>`<span class="st-${esc(c.getValue())}">${esc(c.getValue())}</span>` },
     ...fields.map(f => ({
       title:f.name.replace(/_/g,' '), field:f.name, width:f.name === 'product_name' || f.name === 'item_highlight' ? 260 : 380,
@@ -226,16 +248,17 @@ function drawGrid(rows){
   });
   table.on('cellClick', (_e, cell) => { const f = cell.getField(); if (fields.some(x => x.name === f)) openPanel(cell.getRow().getData().id, f); });
   table.on('rangeChanged', updateBulk);
-  table.on('dataFiltered', (_f, rs) => { $('#count').textContent = t('rows', {n: rs.length}); });
+  table.on('dataFiltered', (_f, rs) => { $('#count').textContent = t('rows', {n: rs.length}); updateStatusButtons(); });
   $('#count').textContent = t('rows', {n: rows.length});
   applyFilters();
 }
 function applyFilters(){
   if (!table) return;
-  const q = $('#q').value.trim().toLowerCase(), only = $('#onlyNotes').checked;
+  const q = $('#q').value.trim().toLowerCase(), only = $('#onlyNotes').checked, rsf = $('#rsf').value;
   table.setFilter(row => {
     if (q && !String(row.model_number).toLowerCase().includes(q)) return false;
     if (only && !(byId.get(row.id)?.notes || []).some(n => !n.resolved)) return false;
+    if (rsf && (byId.get(row.id)?.review_status || 'pending') !== rsf) return false;
     return true;
   });
 }
@@ -249,7 +272,7 @@ async function onEdited(cell){
     const out = await API({ action:'review_save_cell', batch_item_id:id, field:f, value:fromText(neu, f), base:cellInfo(id, f).version });
     const r = byId.get(id); r.cells = r.cells || {};
     r.cells[f] = { value:fromText(neu, f), version_id:out.version_id, source:'human', by:ME.name, at:out.at };
-    cell.getRow().update({ [f]: neu }); reformatRow(id); if (target?.id === id && target.field === f) renderPanel(); toast(t('saved'));
+    cell.getRow().update({ [f]: neu }); if (out.reopened) setLocalStatus([id], 'pending', null); reformatRow(id); if (target?.id === id && target.field === f) renderPanel(); toast(out.reopened ? t('reopened') : t('saved'), out.reopened ? 5000 : 2600);
   } catch (e) {
     cell.restoreOldValue?.();
     if (/CONFLICT/.test(e.message)) { toast(t('conflict'), 4000); loadBatch(); } else toast(t('fail', {m:e.message}), 5000);
@@ -262,7 +285,7 @@ async function saveFromPanel(){
     const out = await API({ action:'review_save_cell', batch_item_id:id, field, value:fromText(neu, field), base:cellInfo(id, field).version });
     const r = byId.get(id); r.cells = r.cells || {};
     r.cells[field] = { value:fromText(neu, field), version_id:out.version_id, source:'human', by:ME.name, at:out.at };
-    table.getRow(id).update({ [field]: neu }); reformatRow(id); hist = null; renderPanel(); loadHist(); toast(t('saved'));
+    table.getRow(id).update({ [field]: neu }); if (out.reopened) setLocalStatus([id], 'pending', null); reformatRow(id); hist = null; renderPanel(); loadHist(); toast(out.reopened ? t('reopened') : t('saved'), out.reopened ? 5000 : 2600);
   } catch (e) { if (/CONFLICT/.test(e.message)) { toast(t('conflict'), 4000); loadBatch(); } else toast(t('fail', {m:e.message}), 5000); }
 }
 
@@ -295,6 +318,7 @@ async function regenCell(id, field, note){
     r.cells[field] = { value:out.value, version_id:out.version_id, source:'regen', by:ME.name, at:new Date().toISOString() };
     for (const n of r.notes) if (out.resolved_notes?.includes(n.id)) { n.resolved = true; n.resolved_by = 'regenerate'; }
     table.getRow(id).update({ [field]: toText(out.value) });
+    if (out.reopened) { setLocalStatus([id], 'pending', null); toast(t('reopened'), 5000); }
     return true;
   } catch (e) { toast(t('regenFail', {m:e.message}), 6000); return false; }
   finally { busy.delete(key); reformatRow(id); if (target?.id === id && target.field === field) { hist = null; renderPanel(); loadHist(); } }
@@ -311,6 +335,7 @@ function updateBulk(){
   const n = selectedCells().length, b = $('#bulk');
   b.textContent = n ? t('bulk', {n}) : t('bulkNone'); b.disabled = !n || !ME.can_regen;
   b.title = ME.can_regen ? '' : t('regenNoRole');
+  updateStatusButtons();
 }
 async function bulkRegen(){
   const cells = selectedCells();
@@ -321,6 +346,37 @@ async function bulkRegen(){
   const worker = async () => { while (i < cells.length) { const [id, f] = cells[i++]; if (await regenCell(id, f, '')) ok++; } };
   await Promise.all(Array.from({length: Math.min(BULK_PARALLEL, cells.length)}, worker));
   toast(`${t('regenDone')}: ${ok}/${cells.length}`, 4000);
+}
+
+// ---------------------------------------------------------------- review status
+function setLocalStatus(ids, status, reason){
+  for (const id of ids) { const r = byId.get(id); if (!r) continue; r.review_status = status; r.review_reason = reason; table?.getRow(id)?.update({ review:status }); reformatRow(id); }
+  updateCounts(); applyFilters(); if (target) renderPanel();
+}
+function updateCounts(){
+  const c = { pending:0, approved:0, returned:0 }; for (const r of byId.values()) c[r.review_status || 'pending']++;
+  $('#counts').textContent = t('counts', { p:c.pending, a:c.approved, r:c.returned });
+}
+function selectedRowIds(){
+  const s = new Set(selectedCells().map(([id]) => id)); if (!s.size && target) s.add(target.id); return [...s];
+}
+function shownPendingIds(){ return (table?.getData('active') || []).map(d => d.id).filter(id => (byId.get(id)?.review_status || 'pending') === 'pending' && byId.get(id)?.status === 'Generated'); }
+async function setStatus(ids, status, reason){
+  if (!ids.length) return toast(t('pickRows'));
+  try {
+    const out = await API({ action:'review_status', batch_item_ids:ids, status, reason: reason || '' });
+    const skipped = new Set(out.skipped || []);
+    setLocalStatus(ids.filter(id => !skipped.has(byId.get(id)?.model_number)), status, status === 'returned' ? (reason || null) : null);
+    toast(skipped.size ? t('statusSkipped', { n:skipped.size, m:[...skipped].slice(0,5).join(', ') }) : t('statusDone', { n:out.done }), skipped.size ? 6000 : 2600);
+  } catch (e) { toast(t('fail', {m:e.message}), 6000); }
+}
+function approveRows(ids){ if (!ids.length) return toast(t('pickRows')); if (confirm(t('confirmApprove', {n:ids.length}))) setStatus(ids, 'approved'); }
+function returnRows(ids){ if (!ids.length) return toast(t('pickRows')); const why = prompt(t('reasonPrompt'), ''); if (why !== null) setStatus(ids, 'returned', why); }
+function updateStatusButtons(){
+  const sel = selectedRowIds().length, shown = shownPendingIds().length;
+  $('#bApprove').textContent = t('approveSel', {n:sel}); $('#bReturn').textContent = t('returnSel', {n:sel}); $('#bAll').textContent = t('approveShown', {n:shown});
+  $('#bApprove').disabled = !sel || !ME.can_regen; $('#bAll').disabled = !shown || !ME.can_regen; $('#bReturn').disabled = !sel;
+  $('#bApprove').title = $('#bAll').title = ME.can_regen ? '' : t('needEditor');
 }
 
 // ---------------------------------------------------------------- side panel
@@ -348,6 +404,9 @@ function renderPanel(){
     <textarea id="pv" ${isBusy ? 'disabled' : ''}>${esc(toText(info.value))}</textarea>
     <div class="row"><button class="btn primary sm" id="psave" ${isBusy ? 'disabled' : ''}>${esc(t('save'))}</button>
       ${info.source !== 'ai' ? `<button class="btn sm" id="pai">${esc(t('revert'))}</button>` : ''}</div>
+    <h3>${esc(t('statusSec'))}</h3>
+    <div><span class="rs ${r.review_status || 'pending'}">${esc(t('rs')[r.review_status || 'pending'])}</span>${r.review_reason ? ` <span class="muted" style="font-size:12px">${esc(t('reasonLabel'))} ${esc(r.review_reason)}</span>` : ''}</div>
+    <div class="row"><button class="btn primary sm" id="pap" ${ME.can_regen ? '' : 'disabled'}>${esc(t('approve'))}</button><button class="btn sm" id="pre">${esc(t('returnIt'))}</button>${(r.review_status || 'pending') !== 'pending' ? `<button class="btn sm" id="ppe">${esc(t('reset'))}</button>` : ''}</div>
     <h3>${esc(t('notes'))}</h3>
     <div id="notes">${notes.length ? notes.map(n => `<div class="note ${n.resolved ? 'resolved' : ''}">
         <div class="meta"><span>${n.kind === 'flag' ? '⚑' : '✎'}</span><span>${esc(n.by || '')}</span>${n.resolved ? `<span>✓ ${esc(n.resolved_by || '')}</span>` : ''}<span style="flex:1"></span>
@@ -362,6 +421,7 @@ function renderPanel(){
     <div class="row"><button class="btn primary sm" id="pregen" ${ME.can_regen && !isBusy ? '' : 'disabled'}>${esc(isBusy ? t('busy') : t('regen'))}</button></div>
     <h3>${esc(t('history'))}</h3><div id="hist"></div>`;
   $('#pclose').onclick = closePanel; $('#psave').onclick = saveFromPanel;
+  $('#pap').onclick = () => approveRows([id]); $('#pre').onclick = () => returnRows([id]); $('#ppe')?.addEventListener('click', () => setStatus([id], 'pending'));
   $('#pai')?.addEventListener('click', () => { $('#pv').value = toText(r.ai?.[field]); saveFromPanel(); });
   p.querySelectorAll('[data-flag]').forEach(b => b.onclick = () => addNote('flag', b.dataset.flag));
   $('#nadd').onclick = () => addNote('comment', $('#ncomment').value);
@@ -394,7 +454,7 @@ async function loadBatch(){
   $('#grid').innerHTML = `<div class="empty">${esc(t('loading'))}</div>`;
   try {
     const d = await API({ action:'review_load', batch_id:id });
-    ME = d.me; $('#who').textContent = ME.name; closePanel(); drawGrid(d.rows); updateBulk();
+    ME = d.me; $('#who').textContent = ME.name; closePanel(); drawGrid(d.rows); updateCounts(); updateBulk();
     try { history.replaceState(null, '', '?batch=' + encodeURIComponent(id)); } catch {}
   } catch (e) { $('#grid').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
 }
@@ -405,6 +465,8 @@ function applyLang(){
   $('#title').textContent = t('title'); $('#homeLink').textContent = t('home'); $('#signout').textContent = t('signout');
   $('#reload').textContent = t('reload'); $('#q').placeholder = t('search'); $('#onlyNotesL').textContent = t('onlyNotes');
   $('#bulk').textContent = t('bulkNone'); $('#bulk').title = t('dblclick');
+  const rsv = $('#rsf').value; $('#rsf').innerHTML = `<option value="">${esc(t('allStatus'))}</option>` + ['pending','approved','returned'].map(k => `<option value="${k}">${esc(t('rs')[k])}</option>`).join(''); $('#rsf').value = rsv;
+  updateStatusButtons(); if (table) updateCounts();
   if (!table) $('#grid').innerHTML = `<div class="empty">${esc(t('empty'))}</div>`;
   fillBatches(); const mpv = $('#mp').value; $('#mp').options[0].textContent = t('pickMp'); $('#mp').value = mpv;
   if (table) { const keep = $('#batch').value; loadBatch(); $('#batch').value = keep; } else updateBulk();
@@ -415,7 +477,9 @@ window.RV_start = async (api, lang) => {
   API = api; LANGV = lang === 'en' ? 'en' : 'zh'; applyLang();
   $('#mp').onchange = () => { fillBatches(); };
   $('#batch').onchange = loadBatch; $('#reload').onclick = async () => { await loadBatches(); loadBatch(); };
-  $('#q').oninput = applyFilters; $('#onlyNotes').onchange = applyFilters; $('#bulk').onclick = bulkRegen;
+  $('#q').oninput = applyFilters; $('#onlyNotes').onchange = applyFilters; $('#rsf').onchange = () => { applyFilters(); updateStatusButtons(); }; $('#bulk').onclick = bulkRegen;
+  $('#bApprove').onclick = () => approveRows(selectedRowIds()); $('#bReturn').onclick = () => returnRows(selectedRowIds());
+  $('#bAll').onclick = () => { const ids = shownPendingIds(); if (ids.length && confirm(t('confirmApproveAll', {n:ids.length}))) setStatus(ids, 'approved'); };
   await loadBatches();
   const want = new URLSearchParams(location.search).get('batch');
   if (want && BATCHES.some(b => b.batch_id === want)) { $('#mp').value = ''; fillBatches(); $('#batch').value = want; loadBatch(); }

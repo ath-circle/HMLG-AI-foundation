@@ -1,7 +1,7 @@
 // "Download results": one CSV row per model of a batch, built in the browser from rows that listing-api reads
 // straight from Supabase (action batch_results). Airtable is not involved, so it works when Airtable is down.
 //
-// Columns: Model Number, Marketplace, Status, Notes, Product Name, [Item Highlight], Product Description,
+// Columns: Model Number, Marketplace, Status, Review Status (from the Review Table), Notes, Product Name, [Item Highlight], Product Description,
 // Feature Bullet 1..N, Prompt Used, Category, Item Type; and, only when some row has them (Wholesale):
 // Collection Name, Collection Copy, Call 1 Status, Review Flags, Attributes.
 
@@ -23,7 +23,7 @@ export function batchResultsCsv(rows) {
   const hasHighlight = rows.some((r) => r.item_highlight);
   const hasWholesale = rows.some((r) => r.collection_name || r.call1_status || r.attributes);
 
-  const head = ["Model Number", "Marketplace", "Status", "Notes", "Product Name"];
+  const head = ["Model Number", "Marketplace", "Status", "Review Status", "Notes", "Product Name"];
   if (hasHighlight) head.push("Item Highlight");
   head.push("Product Description");
   for (let i = 1; i <= bullets; i++) head.push("Feature Bullet " + i);
@@ -33,7 +33,8 @@ export function batchResultsCsv(rows) {
   const lines = [head.map(cell).join(",")];
   for (const r of rows) {
     const b = Array.isArray(r.feature_bullets) ? r.feature_bullets : [];
-    const line = [r.model_number, r.marketplace, r.status, r.notes, r.product_name];
+    const review = { approved: "Approved", returned: "Returned", pending: "Pending review" }[r.review_status] || "";
+    const line = [r.model_number, r.marketplace, r.status, review, r.notes, r.product_name];
     if (hasHighlight) line.push(r.item_highlight);
     line.push(r.product_description);
     for (let i = 0; i < bullets; i++) line.push(b[i]);

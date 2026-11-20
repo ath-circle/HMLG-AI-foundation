@@ -1802,6 +1802,20 @@ async function handleReview(req: Request, action: string, payload: Record<string
       p_item: item, p_field: field, p_value: payload.value ?? null, p_base: Number(payload.base ?? 0), p_user: who,
     }));
   }
+  if (action === "review_status") {
+    // approve / return / reset one or many items. Approving puts the copy into the export pipeline, so it (and touching an
+    // approved item) is for editor and admin; a reviewer can return an item that is not approved yet.
+    const status = String(payload.status ?? "");
+    const ids = (Array.isArray(payload.batch_item_ids) ? payload.batch_item_ids : []).map(String);
+    if (!["approved", "returned", "pending"].includes(status)) return json({ error: "status must be approved, returned or pending" }, 400);
+    if (!ids.length || ids.length > 500 || !ids.every((x) => UUID_ANY.test(x))) return json({ error: "Pick between 1 and 500 items." }, 400);
+    if (!EXPORT_ROLES.includes(me.role)) {
+      if (status === "approved") throw new Error("Approving is for editor and admin accounts — ask an admin for access.");
+      const locked = await sbTable(`review_item_status?batch_item_id=in.(${ids.join(",")})&status=eq.approved&select=batch_item_id`) as unknown[];
+      if (locked.length) throw new Error("Some of these items are already approved — only editor and admin can change them.");
+    }
+    return json(await rpc("review_set_status", { p_items: ids, p_status: status, p_user: who, p_reason: String(payload.reason ?? "") || null }));
+  }
   if (action === "review_history") { needCell(); return json(await rpc("review_cell_history", { p_item: item, p_field: field })); }
   if (action === "review_note_add") {
     needCell();
