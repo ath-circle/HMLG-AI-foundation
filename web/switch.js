@@ -1,6 +1,7 @@
-/* Slide switches for the two-way toggles (language, light/dark).
-   Every two-button group matching GROUPS is turned into a switch you can drag or click.
-   The original buttons stay in the page (hidden): the switch just clicks the right one, so each page's own handler still runs. */
+/* One-button toggles for the two-way switches (language, light/dark).
+   Every two-button group matching GROUPS becomes a single small button: it shows the current state (中 / EN, or a sun / moon)
+   and flips to the other one when clicked. The original buttons stay in the page (hidden): the toggle just clicks the right one,
+   so each page's own handler still runs. */
 (function () {
   var GROUPS = '#langSeg, #themeSeg, .lang-toggle, .theme-toggle, .toggle, .themeseg';
 
@@ -8,18 +9,15 @@
   css.textContent = [
     '.sw2-src > button:not(.sw2){display:none !important}',
     '.sw2-src{border:0 !important;background:none !important;padding:0 !important;box-shadow:none !important;display:inline-flex !important}',
-    '.sw2{--p:0;position:relative;flex:none;display:inline-grid;grid-template-columns:1fr 1fr;align-items:center;min-width:68px;height:28px;padding:2px !important;margin:0;box-sizing:border-box;',
+    // one small button that shows the current state and flips on click
+    '.sw2{flex:none;display:inline-grid;place-items:center;min-width:34px;height:28px;padding:0 9px !important;margin:0;box-sizing:border-box;',
     'border:1px solid color-mix(in srgb,currentColor 35%,transparent) !important;border-radius:20px !important;background:transparent !important;color:inherit;',
-    'font:700 12px "Source Sans 3","Noto Sans SC",system-ui,sans-serif !important;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}',
-    '.sw2[aria-checked="true"]{--p:1}',
-    '.sw2 span{position:relative;z-index:1;text-align:center;line-height:22px;padding:0 9px;white-space:nowrap;opacity:.75;transition:color .18s,opacity .18s}',
-    '.sw2 .sw2-k{position:absolute;top:2px;left:2px;width:calc(50% - 2px);height:22px;border-radius:20px;background:var(--accent,#d9772b);box-shadow:0 1px 3px rgba(0,0,0,.25);',
-    'transform:translateX(calc(var(--p) * 100%));transition:transform .18s ease}',
-    '.sw2.dragging{cursor:grabbing}.sw2.dragging .sw2-k{transition:none}',
-    '.sw2:not([aria-checked="true"]) .sw2-l,.sw2[aria-checked="true"] .sw2-r{color:var(--accent-ink,#fff);opacity:1}',
-    '.sw2:hover{border-color:var(--accent,#d9772b)}',
+    'font:700 12px "Source Sans 3","Noto Sans SC",system-ui,sans-serif !important;cursor:pointer;user-select:none;-webkit-user-select:none;line-height:1}',
+    '.sw2.theme{min-width:28px;width:28px;padding:0 !important;border-radius:50% !important}',
+    '.sw2 svg{display:block;width:15px;height:15px}',
+    '.sw2:hover{border-color:var(--accent,#d9772b);color:var(--accent-text,var(--accent,#d9772b))}',
     '.sw2:focus-visible{outline:2px solid var(--accent,#d9772b);outline-offset:2px}',
-    '@media (max-width:720px){.sw2{height:26px;min-width:58px}.sw2 span{line-height:20px;font-size:11.5px;padding:0 7px}.sw2 .sw2-k{height:20px}}'
+    '@media (max-width:720px){.sw2{height:26px}.sw2.theme{width:26px;min-width:26px}}'
   ].join('');
   document.head.appendChild(css);
 
@@ -44,24 +42,28 @@
     else root.style.removeProperty('--bg-img');
   }
 
+  var SUN = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+  var MOON = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+
   function build(group) {
     var btns = Array.prototype.filter.call(group.children, function (c) { return c.tagName === 'BUTTON'; });
     if (btns.length !== 2 || group.classList.contains('sw2-src')) return;
     group.classList.add('sw2-src');
+    var isTheme = isDarkBtn(btns[0]) || isDarkBtn(btns[1]);
 
     var sw = document.createElement('button');
     sw.type = 'button';
-    sw.className = 'sw2';
-    sw.setAttribute('role', 'switch');
-    sw.innerHTML = '<span class="sw2-l"></span><span class="sw2-r"></span><i class="sw2-k"></i>';
+    sw.className = 'sw2' + (isTheme ? ' theme' : '');
     group.appendChild(sw);
 
-    var L = sw.firstChild, R = sw.children[1];
+    function cur() { return isOn(btns[1]) && !isOn(btns[0]) ? 1 : 0; }
     function sync() {
-      L.textContent = btns[0].textContent;
-      R.textContent = btns[1].textContent;
-      sw.setAttribute('aria-checked', isOn(btns[1]) && !isOn(btns[0]) ? 'true' : 'false');
-      sw.setAttribute('aria-label', btns[0].textContent + ' / ' + btns[1].textContent);
+      var c = cur(), other = 1 - c;
+      if (isTheme) sw.innerHTML = isDarkBtn(btns[c]) ? MOON : SUN;
+      else sw.textContent = btns[c].textContent;
+      var label = btns[0].textContent + ' / ' + btns[1].textContent;
+      sw.setAttribute('aria-label', label + ' → ' + btns[other].textContent);
+      sw.title = btns[other].textContent;
     }
     function choose(i) {
       if (isOn(btns[i]) && !isOn(btns[1 - i])) return;
@@ -69,42 +71,9 @@
       if (isDarkBtn(btns[1]) !== isDarkBtn(btns[0])) surprise(isDarkBtn(btns[i]));
     }
     sync();
-    var mo = new MutationObserver(sync);   // watch only the original buttons (the switch's own text lives outside them)
+    var mo = new MutationObserver(sync);   // watch only the original buttons (the switch's own content lives outside them)
     btns.forEach(function (b) { mo.observe(b, { attributes: true, attributeFilter: ['class', 'aria-pressed'], childList: true, characterData: true, subtree: true }); });
-
-    // a click flips it; a drag carries the knob to whichever side it is nearer to
-    var drag = null, skipClick = false;
-    function frac(e, d) { return Math.max(0, Math.min(1, d.from + (e.clientX - d.x0) / d.w)); }
-    sw.addEventListener('pointerdown', function (e) {
-      if (e.pointerType === 'mouse' && e.button !== 0) return;
-      skipClick = false;
-      drag = { x0: e.clientX, from: sw.getAttribute('aria-checked') === 'true' ? 1 : 0, w: Math.max(1, sw.getBoundingClientRect().width / 2), moved: false };
-      try { sw.setPointerCapture(e.pointerId); } catch (_) { /* not capturable */ }
-    });
-    sw.addEventListener('pointermove', function (e) {
-      if (!drag) return;
-      if (Math.abs(e.clientX - drag.x0) > 3) drag.moved = true;
-      if (!drag.moved) return;
-      sw.classList.add('dragging');
-      sw.style.setProperty('--p', String(frac(e, drag)));
-    });
-    function release(e) {
-      if (!drag) return;
-      var d = drag; drag = null;
-      sw.classList.remove('dragging');
-      sw.style.removeProperty('--p');
-      if (d.moved && e.type === 'pointerup') { skipClick = true; choose(frac(e, d) > 0.5 ? 1 : 0); }
-    }
-    sw.addEventListener('pointerup', release);
-    sw.addEventListener('pointercancel', release);
-    sw.addEventListener('click', function () {
-      if (skipClick) { skipClick = false; return; }
-      choose(sw.getAttribute('aria-checked') === 'true' ? 0 : 1);
-    });
-    sw.addEventListener('keydown', function (e) {
-      if (e.key === 'ArrowLeft') { e.preventDefault(); choose(0); }
-      else if (e.key === 'ArrowRight') { e.preventDefault(); choose(1); }
-    });
+    sw.addEventListener('click', function () { choose(1 - cur()); });
   }
 
   function scan() { document.querySelectorAll(GROUPS).forEach(build); }
