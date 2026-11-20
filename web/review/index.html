@@ -151,6 +151,8 @@ select,input[type=search],input[type=text],textarea{background:var(--bg);border:
   <a class="home" href="/" id="homeLink">← 首页</a>
   <h1 id="title">审核表</h1>
   <div class="spacer"></div>
+  <button class="btn sm hidden" id="tourbtn" type="button"></button>
+  <a class="btn sm" id="guidelink" href="/review/guide"></a>
   <span id="prefs"></span>
   <span class="muted" id="who"></span>
   <button class="btn sm" id="signout">退出</button>
@@ -213,6 +215,7 @@ const TXT = {
     exportEmpty:'没有已批准的行可导出。先批准一些行，或改成「导出全部」。', exported:'已导出 {n} 行', exporting:'导出中…',
     tipRegen:'重新生成选中的格子（每个格子调用一次 AI）', tipApprove:'批准选中格子所在的行', tipReturn:'退回选中格子所在的行', tipAll:'批准当前显示的全部待审行',
     fieldLabels:{product_name:'产品名称', item_highlight:'亮点', product_description:'产品描述', feature_bullets:'卖点', romance_copy:'产品描述'},
+    tourBtn:'导览', tourTip:'按步骤带你认识这个页面', guideBtn:'使用说明', guideTip:'完整的使用说明',
     photo:'照片', noPhoto:'R2 里没有这个型号的照片', allBy:'全部创建人', noBy:'未记录',
     review:'审核', rs:{pending:'待审', approved:'已批准', returned:'退回'}, allStatus:'全部状态',
     approve:'批准', returnIt:'退回', reset:'改回待审', approveSel:'批准（{n}）', returnSel:'退回（{n}）',
@@ -239,6 +242,7 @@ const TXT = {
     exportEmpty:'No approved rows to export. Approve some rows first, or switch to "Export all".', exported:'Exported {n} row(s)', exporting:'Exporting…',
     tipRegen:'Regenerate the selected cells (one AI call per cell)', tipApprove:'Approve the rows of the selected cells', tipReturn:'Return the rows of the selected cells', tipAll:'Approve every pending row shown',
     fieldLabels:{product_name:'Product Name', item_highlight:'Item Highlight', product_description:'Product Description', feature_bullets:'Feature Bullets', romance_copy:'Product Description'},
+    tourBtn:'Tour', tourTip:'A step-by-step tour of this page', guideBtn:'Guide', guideTip:'The full guide',
     photo:'Photo', noPhoto:'No photo in R2 for this model', allBy:'All creators', noBy:'Unknown',
     review:'Review', rs:{pending:'Pending', approved:'Approved', returned:'Returned'}, allStatus:'All statuses',
     approve:'Approve', returnIt:'Return', reset:'Back to pending', approveSel:'Approve ({n})', returnSel:'Return ({n})',
@@ -536,6 +540,25 @@ function updateStatusButtons(){
   if (!ME.can_regen) $('#bApprove').title = $('#bAll').title = t('needEditor');
 }
 
+// ---------------------------------------------------------------- guided tour hooks (web/review/tour.js)
+window.RV_tour = {
+  // the tour needs a table: open the newest batch when none is open
+  async ensureBatch(){
+    if (table || !BATCHES.length) return;
+    $('#mp').value = ''; fillCreators(); fillBatches();
+    const first = BATCHES.find(b => Number(b.item_count) > 0) || BATCHES[0];
+    $('#batch').value = first.batch_id; await loadBatch();
+  },
+  pick(){
+    if (!table || !fields.length) return;
+    const row = table.getRows('active')[0]; if (!row) return;
+    anchor = { id:row.getData().id, field:fields[0].name }; closePanel(); updateBulk();
+    row.getCell(anchor.field)?.getElement()?.scrollIntoView?.({ block:'nearest', inline:'nearest' }); placeFab();
+  },
+  panel(){ if (!anchor) this.pick(); if (anchor) openPanel(anchor.id, anchor.field); },
+  reset(){ anchor = null; hideFab(); closePanel(); try { table?.clearRangeSelection?.(); } catch {} updateBulk(); },
+};
+
 // ---------------------------------------------------------------- photo viewer
 function openPhoto(r){
   const lb = $('#lb'); lb.querySelector('img').src = r.photo_big; lb.querySelector('figcaption').textContent = r.model_number; lb.classList.remove('hidden');
@@ -667,6 +690,7 @@ async function loadBatch(){
 function applyLang(){
   document.documentElement.lang = LANGV;
   document.title = 'Review Table · ' + t('title');
+  $('#tourbtn').textContent = t('tourBtn'); $('#tourbtn').title = t('tourTip'); $('#guidelink').textContent = t('guideBtn'); $('#guidelink').title = t('guideTip');
   $('#title').textContent = t('title'); $('#homeLink').textContent = t('home'); $('#signout').textContent = t('signout');
   $('#reload').textContent = t('reload'); $('#q').placeholder = t('search'); $('#onlyNotesL').textContent = t('onlyNotes');
   $('#bulk').textContent = t('bulkNone');
@@ -717,6 +741,15 @@ else {
   };
   initPrefs(() => window.RV_lang(lang()));
   await window.RV_start(api, lang());
+  // guided tour (the page works without it)
+  try {
+    const [{ initTour }, { makeSteps }] = await Promise.all([import('/export-template/tour.js'), import('/review/tour.js?v=1')]);
+    const H = window.RV_tour;
+    const tour = initTour({ id: 'review-table', steps: makeSteps({ pick: () => H.pick(), panel: () => H.panel(), reset: () => H.reset() }), onEnd: () => H.reset() });
+    const btn = document.getElementById('tourbtn');
+    btn.classList.remove('hidden');
+    btn.onclick = async () => { await H.ensureBatch(); tour.start(); };
+  } catch (err) { console.warn('The tour could not load (the page works without it):', err); }
 }
 </script>
 <script src="/switch.js"></script>
