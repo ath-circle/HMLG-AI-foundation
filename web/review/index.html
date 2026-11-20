@@ -105,6 +105,17 @@ select,input[type=search],input[type=text],textarea{background:var(--bg);border:
 .rs.approved{color:var(--ok);border-color:var(--ok)} .rs.returned{color:var(--bad);border-color:var(--bad)} .rs.pending{color:var(--muted)}
 .st-Generated{color:var(--ok)} .st-Failed{color:var(--bad)} .st-Waiting{color:var(--muted)}
 
+/* the little toolbar that follows the selected cell */
+#fab{position:fixed;z-index:25;display:flex;gap:3px;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 6px 18px #0005}
+#fab button{width:30px;height:30px;border-radius:8px;border:1px solid transparent;background:transparent;display:grid;place-items:center;cursor:pointer;color:var(--muted);padding:0}
+#fab button svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#fab button:hover:not(:disabled){background:var(--panel2)}
+#fab button[data-a=approve]:hover:not(:disabled){color:var(--ok);border-color:var(--ok)}
+#fab button[data-a=return]:hover:not(:disabled){color:var(--bad);border-color:var(--bad)}
+#fab button[data-a=regen]:hover:not(:disabled){color:var(--accent-text);border-color:var(--accent)}
+#fab button[data-a=note]:hover:not(:disabled){color:var(--warn);border-color:var(--warn)}
+#fab button:disabled{opacity:.35;cursor:not-allowed}
+
 /* side panel */
 #panel{width:380px;flex:none;border-left:1px solid var(--line);background:var(--panel);overflow:auto;padding:14px 16px 24px}
 #panel h2{font-size:14px;margin:0 0 2px}
@@ -157,6 +168,12 @@ select,input[type=search],input[type=text],textarea{background:var(--bg);border:
 <div class="main">
   <div id="gridwrap"><div id="grid"><div class="empty" id="emptyMsg"></div></div></div>
   <aside id="panel" class="hidden"></aside>
+</div>
+<div id="fab" class="hidden">
+  <button type="button" data-a="approve"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+  <button type="button" data-a="return"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+  <button type="button" data-a="regen"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-4.4L4 8.5"/><path d="M4 4v4.5h4.5"/><path d="M4 13a8 8 0 0 0 14.5 4.4L20 15.5"/><path d="M20 20v-4.5h-4.5"/></svg></button>
+  <button type="button" data-a="note"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button>
 </div>
 <div id="toast"></div>
 
@@ -223,6 +240,7 @@ const FIELD_ORDER = ['product_name','item_highlight','product_description','feat
 const MAX_BULK = 12, BULK_PARALLEL = 3;
 let API = null, ME = {name:'', can_regen:false};
 let table = null, fields = [], byId = new Map();
+let anchor = null;                       // the cell the floating buttons belong to
 let rsFilter = '';
 let target = null;                       // {id, field} of the cell shown in the side panel
 const busy = new Set();                  // "id|field" being regenerated
@@ -278,6 +296,7 @@ function drawGrid(rows){
   byId = new Map(rows.map(r => [r.batch_item_id, r]));
   buildFields(rows);
   if (table) { table.destroy(); table = null; }
+  anchor = null; hideFab();
   $('#grid').innerHTML = '';
   if (!rows.length) { $('#grid').innerHTML = `<div class="empty">${esc(t('noRows'))}</div>`; return; }
   const cols = [
@@ -299,8 +318,19 @@ function drawGrid(rows){
     selectableRange:true, selectableRangeColumns:false, selectableRangeRows:false, editTriggerEvent:'dblclick',
     placeholder:t('noRows'),
   });
-  table.on('cellClick', (_e, cell) => { const f = cell.getField(); if (fields.some(x => x.name === f)) openPanel(cell.getRow().getData().id, f); });
-  table.on('rangeChanged', updateBulk);
+  table.on('cellClick', (_e, cell) => {
+    const f = cell.getField(); if (!fields.some(x => x.name === f)) return;
+    const id = cell.getRow().getData().id; anchor = { id, field:f };
+    if (target) openPanel(id, f);
+    updateBulk();
+  });
+  table.on('rangeChanged', () => {
+    const last = (table.getRanges?.() || []).flatMap(r => r.getCells().flat()).filter(c => fields.some(x => x.name === c.getField())).at(-1);
+    if (last) anchor = { id: last.getRow().getData().id, field: last.getField() };
+    updateBulk();
+  });
+  table.on('scrollVertical', placeFab); table.on('scrollHorizontal', placeFab);
+  table.on('cellEditing', hideFab); table.on('cellEditCancelled', placeFab); table.on('cellEdited', placeFab);
   table.on('dataFiltered', (_f, rs) => { $('#count').textContent = t('rows', {n: rs.length}); updateStatusButtons(); });
   $('#count').textContent = t('rows', {n: rows.length});
   applyFilters();
@@ -390,13 +420,45 @@ function selectedCells(){
   for (const range of table.getRanges?.() || []) for (const c of range.getCells().flat()) {
     const f = c.getField(); if (fields.some(x => x.name === f)) out.set(c.getRow().getData().id + '|' + f, [c.getRow().getData().id, f]);
   }
+  if (!out.size && anchor) return [[anchor.id, anchor.field]];
   return [...out.values()];
+}
+
+// ---------------------------------------------------------------- floating buttons next to the selected cell
+function hideFab(){ $('#fab').classList.add('hidden'); }
+function placeFab(){
+  const fab = $('#fab');
+  if (!anchor || !table) return hideFab();
+  const el = table.getRow(anchor.id)?.getCell(anchor.field)?.getElement();
+  if (!el || !el.isConnected) return hideFab();
+  const rc = el.getBoundingClientRect(), gw = $('#grid').getBoundingClientRect();
+  if (rc.bottom < gw.top + 36 || rc.top > gw.bottom - 6 || rc.right < gw.left + 4 || rc.left > gw.right - 4) return hideFab();
+  fab.classList.remove('hidden');
+  const nr = selectedRowIds().length, nc = selectedCells().length, w = fab.offsetWidth, h = fab.offsetHeight;
+  const btn = (a) => fab.querySelector(`[data-a="${a}"]`);
+  btn('approve').title = ME.can_regen ? t('approve') + (nr > 1 ? ` (${nr})` : '') : t('needEditor');
+  btn('return').title = t('returnIt') + (nr > 1 ? ` (${nr})` : '');
+  btn('regen').title = ME.can_regen ? (nc > 1 ? t('bulk', {n:nc}) : t('regen')) : t('regenNoRole');
+  btn('note').title = t('addComment');
+  btn('approve').disabled = !ME.can_regen; btn('regen').disabled = !ME.can_regen;
+  // above the cell, right-aligned; below it when there is no room above (under the header)
+  let top = rc.top - h - 6; if (top < gw.top + 38) top = rc.bottom + 6;
+  const left = Math.max(gw.left + 4, Math.min(rc.right - w, window.innerWidth - w - 8));
+  fab.style.top = Math.max(4, Math.min(top, window.innerHeight - h - 4)) + 'px'; fab.style.left = left + 'px';
+}
+function fabAct(a){
+  if (!anchor) return;
+  if (a === 'approve') approveRows(selectedRowIds());
+  else if (a === 'return') returnRows(selectedRowIds());
+  else if (a === 'regen') { const cells = selectedCells(); if (cells.length > 1) bulkRegen(); else if (cells.length) regenCell(cells[0][0], cells[0][1], ''); }
+  else if (a === 'note') { openPanel(anchor.id, anchor.field); setTimeout(() => $('#ncomment')?.focus(), 60); }
 }
 function updateBulk(){
   const n = selectedCells().length, b = $('#bulk');
   b.textContent = n ? t('bulk', {n}) : t('bulkNone'); b.disabled = !n || !ME.can_regen;
   b.title = ME.can_regen ? t('tipRegen') : t('regenNoRole');
   updateStatusButtons();
+  placeFab();
 }
 async function bulkRegen(){
   const cells = selectedCells();
@@ -544,6 +606,7 @@ function fillBatches(){
 async function loadBatch(){
   const id = $('#batch').value;
   $('#expBtn').disabled = !id;
+  anchor = null; hideFab();
   if (!id) { if (table) { table.destroy(); table = null; } $('#grid').innerHTML = `<div class="empty">${esc(t('empty'))}</div>`; closePanel(); return; }
   $('#grid').innerHTML = `<div class="empty">${esc(t('loading'))}</div>`;
   try {
@@ -574,6 +637,10 @@ window.RV_start = async (api, lang) => {
   $('#mp').onchange = () => { fillBatches(); };
   $('#batch').onchange = loadBatch; $('#reload').onclick = async () => { await loadBatches(); loadBatch(); };
   $('#q').oninput = applyFilters; $('#onlyNotes').onchange = applyFilters; $('#bulk').onclick = bulkRegen;
+  $('#fab').querySelectorAll('[data-a]').forEach(b => b.onclick = () => fabAct(b.dataset.a));
+  document.addEventListener('mousedown', (e) => { if (anchor && !e.target.closest('#grid, #fab, #panel, .bar, .tabulator-edit-list')) { anchor = null; hideFab(); updateBulk(); } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && anchor && !e.target.closest('textarea, input')) { anchor = null; hideFab(); try { table?.clearRangeSelection?.(); } catch {} updateBulk(); } });
+  window.addEventListener('resize', placeFab);
   $('#expBtn').onclick = exportCsv;
   $('#bApprove').onclick = () => approveRows(selectedRowIds()); $('#bReturn').onclick = () => returnRows(selectedRowIds());
   $('#bAll').onclick = () => { const ids = shownPendingIds(); if (ids.length && confirm(t('confirmApproveAll', {n:ids.length}))) setStatus(ids, 'approved'); };
