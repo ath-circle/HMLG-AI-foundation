@@ -129,6 +129,8 @@ select,input[type=search],input[type=text],textarea{background:var(--bg);border:
   <label><input type="checkbox" id="onlyNotes"><span id="onlyNotesL"></span></label>
   <span class="spacer"></span>
   <span class="muted" id="count"></span>
+  <select id="expScope" title=""></select>
+  <button class="btn sm" id="expBtn" disabled></button>
 </div>
 <div class="bar actions">
   <span class="muted hint" id="hint"></span>
@@ -163,6 +165,8 @@ const TXT = {
     flags:['待确认','事实不对','太长','太短','语气不对'], human:'人工', ai:'AI', regenSrc:'重新生成', you:'（你）',
     close:'关闭', cellOf:'{m} · {f}', sources:{ai:'AI 原文', human:'人工修改', regen:'重新生成'}, nothingSel:'没有选中格子。',
     dblclick:'双击格子可直接修改；拖选多个格子后可批量重新生成、批准或退回。',
+    exportCsv:'导出 CSV', expApproved:'只导出已批准', expAll:'导出全部', tipExport:'导出当前批次的 CSV（内容是审核表里修改后的文案）',
+    exportEmpty:'没有已批准的行可导出。先批准一些行，或改成「导出全部」。', exported:'已导出 {n} 行', exporting:'导出中…',
     tipRegen:'重新生成选中的格子（每个格子调用一次 AI）', tipApprove:'批准选中格子所在的行', tipReturn:'退回选中格子所在的行', tipAll:'批准当前显示的全部待审行',
     fieldLabels:{product_name:'产品名称', item_highlight:'亮点', product_description:'产品描述', feature_bullets:'卖点', romance_copy:'产品描述'},
     review:'审核', rs:{pending:'待审', approved:'已批准', returned:'退回'}, allStatus:'全部状态',
@@ -186,6 +190,8 @@ const TXT = {
     flags:['Needs checking','Facts wrong','Too long','Too short','Wrong tone'], human:'Person', ai:'AI', regenSrc:'Regenerate', you:'(you)',
     close:'Close', cellOf:'{m} · {f}', sources:{ai:'AI original', human:'Edited by a person', regen:'Regenerated'}, nothingSel:'No cells selected.',
     dblclick:'Double-click a cell to edit it; drag over several cells to regenerate, approve or return them together.',
+    exportCsv:'Export CSV', expApproved:'Approved only', expAll:'Export all', tipExport:'Export this batch as CSV (the copy as edited in the review table)',
+    exportEmpty:'No approved rows to export. Approve some rows first, or switch to "Export all".', exported:'Exported {n} row(s)', exporting:'Exporting…',
     tipRegen:'Regenerate the selected cells (one AI call per cell)', tipApprove:'Approve the rows of the selected cells', tipReturn:'Return the rows of the selected cells', tipAll:'Approve every pending row shown',
     fieldLabels:{product_name:'Product Name', item_highlight:'Item Highlight', product_description:'Product Description', feature_bullets:'Feature Bullets', romance_copy:'Product Description'},
     review:'Review', rs:{pending:'Pending', approved:'Approved', returned:'Returned'}, allStatus:'All statuses',
@@ -414,6 +420,23 @@ function updateStatusButtons(){
   if (!ME.can_regen) $('#bApprove').title = $('#bAll').title = t('needEditor');
 }
 
+// ---------------------------------------------------------------- export CSV
+// Same file as "Download results" on the generators (edited copy + a Review Status column); the scope picks which rows go in.
+async function exportCsv(){
+  const batchId = $('#batch').value; if (!batchId) return;
+  const btn = $('#expBtn'), label = btn.textContent; btn.disabled = true; btn.textContent = t('exporting');
+  try {
+    const mod = await import('/batch-results.js?v=2');
+    const data = await API({ action:'batch_results', batch_id:batchId });
+    const approvedOnly = $('#expScope').value === 'approved';
+    const rows = (data.rows || []).filter(r => !approvedOnly || r.review_status === 'approved');
+    if (!rows.length) { toast(t('exportEmpty'), 5000); return; }
+    mod.downloadBlob(mod.batchResultsCsv(rows), `${data.batch_code || 'batch'}_${approvedOnly ? 'approved' : 'all'}.csv`);
+    toast(t('exported', { n:rows.length }));
+  } catch (e) { toast(t('fail', {m:e.message}), 6000); }
+  finally { btn.textContent = label; btn.disabled = !$('#batch').value; }
+}
+
 // ---------------------------------------------------------------- side panel
 function openPanel(id, field){ target = { id, field }; hist = null; $('#panel').classList.remove('hidden'); renderPanel(); loadHist(); table?.redraw(); }
 function closePanel(){ target = null; panelKey = ''; $('#panel').classList.add('hidden'); table?.redraw(); }
@@ -495,11 +518,12 @@ function fillBatches(){
 }
 async function loadBatch(){
   const id = $('#batch').value;
+  $('#expBtn').disabled = !id;
   if (!id) { if (table) { table.destroy(); table = null; } $('#grid').innerHTML = `<div class="empty">${esc(t('empty'))}</div>`; closePanel(); return; }
   $('#grid').innerHTML = `<div class="empty">${esc(t('loading'))}</div>`;
   try {
     const d = await API({ action:'review_load', batch_id:id });
-    ME = d.me; $('#who').textContent = ME.name; closePanel(); drawGrid(d.rows); updateCounts(); updateBulk();
+    ME = d.me; $('#who').textContent = ME.name; closePanel(); drawGrid(d.rows); updateCounts(); updateBulk(); $('#expBtn').disabled = false;
     try { history.replaceState(null, '', '?batch=' + encodeURIComponent(id)); } catch {}
   } catch (e) { $('#grid').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
 }
@@ -510,6 +534,8 @@ function applyLang(){
   $('#title').textContent = t('title'); $('#homeLink').textContent = t('home'); $('#signout').textContent = t('signout');
   $('#reload').textContent = t('reload'); $('#q').placeholder = t('search'); $('#onlyNotesL').textContent = t('onlyNotes');
   $('#bulk').textContent = t('bulkNone');
+  { const keepScope = $('#expScope').value || 'approved'; $('#expScope').innerHTML = `<option value="approved">${esc(t('expApproved'))}</option><option value="all">${esc(t('expAll'))}</option>`; $('#expScope').value = keepScope; }
+  $('#expBtn').textContent = t('exportCsv'); $('#expBtn').title = t('tipExport');
   $('#hint').textContent = t('dblclick'); $('#bulk').title = t('tipRegen'); $('#bApprove').title = t('tipApprove'); $('#bReturn').title = t('tipReturn'); $('#bAll').title = t('tipAll');
   updateStatusButtons(); if (table) updateCounts();
   if (!table) $('#grid').innerHTML = `<div class="empty">${esc(t('empty'))}</div>`;
@@ -523,6 +549,7 @@ window.RV_start = async (api, lang) => {
   $('#mp').onchange = () => { fillBatches(); };
   $('#batch').onchange = loadBatch; $('#reload').onclick = async () => { await loadBatches(); loadBatch(); };
   $('#q').oninput = applyFilters; $('#onlyNotes').onchange = applyFilters; $('#bulk').onclick = bulkRegen;
+  $('#expBtn').onclick = exportCsv;
   $('#bApprove').onclick = () => approveRows(selectedRowIds()); $('#bReturn').onclick = () => returnRows(selectedRowIds());
   $('#bAll').onclick = () => { const ids = shownPendingIds(); if (ids.length && confirm(t('confirmApproveAll', {n:ids.length}))) setStatus(ids, 'approved'); };
   await loadBatches();
