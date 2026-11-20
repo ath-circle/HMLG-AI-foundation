@@ -1287,18 +1287,16 @@ function renderDirty(){
   ps.classList.toggle('pend', pendAll > 0);
   $('#publish').disabled = !(n || pendAll);
 }
-let curTab = 'fields';
 const scopeName = s => s === 'shared' ? '共用部分' : mkName(s);
 // the scope the page is showing: a marketplace, or 'shared' (Global, the general selection rules / voice, the category preferences)
 function curScope(){
-  const mk = curTab === 'fields' ? scope.mk : curTab === 'sel' ? selMk : curTab === 'voice' ? bvMk : null;
+  const t = curTab(), mk = t === 'fields' ? scope.mk : t === 'sel' ? selMk : t === 'voice' ? bvMk : null;
   return mk || 'shared';
 }
 function changed(){ renderDirty(); }
 $('#tabs').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const tab = b.dataset.tab; if (!tab) return;
-  curTab = tab;
   document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
   for (const v of ['fields','sel','voice','pref']) $('#view-' + v).classList.toggle('hidden', tab !== v);
   if (tab === 'sel'){ selMk = scope.mk ?? ''; renderSel(); }
