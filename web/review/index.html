@@ -114,6 +114,9 @@ select,input[type=search],input[type=text],textarea{background:var(--bg);border:
 #lb figure{margin:0;text-align:center}
 #lb img{max-width:92vw;max-height:84vh;border-radius:10px;background:#fff}
 #lb figcaption{color:#fff;margin-top:8px;font-size:13px}
+/* the model of a selected cell is marked too (like the column header is) */
+.tabulator-row .tabulator-cell.row-sel{background:color-mix(in srgb,var(--accent) 26%,var(--panel));box-shadow:inset 3px 0 0 var(--accent)}
+.tabulator-row .tabulator-cell.row-sel b{color:var(--accent-text)}
 /* the little toolbar that follows the selected cell */
 #fab{position:fixed;z-index:25;display:flex;gap:3px;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 6px 18px #0005}
 #fab button{width:30px;height:30px;border-radius:8px;border:1px solid transparent;background:transparent;display:grid;place-items:center;cursor:pointer;color:var(--muted);padding:0}
@@ -446,7 +449,14 @@ function selectedCells(){
 
 // ---------------------------------------------------------------- floating buttons next to the selected cell
 function hideFab(){ $('#fab').classList.add('hidden'); }
+// the model cell of every row that has a selected cell gets the highlight (rows are rebuilt while scrolling, so this runs then too)
+function markRows(){
+  document.querySelectorAll('.row-sel').forEach(el => el.classList.remove('row-sel'));
+  if (!table) return;
+  for (const id of new Set(selectedCells().map(c => c[0]))) table.getRow(id)?.getCell('model_number')?.getElement()?.classList.add('row-sel');
+}
 function placeFab(){
+  markRows();
   const fab = $('#fab');
   if (!anchor || !table) return hideFab();
   const el = table.getRow(anchor.id)?.getCell(anchor.field)?.getElement();
