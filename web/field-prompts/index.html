@@ -224,6 +224,35 @@ pre.json{margin:0;white-space:pre-wrap;word-break:break-word;font-family:ui-mono
 .seg-block.pref{border-color:var(--ok)}
 .seg-block.sel{border-color:#2f8f9d}
 .seg-block.note{border-color:var(--line);opacity:.8}
+/* top navigation: field prompts is the main view, the three modules are secondary */
+.nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.nav button{border:1px solid var(--line);background:var(--panel);color:var(--muted);cursor:pointer;font:inherit}
+.nav .main{display:flex;flex-direction:column;align-items:flex-start;padding:5px 16px 4px;border-radius:12px;line-height:1.2}
+.nav .main b{font-size:14.5px;letter-spacing:-.01em}
+.nav .main small{font-size:10.5px;font-weight:500;opacity:.8}
+.nav .main.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);box-shadow:0 2px 10px color-mix(in srgb,var(--accent) 35%,transparent)}
+.navsep{font-size:11px;font-weight:700;letter-spacing:.05em;color:var(--muted);padding-left:10px;border-left:1px solid var(--line)}
+.mods{display:inline-flex;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--bg)}
+.mods button{border:0;border-radius:0;background:transparent;padding:4px 11px;font-size:12px;font-weight:600}
+.mods button + button{border-left:1px solid var(--line)}
+.mods button.on{background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--accent-text)}
+.topend{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+a.btn{text-decoration:none;color:var(--ink);display:inline-flex;align-items:center}
+.prefs{display:inline-flex;gap:8px;align-items:center}
+.prefs .seg{border:0}
+/* field picker beside the breadcrumb */
+.headrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.fpick{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.fpick .lab{font-size:11.5px;font-weight:700;color:var(--muted);letter-spacing:.04em}
+.fpick button{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:18px;padding:4px 11px;cursor:pointer;font:inherit;font-size:12.5px;font-weight:600}
+.fpick button:hover{border-color:var(--muted)}
+.fpick button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.fpick .dot{width:7px;height:7px;border-radius:50%;background:var(--ok);flex:none}
+.fpick .dot.off{background:var(--line)}
+.fpick .n{font-size:10.5px;font-weight:800;border-radius:9px;padding:0 5px;background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--accent-text)}
+.fpick button.on .n{background:color-mix(in srgb,var(--accent-ink) 25%,transparent);color:var(--accent-ink)}
+.fcard .fhead{cursor:default}
+.fcard .fhead .chev{display:none}
 .home{color:var(--muted);text-decoration:none;font-size:13px}
 .home:hover{color:var(--ink)}
 .who{font-size:12px;color:var(--muted)}
@@ -247,20 +276,28 @@ body.ro textarea,body.ro input[type=text]{opacity:.85}
 
 <header class="top">
   <a class="home" href="/" title="回到首页">← 首页</a>
-  <h1>字段 Prompt 管理 <small>Marketplace › Category › Field</small></h1>
+  <h1>字段 Prompt 管理</h1>
   <span class="proto hidden" id="roBadge">只读 · editor</span>
-  <div class="tabs" id="tabs">
-    <button data-tab="fields" class="on">字段 Prompt</button>
-    <button data-tab="sel">选择规则 Selection Rules</button>
-    <button data-tab="voice">品牌语气 Brand Voice</button>
-    <button data-tab="pref">类目偏好 Preference</button>
-  </div>
+  <nav class="nav" id="tabs" aria-label="页面">
+    <button data-tab="fields" class="main on"><b>字段 Prompt</b><small>Marketplace › Category › Field</small></button>
+    <span class="navsep">共用模块</span>
+    <span class="mods">
+      <button data-tab="sel">选择规则</button>
+      <button data-tab="voice">品牌语气</button>
+      <button data-tab="pref">类目偏好</button>
+    </span>
+  </nav>
   <div class="spacer"></div>
   <span class="dirty" id="dirty"></span>
   <button class="btn ghost" id="undoAll">撤销全部</button>
   <button class="btn primary" id="save" disabled>保存</button>
-  <span class="who" id="who"></span>
-  <button class="btn ghost sm" id="signout">退出</button>
+  <span class="topend">
+    <button class="btn ghost sm hidden" id="tourbtn" type="button" title="按步骤带你认识这个页面">导览</button>
+    <a class="btn ghost sm" id="guidelink" href="/field-prompts/guide" title="完整的使用说明">使用说明</a>
+    <span class="prefs" id="prefs"></span>
+    <span class="who" id="who"></span>
+    <button class="btn ghost sm" id="signout">退出</button>
+  </span>
 </header>
 
 <!-- ================= 字段 Prompt ================= -->
@@ -276,7 +313,7 @@ body.ro textarea,body.ro input[type=text]{opacity:.85}
   <main>
     <div class="scope-head">
       <div>
-        <div class="crumb" id="crumb"></div>
+        <div class="headrow"><div class="crumb" id="crumb"></div><div class="fpick" id="fpick"></div></div>
         <div class="scope-sub" id="scopeSub"></div>
       </div>
       <div class="tabs viewtog" id="viewTog">
@@ -288,9 +325,6 @@ body.ro textarea,body.ro input[type=text]{opacity:.85}
     <div id="editView">
       <div class="tools">
         <label><input type="checkbox" id="onlyOwn"> 只显示本层改过的设置</label>
-        <span>·</span>
-        <button class="btn link" id="expandAll">全部展开</button>
-        <button class="btn link" id="collapseAll">全部收起</button>
       </div>
       <div id="fields"></div>
     </div>
@@ -351,6 +385,7 @@ body.ro textarea,body.ro input[type=text]{opacity:.85}
 
 <div class="toast" id="toast"></div>
 
+<script src="/field-prompts/i18n.js"></script>
 <script>
 /* ---------------------------------------------------------------
    Reference data (names taken from the live taxonomy / prompt rows)
@@ -472,7 +507,7 @@ let onlyOwn = false;
 let view = 'edit';
 let treeOpen = new Set(['Seating']);
 let treeQ = '';
-let pvField = 'feature_bullets';
+let pvField = 'product_name';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -542,7 +577,7 @@ function renderHead(){
   } else {
     $('#banner').innerHTML = `<div class="banner off"><div class="txt"><b>这里还在用旧流程</b>（一行 Prompt 一次生成整套）。下面的设置可以先改好，打开开关后才生效。</div>
       <button class="btn sm" id="turnOn">在这一层打开</button></div>`;
-    $('#turnOn').onclick = () => { setKey('*','use_field_prompts',true); openFields.add('*'); renderAll(); toast('已在这一层打开，点「保存」后生效'); };
+    $('#turnOn').onclick = () => { setKey('*','use_field_prompts',true); curField = '*'; renderAll(); toast('已在这一层打开，点「保存」后生效'); };
   }
 }
 
@@ -554,14 +589,30 @@ function summaryOf(f){
   const sp = resolve(scope, f.id, 'system_prompt').value || '';
   return sp.split('\n')[0] || '（没有写作指令）';
 }
+// The field picker beside the breadcrumb: one field on screen at a time.
+let curField = 'product_name';
+function renderPicker(){
+  $('#fpick').innerHTML = `<span class="lab">字段：</span>` + FIELDS.map(f => {
+    const own = ownCount(scope.mk, scope.cat, scope.it, f.id);
+    const dot = f.id === '*' ? '' : `<i class="dot ${fieldOn(f.id) ? '' : 'off'}" title="${fieldOn(f.id) ? '生成' : '不生成'}"></i>`;
+    return `<button data-pick="${esc(f.id)}" class="${f.id === curField ? 'on' : ''}">${dot}${esc(f.name)}${own ? `<span class="n" title="本层改了 ${own} 项">${own}</span>` : ''}</button>`;
+  }).join('');
+}
+$('#fpick').addEventListener('click', e => {
+  const b = e.target.closest('[data-pick]'); if (!b) return;
+  curField = b.dataset.pick; openChain = null;
+  if (curField !== '*') pvField = curField;
+  renderPicker(); renderFields(); renderPreview();
+});
+
 function renderFields(){
   const h = [];
-  for (const f of FIELDS){
+  renderPicker();
+  for (const f of FIELDS.filter(x => x.id === curField)){
     const own = ownCount(scope.mk, scope.cat, scope.it, f.id);
     const en = f.id === '*' ? true : fieldOn(f.id);
-    const open = openFields.has(f.id);
+    const open = true;
     const rows = f.keys.map(k => renderRow(f, k)).filter(Boolean);
-    if (onlyOwn && !own) continue;
     h.push(`<section class="card fcard ${open?'open':''}" data-f="${esc(f.id)}">
       <div class="fhead" data-toggle="${esc(f.id)}">
         <span class="chev">▶</span>
@@ -572,10 +623,10 @@ function renderFields(){
         ${own ? `<span class="chip own">本层改了 ${own} 项</span>` : '<span class="chip">全部继承</span>'}
       </div>
       <div class="fsum">${esc(summaryOf(f))}</div>
-      <div class="fbody"><div class="fdesc">${esc(f.desc)}</div>${rows.join('') || '<div class="row"><span class="muted">本层没有改过的设置。</span></div>'}</div>
+      <div class="fbody"><div class="fdesc">${esc(f.desc)}</div>${rows.join('') || `<div class="row"><span class="muted">${onlyOwn ? '这一层什么都没改，全部继承。取消勾选「只显示本层改过的设置」查看全部。' : '本层没有改过的设置。'}</span></div>`}</div>
     </section>`);
   }
-  $('#fields').innerHTML = h.join('') || '<div class="card muted" style="padding:18px">这一层什么都没改，全部继承。取消勾选「只显示本层改过的设置」查看全部。</div>';
+  $('#fields').innerHTML = h.join('');
 }
 
 function renderRow(f, key){
@@ -664,7 +715,7 @@ function renderChain(fid, key){
 $('#fields').addEventListener('click', e => {
   const t = e.target;
   const tog = t.closest('[data-toggle]');
-  if (tog){ const id = tog.dataset.toggle; openFields.has(id) ? openFields.delete(id) : openFields.add(id); pvField = id === '*' ? pvField : id; renderFields(); renderPreview(); return; }
+  if (tog) return;
   if (t.dataset.chain){ openChain = openChain === t.dataset.chain ? null : t.dataset.chain; renderFields(); return; }
   if (t.dataset.override){
     const [f, k] = t.dataset.override.split('|');
@@ -700,8 +751,6 @@ $('#fields').addEventListener('input', e => {
   const sum = document.querySelector(`.fcard[data-f="${CSS.escape(f)}"] .fsum`); if (sum) sum.textContent = summaryOf(FIELDS.find(x => x.id === f));
 });
 $('#onlyOwn').addEventListener('change', e => { onlyOwn = e.target.checked; renderFields(); });
-$('#expandAll').onclick = () => { FIELDS.forEach(f => openFields.add(f.id)); renderFields(); };
-$('#collapseAll').onclick = () => { openFields.clear(); renderFields(); };
 
 /* ---------------------------------------------------------------
    Overview: categories x fields, count of settings changed at this marketplace
@@ -728,7 +777,7 @@ $('#overView').addEventListener('click', e => {
   const td = e.target.closest('[data-go]'); if (!td) return;
   const [cat, it, f] = td.dataset.go.split('|');
   scope.cat = cat || null; scope.it = it || null; if (cat) treeOpen.add(cat);
-  openFields.add(f); pvField = f === '*' ? pvField : f; setView('edit');
+  curField = f; pvField = f === '*' ? pvField : f; setView('edit');
 });
 function setView(v){
   view = v;
@@ -784,7 +833,7 @@ function renderPreview(){
   h += `<div class="legend">青 = 选择规则　紫 = 品牌语气　蓝 = 这一格共用（套装规则等）　橙 = 这个字段自己的指令　绿 = 类目偏好（Call 1 和 Call 2 都附）。字段指令按「最具体的那层」整段生效，不会拼接各层。</div>`;
   $('#pv').innerHTML = h;
 }
-$('#pvField').addEventListener('change', e => { pvField = e.target.value; renderPreview(); });
+$('#pvField').addEventListener('change', e => { pvField = curField = e.target.value; renderFields(); renderPreview(); });
 
 /* ---------------------------------------------------------------
    Brand voice
@@ -1079,7 +1128,7 @@ function renderDirty(){
 function changed(){ renderDirty(); }
 $('#tabs').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  const tab = b.dataset.tab;
+  const tab = b.dataset.tab; if (!tab) return;
   document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
   for (const v of ['fields','sel','voice','pref']) $('#view-' + v).classList.toggle('hidden', tab !== v);
   if (tab === 'sel'){ selMk = scope.mk ?? ''; renderSel(); }
@@ -1235,6 +1284,22 @@ $('#undoAll').onclick = () => {
 };
 window.addEventListener('beforeunload', e => { if (CAN_EDIT && countChanges()){ e.preventDefault(); e.returnValue = ''; } });
 
+// Language switch: draw everything again (the i18n layer translates what is drawn).
+function FP_rerender(){
+  if (!MARKETPLACES.length) return;
+  renderAll(); voiceChanged(true); renderPref(); renderSel();
+}
+// Tour helpers: open a view, and put the page back the way it was when the tour ends.
+function curTab(){ return document.querySelector('#tabs button.on')?.dataset.tab || 'fields'; }
+function FP_show(tab){ if (curTab() !== tab) document.querySelector(`#tabs [data-tab="${tab}"]`)?.click(); }
+let tourSnap = null;
+function FP_tourStart(){ tourSnap = {tab: curTab(), field: curField, view}; if (view !== 'edit') setView('edit'); }
+function FP_tourEnd(){
+  if (!tourSnap) return;
+  curField = tourSnap.field; if (tourSnap.view !== view) setView(tourSnap.view);
+  FP_show(tourSnap.tab); tourSnap = null; renderAll();
+}
+
 window.FP_boot = async (sb) => {
   SB = sb;
   const toLogin = () => location.replace('/?next=' + encodeURIComponent(location.pathname + location.search));
@@ -1254,8 +1319,21 @@ window.FP_boot = async (sb) => {
 
 </script>
 <script type="module">
-import { sb } from '/export-template/shared.js';
-window.FP_boot(sb);
+import { sb, initPrefs, lang } from '/export-template/shared.js';
+import { makeSteps } from '/field-prompts/tour.js';
+FP_I18N.set(lang());
+// 中 / EN and light / dark, like the other tool pages (shared.js draws them into #prefs; /switch.js turns them into sliders)
+initPrefs(() => { FP_I18N.set(lang()); FP_rerender(); });
+await window.FP_boot(sb);
+// guided tour (the page works without it)
+try {
+  const { initTour } = await import('/export-template/tour.js');
+  const tour = initTour({ id: 'field-prompts', steps: makeSteps({ show: FP_show }), onStart: FP_tourStart, onEnd: FP_tourEnd });
+  const btn = document.getElementById('tourbtn');
+  btn.classList.remove('hidden');
+  btn.onclick = () => tour.start();
+} catch (err) { console.warn('The tour could not load (the page works without it):', err); }
 </script>
+<script src="/switch.js"></script>
 </body>
 </html>
