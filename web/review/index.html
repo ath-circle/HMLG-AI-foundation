@@ -441,10 +441,12 @@ function placeFab(){
   btn('regen').title = ME.can_regen ? (nc > 1 ? t('bulk', {n:nc}) : t('regen')) : t('regenNoRole');
   btn('note').title = t('addComment');
   btn('approve').disabled = !ME.can_regen; btn('regen').disabled = !ME.can_regen;
-  // above the cell, right-aligned; below it when there is no room above (under the header)
-  let top = rc.top - h - 6; if (top < gw.top + 38) top = rc.bottom + 6;
-  const left = Math.max(gw.left + 4, Math.min(rc.right - w, window.innerWidth - w - 8));
-  fab.style.top = Math.max(4, Math.min(top, window.innerHeight - h - 4)) + 'px'; fab.style.left = left + 'px';
+  // to the right of the cell, level with its top; when the cell runs to the edge of the grid the buttons sit just inside its right edge
+  let left = rc.right + 6;
+  if (left + w > gw.right - 4) left = Math.min(rc.right, gw.right) - w - 10;
+  left = Math.max(gw.left + 4, left);
+  const top = Math.max(rc.top + 4, gw.top + 38, 4);
+  fab.style.top = Math.min(top, gw.bottom - h - 4) + 'px'; fab.style.left = left + 'px';
 }
 function fabAct(a){
   if (!anchor) return;
