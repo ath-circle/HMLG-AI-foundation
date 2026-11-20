@@ -2230,7 +2230,7 @@
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "dcce1d7a-1e9a-4b18-a686-6415d7deb749",
+   "id": "ea64e9b4-8d44-4093-9e59-99d0031fc1b1",
    "marketplace_code": "AMZLEX",
    "category": null,
    "item_type": null,
@@ -2255,17 +2255,17 @@
     "use_field_prompts": true,
     "plan_system_prompt": "",
     "plan_user_template": "# Create content planCreate the Amazon content plan for the product below.\n\n## PRODUCT DATA\n\n{existing_long_description}\n\n{existing_features}\n\n{additional_verified_facts}\n\n{attributes}\n\nProduct Photo:\nUse the attached Product Photo according to the System Prompt.",
-    "plan_image_attempts": 2,
+    "plan_image_attempts": 1,
     "plan_required_any_of": [
      "long_description"
     ]
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "59258dd2-642f-4540-aeba-a066915a61c4",
+   "id": "6ac450a9-69b9-4141-94df-402deb2f8576",
    "marketplace_code": "AMZLEX",
    "category": null,
    "item_type": null,
@@ -2337,11 +2337,11 @@
     "plan_system_prompt": "# FEATURE BULLETS — CONTENT SELECTION\n\n## Select exactly 5 distinct purchase-relevant selling points.\n\nAssign each selling point one of these roles:\n\n- differentiator\n- differentiator\n- differentiator\n- fit_or_specification\n- practical_detail\n\nFor each selling point select:\n\n- role\n- benefit\n- fact\n- supporting_detail\n- use_case\n\nUse supporting_detail for a second verified detail that directly strengthens or explains the selected fact when available.\n\n## Selection logic:\n\nContent allocation:\n\n- Bullets 1–3: strongest product-specific merchandising differentiators.\n- Bullet 4: dimensions, capacity, configuration, or fit information when available.\n- Bullet 5: assembly, maintenance, included components, or another secondary practical detail when available.\n- When assembly is not require, include it as the final selected point."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "c092e2a9-0a9c-4328-b927-f636d263e11c",
+   "id": "ef840a49-9311-41c8-b28c-0160dca3e957",
    "marketplace_code": "AMZLEX",
    "category": null,
    "item_type": null,
@@ -2381,11 +2381,11 @@
     "plan_system_prompt": "# ITEM HIGHLIGHT — CONTENT SELECTION\n\n## Select one product point to become the standalone Item Highlight.\n\nSelect:\n\n- fact\n- shopper_value\n\n## Selection logic:\n\nPrioritize a product-defining feature that is useful enough to stand independently from the title."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "974f23d1-65ae-445b-9080-7eaa771a488b",
+   "id": "a3265e2c-0dd9-4b1c-9ca4-fbc39f9f4a2d",
    "marketplace_code": "AMZLEX",
    "category": null,
    "item_type": null,
@@ -2492,11 +2492,11 @@
     "plan_system_prompt": "# DESCRIPTION — SELLING STORY PLANNING\n\n# DESCRIPTION — SELLING STORY PLANNING\n\nPlan the description as a selling story rather than a collection of product specifications.\n\n## Select the content needed for the description:\n\n- primary_angle\n- usage_scenario\n- exactly 5 ordered story_beats\n\nThe usage_scenario should be one natural shopper situation that can connect multiple relevant product features. Keep it grounded in the supplied product information and reasonable everyday use.\n\nFor each story beat select:\n\n- role\n- selected_content\n- evidence_type\n- benefit_or_effect\n- supporting_detail\n- usage_context\n\nAvailable story beat roles:\n\n- visual_identity\n- material_finish\n- core_function\n- functional_detail\n- shopper_benefit\n- usage_context\n- fit_fact\n\nEvidence types:\n\n- verified_fact\n- photo_observation\n- verified_fact_plus_photo\n\n## Selection logic:\n\n- The primary_angle defines the central idea around which the product should be presented.\n- Select exactly 5 story beats.\n- Order the story beats so they can be developed into one natural, cohesive product story.\n- Prioritize approximately:\n  1. Product-defining differentiators\n  2. Major functional features\n  3. Direct shopper benefits\n  4. Meaningful material, upholstery, or finish\n  5. Visually distinctive design details\n  6. Natural usage context\n  7. Fit or capacity information when materially useful\n- For important functional features, determine the direct shopper benefit during Call 1.\n- The description plan should complement the feature bullets rather than simply repeat all five bullet topics.\n- Do not create supporting details only to fill the plan."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "08dee217-0ff7-4e15-98f2-2e431ac8aec0",
+   "id": "16b4c478-bfa8-4fea-863f-a744fad0b9a3",
    "marketplace_code": "AMZLEX",
    "category": null,
    "item_type": null,
@@ -2557,11 +2557,11 @@
     "plan_system_prompt": "# TITLE — CONTENT SELECTION\n\n## Select the content needed for the product title:\n\n- brand_name\n- fabric_material\n- product_type\n- 2 key_features\n- audience_use_case\n\n## Selection logic:\n\n- Select the most specific verified fabric or material.\n- Select the correct product type.\n- Select 2 concrete, product-specific key features.\n- Prefer product attributes and functions over abstract benefits.\n- Select an audience_use_case only when the audience or use case is explicitly supported by the supplied product information.\n- If no audience or use case is explicitly supported, set audience_use_case to null."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "f1e462ea-74d4-47d2-acc6-2005e6d6dc18",
+   "id": "9198329e-a188-480f-80f2-764c122767ef",
    "marketplace_code": "AMZLEX",
    "category": "Bedroom",
    "item_type": "Bedroom Set",
@@ -2589,11 +2589,11 @@
     ]
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "8e79e7b6-b2ce-40d3-bb71-a1c84a274cd3",
+   "id": "49b6ac72-261d-49f3-9716-9d7ca2a9b24d",
    "marketplace_code": "AMZLEX",
    "category": "Bedroom",
    "item_type": "Bedroom Set",
@@ -2665,11 +2665,11 @@
     "plan_system_prompt": "# FEATURE BULLETS — CONTENT SELECTION\n\n## Select exactly 5 distinct purchase-relevant selling points.\n\nAssign each selling point one of these roles:\n\n- differentiator\n- differentiator\n- differentiator\n- fit_or_specification\n- practical_detail\n\nFor each selling point select:\n\n- role\n- benefit\n- fact\n- supporting_detail\n- use_case\n\nUse supporting_detail for a second verified detail that directly strengthens or explains the selected fact when available.\n\n## Selection logic:\n\nContent allocation:\n\n- Bullets 1–3: strongest product-specific merchandising differentiators.\n- Bullet 4: dimensions, capacity, configuration, or fit information when available.\n- Bullet 5: assembly, maintenance, included components, or another secondary practical detail when available.\n- When assembly is not require, include it as the final selected point."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "548ee2ff-3674-4398-a8b1-7ade0b5d8f0a",
+   "id": "8d178e51-2a75-4822-a8fb-735ceb4430d1",
    "marketplace_code": "AMZLEX",
    "category": "Bedroom",
    "item_type": "Bedroom Set",
@@ -2709,11 +2709,11 @@
     "plan_system_prompt": "# ITEM HIGHLIGHT — CONTENT SELECTION\n\n## Select one product point to become the standalone Item Highlight.\n\nSelect:\n\n- fact\n- shopper_value\n\n## Selection logic:\n\nPrioritize a product-defining feature that is useful enough to stand independently from the title."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "227c512f-8de3-419e-a6d0-889119c90442",
+   "id": "9ac5c237-d688-4f84-aa28-ca169a888706",
    "marketplace_code": "AMZLEX",
    "category": "Bedroom",
    "item_type": "Bedroom Set",
@@ -2820,11 +2820,11 @@
     "plan_system_prompt": "# DESCRIPTION — SELLING STORY PLANNING\n\n# DESCRIPTION — SELLING STORY PLANNING\n\nPlan the description as a selling story rather than a collection of product specifications.\n\n## Select the content needed for the description:\n\n- primary_angle\n- usage_scenario\n- exactly 5 ordered story_beats\n\nThe usage_scenario should be one natural shopper situation that can connect multiple relevant product features. Keep it grounded in the supplied product information and reasonable everyday use.\n\nFor each story beat select:\n\n- role\n- selected_content\n- evidence_type\n- benefit_or_effect\n- supporting_detail\n- usage_context\n\nAvailable story beat roles:\n\n- visual_identity\n- material_finish\n- core_function\n- functional_detail\n- shopper_benefit\n- usage_context\n- fit_fact\n\nEvidence types:\n\n- verified_fact\n- photo_observation\n- verified_fact_plus_photo\n\n## Selection logic:\n\n- The primary_angle defines the central idea around which the product should be presented.\n- Select exactly 5 story beats.\n- Order the story beats so they can be developed into one natural, cohesive product story.\n- Prioritize approximately:\n  1. Product-defining differentiators\n  2. Major functional features\n  3. Direct shopper benefits\n  4. Meaningful material, upholstery, or finish\n  5. Visually distinctive design details\n  6. Natural usage context\n  7. Fit or capacity information when materially useful\n- For important functional features, determine the direct shopper benefit during Call 1.\n- The description plan should complement the feature bullets rather than simply repeat all five bullet topics.\n- Do not create supporting details only to fill the plan."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "ae8eb7a1-940a-4076-9986-53dfca9eca4a",
+   "id": "eab597ff-9bcd-4209-8454-0f26c4d13bc5",
    "marketplace_code": "AMZLEX",
    "category": "Bedroom",
    "item_type": "Bedroom Set",
@@ -2885,11 +2885,11 @@
     "plan_system_prompt": "# TITLE — CONTENT SELECTION\n\n## Select the content needed for the product title:\n\n- brand_name\n- fabric_material\n- product_type\n- 2 key_features\n- audience_use_case\n\n## Selection logic:\n\n- Select the most specific verified fabric or material.\n- Select the correct product type.\n- Select 2 concrete, product-specific key features.\n- Prefer product attributes and functions over abstract benefits.\n- Select an audience_use_case only when the audience or use case is explicitly supported by the supplied product information.\n- If no audience or use case is explicitly supported, set audience_use_case to null."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "e28db45b-cde6-4a42-8e01-b96176b7bb82",
+   "id": "9f3eebf6-2620-4218-b930-5fe78a0e24d0",
    "marketplace_code": "AMZLEX",
    "category": "Dining",
    "item_type": "Dining Sets",
@@ -2917,11 +2917,11 @@
     ]
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "b688a7d9-97f8-4c72-a280-170ce083e9c0",
+   "id": "f4ba7dde-963c-479e-be82-ea56c959d2e4",
    "marketplace_code": "AMZLEX",
    "category": "Dining",
    "item_type": "Dining Sets",
@@ -2993,11 +2993,11 @@
     "plan_system_prompt": "# FEATURE BULLETS — CONTENT SELECTION\n\n## Select exactly 5 distinct purchase-relevant selling points.\n\nAssign each selling point one of these roles:\n\n- differentiator\n- differentiator\n- differentiator\n- fit_or_specification\n- practical_detail\n\nFor each selling point select:\n\n- role\n- benefit\n- fact\n- supporting_detail\n- use_case\n\nUse supporting_detail for a second verified detail that directly strengthens or explains the selected fact when available.\n\n## Selection logic:\n\nContent allocation:\n\n- Bullets 1–3: strongest product-specific merchandising differentiators.\n- Bullet 4: dimensions, capacity, configuration, or fit information when available.\n- Bullet 5: assembly, maintenance, included components, or another secondary practical detail when available.\n- When assembly is not require, include it as the final selected point."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "55be7a2e-3399-4c99-85f9-1f12906f567b",
+   "id": "14b6507a-19cd-4260-a837-31202d287dfe",
    "marketplace_code": "AMZLEX",
    "category": "Dining",
    "item_type": "Dining Sets",
@@ -3037,11 +3037,11 @@
     "plan_system_prompt": "# ITEM HIGHLIGHT — CONTENT SELECTION\n\n## Select one product point to become the standalone Item Highlight.\n\nSelect:\n\n- fact\n- shopper_value\n\n## Selection logic:\n\nPrioritize a product-defining feature that is useful enough to stand independently from the title."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "520e80ed-419f-410e-bb93-af5e3d1c6f23",
+   "id": "8be6aa25-ba16-49e2-ab24-e4a9b57a8c61",
    "marketplace_code": "AMZLEX",
    "category": "Dining",
    "item_type": "Dining Sets",
@@ -3148,11 +3148,11 @@
     "plan_system_prompt": "# DESCRIPTION — SELLING STORY PLANNING\n\n# DESCRIPTION — SELLING STORY PLANNING\n\nPlan the description as a selling story rather than a collection of product specifications.\n\n## Select the content needed for the description:\n\n- primary_angle\n- usage_scenario\n- exactly 5 ordered story_beats\n\nThe usage_scenario should be one natural shopper situation that can connect multiple relevant product features. Keep it grounded in the supplied product information and reasonable everyday use.\n\nFor each story beat select:\n\n- role\n- selected_content\n- evidence_type\n- benefit_or_effect\n- supporting_detail\n- usage_context\n\nAvailable story beat roles:\n\n- visual_identity\n- material_finish\n- core_function\n- functional_detail\n- shopper_benefit\n- usage_context\n- fit_fact\n\nEvidence types:\n\n- verified_fact\n- photo_observation\n- verified_fact_plus_photo\n\n## Selection logic:\n\n- The primary_angle defines the central idea around which the product should be presented.\n- Select exactly 5 story beats.\n- Order the story beats so they can be developed into one natural, cohesive product story.\n- Prioritize approximately:\n  1. Product-defining differentiators\n  2. Major functional features\n  3. Direct shopper benefits\n  4. Meaningful material, upholstery, or finish\n  5. Visually distinctive design details\n  6. Natural usage context\n  7. Fit or capacity information when materially useful\n- For important functional features, determine the direct shopper benefit during Call 1.\n- The description plan should complement the feature bullets rather than simply repeat all five bullet topics.\n- Do not create supporting details only to fill the plan."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "8c08ab56-378c-4cc9-97e4-b4caf07405f8",
+   "id": "f900585a-5ed2-4ccc-af67-aeab65d6ea66",
    "marketplace_code": "AMZLEX",
    "category": "Dining",
    "item_type": "Dining Sets",
@@ -3213,11 +3213,11 @@
     "plan_system_prompt": "# TITLE — CONTENT SELECTION\n\n## Select the content needed for the product title:\n\n- brand_name\n- fabric_material\n- product_type\n- 2 key_features\n- audience_use_case\n\n## Selection logic:\n\n- Select the most specific verified fabric or material.\n- Select the correct product type.\n- Select 2 concrete, product-specific key features.\n- Prefer product attributes and functions over abstract benefits.\n- Select an audience_use_case only when the audience or use case is explicitly supported by the supplied product information.\n- If no audience or use case is explicitly supported, set audience_use_case to null."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "547ce0bf-63b1-4461-875b-9c26a1b47f5c",
+   "id": "7109785d-d108-419f-81d4-c8c9fc26c215",
    "marketplace_code": "AMZLEX",
    "category": "Mattress",
    "item_type": "Mattress Set",
@@ -3245,11 +3245,11 @@
     ]
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "aaaaf3e5-aa41-4ad2-a8b0-bbc61f260c77",
+   "id": "ada644ac-d46f-407f-be81-3583d4f4d96c",
    "marketplace_code": "AMZLEX",
    "category": "Mattress",
    "item_type": "Mattress Set",
@@ -3321,11 +3321,11 @@
     "plan_system_prompt": "# FEATURE BULLETS — CONTENT SELECTION\n\n## Select exactly 5 distinct purchase-relevant selling points.\n\nAssign each selling point one of these roles:\n\n- differentiator\n- differentiator\n- differentiator\n- fit_or_specification\n- practical_detail\n\nFor each selling point select:\n\n- role\n- benefit\n- fact\n- supporting_detail\n- use_case\n\nUse supporting_detail for a second verified detail that directly strengthens or explains the selected fact when available.\n\n## Selection logic:\n\nContent allocation:\n\n- Bullets 1–3: strongest product-specific merchandising differentiators.\n- Bullet 4: dimensions, capacity, configuration, or fit information when available.\n- Bullet 5: assembly, maintenance, included components, or another secondary practical detail when available.\n- When assembly is not require, include it as the final selected point."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "fbf01afb-2b3d-49de-b1a0-800562ca97f0",
+   "id": "03998386-6ee9-4c91-8f48-eac432be2088",
    "marketplace_code": "AMZLEX",
    "category": "Mattress",
    "item_type": "Mattress Set",
@@ -3365,11 +3365,11 @@
     "plan_system_prompt": "# ITEM HIGHLIGHT — CONTENT SELECTION\n\n## Select one product point to become the standalone Item Highlight.\n\nSelect:\n\n- fact\n- shopper_value\n\n## Selection logic:\n\nPrioritize a product-defining feature that is useful enough to stand independently from the title."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "c93979d1-f709-4783-9937-5b1287c1b9f8",
+   "id": "99795b8d-f812-4a34-95af-2d3edf6ae968",
    "marketplace_code": "AMZLEX",
    "category": "Mattress",
    "item_type": "Mattress Set",
@@ -3476,11 +3476,11 @@
     "plan_system_prompt": "# DESCRIPTION — SELLING STORY PLANNING\n\n# DESCRIPTION — SELLING STORY PLANNING\n\nPlan the description as a selling story rather than a collection of product specifications.\n\n## Select the content needed for the description:\n\n- primary_angle\n- usage_scenario\n- exactly 5 ordered story_beats\n\nThe usage_scenario should be one natural shopper situation that can connect multiple relevant product features. Keep it grounded in the supplied product information and reasonable everyday use.\n\nFor each story beat select:\n\n- role\n- selected_content\n- evidence_type\n- benefit_or_effect\n- supporting_detail\n- usage_context\n\nAvailable story beat roles:\n\n- visual_identity\n- material_finish\n- core_function\n- functional_detail\n- shopper_benefit\n- usage_context\n- fit_fact\n\nEvidence types:\n\n- verified_fact\n- photo_observation\n- verified_fact_plus_photo\n\n## Selection logic:\n\n- The primary_angle defines the central idea around which the product should be presented.\n- Select exactly 5 story beats.\n- Order the story beats so they can be developed into one natural, cohesive product story.\n- Prioritize approximately:\n  1. Product-defining differentiators\n  2. Major functional features\n  3. Direct shopper benefits\n  4. Meaningful material, upholstery, or finish\n  5. Visually distinctive design details\n  6. Natural usage context\n  7. Fit or capacity information when materially useful\n- For important functional features, determine the direct shopper benefit during Call 1.\n- The description plan should complement the feature bullets rather than simply repeat all five bullet topics.\n- Do not create supporting details only to fill the plan."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "a5f0b3af-bb5f-43b8-8191-7ff7ae62ce51",
+   "id": "8c205a9b-789a-4c9e-8742-631ea977dc8a",
    "marketplace_code": "AMZLEX",
    "category": "Mattress",
    "item_type": "Mattress Set",
@@ -3541,11 +3541,11 @@
     "plan_system_prompt": "# TITLE — CONTENT SELECTION\n\n## Select the content needed for the product title:\n\n- brand_name\n- fabric_material\n- product_type\n- 2 key_features\n- audience_use_case\n\n## Selection logic:\n\n- Select the most specific verified fabric or material.\n- Select the correct product type.\n- Select 2 concrete, product-specific key features.\n- Prefer product attributes and functions over abstract benefits.\n- Select an audience_use_case only when the audience or use case is explicitly supported by the supplied product information.\n- If no audience or use case is explicitly supported, set audience_use_case to null."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "cf3728dc-39cc-4d87-8f21-588b33266907",
+   "id": "69a9b40d-4a13-47e4-91b0-8a9fb5b18541",
    "marketplace_code": "AMZLEX",
    "category": "Office",
    "item_type": "Office Set",
@@ -3573,11 +3573,11 @@
     ]
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "ac39387d-a11e-441b-a541-0beff6cac08b",
+   "id": "8c31eea2-d7ac-460b-9cf8-228ea11a5474",
    "marketplace_code": "AMZLEX",
    "category": "Office",
    "item_type": "Office Set",
@@ -3649,11 +3649,11 @@
     "plan_system_prompt": "# FEATURE BULLETS — CONTENT SELECTION\n\n## Select exactly 5 distinct purchase-relevant selling points.\n\nAssign each selling point one of these roles:\n\n- differentiator\n- differentiator\n- differentiator\n- fit_or_specification\n- practical_detail\n\nFor each selling point select:\n\n- role\n- benefit\n- fact\n- supporting_detail\n- use_case\n\nUse supporting_detail for a second verified detail that directly strengthens or explains the selected fact when available.\n\n## Selection logic:\n\nContent allocation:\n\n- Bullets 1–3: strongest product-specific merchandising differentiators.\n- Bullet 4: dimensions, capacity, configuration, or fit information when available.\n- Bullet 5: assembly, maintenance, included components, or another secondary practical detail when available.\n- When assembly is not require, include it as the final selected point."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "6487d068-8d68-4ae8-977d-9ca905bedba3",
+   "id": "e8fd4d8d-0a7e-4dd1-abec-c53f1f7aea27",
    "marketplace_code": "AMZLEX",
    "category": "Office",
    "item_type": "Office Set",
@@ -3693,11 +3693,11 @@
     "plan_system_prompt": "# ITEM HIGHLIGHT — CONTENT SELECTION\n\n## Select one product point to become the standalone Item Highlight.\n\nSelect:\n\n- fact\n- shopper_value\n\n## Selection logic:\n\nPrioritize a product-defining feature that is useful enough to stand independently from the title."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "065c5228-7ff0-4fad-92f3-424090626b95",
+   "id": "a3f7369e-60cc-491d-a9ef-1fb721369bc6",
    "marketplace_code": "AMZLEX",
    "category": "Office",
    "item_type": "Office Set",
@@ -3804,11 +3804,11 @@
     "plan_system_prompt": "# DESCRIPTION — SELLING STORY PLANNING\n\n# DESCRIPTION — SELLING STORY PLANNING\n\nPlan the description as a selling story rather than a collection of product specifications.\n\n## Select the content needed for the description:\n\n- primary_angle\n- usage_scenario\n- exactly 5 ordered story_beats\n\nThe usage_scenario should be one natural shopper situation that can connect multiple relevant product features. Keep it grounded in the supplied product information and reasonable everyday use.\n\nFor each story beat select:\n\n- role\n- selected_content\n- evidence_type\n- benefit_or_effect\n- supporting_detail\n- usage_context\n\nAvailable story beat roles:\n\n- visual_identity\n- material_finish\n- core_function\n- functional_detail\n- shopper_benefit\n- usage_context\n- fit_fact\n\nEvidence types:\n\n- verified_fact\n- photo_observation\n- verified_fact_plus_photo\n\n## Selection logic:\n\n- The primary_angle defines the central idea around which the product should be presented.\n- Select exactly 5 story beats.\n- Order the story beats so they can be developed into one natural, cohesive product story.\n- Prioritize approximately:\n  1. Product-defining differentiators\n  2. Major functional features\n  3. Direct shopper benefits\n  4. Meaningful material, upholstery, or finish\n  5. Visually distinctive design details\n  6. Natural usage context\n  7. Fit or capacity information when materially useful\n- For important functional features, determine the direct shopper benefit during Call 1.\n- The description plan should complement the feature bullets rather than simply repeat all five bullet topics.\n- Do not create supporting details only to fill the plan."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "0093c80c-cb49-4db4-a166-048b8b02c340",
+   "id": "3d14278e-52d9-4a92-ba77-b346ca1552cf",
    "marketplace_code": "AMZLEX",
    "category": "Office",
    "item_type": "Office Set",
@@ -3869,11 +3869,11 @@
     "plan_system_prompt": "# TITLE — CONTENT SELECTION\n\n## Select the content needed for the product title:\n\n- brand_name\n- fabric_material\n- product_type\n- 2 key_features\n- audience_use_case\n\n## Selection logic:\n\n- Select the most specific verified fabric or material.\n- Select the correct product type.\n- Select 2 concrete, product-specific key features.\n- Prefer product attributes and functions over abstract benefits.\n- Select an audience_use_case only when the audience or use case is explicitly supported by the supplied product information.\n- If no audience or use case is explicitly supported, set audience_use_case to null."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "512b5947-60fb-4876-bd59-d7007eb02dca",
+   "id": "b13fc087-0c92-455e-8369-b645f64fe1a6",
    "marketplace_code": "AMZLEX",
    "category": "Seating",
    "item_type": "Living Room Set",
@@ -3901,11 +3901,11 @@
     ]
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "c18dcc5f-35b5-4749-968b-4f089840ed30",
+   "id": "f519e824-3da5-4ce1-a9d7-bc097b20b1ed",
    "marketplace_code": "AMZLEX",
    "category": "Seating",
    "item_type": "Living Room Set",
@@ -3977,11 +3977,11 @@
     "plan_system_prompt": "# FEATURE BULLETS — CONTENT SELECTION\n\n## Select exactly 5 distinct purchase-relevant selling points.\n\nAssign each selling point one of these roles:\n\n- differentiator\n- differentiator\n- differentiator\n- fit_or_specification\n- practical_detail\n\nFor each selling point select:\n\n- role\n- benefit\n- fact\n- supporting_detail\n- use_case\n\nUse supporting_detail for a second verified detail that directly strengthens or explains the selected fact when available.\n\n## Selection logic:\n\nContent allocation:\n\n- Bullets 1–3: strongest product-specific merchandising differentiators.\n- Bullet 4: dimensions, capacity, configuration, or fit information when available.\n- Bullet 5: assembly, maintenance, included components, or another secondary practical detail when available.\n- When assembly is not require, include it as the final selected point."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "a15fba33-4fc6-4119-bdf9-aa567e879392",
+   "id": "33b274d4-668b-4417-a652-4d73c05929b6",
    "marketplace_code": "AMZLEX",
    "category": "Seating",
    "item_type": "Living Room Set",
@@ -4021,11 +4021,11 @@
     "plan_system_prompt": "# ITEM HIGHLIGHT — CONTENT SELECTION\n\n## Select one product point to become the standalone Item Highlight.\n\nSelect:\n\n- fact\n- shopper_value\n\n## Selection logic:\n\nPrioritize a product-defining feature that is useful enough to stand independently from the title."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "bf2d25e3-4661-40c2-858c-bc9b3fc45274",
+   "id": "b91681cb-0e40-4148-a110-be409fd59007",
    "marketplace_code": "AMZLEX",
    "category": "Seating",
    "item_type": "Living Room Set",
@@ -4132,11 +4132,11 @@
     "plan_system_prompt": "# DESCRIPTION — SELLING STORY PLANNING\n\n# DESCRIPTION — SELLING STORY PLANNING\n\nPlan the description as a selling story rather than a collection of product specifications.\n\n## Select the content needed for the description:\n\n- primary_angle\n- usage_scenario\n- exactly 5 ordered story_beats\n\nThe usage_scenario should be one natural shopper situation that can connect multiple relevant product features. Keep it grounded in the supplied product information and reasonable everyday use.\n\nFor each story beat select:\n\n- role\n- selected_content\n- evidence_type\n- benefit_or_effect\n- supporting_detail\n- usage_context\n\nAvailable story beat roles:\n\n- visual_identity\n- material_finish\n- core_function\n- functional_detail\n- shopper_benefit\n- usage_context\n- fit_fact\n\nEvidence types:\n\n- verified_fact\n- photo_observation\n- verified_fact_plus_photo\n\n## Selection logic:\n\n- The primary_angle defines the central idea around which the product should be presented.\n- Select exactly 5 story beats.\n- Order the story beats so they can be developed into one natural, cohesive product story.\n- Prioritize approximately:\n  1. Product-defining differentiators\n  2. Major functional features\n  3. Direct shopper benefits\n  4. Meaningful material, upholstery, or finish\n  5. Visually distinctive design details\n  6. Natural usage context\n  7. Fit or capacity information when materially useful\n- For important functional features, determine the direct shopper benefit during Call 1.\n- The description plan should complement the feature bullets rather than simply repeat all five bullet topics.\n- Do not create supporting details only to fill the plan."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "0190a85c-3e94-4a01-8ee3-633b5a3615a9",
+   "id": "46493b7d-90c4-43e9-bf2e-ecf9c42909cf",
    "marketplace_code": "AMZLEX",
    "category": "Seating",
    "item_type": "Living Room Set",
@@ -4197,11 +4197,11 @@
     "plan_system_prompt": "# TITLE — CONTENT SELECTION\n\n## Select the content needed for the product title:\n\n- brand_name\n- fabric_material\n- product_type\n- 2 key_features\n- audience_use_case\n\n## Selection logic:\n\n- Select the most specific verified fabric or material.\n- Select the correct product type.\n- Select 2 concrete, product-specific key features.\n- Prefer product attributes and functions over abstract benefits.\n- Select an audience_use_case only when the audience or use case is explicitly supported by the supplied product information.\n- If no audience or use case is explicitly supported, set audience_use_case to null."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "db0ded7e-d01a-450d-9859-87e94b6693bc",
+   "id": "54c991e0-8695-4fa3-9b7e-14313cc5d678",
    "marketplace_code": "AMZLEX",
    "category": "Youth",
    "item_type": "Youth Bedroom Set",
@@ -4229,11 +4229,11 @@
     ]
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "2a179efe-3d82-4b1a-b1e8-8a3bda563588",
+   "id": "76a56bf4-7d32-4114-a14f-a65cf495bb46",
    "marketplace_code": "AMZLEX",
    "category": "Youth",
    "item_type": "Youth Bedroom Set",
@@ -4305,11 +4305,11 @@
     "plan_system_prompt": "# FEATURE BULLETS — CONTENT SELECTION\n\n## Select exactly 5 distinct purchase-relevant selling points.\n\nAssign each selling point one of these roles:\n\n- differentiator\n- differentiator\n- differentiator\n- fit_or_specification\n- practical_detail\n\nFor each selling point select:\n\n- role\n- benefit\n- fact\n- supporting_detail\n- use_case\n\nUse supporting_detail for a second verified detail that directly strengthens or explains the selected fact when available.\n\n## Selection logic:\n\nContent allocation:\n\n- Bullets 1–3: strongest product-specific merchandising differentiators.\n- Bullet 4: dimensions, capacity, configuration, or fit information when available.\n- Bullet 5: assembly, maintenance, included components, or another secondary practical detail when available.\n- When assembly is not require, include it as the final selected point."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "8088fa9b-4371-459f-bdcd-80da5ca7faa6",
+   "id": "d0ddf59a-1d4f-459d-b566-e9e29f562127",
    "marketplace_code": "AMZLEX",
    "category": "Youth",
    "item_type": "Youth Bedroom Set",
@@ -4349,11 +4349,11 @@
     "plan_system_prompt": "# ITEM HIGHLIGHT — CONTENT SELECTION\n\n## Select one product point to become the standalone Item Highlight.\n\nSelect:\n\n- fact\n- shopper_value\n\n## Selection logic:\n\nPrioritize a product-defining feature that is useful enough to stand independently from the title."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "30a50ce1-fe13-46f3-b65f-e4130c2d6196",
+   "id": "252e71bb-b1a5-4aeb-991e-db139cce7cae",
    "marketplace_code": "AMZLEX",
    "category": "Youth",
    "item_type": "Youth Bedroom Set",
@@ -4460,11 +4460,11 @@
     "plan_system_prompt": "# DESCRIPTION — SELLING STORY PLANNING\n\n# DESCRIPTION — SELLING STORY PLANNING\n\nPlan the description as a selling story rather than a collection of product specifications.\n\n## Select the content needed for the description:\n\n- primary_angle\n- usage_scenario\n- exactly 5 ordered story_beats\n\nThe usage_scenario should be one natural shopper situation that can connect multiple relevant product features. Keep it grounded in the supplied product information and reasonable everyday use.\n\nFor each story beat select:\n\n- role\n- selected_content\n- evidence_type\n- benefit_or_effect\n- supporting_detail\n- usage_context\n\nAvailable story beat roles:\n\n- visual_identity\n- material_finish\n- core_function\n- functional_detail\n- shopper_benefit\n- usage_context\n- fit_fact\n\nEvidence types:\n\n- verified_fact\n- photo_observation\n- verified_fact_plus_photo\n\n## Selection logic:\n\n- The primary_angle defines the central idea around which the product should be presented.\n- Select exactly 5 story beats.\n- Order the story beats so they can be developed into one natural, cohesive product story.\n- Prioritize approximately:\n  1. Product-defining differentiators\n  2. Major functional features\n  3. Direct shopper benefits\n  4. Meaningful material, upholstery, or finish\n  5. Visually distinctive design details\n  6. Natural usage context\n  7. Fit or capacity information when materially useful\n- For important functional features, determine the direct shopper benefit during Call 1.\n- The description plan should complement the feature bullets rather than simply repeat all five bullet topics.\n- Do not create supporting details only to fill the plan."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "0394a032-40df-4e54-9651-b6605c8e9aae",
+   "id": "dc838a93-ccde-4dae-9309-a7c2dfca6eb0",
    "marketplace_code": "AMZLEX",
    "category": "Youth",
    "item_type": "Youth Bedroom Set",
@@ -4525,11 +4525,11 @@
     "plan_system_prompt": "# TITLE — CONTENT SELECTION\n\n## Select the content needed for the product title:\n\n- brand_name\n- fabric_material\n- product_type\n- 2 key_features\n- audience_use_case\n\n## Selection logic:\n\n- Select the most specific verified fabric or material.\n- Select the correct product type.\n- Select 2 concrete, product-specific key features.\n- Prefer product attributes and functions over abstract benefits.\n- Select an audience_use_case only when the audience or use case is explicitly supported by the supplied product information.\n- If no audience or use case is explicitly supported, set audience_use_case to null."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "047de132-f903-4f55-966c-1d65d9e97113",
+   "id": "791ac039-6ce2-4af7-8240-20ce97bb218b",
    "marketplace_code": "HD",
    "category": null,
    "item_type": null,
@@ -4563,17 +4563,17 @@
     "use_field_prompts": true,
     "plan_system_prompt": "",
     "plan_user_template": "Create the The Home Depot content plan for the product below.\n\n## PRODUCT DATA\n\n{existing_long_description}\n\n{existing_features}\n\n{additional_verified_facts}\n\n{attributes}\n\nProduct Photo:\nUse the attached Product Photo according to the System Prompt.",
-    "plan_image_attempts": 2,
+    "plan_image_attempts": 1,
     "plan_required_any_of": [
      "long_description"
     ]
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "461a6b04-dec8-4380-b359-a494a38b1d70",
+   "id": "cf71e36f-7978-44b2-bc39-553d8cabb243",
    "marketplace_code": "HD",
    "category": null,
    "item_type": null,
@@ -4629,11 +4629,11 @@
     "plan_system_prompt": "# FEATURE BULLETS — CONTENT SELECTION\n\nSelect exactly 6 distinct purchase-relevant selling points.\n\nFor each selling point select:\n\n- benefit\n- fact\n- use_case\n\nSelection logic:\n\n- Start from a concrete product fact.\n- Determine the most useful direct shopper benefit.\n- Select a natural use case when it helps explain the practical value.\n- Keep the 6 selling points meaningfully different.\n- Prioritize practical product-specific information."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "491926b1-5a4c-4195-a142-48fe318bc039",
+   "id": "b5763c3f-c307-473e-988d-b87af9654af3",
    "marketplace_code": "HD",
    "category": null,
    "item_type": null,
@@ -4642,11 +4642,11 @@
     "enabled": false
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "c75ea61d-6ec8-4de9-8384-161819e9affc",
+   "id": "8fc01def-eaba-4b88-8aaa-6dc94e221369",
    "marketplace_code": "HD",
    "category": null,
    "item_type": null,
@@ -4730,11 +4730,11 @@
     "plan_system_prompt": "# DESCRIPTION — SELLING STORY PLANNING\n\nPlan the description as a selling story rather than a collection of product specifications.\n\n## Select the content needed for the description:\n\n- primary_angle\n- 6 ordered story_beats\n\nFor each story beat, select:\n\n- role\n- selected_content\n- evidence_type\n- benefit_or_effect\n\nAllowed role values:\n\n- visual_identity\n- material_finish\n- core_function\n- functional_detail\n- shopper_benefit\n- usage_context\n- fit_fact\n\nAllowed evidence_type values:\n\n- verified_fact\n- photo_observation\n- verified_fact_plus_photo\n\n## Selection logic:\n\n- The primary_angle defines the central idea around which the product should be presented.\n- Prioritize approximately:\n  1. Product-defining differentiators\n  2. Visually distinctive design details\n  3. Major functional features\n  4. Direct shopper benefits\n  5. Meaningful material, upholstery, or finish\n  6. Natural usage context\n  7. Fit or capacity information when it materially helps the shopper\n- For important functional features, determine the direct shopper benefit during this planning step.\n- Usage context should be a natural environment or activity supported by the product type and selected functionality.\n- The description plan should complement the feature bullets rather than simply repeat all six bullet topics.\n- DO NOT select assembly required as a benefit for shopper"
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "c9c5db6f-b023-4a01-81b0-9a6bed28291b",
+   "id": "a555cea2-ed6a-4186-aa07-e1f78db9d1f8",
    "marketplace_code": "HD",
    "category": null,
    "item_type": null,
@@ -4829,11 +4829,11 @@
     "plan_system_prompt": "# TITLE — CONTENT SELECTION\n\n## Select the content needed for the product title:\n\nThe title follows one formula, chosen by title_type (the formulas are written in the Call 2 prompt). First choose title_type, then fill only the fields that formula uses and leave every other field as an empty string.\n\n- title_type\n- collection_name\n- product_word\n- width\n- height\n- shape\n- material\n- number_of_shelves\n- number_of_drawers\n- bed_size\n- color\n- features\n\n## title_type (choose exactly one):\n\n- Bookcase: a bookcase, etagere or shelving unit.\n- Desk: a desk or writing desk.\n- Desk Chair: an office or desk chair.\n- Cabinet: a cabinet, TV stand, media console, file cabinet or storage unit.\n- Ottoman or Bench: an ottoman, pouf, footstool or an accent bench.\n- Mattress: a mattress, bed frame or pillow.\n- Other: anything else (mirror, lamp, coat rack, outdoor furniture...).\n\nDecide from bundle_components, the product description, the features and the photo.\n\n## Selection logic for each field (leave a field \"\" when its formula does not use it or the data does not say):\n\n- collection_name: marketplace_collection_name; \"【collection name placeholder】\" if missing.\n- product_word (Cabinet, Ottoman or Bench, Mattress, Other): what the product is, in 1-3 words, as a shopper names it (for example TV Stand, File Cabinet, Accent Cabinet, Wall Mirror, Coat Rack, Floor Lamp, Ottoman, Bench, Mattress, Bed Frame, Pillow).\n- width (Desk, Cabinet): the first number of setup_size_raw as supplied, no unit.\n- height (Bookcase): the height in inches (the height number of setup_size_raw), a number.\n- shape (Desk, Ottoman or Bench): the outline in one word (Rectangular, Round, Square), only when it is clear.\n- material: the main material in 1-2 words (Wood, Metal, Glass, Faux Leather, Chenille); for upholstered pieces use fabric_type. Never fabric_content (100% polyester).\n- number_of_shelves (Bookcase): the number of shelves, a number, from the description.\n- number_of_drawers (Desk): the number of drawers, a number. Empty when there is none.\n- bed_size (Mattress): the size (Twin, Full, Queen, King, Eastern King), from the description or dimensions.\n- color: filter_color as supplied, the first if several; when the description names the finish (for example Natural Finish, Navy Blue) use that wording. Never invent a color.\n- features: the 2-3 most distinctive parts or functions, 1-4 words each, from selling_features. Identifying parts first, no benefits. Return an empty list when there is nothing worth adding."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "47a6d7c4-6707-40aa-aefd-b0e559e2083f",
+   "id": "ac1f2c00-38ba-400b-92ac-0dface4c4b80",
    "marketplace_code": "HD",
    "category": "Bedroom",
    "item_type": null,
@@ -4872,11 +4872,11 @@
     ]
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "ce256769-254d-41b3-af4d-70e53470df6e",
+   "id": "ac4132af-bb9c-4d40-89e9-835f87998406",
    "marketplace_code": "HD",
    "category": "Bedroom",
    "item_type": null,
@@ -4932,11 +4932,11 @@
     "plan_system_prompt": "# FEATURE BULLETS — CONTENT SELECTION\n\nSelect exactly 6 distinct purchase-relevant selling points.\n\nFor each selling point select:\n\n- benefit\n- fact\n- use_case\n\nSelection logic:\n\n- Start from a concrete product fact.\n- Determine the most useful direct shopper benefit.\n- Select a natural use case when it helps explain the practical value.\n- Keep the 6 selling points meaningfully different.\n- Prioritize practical product-specific information."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "676d9978-2b81-43c0-ba8b-d43e55fa22ed",
+   "id": "b341306d-f650-4c18-a4ba-24d5ba605f84",
    "marketplace_code": "HD",
    "category": "Bedroom",
    "item_type": null,
@@ -4945,11 +4945,11 @@
     "enabled": false
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "734ad930-9c5f-48f6-84aa-7f108694d548",
+   "id": "8e6b0e99-74ca-48ab-ad2e-90528f718a20",
    "marketplace_code": "HD",
    "category": "Bedroom",
    "item_type": null,
@@ -5033,11 +5033,11 @@
     "plan_system_prompt": "# DESCRIPTION — SELLING STORY PLANNING\n\nPlan the description as a selling story rather than a collection of product specifications.\n\n## Select the content needed for the description:\n\n- primary_angle\n- 6 ordered story_beats\n\nFor each story beat, select:\n\n- role\n- selected_content\n- evidence_type\n- benefit_or_effect\n\nAllowed role values:\n\n- visual_identity\n- material_finish\n- core_function\n- functional_detail\n- shopper_benefit\n- usage_context\n- fit_fact\n\nAllowed evidence_type values:\n\n- verified_fact\n- photo_observation\n- verified_fact_plus_photo\n\n## Selection logic:\n\n- The primary_angle defines the central idea around which the product should be presented.\n- Prioritize approximately:\n  1. Product-defining differentiators\n  2. Visually distinctive design details\n  3. Major functional features\n  4. Direct shopper benefits\n  5. Meaningful material, upholstery, or finish\n  6. Natural usage context\n  7. Fit or capacity information when it materially helps the shopper\n- For important functional features, determine the direct shopper benefit during this planning step.\n- Usage context should be a natural environment or activity supported by the product type and selected functionality.\n- The description plan should complement the feature bullets rather than simply repeat all six bullet topics.\n- DO NOT select assembly required as a benefit for shopper"
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "c239e38a-7044-4b58-99b3-6ef12fe0a480",
+   "id": "eceb2a4e-0b4c-455a-acf2-ec0e8d8fdad0",
    "marketplace_code": "HD",
    "category": "Bedroom",
    "item_type": null,
@@ -5123,11 +5123,11 @@
     "plan_system_prompt": "# TITLE — CONTENT SELECTION\n\n## Select the content needed for the product title:\n\nThe title follows one formula, chosen by title_type (the formulas are written in the Call 2 prompt). First choose title_type, then fill only the fields that formula uses and leave every other field as an empty string.\n\n- title_type\n- collection_name\n- color\n- frame_material\n- bed_size\n- bed_type\n- width\n- number_of_drawers\n- seat_material\n- features\n\n## title_type (choose exactly one):\n\n- Bed: any bed: platform, bunk, loft, day, canopy, storage or panel bed\n- Nightstand: a night stand or bedside table.\n- Dresser: a dresser (the drawers of a bedroom dresser; a tall narrow chest of drawers is a Chest).\n- Chest: a chest of drawers (a taller, narrower storage chest).\n- Dresser Mirror: a mirror that goes with a dresser.\n- Bench: a bedroom bench or stool.\n\nDecide from the product description, the features, the dimensions and the photo. Never decide from the model number alone.\n\n## Selection logic for each field (leave a field \"\" when its formula does not use it or the data does not say):\n\n- collection_name: marketplace_collection_name; \"【collection name placeholder】\" if missing.\n- color: filter_color as supplied, the first if several; when the description names the finish (for example White Finish, Dark Cherry Finish, Navy Blue) use that wording. Never invent a color.\n- frame_material (Bed): the frame in 1-3 words (Wood Frame, Oak Wood Frame, Metal Frame, Upholstered Frame), only when the description states it.\n- bed_size (Bed): the mattress size (Twin, Full, Queen, King); for a bunk bed the combined size (Twin over Full, Twin over Twin). Take it from the description or dimensions.\n- bed_type (Bed): exactly one of: Platform Bed, Bunk Bed, Loft Bed, Low Loft Bunk Bed, Daybed, Canopy Bed, Storage Bed, Panel Bed. A bed with a trundle is a Daybed; a bed raised over a desk or dressers is a Loft Bed; a loft bed with a lower sleeping space is a Low Loft Bunk Bed.\n- width (Nightstand, Dresser, Chest, Dresser Mirror, Bench): the first number of setup_size_raw as supplied (for example \"24\"), no unit.\n- number_of_drawers (Nightstand, Dresser, Chest): the number of drawers, a number, counted from the description or features. Empty when there is no drawer.\n- seat_material (Bench): fabric_type or the seat material (Faux Leather, Textured Fabric, Wood). Never fabric_content.\n- features: the 2-3 most distinctive parts or functions, 1-4 words each, from selling_features (Hidden Desk, Storage Bench, Bookcase Headboard, Charging Ports, Casters). Identifying parts first, no benefits. Return an empty list when there is nothing worth adding."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "7606978d-c91b-4555-8aa5-345985ac66c7",
+   "id": "36225577-6ef5-4558-985f-dbce872082d7",
    "marketplace_code": "HD",
    "category": "Bedroom",
    "item_type": "Bedroom Set",
@@ -5166,11 +5166,11 @@
     ]
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "db7d46d6-cbb6-4742-80c0-f7d74e1fafe8",
+   "id": "37228265-e0e3-468e-be7e-932e0cfe078e",
    "marketplace_code": "HD",
    "category": "Bedroom",
    "item_type": "Bedroom Set",
@@ -5226,11 +5226,11 @@
     "plan_system_prompt": "# FEATURE BULLETS — CONTENT SELECTION\n\nSelect exactly 6 distinct purchase-relevant selling points.\n\nFor each selling point select:\n\n- benefit\n- fact\n- use_case\n\nSelection logic:\n\n- Start from a concrete product fact.\n- Determine the most useful direct shopper benefit.\n- Select a natural use case when it helps explain the practical value.\n- Keep the 6 selling points meaningfully different.\n- Prioritize practical product-specific information."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "1ef5b079-662f-42fc-b52c-e85e94a21b17",
+   "id": "09ebd723-54a3-4eff-98f6-d085115f2c64",
    "marketplace_code": "HD",
    "category": "Bedroom",
    "item_type": "Bedroom Set",
@@ -5239,11 +5239,11 @@
     "enabled": false
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "0bb4ddf6-0d84-4295-ba18-4d95b8380305",
+   "id": "d466ef64-589e-444a-81c2-e4f155fcf538",
    "marketplace_code": "HD",
    "category": "Bedroom",
    "item_type": "Bedroom Set",
@@ -5327,11 +5327,11 @@
     "plan_system_prompt": "# DESCRIPTION — SELLING STORY PLANNING\n\nPlan the description as a selling story rather than a collection of product specifications.\n\n## Select the content needed for the description:\n\n- primary_angle\n- 6 ordered story_beats\n\nFor each story beat, select:\n\n- role\n- selected_content\n- evidence_type\n- benefit_or_effect\n\nAllowed role values:\n\n- visual_identity\n- material_finish\n- core_function\n- functional_detail\n- shopper_benefit\n- usage_context\n- fit_fact\n\nAllowed evidence_type values:\n\n- verified_fact\n- photo_observation\n- verified_fact_plus_photo\n\n## Selection logic:\n\n- The primary_angle defines the central idea around which the product should be presented.\n- Prioritize approximately:\n  1. Product-defining differentiators\n  2. Visually distinctive design details\n  3. Major functional features\n  4. Direct shopper benefits\n  5. Meaningful material, upholstery, or finish\n  6. Natural usage context\n  7. Fit or capacity information when it materially helps the shopper\n- For important functional features, determine the direct shopper benefit during this planning step.\n- Usage context should be a natural environment or activity supported by the product type and selected functionality.\n- The description plan should complement the feature bullets rather than simply repeat all six bullet topics.\n- DO NOT select assembly required as a benefit for shopper"
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "96cdadf1-26de-49c7-a7c9-064881e2eadc",
+   "id": "2f2d7a2a-d480-4070-a292-3c4fe9c550ed",
    "marketplace_code": "HD",
    "category": "Bedroom",
    "item_type": "Bedroom Set",
@@ -5440,11 +5440,11 @@
     "plan_system_prompt": "# TITLE — CONTENT SELECTION\n\n## Select the content needed for the product title:\n\nThe title follows one formula, chosen by title_type (the formulas are written in the Call 2 prompt). First choose title_type, then fill only the fields that formula uses and leave every other field as an empty string.\n\n- title_type\n- collection_name\n- width\n- height\n- arm_style\n- upholstery_material\n- shape\n- number_of_pieces\n- type_feature\n- top_material\n- seating_capacity\n- frame_material\n- bed_size\n- set_name\n- color\n- features\n\n## title_type (choose exactly one):\n\n- Sofa Set: a living room set built around a sofa (sofa with loveseat and/or chair).\n- Dining Set: a dining-height table with its chairs (and bench).\n- Counter Height Set: a counter-height or bar-height table (about 34 in. or higher) with its stools or chairs.\n- Bedroom Set: a bedroom set (bed with night stand, dresser, mirror, chest), including youth bedroom sets.\n- Other Set: any other set (office set, mattress set, occasional set).\n\nDecide from bundle_components, the product description, the features and the photo.\n\n## Selection logic for each field (leave a field \"\" when its formula does not use it or the data does not say):\n\n- collection_name: marketplace_collection_name; \"【collection name placeholder】\" if missing.\n- width (Sofa Set): the width in inches of the sofa piece of the set (the longest seating piece in bundle_components), as supplied (for example \"84\"), no unit.\n- height (Counter Height Set): the table's height in inches, from bundle_components, a number.\n- arm_style (Sofa Set): the arm shape, in 1-2 words, only when the features or description state it or the photo clearly shows it (for example Track Arm, Square Arm, Rolled Arm, Slope Arm, Pillow Top Arm). Empty if you cannot tell.\n- upholstery_material (Sofa Set): fabric_type (for example Microfiber, Chenille, Faux Leather). Never fabric_content (100% polyester), never color or texture words.\n- shape (Sofa Set, Dining Set, Counter Height Set): Sofa Set: \"Rectangle\" for straight sofas. Tables: Round, Rectangular, Square or Oval, only when it is clear.\n- number_of_pieces: the total number of pieces: add up the quantities in bundle_components, a number. Empty if the pieces cannot be determined; never guess.\n- type_feature (Sofa Set): what kind of seat the sofa is, 1-3 words (Manual Double Reclining, Power Reclining, Wall Hugger). Never \"Modular\". A pull-out bed, console or cup holders are features, not a type_feature. Empty when there is no such type.\n- top_material (Dining Set, Counter Height Set): the material of the table top in 1-2 words (Wood, Sintered Stone, Glass, Marble).\n- seating_capacity (Dining Set, Counter Height Set): how many people the set seats, a number, from the description or the number of chairs.\n- frame_material (Bedroom Set): the bed frame material in 1-2 words (Wood, Metal, Upholstered), only when it is stated.\n- bed_size (Bedroom Set): the bed size (Twin, Full, Queen, King), from bundle_components.\n- set_name (Other Set): the name of the set kind (Office Set, Mattress Set, Occasional Set), as it is in the product type.\n- color: filter_color as supplied, the first if several; when the description names the finish (for example Natural Finish, Brown Cherry) use that wording. Never invent a color.\n- features: the 2-3 most distinctive parts or functions of the set, 1-4 words each, from selling_features, and tied to the whole set or to the piece that has them (Pull-out Bed, Drop-down Cup Holders, Charging Ports, Storage Drawers). No benefits, no repeat of the type_feature. Return an empty list when there is nothing worth adding."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "ac199b7c-158e-40cb-b466-68ac44958b9c",
+   "id": "38ab3b9b-c63b-49fa-bf37-9590bc30fbf4",
    "marketplace_code": "HD",
    "category": "Dining",
    "item_type": null,
@@ -5483,11 +5483,11 @@
     ]
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "fd192e7e-2887-4958-8426-aa8cfd33f8a2",
+   "id": "ab51cde8-e812-4995-8d84-aeb9e9f6b7ff",
    "marketplace_code": "HD",
    "category": "Dining",
    "item_type": null,
@@ -5543,11 +5543,11 @@
     "plan_system_prompt": "# FEATURE BULLETS — CONTENT SELECTION\n\nSelect exactly 6 distinct purchase-relevant selling points.\n\nFor each selling point select:\n\n- benefit\n- fact\n- use_case\n\nSelection logic:\n\n- Start from a concrete product fact.\n- Determine the most useful direct shopper benefit.\n- Select a natural use case when it helps explain the practical value.\n- Keep the 6 selling points meaningfully different.\n- Prioritize practical product-specific information."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "c3858f93-161d-425b-89c9-a96b907d0515",
+   "id": "2121c425-6cdb-436f-87af-82e5493bbcce",
    "marketplace_code": "HD",
    "category": "Dining",
    "item_type": null,
@@ -5556,11 +5556,11 @@
     "enabled": false
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "1bfd6641-2605-4b12-9b22-9e9ad4d5fe35",
+   "id": "77c2cc53-284f-429a-b18f-e5836368d302",
    "marketplace_code": "HD",
    "category": "Dining",
    "item_type": null,
@@ -5644,11 +5644,11 @@
     "plan_system_prompt": "# DESCRIPTION — SELLING STORY PLANNING\n\nPlan the description as a selling story rather than a collection of product specifications.\n\n## Select the content needed for the description:\n\n- primary_angle\n- 6 ordered story_beats\n\nFor each story beat, select:\n\n- role\n- selected_content\n- evidence_type\n- benefit_or_effect\n\nAllowed role values:\n\n- visual_identity\n- material_finish\n- core_function\n- functional_detail\n- shopper_benefit\n- usage_context\n- fit_fact\n\nAllowed evidence_type values:\n\n- verified_fact\n- photo_observation\n- verified_fact_plus_photo\n\n## Selection logic:\n\n- The primary_angle defines the central idea around which the product should be presented.\n- Prioritize approximately:\n  1. Product-defining differentiators\n  2. Visually distinctive design details\n  3. Major functional features\n  4. Direct shopper benefits\n  5. Meaningful material, upholstery, or finish\n  6. Natural usage context\n  7. Fit or capacity information when it materially helps the shopper\n- For important functional features, determine the direct shopper benefit during this planning step.\n- Usage context should be a natural environment or activity supported by the product type and selected functionality.\n- The description plan should complement the feature bullets rather than simply repeat all six bullet topics.\n- DO NOT select assembly required as a benefit for shopper"
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "9d737284-a750-4372-bb31-25ac2e702bdd",
+   "id": "e5743874-3be7-418e-bdd8-f6528ebeb0b5",
    "marketplace_code": "HD",
    "category": "Dining",
    "item_type": null,
@@ -5765,11 +5765,11 @@
     "plan_system_prompt": "# TITLE — CONTENT SELECTION\n\n## Select the content needed for the product title:\n\nThe title follows one formula, chosen by title_type (the formulas are written in the Call 2 prompt). First choose title_type, then fill only the fields that formula uses and leave every other field as an empty string.\n\n- title_type\n- collection_name\n- width\n- height\n- diameter\n- shape\n- color\n- top_material\n- number_of_pieces\n- seating_capacity\n- base_type\n- chair_type\n- seat_material\n- back_type\n- frame_material\n- number_included\n- features\n\n## title_type (choose exactly one):\n\n- Dining Set: a dining-height table with its chairs (and bench) sold as one item.\n- Counter Height Set: a counter-height or bar-height table (about 34 in. or higher) with its stools or chairs sold as one item.\n- Dining Table: a dining-height table sold alone.\n- Counter Height Table: a counter-height or bar-height table sold alone.\n- Dining Chair: a dining-height chair, sold alone or as a pair or set.\n- Counter Stool: a counter-height or bar-height stool or chair.\n- Buffet: a server, buffet or sideboard.\n- China Cabinet: a china cabinet, display cabinet or hutch.\n- Bench: a dining or entry bench.\n\nDecide from the product description, the features, the dimensions and the photo. Never decide from the model number alone.\n\n## Selection logic for each field (leave a field \"\" when its formula does not use it or the data does not say):\n\n- collection_name: marketplace_collection_name; \"【collection name placeholder】\" if missing.\n- width (Dining Table, China Cabinet, Bench): the first number of setup_size_raw as supplied (for example \"63\"), no unit. Empty for a round table (use diameter).\n- height (Counter Height Set, Counter Height Table, Counter Stool): the table's overall height in inches (the number that is the height in setup_size_raw), or the stool's seat height (seat_height). Number only.\n- diameter (Dining Table, round only): the diameter in inches, the first number of setup_size_raw. Number only; empty for a table that is not round.\n- shape (sets and tables): the table top: Round, Rectangular, Square or Oval, only when it is clear.\n- color: filter_color as supplied, the first if several; when the description names the wood finish (for example Natural Finish, Brown Cherry) use that finish name instead. Never invent a color.\n- top_material (sets, tables, Buffet): the material of the top only, in 1-2 words (Wood, Sintered Stone, Glass, Marble, Metal); for a Buffet the main material. Never fabric_content.\n- number_of_pieces (Dining Set, Counter Height Set): the total number of pieces (table plus every chair, stool and bench), a number, counted from the description or features.\n- seating_capacity (sets and tables): how many people it seats, a number, from the description or the number of chairs included.\n- base_type (Dining Table): the table base in 1-2 words (Pedestal, Trestle, Cylindrical Pedestal, X-Base). Do not write the word \"Base\".\n- chair_type (Dining Chair, Counter Stool): Dining Chair: Dining Chair, Dining Room Side Chair, Arm Chair or Counter Height Dining Chair. Counter Stool: Counter Height Stool, Bar Stool or Counter Height Chair.\n- seat_material (Dining Chair, Counter Stool, Bench): fabric_type or the seat material (Faux Leather, Textured Fabric, Wood). Never fabric_content (100% polyester), never color words.\n- back_type (Counter Stool): Swivel, High Back or Backless, only when it is clear.\n- frame_material (Counter Stool): Wood Frame or Metal Frame, only when it is clear.\n- number_included (Dining Chair, Counter Stool): how many chairs or stools are sold together as this one item, a number, only when it is more than 1.\n- features: the 2-3 most distinctive parts or functions, 1-4 words each, from selling_features (Built-in Wine Rack, Storage Drawers, Extension Leaf, Nailhead Trim, Swivel Seat). Identifying parts first, no benefits. Return an empty list when there is nothing worth adding."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "3c168406-f571-4c6c-80db-f802b89e7d15",
+   "id": "886dc75e-0125-41ec-b778-698f75d8e957",
    "marketplace_code": "HD",
    "category": "Dining",
    "item_type": "Dining Sets",
@@ -5808,11 +5808,11 @@
     ]
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "2f98d31b-7073-46e1-a642-d9e7ab6f168b",
+   "id": "637043c6-c145-4e7a-9570-cba80dccafa9",
    "marketplace_code": "HD",
    "category": "Dining",
    "item_type": "Dining Sets",
@@ -5868,11 +5868,11 @@
     "plan_system_prompt": "# FEATURE BULLETS — CONTENT SELECTION\n\nSelect exactly 6 distinct purchase-relevant selling points.\n\nFor each selling point select:\n\n- benefit\n- fact\n- use_case\n\nSelection logic:\n\n- Start from a concrete product fact.\n- Determine the most useful direct shopper benefit.\n- Select a natural use case when it helps explain the practical value.\n- Keep the 6 selling points meaningfully different.\n- Prioritize practical product-specific information."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "fcd12f35-c182-4cd9-ae41-b2ae9f1c57b7",
+   "id": "e04a84b7-f559-4a66-971c-0c431405683f",
    "marketplace_code": "HD",
    "category": "Dining",
    "item_type": "Dining Sets",
@@ -5881,11 +5881,11 @@
     "enabled": false
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "972935b8-baca-47f0-a050-fe8ae6c40304",
+   "id": "5bf9b287-42a4-4bd7-8ba5-390ba6f1c9c7",
    "marketplace_code": "HD",
    "category": "Dining",
    "item_type": "Dining Sets",
@@ -5969,11 +5969,11 @@
     "plan_system_prompt": "# DESCRIPTION — SELLING STORY PLANNING\n\nPlan the description as a selling story rather than a collection of product specifications.\n\n## Select the content needed for the description:\n\n- primary_angle\n- 6 ordered story_beats\n\nFor each story beat, select:\n\n- role\n- selected_content\n- evidence_type\n- benefit_or_effect\n\nAllowed role values:\n\n- visual_identity\n- material_finish\n- core_function\n- functional_detail\n- shopper_benefit\n- usage_context\n- fit_fact\n\nAllowed evidence_type values:\n\n- verified_fact\n- photo_observation\n- verified_fact_plus_photo\n\n## Selection logic:\n\n- The primary_angle defines the central idea around which the product should be presented.\n- Prioritize approximately:\n  1. Product-defining differentiators\n  2. Visually distinctive design details\n  3. Major functional features\n  4. Direct shopper benefits\n  5. Meaningful material, upholstery, or finish\n  6. Natural usage context\n  7. Fit or capacity information when it materially helps the shopper\n- For important functional features, determine the direct shopper benefit during this planning step.\n- Usage context should be a natural environment or activity supported by the product type and selected functionality.\n- The description plan should complement the feature bullets rather than simply repeat all six bullet topics.\n- DO NOT select assembly required as a benefit for shopper"
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "301d3121-f643-4ea1-a6eb-0cc0e609faf9",
+   "id": "1f9ea4bd-7daf-4cd5-984b-7ac9743fe003",
    "marketplace_code": "HD",
    "category": "Dining",
    "item_type": "Dining Sets",
@@ -6082,11 +6082,11 @@
     "plan_system_prompt": "# TITLE — CONTENT SELECTION\n\n## Select the content needed for the product title:\n\nThe title follows one formula, chosen by title_type (the formulas are written in the Call 2 prompt). First choose title_type, then fill only the fields that formula uses and leave every other field as an empty string.\n\n- title_type\n- collection_name\n- width\n- height\n- arm_style\n- upholstery_material\n- shape\n- number_of_pieces\n- type_feature\n- top_material\n- seating_capacity\n- frame_material\n- bed_size\n- set_name\n- color\n- features\n\n## title_type (choose exactly one):\n\n- Sofa Set: a living room set built around a sofa (sofa with loveseat and/or chair).\n- Dining Set: a dining-height table with its chairs (and bench).\n- Counter Height Set: a counter-height or bar-height table (about 34 in. or higher) with its stools or chairs.\n- Bedroom Set: a bedroom set (bed with night stand, dresser, mirror, chest), including youth bedroom sets.\n- Other Set: any other set (office set, mattress set, occasional set).\n\nDecide from bundle_components, the product description, the features and the photo.\n\n## Selection logic for each field (leave a field \"\" when its formula does not use it or the data does not say):\n\n- collection_name: marketplace_collection_name; \"【collection name placeholder】\" if missing.\n- width (Sofa Set): the width in inches of the sofa piece of the set (the longest seating piece in bundle_components), as supplied (for example \"84\"), no unit.\n- height (Counter Height Set): the table's height in inches, from bundle_components, a number.\n- arm_style (Sofa Set): the arm shape, in 1-2 words, only when the features or description state it or the photo clearly shows it (for example Track Arm, Square Arm, Rolled Arm, Slope Arm, Pillow Top Arm). Empty if you cannot tell.\n- upholstery_material (Sofa Set): fabric_type (for example Microfiber, Chenille, Faux Leather). Never fabric_content (100% polyester), never color or texture words.\n- shape (Sofa Set, Dining Set, Counter Height Set): Sofa Set: \"Rectangle\" for straight sofas. Tables: Round, Rectangular, Square or Oval, only when it is clear.\n- number_of_pieces: the total number of pieces: add up the quantities in bundle_components, a number. Empty if the pieces cannot be determined; never guess.\n- type_feature (Sofa Set): what kind of seat the sofa is, 1-3 words (Manual Double Reclining, Power Reclining, Wall Hugger). Never \"Modular\". A pull-out bed, console or cup holders are features, not a type_feature. Empty when there is no such type.\n- top_material (Dining Set, Counter Height Set): the material of the table top in 1-2 words (Wood, Sintered Stone, Glass, Marble).\n- seating_capacity (Dining Set, Counter Height Set): how many people the set seats, a number, from the description or the number of chairs.\n- frame_material (Bedroom Set): the bed frame material in 1-2 words (Wood, Metal, Upholstered), only when it is stated.\n- bed_size (Bedroom Set): the bed size (Twin, Full, Queen, King), from bundle_components.\n- set_name (Other Set): the name of the set kind (Office Set, Mattress Set, Occasional Set), as it is in the product type.\n- color: filter_color as supplied, the first if several; when the description names the finish (for example Natural Finish, Brown Cherry) use that wording. Never invent a color.\n- features: the 2-3 most distinctive parts or functions of the set, 1-4 words each, from selling_features, and tied to the whole set or to the piece that has them (Pull-out Bed, Drop-down Cup Holders, Charging Ports, Storage Drawers). No benefits, no repeat of the type_feature. Return an empty list when there is nothing worth adding."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "411e1d05-0e9e-42f0-b2a6-1e34a636615e",
+   "id": "fc1a4a60-4740-4f08-bfd6-c290d42af57f",
    "marketplace_code": "HD",
    "category": "Mattress",
    "item_type": "Mattress Set",
@@ -6125,11 +6125,11 @@
     ]
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "15b1bdbe-bd75-4ffc-a8aa-e6d28fcdcefa",
+   "id": "584520a6-8cc5-4868-a48b-cbbdc5136621",
    "marketplace_code": "HD",
    "category": "Mattress",
    "item_type": "Mattress Set",
@@ -6185,11 +6185,11 @@
     "plan_system_prompt": "# FEATURE BULLETS — CONTENT SELECTION\n\nSelect exactly 6 distinct purchase-relevant selling points.\n\nFor each selling point select:\n\n- benefit\n- fact\n- use_case\n\nSelection logic:\n\n- Start from a concrete product fact.\n- Determine the most useful direct shopper benefit.\n- Select a natural use case when it helps explain the practical value.\n- Keep the 6 selling points meaningfully different.\n- Prioritize practical product-specific information."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "2811ed48-14f5-46d0-96b3-7053cd4a40be",
+   "id": "4c17171a-f0c0-4c03-82a7-3c6c2712116d",
    "marketplace_code": "HD",
    "category": "Mattress",
    "item_type": "Mattress Set",
@@ -6198,11 +6198,11 @@
     "enabled": false
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "7a3c6e03-b919-4a5d-87a3-0ecde9fbe50d",
+   "id": "30e2886d-ccf4-4313-9828-757129e423c7",
    "marketplace_code": "HD",
    "category": "Mattress",
    "item_type": "Mattress Set",
@@ -6286,11 +6286,11 @@
     "plan_system_prompt": "# DESCRIPTION — SELLING STORY PLANNING\n\nPlan the description as a selling story rather than a collection of product specifications.\n\n## Select the content needed for the description:\n\n- primary_angle\n- 6 ordered story_beats\n\nFor each story beat, select:\n\n- role\n- selected_content\n- evidence_type\n- benefit_or_effect\n\nAllowed role values:\n\n- visual_identity\n- material_finish\n- core_function\n- functional_detail\n- shopper_benefit\n- usage_context\n- fit_fact\n\nAllowed evidence_type values:\n\n- verified_fact\n- photo_observation\n- verified_fact_plus_photo\n\n## Selection logic:\n\n- The primary_angle defines the central idea around which the product should be presented.\n- Prioritize approximately:\n  1. Product-defining differentiators\n  2. Visually distinctive design details\n  3. Major functional features\n  4. Direct shopper benefits\n  5. Meaningful material, upholstery, or finish\n  6. Natural usage context\n  7. Fit or capacity information when it materially helps the shopper\n- For important functional features, determine the direct shopper benefit during this planning step.\n- Usage context should be a natural environment or activity supported by the product type and selected functionality.\n- The description plan should complement the feature bullets rather than simply repeat all six bullet topics.\n- DO NOT select assembly required as a benefit for shopper"
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "c17d1c11-9ff5-43f6-a652-f60f101b8db2",
+   "id": "81ef79ba-318f-4221-88d3-6b92ee75ce39",
    "marketplace_code": "HD",
    "category": "Mattress",
    "item_type": "Mattress Set",
@@ -6399,11 +6399,11 @@
     "plan_system_prompt": "# TITLE — CONTENT SELECTION\n\n## Select the content needed for the product title:\n\nThe title follows one formula, chosen by title_type (the formulas are written in the Call 2 prompt). First choose title_type, then fill only the fields that formula uses and leave every other field as an empty string.\n\n- title_type\n- collection_name\n- width\n- height\n- arm_style\n- upholstery_material\n- shape\n- number_of_pieces\n- type_feature\n- top_material\n- seating_capacity\n- frame_material\n- bed_size\n- set_name\n- color\n- features\n\n## title_type (choose exactly one):\n\n- Sofa Set: a living room set built around a sofa (sofa with loveseat and/or chair).\n- Dining Set: a dining-height table with its chairs (and bench).\n- Counter Height Set: a counter-height or bar-height table (about 34 in. or higher) with its stools or chairs.\n- Bedroom Set: a bedroom set (bed with night stand, dresser, mirror, chest), including youth bedroom sets.\n- Other Set: any other set (office set, mattress set, occasional set).\n\nDecide from bundle_components, the product description, the features and the photo.\n\n## Selection logic for each field (leave a field \"\" when its formula does not use it or the data does not say):\n\n- collection_name: marketplace_collection_name; \"【collection name placeholder】\" if missing.\n- width (Sofa Set): the width in inches of the sofa piece of the set (the longest seating piece in bundle_components), as supplied (for example \"84\"), no unit.\n- height (Counter Height Set): the table's height in inches, from bundle_components, a number.\n- arm_style (Sofa Set): the arm shape, in 1-2 words, only when the features or description state it or the photo clearly shows it (for example Track Arm, Square Arm, Rolled Arm, Slope Arm, Pillow Top Arm). Empty if you cannot tell.\n- upholstery_material (Sofa Set): fabric_type (for example Microfiber, Chenille, Faux Leather). Never fabric_content (100% polyester), never color or texture words.\n- shape (Sofa Set, Dining Set, Counter Height Set): Sofa Set: \"Rectangle\" for straight sofas. Tables: Round, Rectangular, Square or Oval, only when it is clear.\n- number_of_pieces: the total number of pieces: add up the quantities in bundle_components, a number. Empty if the pieces cannot be determined; never guess.\n- type_feature (Sofa Set): what kind of seat the sofa is, 1-3 words (Manual Double Reclining, Power Reclining, Wall Hugger). Never \"Modular\". A pull-out bed, console or cup holders are features, not a type_feature. Empty when there is no such type.\n- top_material (Dining Set, Counter Height Set): the material of the table top in 1-2 words (Wood, Sintered Stone, Glass, Marble).\n- seating_capacity (Dining Set, Counter Height Set): how many people the set seats, a number, from the description or the number of chairs.\n- frame_material (Bedroom Set): the bed frame material in 1-2 words (Wood, Metal, Upholstered), only when it is stated.\n- bed_size (Bedroom Set): the bed size (Twin, Full, Queen, King), from bundle_components.\n- set_name (Other Set): the name of the set kind (Office Set, Mattress Set, Occasional Set), as it is in the product type.\n- color: filter_color as supplied, the first if several; when the description names the finish (for example Natural Finish, Brown Cherry) use that wording. Never invent a color.\n- features: the 2-3 most distinctive parts or functions of the set, 1-4 words each, from selling_features, and tied to the whole set or to the piece that has them (Pull-out Bed, Drop-down Cup Holders, Charging Ports, Storage Drawers). No benefits, no repeat of the type_feature. Return an empty list when there is nothing worth adding."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "fc0402fe-47b2-4f36-9af8-c860abb0266f",
+   "id": "2b513fa9-3e03-41a3-9c17-584dc07f4add",
    "marketplace_code": "HD",
    "category": "Occasional",
    "item_type": null,
@@ -6442,11 +6442,11 @@
     ]
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "2fccbe88-a827-498f-b45d-593bc4a2b815",
+   "id": "a7c64b76-2ab3-4151-af33-2de349941a14",
    "marketplace_code": "HD",
    "category": "Occasional",
    "item_type": null,
@@ -6502,11 +6502,11 @@
     "plan_system_prompt": "# FEATURE BULLETS — CONTENT SELECTION\n\nSelect exactly 6 distinct purchase-relevant selling points.\n\nFor each selling point select:\n\n- benefit\n- fact\n- use_case\n\nSelection logic:\n\n- Start from a concrete product fact.\n- Determine the most useful direct shopper benefit.\n- Select a natural use case when it helps explain the practical value.\n- Keep the 6 selling points meaningfully different.\n- Prioritize practical product-specific information."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "e85641fc-b2af-4d3c-b8e0-c19996a4e803",
+   "id": "070c14e4-28e6-4acb-a91f-8caca6c80cf0",
    "marketplace_code": "HD",
    "category": "Occasional",
    "item_type": null,
@@ -6515,11 +6515,11 @@
     "enabled": false
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "ca5b509d-ce9f-4270-85c3-72713faf690e",
+   "id": "ef027725-39c9-4a0d-80e0-8bd6c4d1c8a8",
    "marketplace_code": "HD",
    "category": "Occasional",
    "item_type": null,
@@ -6603,11 +6603,11 @@
     "plan_system_prompt": "# DESCRIPTION — SELLING STORY PLANNING\n\nPlan the description as a selling story rather than a collection of product specifications.\n\n## Select the content needed for the description:\n\n- primary_angle\n- 6 ordered story_beats\n\nFor each story beat, select:\n\n- role\n- selected_content\n- evidence_type\n- benefit_or_effect\n\nAllowed role values:\n\n- visual_identity\n- material_finish\n- core_function\n- functional_detail\n- shopper_benefit\n- usage_context\n- fit_fact\n\nAllowed evidence_type values:\n\n- verified_fact\n- photo_observation\n- verified_fact_plus_photo\n\n## Selection logic:\n\n- The primary_angle defines the central idea around which the product should be presented.\n- Prioritize approximately:\n  1. Product-defining differentiators\n  2. Visually distinctive design details\n  3. Major functional features\n  4. Direct shopper benefits\n  5. Meaningful material, upholstery, or finish\n  6. Natural usage context\n  7. Fit or capacity information when it materially helps the shopper\n- For important functional features, determine the direct shopper benefit during this planning step.\n- Usage context should be a natural environment or activity supported by the product type and selected functionality.\n- The description plan should complement the feature bullets rather than simply repeat all six bullet topics.\n- DO NOT select assembly required as a benefit for shopper"
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "a330b7fb-04ca-48a5-b845-4aa22996aed2",
+   "id": "d9e809e7-252f-47dc-941f-901e4d52b092",
    "marketplace_code": "HD",
    "category": "Occasional",
    "item_type": null,
@@ -6682,11 +6682,11 @@
     "plan_system_prompt": "# TITLE — CONTENT SELECTION\n\n## Select the content needed for the product title:\n\nThe title follows one formula, chosen by title_type (the formulas are written in the Call 2 prompt). First choose title_type, then fill only the fields that formula uses and leave every other field as an empty string.\n\n- title_type\n- collection_name\n- color\n- width\n- diameter\n- shape\n- top_material\n- features\n\n## title_type (choose exactly one):\n\n- End Table: a small table that stands beside a sofa or chair.\n- Cocktail Table: a large low table in front of a sofa (coffee table).\n- Sofa Table: a long narrow table behind a sofa or against a wall (console table).\n\nDecide from the product description, the features, the dimensions and the photo. Never decide from the model number alone.\n\n## Selection logic for each field (leave a field \"\" when its formula does not use it or the data does not say):\n\n- collection_name: marketplace_collection_name; \"【collection name placeholder】\" if missing.\n- color: filter_color as supplied, the first if several; when the description names the finish (for example White Finish, Dark Cherry Finish, Navy Blue) use that wording. Never invent a color.\n- width (End Table, Cocktail Table, Sofa Table): the first number of setup_size_raw as supplied (for example \"24\"), no unit.\n- diameter (round tables): the diameter in inches, a number; then width stays empty.\n- shape (tables): the outline of the top: Round, Rectangular, Square or Oval, only when it is clear.\n- top_material (tables): the material in 1-2 words (Wood, Glass, Marble, Metal), as the main material of the top or body. Never fabric_content.\n- features: the 2-3 most distinctive parts or functions, 1-4 words each, from selling_features (Hidden Desk, Storage Bench, Bookcase Headboard, Charging Ports, Casters). Identifying parts first, no benefits. Return an empty list when there is nothing worth adding."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "1d84f61d-67a3-4dfa-9bc5-1eca79d22418",
+   "id": "65ed7fdd-0a89-4ca9-864e-7019fbe4d1b7",
    "marketplace_code": "HD",
    "category": "Office",
    "item_type": "Office Set",
@@ -6725,11 +6725,11 @@
     ]
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "3984aa99-13d0-4911-bbd7-37f1be8019ae",
+   "id": "1971c54f-9cda-4191-b38b-c5a140dfb759",
    "marketplace_code": "HD",
    "category": "Office",
    "item_type": "Office Set",
@@ -6785,11 +6785,11 @@
     "plan_system_prompt": "# FEATURE BULLETS — CONTENT SELECTION\n\nSelect exactly 6 distinct purchase-relevant selling points.\n\nFor each selling point select:\n\n- benefit\n- fact\n- use_case\n\nSelection logic:\n\n- Start from a concrete product fact.\n- Determine the most useful direct shopper benefit.\n- Select a natural use case when it helps explain the practical value.\n- Keep the 6 selling points meaningfully different.\n- Prioritize practical product-specific information."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "1e53875e-d5e2-4d66-a76d-be120eb3e765",
+   "id": "ee5291a9-a932-49bc-9e2a-0d8fbaf907d8",
    "marketplace_code": "HD",
    "category": "Office",
    "item_type": "Office Set",
@@ -6798,11 +6798,11 @@
     "enabled": false
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "8dbc4a9b-1fda-49a1-8d0f-2672a1e938b0",
+   "id": "79056e49-b4e5-4ebb-9a41-66dc9d51906a",
    "marketplace_code": "HD",
    "category": "Office",
    "item_type": "Office Set",
@@ -6886,11 +6886,11 @@
     "plan_system_prompt": "# DESCRIPTION — SELLING STORY PLANNING\n\nPlan the description as a selling story rather than a collection of product specifications.\n\n## Select the content needed for the description:\n\n- primary_angle\n- 6 ordered story_beats\n\nFor each story beat, select:\n\n- role\n- selected_content\n- evidence_type\n- benefit_or_effect\n\nAllowed role values:\n\n- visual_identity\n- material_finish\n- core_function\n- functional_detail\n- shopper_benefit\n- usage_context\n- fit_fact\n\nAllowed evidence_type values:\n\n- verified_fact\n- photo_observation\n- verified_fact_plus_photo\n\n## Selection logic:\n\n- The primary_angle defines the central idea around which the product should be presented.\n- Prioritize approximately:\n  1. Product-defining differentiators\n  2. Visually distinctive design details\n  3. Major functional features\n  4. Direct shopper benefits\n  5. Meaningful material, upholstery, or finish\n  6. Natural usage context\n  7. Fit or capacity information when it materially helps the shopper\n- For important functional features, determine the direct shopper benefit during this planning step.\n- Usage context should be a natural environment or activity supported by the product type and selected functionality.\n- The description plan should complement the feature bullets rather than simply repeat all six bullet topics.\n- DO NOT select assembly required as a benefit for shopper"
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "822a1e5e-5b82-407f-99da-74c0b4755173",
+   "id": "67c381c7-d56c-4517-bfa9-1aa8aff5939d",
    "marketplace_code": "HD",
    "category": "Office",
    "item_type": "Office Set",
@@ -6999,11 +6999,11 @@
     "plan_system_prompt": "# TITLE — CONTENT SELECTION\n\n## Select the content needed for the product title:\n\nThe title follows one formula, chosen by title_type (the formulas are written in the Call 2 prompt). First choose title_type, then fill only the fields that formula uses and leave every other field as an empty string.\n\n- title_type\n- collection_name\n- width\n- height\n- arm_style\n- upholstery_material\n- shape\n- number_of_pieces\n- type_feature\n- top_material\n- seating_capacity\n- frame_material\n- bed_size\n- set_name\n- color\n- features\n\n## title_type (choose exactly one):\n\n- Sofa Set: a living room set built around a sofa (sofa with loveseat and/or chair).\n- Dining Set: a dining-height table with its chairs (and bench).\n- Counter Height Set: a counter-height or bar-height table (about 34 in. or higher) with its stools or chairs.\n- Bedroom Set: a bedroom set (bed with night stand, dresser, mirror, chest), including youth bedroom sets.\n- Other Set: any other set (office set, mattress set, occasional set).\n\nDecide from bundle_components, the product description, the features and the photo.\n\n## Selection logic for each field (leave a field \"\" when its formula does not use it or the data does not say):\n\n- collection_name: marketplace_collection_name; \"【collection name placeholder】\" if missing.\n- width (Sofa Set): the width in inches of the sofa piece of the set (the longest seating piece in bundle_components), as supplied (for example \"84\"), no unit.\n- height (Counter Height Set): the table's height in inches, from bundle_components, a number.\n- arm_style (Sofa Set): the arm shape, in 1-2 words, only when the features or description state it or the photo clearly shows it (for example Track Arm, Square Arm, Rolled Arm, Slope Arm, Pillow Top Arm). Empty if you cannot tell.\n- upholstery_material (Sofa Set): fabric_type (for example Microfiber, Chenille, Faux Leather). Never fabric_content (100% polyester), never color or texture words.\n- shape (Sofa Set, Dining Set, Counter Height Set): Sofa Set: \"Rectangle\" for straight sofas. Tables: Round, Rectangular, Square or Oval, only when it is clear.\n- number_of_pieces: the total number of pieces: add up the quantities in bundle_components, a number. Empty if the pieces cannot be determined; never guess.\n- type_feature (Sofa Set): what kind of seat the sofa is, 1-3 words (Manual Double Reclining, Power Reclining, Wall Hugger). Never \"Modular\". A pull-out bed, console or cup holders are features, not a type_feature. Empty when there is no such type.\n- top_material (Dining Set, Counter Height Set): the material of the table top in 1-2 words (Wood, Sintered Stone, Glass, Marble).\n- seating_capacity (Dining Set, Counter Height Set): how many people the set seats, a number, from the description or the number of chairs.\n- frame_material (Bedroom Set): the bed frame material in 1-2 words (Wood, Metal, Upholstered), only when it is stated.\n- bed_size (Bedroom Set): the bed size (Twin, Full, Queen, King), from bundle_components.\n- set_name (Other Set): the name of the set kind (Office Set, Mattress Set, Occasional Set), as it is in the product type.\n- color: filter_color as supplied, the first if several; when the description names the finish (for example Natural Finish, Brown Cherry) use that wording. Never invent a color.\n- features: the 2-3 most distinctive parts or functions of the set, 1-4 words each, from selling_features, and tied to the whole set or to the piece that has them (Pull-out Bed, Drop-down Cup Holders, Charging Ports, Storage Drawers). No benefits, no repeat of the type_feature. Return an empty list when there is nothing worth adding."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "b6196eaf-a492-4820-bb31-17d1f06ca385",
+   "id": "e3b25f1d-d38d-4005-8595-5cbd60921285",
    "marketplace_code": "HD",
    "category": "Seating",
    "item_type": null,
@@ -7042,11 +7042,11 @@
     ]
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "ea3308ce-2b61-4111-bb3a-00ad941806ab",
+   "id": "c74fc485-6383-4361-a015-42a46a027145",
    "marketplace_code": "HD",
    "category": "Seating",
    "item_type": null,
@@ -7102,11 +7102,11 @@
     "plan_system_prompt": "# FEATURE BULLETS — CONTENT SELECTION\n\nSelect exactly 6 distinct purchase-relevant selling points.\n\nFor each selling point select:\n\n- benefit\n- fact\n- use_case\n\nSelection logic:\n\n- Start from a concrete product fact.\n- Determine the most useful direct shopper benefit.\n- Select a natural use case when it helps explain the practical value.\n- Keep the 6 selling points meaningfully different.\n- Prioritize practical product-specific information."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "cd34f509-fdb9-45b4-8b0e-5d8a75628254",
+   "id": "64dd35c7-310b-4490-8530-60aee9ae2ce6",
    "marketplace_code": "HD",
    "category": "Seating",
    "item_type": null,
@@ -7115,11 +7115,11 @@
     "enabled": false
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "1f9066c7-a1b9-40b5-8a1f-7ecf1e7112c7",
+   "id": "f4a9828a-2727-44cb-acef-aa2f670bf4b8",
    "marketplace_code": "HD",
    "category": "Seating",
    "item_type": null,
@@ -7203,11 +7203,11 @@
     "plan_system_prompt": "# DESCRIPTION — SELLING STORY PLANNING\n\nPlan the description as a selling story rather than a collection of product specifications.\n\n## Select the content needed for the description:\n\n- primary_angle\n- 6 ordered story_beats\n\nFor each story beat, select:\n\n- role\n- selected_content\n- evidence_type\n- benefit_or_effect\n\nAllowed role values:\n\n- visual_identity\n- material_finish\n- core_function\n- functional_detail\n- shopper_benefit\n- usage_context\n- fit_fact\n\nAllowed evidence_type values:\n\n- verified_fact\n- photo_observation\n- verified_fact_plus_photo\n\n## Selection logic:\n\n- The primary_angle defines the central idea around which the product should be presented.\n- Prioritize approximately:\n  1. Product-defining differentiators\n  2. Visually distinctive design details\n  3. Major functional features\n  4. Direct shopper benefits\n  5. Meaningful material, upholstery, or finish\n  6. Natural usage context\n  7. Fit or capacity information when it materially helps the shopper\n- For important functional features, determine the direct shopper benefit during this planning step.\n- Usage context should be a natural environment or activity supported by the product type and selected functionality.\n- The description plan should complement the feature bullets rather than simply repeat all six bullet topics.\n- DO NOT select assembly required as a benefit for shopper"
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "a2cec82c-7fab-4288-b802-af985a931a7c",
+   "id": "f344267d-7e89-4228-8624-b25bab3519f9",
    "marketplace_code": "HD",
    "category": "Seating",
    "item_type": null,
@@ -7302,11 +7302,11 @@
     "plan_system_prompt": "# TITLE — CONTENT SELECTION\n\n## Select the content needed for the product title:\n\nThe title follows one formula, chosen by title_type (the formulas are written in the Call 2 prompt). First choose title_type, then fill only the fields that formula uses and leave every other field as an empty string.\n\n- title_type\n- collection_name\n- width\n- arm_style\n- number_of_pieces\n- upholstery_material\n- shape\n- type_feature\n- seats\n- chair_type\n- features\n- color\n\n## title_type (choose exactly one):\n\n- Sofa: a straight 3-seat sofa, including reclining and sleeper sofas.\n- Sectional Sofa: a modular or multi-piece sectional (two or more pieces that make one sectional, with or without a chaise or an ottoman).\n- Loveseat: a 2-seat sofa.\n- Recliner: a single reclining chair (manual, power, wall-hugger, glider, lift).\n- Chair: an accent, arm, side, swivel, armless or convertible chair that does not recline.\n- Ottoman: an ottoman, pouf or footstool.\n- Chaise Lounge: a chaise lounge.\n\nDecide from the product description, the features, the dimensions and the photo. Never decide from the model number alone.\n\n## Selection logic for each field (leave a field \"\" when its formula does not use it or the data does not say):\n\n- collection_name: marketplace_collection_name; \"【collection name placeholder】\" if missing.\n- width (Sofa, Sectional Sofa, Loveseat): the first number of setup_size_raw as supplied (for example \"107.5\"), no unit.\n- arm_style (Sofa, Sectional Sofa): Track Arm, Square Arm, Rolled Arm, Slope Arm, Pillow Top Arm, Straight Arm or Flared Arm, only when the features or description state it or the photo clearly shows it.\n- number_of_pieces (Sectional Sofa): a number, counted from the description; an included ottoman or chaise counts.\n- upholstery_material: fabric_type (for example Microfiber, Chenille, Faux Leather). Never fabric_content (100% polyester), never color or texture words.\n- shape: \"Rectangle\" for a straight Sofa; Square, Round or Rectangle for an Ottoman.\n- type_feature (Sofa, Sectional Sofa, Loveseat, Recliner): 1-3 words that sit before the product word (Manual Double Reclining, Power Reclining, Wall Hugger, Manual Push Back, Glider, Power Lift). Never \"Modular\". A pull-out bed, console or cup holders are features, not a type_feature.\n- seats (Loveseat): \"2-Seater\".\n- chair_type (Chair): \"Arm Chair\" for a chair with arms, with Swivel or Convertible in front when it does; Side Chair or Armless Chair only without arms; Accent Chair only when the description says so.\n- features: the 2-3 most distinctive parts or functions, 1-4 words each, from selling_features (Pull-out Bed, Drop-down Cup Holders, Arms with Shelves, Charging Ports, Hidden Storage, Reversible Chaise). Identifying parts first, no benefits, no repeat of the type_feature. When arm_style, number_of_pieces and type_feature are all filled, keep 2 so the title fits 120 characters.\n- color: filter_color as supplied, the first if several; never invent."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "0dc60425-f73c-4c06-a677-d987055ddb28",
+   "id": "767d65b4-6ec6-44f7-aa92-f6c567530a34",
    "marketplace_code": "HD",
    "category": "Seating",
    "item_type": "Living Room Set",
@@ -7345,11 +7345,11 @@
     ]
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "0155d62c-767f-4d63-99fc-e9a9dd3ed767",
+   "id": "583e5aa6-d456-404b-9cfe-1c0910bdabd0",
    "marketplace_code": "HD",
    "category": "Seating",
    "item_type": "Living Room Set",
@@ -7405,11 +7405,11 @@
     "plan_system_prompt": "# FEATURE BULLETS — CONTENT SELECTION\n\nSelect exactly 6 distinct purchase-relevant selling points.\n\nFor each selling point select:\n\n- benefit\n- fact\n- use_case\n\nSelection logic:\n\n- Start from a concrete product fact.\n- Determine the most useful direct shopper benefit.\n- Select a natural use case when it helps explain the practical value.\n- Keep the 6 selling points meaningfully different.\n- Prioritize practical product-specific information."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "a27c0b41-327a-4494-91bc-09f1c155bdf7",
+   "id": "fafb3dec-3b3c-448f-b49b-bd4388860abf",
    "marketplace_code": "HD",
    "category": "Seating",
    "item_type": "Living Room Set",
@@ -7418,11 +7418,11 @@
     "enabled": false
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "069c8011-9931-4926-8112-992c39380ef3",
+   "id": "d38cbc1c-e169-4d90-b3ed-3e3b80f47558",
    "marketplace_code": "HD",
    "category": "Seating",
    "item_type": "Living Room Set",
@@ -7506,11 +7506,11 @@
     "plan_system_prompt": "# DESCRIPTION — SELLING STORY PLANNING\n\nPlan the description as a selling story rather than a collection of product specifications.\n\n## Select the content needed for the description:\n\n- primary_angle\n- 6 ordered story_beats\n\nFor each story beat, select:\n\n- role\n- selected_content\n- evidence_type\n- benefit_or_effect\n\nAllowed role values:\n\n- visual_identity\n- material_finish\n- core_function\n- functional_detail\n- shopper_benefit\n- usage_context\n- fit_fact\n\nAllowed evidence_type values:\n\n- verified_fact\n- photo_observation\n- verified_fact_plus_photo\n\n## Selection logic:\n\n- The primary_angle defines the central idea around which the product should be presented.\n- Prioritize approximately:\n  1. Product-defining differentiators\n  2. Visually distinctive design details\n  3. Major functional features\n  4. Direct shopper benefits\n  5. Meaningful material, upholstery, or finish\n  6. Natural usage context\n  7. Fit or capacity information when it materially helps the shopper\n- For important functional features, determine the direct shopper benefit during this planning step.\n- Usage context should be a natural environment or activity supported by the product type and selected functionality.\n- The description plan should complement the feature bullets rather than simply repeat all six bullet topics.\n- DO NOT select assembly required as a benefit for shopper"
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "24fac85a-1de5-4090-acb5-bc74c8b584d6",
+   "id": "1a2c9edf-0b37-4767-bf67-a4dc876b0179",
    "marketplace_code": "HD",
    "category": "Seating",
    "item_type": "Living Room Set",
@@ -7619,11 +7619,11 @@
     "plan_system_prompt": "# TITLE — CONTENT SELECTION\n\n## Select the content needed for the product title:\n\nThe title follows one formula, chosen by title_type (the formulas are written in the Call 2 prompt). First choose title_type, then fill only the fields that formula uses and leave every other field as an empty string.\n\n- title_type\n- collection_name\n- width\n- height\n- arm_style\n- upholstery_material\n- shape\n- number_of_pieces\n- type_feature\n- top_material\n- seating_capacity\n- frame_material\n- bed_size\n- set_name\n- color\n- features\n\n## title_type (choose exactly one):\n\n- Sofa Set: a living room set built around a sofa (sofa with loveseat and/or chair).\n- Dining Set: a dining-height table with its chairs (and bench).\n- Counter Height Set: a counter-height or bar-height table (about 34 in. or higher) with its stools or chairs.\n- Bedroom Set: a bedroom set (bed with night stand, dresser, mirror, chest), including youth bedroom sets.\n- Other Set: any other set (office set, mattress set, occasional set).\n\nDecide from bundle_components, the product description, the features and the photo.\n\n## Selection logic for each field (leave a field \"\" when its formula does not use it or the data does not say):\n\n- collection_name: marketplace_collection_name; \"【collection name placeholder】\" if missing.\n- width (Sofa Set): the width in inches of the sofa piece of the set (the longest seating piece in bundle_components), as supplied (for example \"84\"), no unit.\n- height (Counter Height Set): the table's height in inches, from bundle_components, a number.\n- arm_style (Sofa Set): the arm shape, in 1-2 words, only when the features or description state it or the photo clearly shows it (for example Track Arm, Square Arm, Rolled Arm, Slope Arm, Pillow Top Arm). Empty if you cannot tell.\n- upholstery_material (Sofa Set): fabric_type (for example Microfiber, Chenille, Faux Leather). Never fabric_content (100% polyester), never color or texture words.\n- shape (Sofa Set, Dining Set, Counter Height Set): Sofa Set: \"Rectangle\" for straight sofas. Tables: Round, Rectangular, Square or Oval, only when it is clear.\n- number_of_pieces: the total number of pieces: add up the quantities in bundle_components, a number. Empty if the pieces cannot be determined; never guess.\n- type_feature (Sofa Set): what kind of seat the sofa is, 1-3 words (Manual Double Reclining, Power Reclining, Wall Hugger). Never \"Modular\". A pull-out bed, console or cup holders are features, not a type_feature. Empty when there is no such type.\n- top_material (Dining Set, Counter Height Set): the material of the table top in 1-2 words (Wood, Sintered Stone, Glass, Marble).\n- seating_capacity (Dining Set, Counter Height Set): how many people the set seats, a number, from the description or the number of chairs.\n- frame_material (Bedroom Set): the bed frame material in 1-2 words (Wood, Metal, Upholstered), only when it is stated.\n- bed_size (Bedroom Set): the bed size (Twin, Full, Queen, King), from bundle_components.\n- set_name (Other Set): the name of the set kind (Office Set, Mattress Set, Occasional Set), as it is in the product type.\n- color: filter_color as supplied, the first if several; when the description names the finish (for example Natural Finish, Brown Cherry) use that wording. Never invent a color.\n- features: the 2-3 most distinctive parts or functions of the set, 1-4 words each, from selling_features, and tied to the whole set or to the piece that has them (Pull-out Bed, Drop-down Cup Holders, Charging Ports, Storage Drawers). No benefits, no repeat of the type_feature. Return an empty list when there is nothing worth adding."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "d76f70bd-a6ee-489b-bba3-5e6ee52a6abf",
+   "id": "4a29b46c-ca96-4ec1-acf9-8c1c2fc1e30e",
    "marketplace_code": "HD",
    "category": "Youth",
    "item_type": null,
@@ -7662,11 +7662,11 @@
     ]
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "833d6402-54cf-43ba-970f-de788af304ba",
+   "id": "939b67db-984a-4eb1-b5b0-d7c3c9a3b250",
    "marketplace_code": "HD",
    "category": "Youth",
    "item_type": null,
@@ -7722,11 +7722,11 @@
     "plan_system_prompt": "# FEATURE BULLETS — CONTENT SELECTION\n\nSelect exactly 6 distinct purchase-relevant selling points.\n\nFor each selling point select:\n\n- benefit\n- fact\n- use_case\n\nSelection logic:\n\n- Start from a concrete product fact.\n- Determine the most useful direct shopper benefit.\n- Select a natural use case when it helps explain the practical value.\n- Keep the 6 selling points meaningfully different.\n- Prioritize practical product-specific information."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "422752df-f0d8-406a-a03e-e7c51c9b08c3",
+   "id": "fb72f08d-d3eb-42d7-b5ad-34ef10d61cda",
    "marketplace_code": "HD",
    "category": "Youth",
    "item_type": null,
@@ -7735,11 +7735,11 @@
     "enabled": false
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "1e54580b-bc58-4a63-bada-b183aecc099e",
+   "id": "94fcd508-8e98-458c-b350-b9dc8c1f75af",
    "marketplace_code": "HD",
    "category": "Youth",
    "item_type": null,
@@ -7823,11 +7823,11 @@
     "plan_system_prompt": "# DESCRIPTION — SELLING STORY PLANNING\n\nPlan the description as a selling story rather than a collection of product specifications.\n\n## Select the content needed for the description:\n\n- primary_angle\n- 6 ordered story_beats\n\nFor each story beat, select:\n\n- role\n- selected_content\n- evidence_type\n- benefit_or_effect\n\nAllowed role values:\n\n- visual_identity\n- material_finish\n- core_function\n- functional_detail\n- shopper_benefit\n- usage_context\n- fit_fact\n\nAllowed evidence_type values:\n\n- verified_fact\n- photo_observation\n- verified_fact_plus_photo\n\n## Selection logic:\n\n- The primary_angle defines the central idea around which the product should be presented.\n- Prioritize approximately:\n  1. Product-defining differentiators\n  2. Visually distinctive design details\n  3. Major functional features\n  4. Direct shopper benefits\n  5. Meaningful material, upholstery, or finish\n  6. Natural usage context\n  7. Fit or capacity information when it materially helps the shopper\n- For important functional features, determine the direct shopper benefit during this planning step.\n- Usage context should be a natural environment or activity supported by the product type and selected functionality.\n- The description plan should complement the feature bullets rather than simply repeat all six bullet topics.\n- DO NOT select assembly required as a benefit for shopper"
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "6e61c813-a2d9-4917-912e-d28bb13e9f1b",
+   "id": "b0fcc745-19aa-497e-bf82-e96163d20f00",
    "marketplace_code": "HD",
    "category": "Youth",
    "item_type": null,
@@ -7926,11 +7926,11 @@
     "plan_system_prompt": "# TITLE — CONTENT SELECTION\n\n## Select the content needed for the product title:\n\nThe title follows one formula, chosen by title_type (the formulas are written in the Call 2 prompt). First choose title_type, then fill only the fields that formula uses and leave every other field as an empty string.\n\n- title_type\n- collection_name\n- color\n- frame_material\n- bed_size\n- bed_type\n- width\n- height\n- number_of_drawers\n- shape\n- top_material\n- number_of_shelves\n- features\n\n## title_type (choose exactly one):\n\n- Bed: any bed: platform, bunk, loft, day, canopy, storage or panel bed (youth beds are usually Twin or Full)\n- Nightstand: a night stand or bedside table.\n- Dresser: a dresser (the drawers of a bedroom dresser; a tall narrow chest of drawers is a Chest).\n- Chest: a chest of drawers (a taller, narrower storage chest).\n- Dresser Mirror: a mirror that goes with a dresser.\n- Desk: a desk or writing desk.\n- Bookcase: a bookcase or etagere.\n\nDecide from the product description, the features, the dimensions and the photo. Never decide from the model number alone.\n\n## Selection logic for each field (leave a field \"\" when its formula does not use it or the data does not say):\n\n- collection_name: marketplace_collection_name; \"【collection name placeholder】\" if missing.\n- color: filter_color as supplied, the first if several; when the description names the finish (for example White Finish, Dark Cherry Finish, Navy Blue) use that wording. Never invent a color.\n- frame_material (Bed): the frame in 1-3 words (Wood Frame, Oak Wood Frame, Metal Frame, Upholstered Frame), only when the description states it.\n- bed_size (Bed): the mattress size (Twin, Full, Queen, King); for a bunk bed the combined size (Twin over Full, Twin over Twin). Take it from the description or dimensions.\n- bed_type (Bed): exactly one of: Platform Bed, Bunk Bed, Loft Bed, Low Loft Bunk Bed, Daybed, Canopy Bed, Storage Bed, Panel Bed. A bed with a trundle is a Daybed; a bed raised over a desk or dressers is a Loft Bed; a loft bed with a lower sleeping space is a Low Loft Bunk Bed.\n- width (Nightstand, Dresser, Chest, Dresser Mirror, Desk): the first number of setup_size_raw as supplied (for example \"24\"), no unit.\n- height (Bookcase): the height in inches (the height number of setup_size_raw), a number.\n- number_of_drawers (Nightstand, Dresser, Chest): the number of drawers, a number, counted from the description or features. Empty when there is no drawer.\n- shape (Desk): the outline of the top: Round, Rectangular, Square or Oval, only when it is clear.\n- top_material (Desk, Bookcase): the material in 1-2 words (Wood, Glass, Marble, Metal), as the main material of the top or body. Never fabric_content.\n- number_of_shelves (Bookcase): the number of shelves, a number, from the description.\n- features: the 2-3 most distinctive parts or functions, 1-4 words each, from selling_features (Hidden Desk, Storage Bench, Bookcase Headboard, Charging Ports, Casters). Identifying parts first, no benefits. Return an empty list when there is nothing worth adding."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "bfa21825-43a5-413f-9686-0bac88f46de6",
+   "id": "be81a287-ca37-4547-82d2-f8de34e11541",
    "marketplace_code": "HD",
    "category": "Youth",
    "item_type": "Youth Bedroom Set",
@@ -7969,11 +7969,11 @@
     ]
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "49ff9168-694a-4ae3-9b7f-fdb82f2174da",
+   "id": "eaa7218f-0216-41b1-ac09-c161f60ad885",
    "marketplace_code": "HD",
    "category": "Youth",
    "item_type": "Youth Bedroom Set",
@@ -8029,11 +8029,11 @@
     "plan_system_prompt": "# FEATURE BULLETS — CONTENT SELECTION\n\nSelect exactly 6 distinct purchase-relevant selling points.\n\nFor each selling point select:\n\n- benefit\n- fact\n- use_case\n\nSelection logic:\n\n- Start from a concrete product fact.\n- Determine the most useful direct shopper benefit.\n- Select a natural use case when it helps explain the practical value.\n- Keep the 6 selling points meaningfully different.\n- Prioritize practical product-specific information."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "af93d848-d200-4a8b-8887-5d270df0681b",
+   "id": "0e90580f-cc7e-42fa-9f34-5e1017de6c4b",
    "marketplace_code": "HD",
    "category": "Youth",
    "item_type": "Youth Bedroom Set",
@@ -8042,11 +8042,11 @@
     "enabled": false
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "ad24574c-e6fe-46b2-ae16-92d901d0bc15",
+   "id": "33ecd2cd-69f7-4e73-ac5b-54f066e6b1b5",
    "marketplace_code": "HD",
    "category": "Youth",
    "item_type": "Youth Bedroom Set",
@@ -8130,11 +8130,11 @@
     "plan_system_prompt": "# DESCRIPTION — SELLING STORY PLANNING\n\nPlan the description as a selling story rather than a collection of product specifications.\n\n## Select the content needed for the description:\n\n- primary_angle\n- 6 ordered story_beats\n\nFor each story beat, select:\n\n- role\n- selected_content\n- evidence_type\n- benefit_or_effect\n\nAllowed role values:\n\n- visual_identity\n- material_finish\n- core_function\n- functional_detail\n- shopper_benefit\n- usage_context\n- fit_fact\n\nAllowed evidence_type values:\n\n- verified_fact\n- photo_observation\n- verified_fact_plus_photo\n\n## Selection logic:\n\n- The primary_angle defines the central idea around which the product should be presented.\n- Prioritize approximately:\n  1. Product-defining differentiators\n  2. Visually distinctive design details\n  3. Major functional features\n  4. Direct shopper benefits\n  5. Meaningful material, upholstery, or finish\n  6. Natural usage context\n  7. Fit or capacity information when it materially helps the shopper\n- For important functional features, determine the direct shopper benefit during this planning step.\n- Usage context should be a natural environment or activity supported by the product type and selected functionality.\n- The description plan should complement the feature bullets rather than simply repeat all six bullet topics.\n- DO NOT select assembly required as a benefit for shopper"
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
-   "id": "275f3da1-21bf-45f8-9727-ffba59393b1c",
+   "id": "488889bc-2a44-47b1-a686-a33e79f3de96",
    "marketplace_code": "HD",
    "category": "Youth",
    "item_type": "Youth Bedroom Set",
@@ -8243,7 +8243,7 @@
     "plan_system_prompt": "# TITLE — CONTENT SELECTION\n\n## Select the content needed for the product title:\n\nThe title follows one formula, chosen by title_type (the formulas are written in the Call 2 prompt). First choose title_type, then fill only the fields that formula uses and leave every other field as an empty string.\n\n- title_type\n- collection_name\n- width\n- height\n- arm_style\n- upholstery_material\n- shape\n- number_of_pieces\n- type_feature\n- top_material\n- seating_capacity\n- frame_material\n- bed_size\n- set_name\n- color\n- features\n\n## title_type (choose exactly one):\n\n- Sofa Set: a living room set built around a sofa (sofa with loveseat and/or chair).\n- Dining Set: a dining-height table with its chairs (and bench).\n- Counter Height Set: a counter-height or bar-height table (about 34 in. or higher) with its stools or chairs.\n- Bedroom Set: a bedroom set (bed with night stand, dresser, mirror, chest), including youth bedroom sets.\n- Other Set: any other set (office set, mattress set, occasional set).\n\nDecide from bundle_components, the product description, the features and the photo.\n\n## Selection logic for each field (leave a field \"\" when its formula does not use it or the data does not say):\n\n- collection_name: marketplace_collection_name; \"【collection name placeholder】\" if missing.\n- width (Sofa Set): the width in inches of the sofa piece of the set (the longest seating piece in bundle_components), as supplied (for example \"84\"), no unit.\n- height (Counter Height Set): the table's height in inches, from bundle_components, a number.\n- arm_style (Sofa Set): the arm shape, in 1-2 words, only when the features or description state it or the photo clearly shows it (for example Track Arm, Square Arm, Rolled Arm, Slope Arm, Pillow Top Arm). Empty if you cannot tell.\n- upholstery_material (Sofa Set): fabric_type (for example Microfiber, Chenille, Faux Leather). Never fabric_content (100% polyester), never color or texture words.\n- shape (Sofa Set, Dining Set, Counter Height Set): Sofa Set: \"Rectangle\" for straight sofas. Tables: Round, Rectangular, Square or Oval, only when it is clear.\n- number_of_pieces: the total number of pieces: add up the quantities in bundle_components, a number. Empty if the pieces cannot be determined; never guess.\n- type_feature (Sofa Set): what kind of seat the sofa is, 1-3 words (Manual Double Reclining, Power Reclining, Wall Hugger). Never \"Modular\". A pull-out bed, console or cup holders are features, not a type_feature. Empty when there is no such type.\n- top_material (Dining Set, Counter Height Set): the material of the table top in 1-2 words (Wood, Sintered Stone, Glass, Marble).\n- seating_capacity (Dining Set, Counter Height Set): how many people the set seats, a number, from the description or the number of chairs.\n- frame_material (Bedroom Set): the bed frame material in 1-2 words (Wood, Metal, Upholstered), only when it is stated.\n- bed_size (Bedroom Set): the bed size (Twin, Full, Queen, King), from bundle_components.\n- set_name (Other Set): the name of the set kind (Office Set, Mattress Set, Occasional Set), as it is in the product type.\n- color: filter_color as supplied, the first if several; when the description names the finish (for example Natural Finish, Brown Cherry) use that wording. Never invent a color.\n- features: the 2-3 most distinctive parts or functions of the set, 1-4 words each, from selling_features, and tied to the whole set or to the piece that has them (Pull-out Bed, Drop-down Cup Holders, Charging Ports, Storage Drawers). No benefits, no repeat of the type_feature. Return an empty list when there is nothing worth adding."
    },
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
@@ -21133,7 +21133,7 @@
     "no unsupported review claims"
    ],
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com",
    "writing_style": ""
   },
@@ -21161,7 +21161,7 @@
     "durability backed by concrete evidence, no broad performance promises"
    ],
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com",
    "writing_style": ""
   },
@@ -21284,14 +21284,14 @@
    "marketplace_code": "AMZLEX",
    "rules": "# GLOBAL SELECTION LOGIC\n\nUse the supplied product information as the factual basis.\n\nPrioritize:\n1. Product-defining differentiators\n2. Purchase-relevant information\n3. Specific and concrete product facts\n4. Features that create meaningful shopper value\n5. Visually distinctive details when relevant\n\nYou may derive a shopper benefit or use case when it is a direct and reasonable consequence of the supplied product information.\n\nProduct images may be used for visually observable merchandising details —— visual_identity and product_style\n\nTechnical or hidden product facts should come from the supplied product information.",
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
    "marketplace_code": "HD",
    "rules": "# GLOBAL SELECTION LOGIC\n\nUse the supplied product information as the factual basis.\n\nPrioritize:\n1. Product-defining differentiators\n2. Purchase-relevant information\n3. Specific and concrete product facts\n4. Features that create meaningful shopper value\n5. Visually distinctive details when relevant\n\nYou may derive a shopper benefit or use case when it is a direct and reasonable consequence of the supplied product information.\n\nProduct images may be used for visually observable merchandising details —— visual_identity\n\nTechnical or hidden product facts should come from the supplied product information.",
    "notes": null,
-   "updated_at": "2026-11-20 05:32:11.796797+00",
+   "updated_at": "2026-11-20 06:27:04.861412+00",
    "updated_by": "myxingyuan@homelegance.com"
   },
   {
