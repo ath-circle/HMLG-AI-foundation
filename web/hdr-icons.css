@@ -7,7 +7,8 @@
 #prefs, .prefs { display: inline-flex !important; align-items: center; gap: 8px; }
 /* the language / theme pills and the sign-out button are the same 28px tall as the round buttons */
 #prefs .seg, .prefs .seg { height: 28px; box-sizing: border-box; align-items: stretch; }
-#prefs .seg button, .prefs .seg button { display: inline-flex; align-items: center; padding-top: 0; padding-bottom: 0; line-height: 1; }
+/* (not the one-button toggles from switch.js, .sw2: their sun / moon / EN is centred by their own grid) */
+#prefs .seg button:not(.sw2), .prefs .seg button:not(.sw2) { display: inline-flex; align-items: center; padding-top: 0; padding-bottom: 0; line-height: 1; }
 #signout { height: 28px; box-sizing: border-box; display: inline-flex; align-items: center; padding-top: 0 !important; padding-bottom: 0 !important; }
 #signout[hidden] { display: none; }
 .ic-tour, .ic-guide {
