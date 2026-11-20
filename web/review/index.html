@@ -155,6 +155,7 @@ select,input[type=search],input[type=text],textarea{background:var(--bg);border:
 
 <div class="bar">
   <select id="mp"><option value="">—</option></select>
+  <select id="by"><option value="">—</option></select>
   <select id="batch" style="min-width:230px"><option value="">—</option></select>
   <button class="btn sm" id="reload"></button>
   <input type="search" id="q" style="width:150px">
@@ -209,7 +210,7 @@ const TXT = {
     exportEmpty:'没有已批准的行可导出。先批准一些行，或改成「导出全部」。', exported:'已导出 {n} 行', exporting:'导出中…',
     tipRegen:'重新生成选中的格子（每个格子调用一次 AI）', tipApprove:'批准选中格子所在的行', tipReturn:'退回选中格子所在的行', tipAll:'批准当前显示的全部待审行',
     fieldLabels:{product_name:'产品名称', item_highlight:'亮点', product_description:'产品描述', feature_bullets:'卖点', romance_copy:'产品描述'},
-    photo:'照片', noPhoto:'R2 里没有这个型号的照片',
+    photo:'照片', noPhoto:'R2 里没有这个型号的照片', allBy:'全部创建人', noBy:'未记录',
     review:'审核', rs:{pending:'待审', approved:'已批准', returned:'退回'}, allStatus:'全部状态',
     approve:'批准', returnIt:'退回', reset:'改回待审', approveSel:'批准（{n}）', returnSel:'退回（{n}）',
     approveShown:'批准全部待审（{n}）', reasonPrompt:'退回原因（可留空）：', confirmApprove:'批准 {n} 行？批准后它们的文案会进入导出。',
@@ -235,7 +236,7 @@ const TXT = {
     exportEmpty:'No approved rows to export. Approve some rows first, or switch to "Export all".', exported:'Exported {n} row(s)', exporting:'Exporting…',
     tipRegen:'Regenerate the selected cells (one AI call per cell)', tipApprove:'Approve the rows of the selected cells', tipReturn:'Return the rows of the selected cells', tipAll:'Approve every pending row shown',
     fieldLabels:{product_name:'Product Name', item_highlight:'Item Highlight', product_description:'Product Description', feature_bullets:'Feature Bullets', romance_copy:'Product Description'},
-    photo:'Photo', noPhoto:'No photo in R2 for this model',
+    photo:'Photo', noPhoto:'No photo in R2 for this model', allBy:'All creators', noBy:'Unknown',
     review:'Review', rs:{pending:'Pending', approved:'Approved', returned:'Returned'}, allStatus:'All statuses',
     approve:'Approve', returnIt:'Return', reset:'Back to pending', approveSel:'Approve ({n})', returnSel:'Return ({n})',
     approveShown:'Approve all pending ({n})', reasonPrompt:'Why is it returned? (optional):', confirmApprove:'Approve {n} row(s)? Their copy goes into the exports.',
@@ -616,18 +617,28 @@ let BATCHES = [];
 const MARKETPLACES = [['website-wholesale','Wholesale'], ['WFAIR','Wayfair'], ['HD','Home Depot'], ['AMZLEX','Amazon'], ['OVSTK','Overstock'], ['WMDV','Walmart']];
 const mpName = (code) => (MARKETPLACES.find(m => m[0] === code) || [code, code])[1];
 async function loadBatches(){
-  try { BATCHES = (await API({ action:'list_batches', limit:200 })).filter(b => MARKETPLACES.some(m => m[0] === b.marketplace_code)); }
+  try { BATCHES = (await API({ action:'list_batches', limit:1000 })).filter(b => MARKETPLACES.some(m => m[0] === b.marketplace_code)); }
   catch (e) { toast(t('fail', {m:e.message}), 5000); BATCHES = []; }
   const cur = $('#mp').value;
   $('#mp').innerHTML = `<option value="">${esc(t('pickMp'))}</option>` + MARKETPLACES.map(([c, n]) => `<option value="${esc(c)}">${esc(n)}</option>`).join('');
   $('#mp').value = MARKETPLACES.some(m => m[0] === cur) ? cur : '';
+  fillCreators();
   fillBatches();
 }
+// "Created by": the people who started the batches shown, plus "unknown" for batches from before the name was recorded
+function fillCreators(){
+  const cur = $('#by').value, mp = $('#mp').value;
+  const inMp = BATCHES.filter(b => !mp || b.marketplace_code === mp);
+  const names = [...new Set(inMp.map(b => b.created_by).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  $('#by').innerHTML = `<option value="">${esc(t('allBy'))}</option>` + names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('')
+    + (inMp.some(b => !b.created_by) ? `<option value="__none__">${esc(t('noBy'))}</option>` : '');
+  $('#by').value = [...$('#by').options].some(o => o.value === cur) ? cur : '';
+}
 function fillBatches(){
-  const mp = $('#mp').value, cur = $('#batch').value;
-  const list = BATCHES.filter(b => !mp || b.marketplace_code === mp);
+  const mp = $('#mp').value, by = $('#by').value, cur = $('#batch').value;
+  const list = BATCHES.filter(b => (!mp || b.marketplace_code === mp) && (!by || (by === '__none__' ? !b.created_by : b.created_by === by)));
   $('#batch').innerHTML = `<option value="">${esc(t('pickBatch'))}</option>` + list.map(b =>
-    `<option value="${esc(b.batch_id)}">${esc(b.batch_code)} · ${esc(mpName(b.marketplace_code))} · ${esc(b.item_count)} · ${esc(new Date(b.created_at).toLocaleDateString())}</option>`).join('');
+    `<option value="${esc(b.batch_id)}">${esc(b.batch_code)} · ${esc(mpName(b.marketplace_code))}${b.created_by ? ' · ' + esc(b.created_by) : ''} · ${esc(b.item_count)} · ${esc(new Date(b.created_at).toLocaleDateString())}</option>`).join('');
   if (list.some(b => b.batch_id === cur)) $('#batch').value = cur;
 }
 async function loadBatch(){
@@ -654,14 +665,15 @@ function applyLang(){
   $('#hint').textContent = t('dblclick'); $('#bulk').title = t('tipRegen'); $('#bApprove').title = t('tipApprove'); $('#bReturn').title = t('tipReturn'); $('#bAll').title = t('tipAll');
   updateStatusButtons(); if (table) updateCounts();
   if (!table) $('#grid').innerHTML = `<div class="empty">${esc(t('empty'))}</div>`;
-  fillBatches(); const mpv = $('#mp').value; $('#mp').options[0].textContent = t('pickMp'); $('#mp').value = mpv;
+  fillCreators(); fillBatches(); const mpv = $('#mp').value; $('#mp').options[0].textContent = t('pickMp'); $('#mp').value = mpv;
   if (table) { const keep = $('#batch').value; loadBatch(); $('#batch').value = keep; } else updateBulk();
 }
 
 // Called once the session is known: `api(body)` posts to listing-api with the signed-in user's token.
 window.RV_start = async (api, lang) => {
   API = api; LANGV = lang === 'en' ? 'en' : 'zh'; applyLang();
-  $('#mp').onchange = () => { fillBatches(); };
+  $('#mp').onchange = () => { fillCreators(); fillBatches(); };
+  $('#by').onchange = () => { fillBatches(); };
   $('#batch').onchange = loadBatch; $('#reload').onclick = async () => { await loadBatches(); loadBatch(); };
   $('#q').oninput = applyFilters; $('#onlyNotes').onchange = applyFilters; $('#bulk').onclick = bulkRegen;
   $('#fab').querySelectorAll('[data-a]').forEach(b => b.onclick = () => fabAct(b.dataset.a));

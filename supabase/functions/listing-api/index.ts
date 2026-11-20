@@ -1130,6 +1130,12 @@ async function handleStart(payload: StartPayload) {
     p_marketplace_code: mpCode,
     p_model_numbers: models,
   });
+  // Who started it (sql/148): the review table filters batches by this. A failure here never blocks the batch.
+  if (createdBy) {
+    try {
+      await sbTable(`batches?id=eq.${batchId}`, { method: "PATCH", body: JSON.stringify({ created_by_name: createdBy }), prefer: "return=minimal" });
+    } catch (err) { console.warn("could not record the batch creator:", err); }
+  }
 
   // Models that are the same product in different colors share one generated copy
   // (sql/114): the first is generated normally, the rest are adapted from it. On by
