@@ -114,9 +114,19 @@ select,input[type=search],input[type=text],textarea{background:var(--bg);border:
 #lb figure{margin:0;text-align:center}
 #lb img{max-width:92vw;max-height:84vh;border-radius:10px;background:#fff}
 #lb figcaption{color:#fff;margin-top:8px;font-size:13px}
-/* the model of a selected cell is marked too (like the column header is) */
-.tabulator-row .tabulator-cell.row-sel{background:color-mix(in srgb,var(--accent) 26%,var(--panel));box-shadow:inset 3px 0 0 var(--accent)}
-.tabulator-row .tabulator-cell.row-sel b{color:var(--accent-text)}
+/* the selected cell's column header and row model share one colour (--sel-bg / --sel-ink): the header is Tabulator's own
+   range highlight restyled here, the model cell is marked by markRows() */
+.tabulator{--sel-bg:color-mix(in srgb,var(--accent) 26%,var(--panel));--sel-ink:var(--accent-text)}
+.tabulator-row .tabulator-cell.row-sel{background:var(--sel-bg);box-shadow:inset 3px 0 0 var(--accent)}
+.tabulator-row .tabulator-cell.row-sel b{color:var(--sel-ink)}
+.tabulator .tabulator-header .tabulator-col.tabulator-range-highlight{background:var(--sel-bg)!important;box-shadow:inset 0 -3px 0 var(--accent)}
+.tabulator .tabulator-header .tabulator-col.tabulator-range-highlight .tabulator-col-content,
+.tabulator .tabulator-header .tabulator-col.tabulator-range-highlight .tabulator-col-title{color:var(--sel-ink)!important}
+/* a new batch: what is still missing gets a red frame */
+#dMp.invalid,.draftwrap.invalid{outline:2px solid #e5484d;outline-offset:1px;animation:rvshake .35s}
+.draftwrap.invalid{outline-offset:-2px}
+@keyframes rvshake{20%{transform:translateX(-4px)}40%{transform:translateX(4px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
+@media (prefers-reduced-motion:reduce){#dMp.invalid,.draftwrap.invalid{animation:none}}
 /* a new batch: type or paste model numbers, one per row */
 .draftwrap{height:100%;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
 table.draft{border-collapse:collapse;width:100%}
@@ -206,7 +216,7 @@ table.draft input.dup{color:var(--bad);text-decoration:line-through}
   <span class="muted" id="dCount"></span>
   <button class="btn sm act" id="dClear" type="button"></button>
   <button class="btn sm act" id="dCancel" type="button"></button>
-  <button class="btn sm act primary" id="dGo" type="button" disabled></button>
+  <button class="btn sm act primary" id="dGo" type="button"></button>
 </div>
 
 <div class="main">
@@ -246,6 +256,7 @@ const TXT = {
     fieldLabels:{product_name:'产品名称', item_highlight:'亮点', product_description:'产品描述', feature_bullets:'卖点', romance_copy:'产品描述'},
     newBatch:'+ 新批次', dTitle:'新批次', dPickMp:'选择平台', dClear:'清空', dCancel:'取消', dGo:'生成',
     dHint:'从 Excel 复制一列型号，点第一格粘贴；也可以一格一格输入。重复的型号会自动去掉。', dPaste:'在这里粘贴型号…',
+    dNeedMp:'先选平台', dNeedModels:'先输入或粘贴型号',
     dCount:'{n} 个型号', dTooMany:'一次最多 {max} 个', dConfirm:'生成 {n} 个型号（{mp}）？每个型号会调用 AI。', dStarted:'已开始：{code}',
     progress:'生成中 {done}/{total}', progressDone:'生成完成：成功 {ok}，失败 {bad}',
     tourBtn:'导览', tourTip:'按步骤带你认识这个页面', guideBtn:'使用说明', guideTip:'完整的使用说明',
@@ -277,6 +288,7 @@ const TXT = {
     fieldLabels:{product_name:'Product Name', item_highlight:'Item Highlight', product_description:'Product Description', feature_bullets:'Feature Bullets', romance_copy:'Product Description'},
     newBatch:'+ New batch', dTitle:'New batch', dPickMp:'Pick a marketplace', dClear:'Clear', dCancel:'Cancel', dGo:'Generate',
     dHint:'Copy a column of model numbers from Excel and paste into the first cell, or type them one by one. Duplicates are dropped.', dPaste:'Paste model numbers here…',
+    dNeedMp:'Pick a marketplace first', dNeedModels:'Enter or paste model numbers first',
     dCount:'{n} model(s)', dTooMany:'At most {max} at a time', dConfirm:'Generate {n} model(s) for {mp}? Each one calls the AI.', dStarted:'Started: {code}',
     progress:'Generating {done}/{total}', progressDone:'Done: {ok} generated, {bad} failed',
     tourBtn:'Tour', tourTip:'A step-by-step tour of this page', guideBtn:'Guide', guideTip:'The full guide',
@@ -634,7 +646,9 @@ function draftModels(){
 function draftCounts(){
   const n = draftModels().length, tooMany = n > MAX_MODELS;
   $('#dCount').textContent = tooMany ? `${t('dTooMany', {max:MAX_MODELS})} (${n})` : t('dCount', {n}); $('#dCount').style.color = tooMany ? 'var(--bad)' : '';
-  $('#dGo').disabled = !n || tooMany || !$('#dMp').value;
+  $('#dGo').disabled = tooMany;          // a missing marketplace or empty list is pointed out when Generate is clicked
+  if ($('#dMp').value) $('#dMp').classList.remove('invalid');
+  if (n) $('#grid').querySelector('.draftwrap')?.classList.remove('invalid');
 }
 function draftRowHtml(v, i){
   return `<tr><td class="n">${i + 1}</td><td><input data-i="${i}" value="${esc(v)}" autocomplete="off" spellcheck="false" ${i === 0 ? `placeholder="${esc(t('dPaste'))}"` : ''}></td><td class="x"><button type="button" data-del="${i}" tabindex="-1" title="${esc(t('del'))}">✕</button></td></tr>`;
@@ -684,7 +698,13 @@ function wireDraft(){
 }
 async function draftGo(){
   if (!draft) return;
-  const models = draftModels(), code = $('#dMp').value; if (!code || !models.length) return;
+  const models = draftModels(), code = $('#dMp').value;
+  const flag = (el) => { el.classList.remove('invalid'); void el.offsetWidth; el.classList.add('invalid'); };
+  if (!code || !models.length) {
+    if (!code) { flag($('#dMp')); $('#dMp').focus(); }
+    if (!models.length) flag($('#grid').querySelector('.draftwrap'));
+    toast(t(!code ? 'dNeedMp' : 'dNeedModels'), 3500); return;
+  }
   if (!confirm(t('dConfirm', { n:models.length, mp:mpName(code) }))) return;
   $('#dGo').disabled = true;
   try {
