@@ -117,6 +117,23 @@ select,input[type=search],input[type=text],textarea{background:var(--bg);border:
 /* the model of a selected cell is marked too (like the column header is) */
 .tabulator-row .tabulator-cell.row-sel{background:color-mix(in srgb,var(--accent) 26%,var(--panel));box-shadow:inset 3px 0 0 var(--accent)}
 .tabulator-row .tabulator-cell.row-sel b{color:var(--accent-text)}
+/* a new batch: type or paste model numbers, one per row */
+.draftwrap{height:100%;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+table.draft{border-collapse:collapse;width:100%}
+table.draft th{position:sticky;top:0;z-index:1;background:var(--panel2);text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);font-size:13px}
+table.draft td{border-bottom:1px solid var(--line);padding:0}
+table.draft td.n{width:46px;text-align:right;padding:0 10px;color:var(--muted);font-size:12px}
+table.draft td.x{width:38px;text-align:center}
+table.draft td.x button{border:0;background:transparent;color:var(--muted);cursor:pointer;opacity:.5}
+table.draft td.x button:hover{opacity:1;color:var(--bad)}
+table.draft input{width:100%;border:0;border-radius:0;background:transparent;padding:8px 10px;font:inherit;outline:none}
+table.draft input:focus{background:color-mix(in srgb,var(--accent) 12%,transparent);box-shadow:inset 0 0 0 2px var(--accent)}
+table.draft input.dup{color:var(--bad);text-decoration:line-through}
+/* a model still waiting to be generated */
+.tabulator-row .tabulator-cell.cell-wait{position:relative;overflow:hidden}
+.tabulator-row .tabulator-cell.cell-wait::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(100deg,transparent 35%,color-mix(in srgb,var(--muted) 20%,transparent) 50%,transparent 65%);background-size:220% 100%;animation:rvsweep 1.9s linear infinite}
+@media (prefers-reduced-motion:reduce){.tabulator-row .tabulator-cell.cell-wait::after{animation:none}}
 /* the little toolbar that follows the selected cell */
 #fab{position:fixed;z-index:25;display:flex;gap:3px;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 6px 18px #0005}
 #fab button{width:30px;height:30px;border-radius:8px;border:1px solid transparent;background:transparent;display:grid;place-items:center;cursor:pointer;color:var(--muted);padding:0}
@@ -141,7 +158,7 @@ select,input[type=search],input[type=text],textarea{background:var(--bg);border:
 .hist{border-left:2px solid var(--line);padding:2px 0 2px 9px;margin:0 0 8px}
 .hist .meta{font-size:11px;color:var(--muted)}
 .hist .val{white-space:pre-wrap;max-height:90px;overflow:auto;font-size:12.5px}
-#toast{position:fixed;right:18px;bottom:18px;max-width:420px;background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;max-width:420px;background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50}
 #toast.on{opacity:.95}
 @media (max-width:900px){#panel{position:fixed;right:0;top:0;bottom:0;z-index:30;box-shadow:-8px 0 24px #0005}}
 </style>
@@ -163,6 +180,8 @@ select,input[type=search],input[type=text],textarea{background:var(--bg);border:
   <select id="by"><option value="">—</option></select>
   <select id="batch" style="min-width:230px"><option value="">—</option></select>
   <button class="btn sm" id="reload"></button>
+  <button class="btn sm primary" id="newBatch" type="button"></button>
+  <span class="chip hidden" id="prog"></span>
   <input type="search" id="q" style="width:150px">
   <span class="chips" id="chips"></span>
   <label><input type="checkbox" id="onlyNotes"><span id="onlyNotesL"></span></label>
@@ -171,13 +190,23 @@ select,input[type=search],input[type=text],textarea{background:var(--bg);border:
   <select id="expScope" title=""></select>
   <button class="btn sm" id="expBtn" disabled></button>
 </div>
-<div class="bar actions">
+<div class="bar actions" id="actBar">
   <span class="muted hint" id="hint"></span>
   <span class="spacer"></span>
   <button class="btn sm act" id="bulk" disabled></button>
   <button class="btn sm act" id="bReturn" disabled></button>
   <button class="btn sm act" id="bApprove" disabled></button>
   <button class="btn sm act primary" id="bAll" disabled></button>
+</div>
+<div class="bar actions hidden" id="draftBar">
+  <b id="dTitle"></b>
+  <select id="dMp"></select>
+  <span class="muted hint" id="dHint"></span>
+  <span class="spacer"></span>
+  <span class="muted" id="dCount"></span>
+  <button class="btn sm act" id="dClear" type="button"></button>
+  <button class="btn sm act" id="dCancel" type="button"></button>
+  <button class="btn sm act primary" id="dGo" type="button" disabled></button>
 </div>
 
 <div class="main">
@@ -215,6 +244,10 @@ const TXT = {
     exportEmpty:'没有已批准的行可导出。先批准一些行，或改成「导出全部」。', exported:'已导出 {n} 行', exporting:'导出中…',
     tipRegen:'重新生成选中的格子（每个格子调用一次 AI）', tipApprove:'批准选中格子所在的行', tipReturn:'退回选中格子所在的行', tipAll:'批准当前显示的全部待审行',
     fieldLabels:{product_name:'产品名称', item_highlight:'亮点', product_description:'产品描述', feature_bullets:'卖点', romance_copy:'产品描述'},
+    newBatch:'+ 新批次', dTitle:'新批次', dPickMp:'选择平台', dClear:'清空', dCancel:'取消', dGo:'生成',
+    dHint:'从 Excel 复制一列型号，点第一格粘贴；也可以一格一格输入。重复的型号会自动去掉。', dPaste:'在这里粘贴型号…',
+    dCount:'{n} 个型号', dTooMany:'一次最多 {max} 个', dConfirm:'生成 {n} 个型号（{mp}）？每个型号会调用 AI。', dStarted:'已开始：{code}',
+    progress:'生成中 {done}/{total}', progressDone:'生成完成：成功 {ok}，失败 {bad}',
     tourBtn:'导览', tourTip:'按步骤带你认识这个页面', guideBtn:'使用说明', guideTip:'完整的使用说明',
     photo:'照片', noPhoto:'R2 里没有这个型号的照片', allBy:'全部创建人', noBy:'未记录',
     review:'审核', rs:{pending:'待审', approved:'已批准', returned:'退回'}, allStatus:'全部状态',
@@ -242,6 +275,10 @@ const TXT = {
     exportEmpty:'No approved rows to export. Approve some rows first, or switch to "Export all".', exported:'Exported {n} row(s)', exporting:'Exporting…',
     tipRegen:'Regenerate the selected cells (one AI call per cell)', tipApprove:'Approve the rows of the selected cells', tipReturn:'Return the rows of the selected cells', tipAll:'Approve every pending row shown',
     fieldLabels:{product_name:'Product Name', item_highlight:'Item Highlight', product_description:'Product Description', feature_bullets:'Feature Bullets', romance_copy:'Product Description'},
+    newBatch:'+ New batch', dTitle:'New batch', dPickMp:'Pick a marketplace', dClear:'Clear', dCancel:'Cancel', dGo:'Generate',
+    dHint:'Copy a column of model numbers from Excel and paste into the first cell, or type them one by one. Duplicates are dropped.', dPaste:'Paste model numbers here…',
+    dCount:'{n} model(s)', dTooMany:'At most {max} at a time', dConfirm:'Generate {n} model(s) for {mp}? Each one calls the AI.', dStarted:'Started: {code}',
+    progress:'Generating {done}/{total}', progressDone:'Done: {ok} generated, {bad} failed',
     tourBtn:'Tour', tourTip:'A step-by-step tour of this page', guideBtn:'Guide', guideTip:'The full guide',
     photo:'Photo', noPhoto:'No photo in R2 for this model', allBy:'All creators', noBy:'Unknown',
     review:'Review', rs:{pending:'Pending', approved:'Approved', returned:'Returned'}, allStatus:'All statuses',
@@ -299,6 +336,7 @@ function cellFormatter(cell){
   if (n) tags.push(`<span class="tag note">⚑ ${n}</span>`);
   cell.getElement().classList.toggle('cell-note', n > 0);
   cell.getElement().classList.toggle('cell-busy', b);
+  cell.getElement().classList.toggle('cell-wait', r.status === 'Waiting');
   return `${tags.length ? `<div class="tags">${tags.join('')}</div>` : ''}<div class="cv ${txt.length > 240 ? 'long' : ''}">${esc(txt)}</div>`;
 }
 
@@ -307,8 +345,9 @@ function buildFields(rows){
   const seen = new Set();
   for (const r of rows) for (const k of Object.keys(r.ai || {})) seen.add(k);
   for (const r of rows) for (const k of Object.keys(r.cells || {})) seen.add(k);
+  if (rows.some(r => r.status === 'Waiting')) for (const k of ['product_name', 'product_description', 'feature_bullets']) seen.add(k);
   const names = [...seen].sort((a,b) => (FIELD_ORDER.indexOf(a)+1||99) - (FIELD_ORDER.indexOf(b)+1||99) || a.localeCompare(b));
-  fields = names.map(name => ({ name, list: rows.some(r => Array.isArray(r.ai?.[name])) }));
+  fields = names.map(name => ({ name, list: rows.some(r => Array.isArray(r.ai?.[name])) || (name === 'feature_bullets' && !rows.some(r => typeof r.ai?.[name] === 'string')) }));
 }
 function rowData(r){ const o = { id:r.batch_item_id, model_number:r.model_number, status:r.status, category:r.category, review:r.review_status }; for (const f of fields) o[f.name] = toText(cellInfo(r.batch_item_id, f.name).value); return o; }
 
@@ -328,7 +367,8 @@ function drawGrid(rows){
     { title:t('model'), field:'model_number', frozen:true, width:150, headerSort:true, editable:false,
       formatter:(c)=>{ const d = c.getRow().getData();
         const st = d.status !== 'Generated' ? ` <span class="rs ${d.status === 'Failed' ? 'returned' : 'pending'}">${esc(d.status)}</span>` : '';
-        return `<b>${esc(c.getValue())}</b>${st}<div class="muted" style="font-size:11px">${esc(d.category || '')}</div>`; } },
+        const why = d.status === 'Failed' && byId.get(d.id)?.note ? `<div style="font-size:11px;color:var(--bad);line-height:1.3">${esc(byId.get(d.id).note)}</div>` : '';
+        return `<b>${esc(c.getValue())}</b>${st}<div class="muted" style="font-size:11px">${esc(d.category || '')}</div>${why}`; } },
     { title:t('review'), field:'review', frozen:true, width:84, editable:false, headerSort:false, formatter:(c)=>{
         const r = byId.get(c.getRow().getData().id), st = r?.review_status || 'pending';
         return `<span class="rs ${st}" ${r?.review_reason ? `title="${esc(t('reasonLabel') + ' ' + r.review_reason)}"` : ''}>${esc(t('rs')[st])}</span>`; } },
@@ -565,6 +605,144 @@ function openPhoto(r){
 }
 function closePhoto(){ const lb = $('#lb'); lb.classList.add('hidden'); lb.querySelector('img').removeAttribute('src'); }
 
+// ---------------------------------------------------------------- new batch: type or paste model numbers, then Generate
+const MAX_MODELS = 150, DRAFT_ROWS = 12;
+const START_NAME = { 'website-wholesale':'website-wholesale', WFAIR:'Wayfair', HD:'Home Depot', AMZLEX:'Amazon', OVSTK:'Overstock', WMDV:'Walmart' };
+let draft = null;          // { rows: [string] } while a new batch is being written
+function fillDraftMp(){
+  const cur = $('#dMp').value || $('#mp').value;
+  $('#dMp').innerHTML = `<option value="">${esc(t('dPickMp'))}</option>` + MARKETPLACES.filter(([c]) => c !== 'website-wholesale' || ME.can_regen).map(([c, n]) => `<option value="${esc(c)}">${esc(n)}</option>`).join('');
+  $('#dMp').value = [...$('#dMp').options].some(o => o.value === cur) ? cur : '';
+}
+function enterDraft(){
+  stopWatch(); closePanel(); anchor = null; hideFab();
+  if (table) { table.destroy(); table = null; }
+  draft = { rows: Array(DRAFT_ROWS).fill('') };
+  $('#actBar').classList.add('hidden'); $('#draftBar').classList.remove('hidden');
+  $('#expBtn').disabled = true; $('#chips').innerHTML = ''; $('#count').textContent = '';
+  fillDraftMp(); applyDraftText(); renderDraft(0);
+}
+function leaveDraft(){ draft = null; $('#draftBar').classList.add('hidden'); $('#actBar').classList.remove('hidden'); }
+function applyDraftText(){
+  $('#dTitle').textContent = t('dTitle'); $('#dHint').textContent = t('dHint'); $('#dClear').textContent = t('dClear'); $('#dCancel').textContent = t('dCancel'); $('#dGo').textContent = t('dGo');
+}
+function draftModels(){
+  const seen = new Set(), out = [];
+  for (const v of draft.rows) { const m = v.trim(), k = m.toLowerCase(); if (!m || seen.has(k)) continue; seen.add(k); out.push(m); }
+  return out;
+}
+function draftCounts(){
+  const n = draftModels().length, tooMany = n > MAX_MODELS;
+  $('#dCount').textContent = tooMany ? `${t('dTooMany', {max:MAX_MODELS})} (${n})` : t('dCount', {n}); $('#dCount').style.color = tooMany ? 'var(--bad)' : '';
+  $('#dGo').disabled = !n || tooMany || !$('#dMp').value;
+}
+function draftRowHtml(v, i){
+  return `<tr><td class="n">${i + 1}</td><td><input data-i="${i}" value="${esc(v)}" autocomplete="off" spellcheck="false" ${i === 0 ? `placeholder="${esc(t('dPaste'))}"` : ''}></td><td class="x"><button type="button" data-del="${i}" tabindex="-1" title="${esc(t('del'))}">✕</button></td></tr>`;
+}
+function markDups(){
+  const seen = new Set();
+  $('#grid').querySelectorAll('table.draft input').forEach(inp => { const k = inp.value.trim().toLowerCase(); inp.classList.toggle('dup', !!k && seen.has(k)); if (k) seen.add(k); });
+}
+function renderDraft(focusIdx){
+  const rows = draft.rows; if (!rows.length || rows[rows.length - 1].trim()) rows.push('');
+  $('#grid').innerHTML = `<div class="draftwrap"><table class="draft"><thead><tr><th>#</th><th>${esc(t('model'))}</th><th></th></tr></thead><tbody>${rows.map(draftRowHtml).join('')}</tbody></table></div>`;
+  markDups(); draftCounts();
+  if (focusIdx != null) { const inp = $('#grid').querySelector(`input[data-i="${Math.min(focusIdx, rows.length - 1)}"]`); inp?.focus(); inp?.scrollIntoView({ block:'nearest' }); }
+}
+// typing / keys / delete buttons (delegated: the grid element stays, its rows are rebuilt)
+function wireDraft(){
+  const g = $('#grid');
+  g.addEventListener('input', (e) => {
+    if (!draft || !e.target.matches('table.draft input')) return;
+    const i = Number(e.target.dataset.i); draft.rows[i] = e.target.value;
+    if (i === draft.rows.length - 1 && e.target.value.trim()) {
+      draft.rows.push(''); g.querySelector('table.draft tbody').insertAdjacentHTML('beforeend', draftRowHtml('', draft.rows.length - 1));
+    }
+    markDups(); draftCounts();
+  });
+  g.addEventListener('keydown', (e) => {
+    if (!draft || !e.target.matches('table.draft input')) return;
+    const i = Number(e.target.dataset.i), go = (n) => { const inp = g.querySelector(`input[data-i="${n}"]`); if (inp) { e.preventDefault(); inp.focus(); } };
+    if (e.key === 'Enter' || e.key === 'ArrowDown') go(i + 1); else if (e.key === 'ArrowUp') go(i - 1);
+  });
+  g.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-del]'); if (!draft || !b) return;
+    const i = Number(b.dataset.del); draft.rows.splice(i, 1); renderDraft(i);
+  });
+  // pasting a column (or a list) fills the rows from the focused one downwards
+  document.addEventListener('paste', (e) => {
+    if (!draft) return;
+    const text = (e.clipboardData || window.clipboardData)?.getData('text') || '';
+    const tokens = text.split(/[\r\n\t,;]+/).map(x => x.trim()).filter(Boolean);
+    const inInput = e.target.matches?.('table.draft input');
+    if (!tokens.length || (tokens.length < 2 && inInput)) return;        // a single value pastes normally
+    e.preventDefault();
+    const start = inInput ? Number(e.target.dataset.i) : Math.max(0, draft.rows.findIndex(v => !v.trim()));
+    tokens.forEach((tok, k) => { while (draft.rows.length <= start + k) draft.rows.push(''); draft.rows[start + k] = tok; });
+    renderDraft(start + tokens.length);
+  });
+}
+async function draftGo(){
+  if (!draft) return;
+  const models = draftModels(), code = $('#dMp').value; if (!code || !models.length) return;
+  if (!confirm(t('dConfirm', { n:models.length, mp:mpName(code) }))) return;
+  $('#dGo').disabled = true;
+  try {
+    const res = await API({ action:'start', marketplace:START_NAME[code], model_numbers:models, created_by:ME.name });
+    toast(t('dStarted', { code:res.batch_code }), 4000);
+    BATCHES.unshift({ batch_id:res.batch_id, batch_code:res.batch_code, marketplace_code:code, created_by:ME.name || null, item_count:res.accepted ?? models.length, created_at:new Date().toISOString() });
+    leaveDraft(); $('#mp').value = code; fillCreators(); $('#by').value = ''; fillBatches(); $('#batch').value = res.batch_id;
+    await loadBatch();            // opens the batch (Waiting rows) and starts watching it
+  } catch (e) { toast(t('fail', {m:e.message}), 8000); draftCounts(); }
+}
+
+// ---------------------------------------------------------------- watching a batch that is still generating
+let watch = null;
+function stopWatch(){ if (watch) { watch.stop = true; clearTimeout(watch.timer); watch = null; } $('#prog').classList.add('hidden'); }
+async function startWatch(batchId){
+  stopWatch();
+  const w = watch = { batchId, stop:false, timer:null, sig:'', check:null };
+  try { const { stallWatch } = await import('/stall-watch.js'); w.check = stallWatch({ call:API, batchId, createdBy:ME.name }); } catch { /* the page works without it */ }
+  const tick = async () => {
+    if (w.stop) return;
+    try {
+      const st = await API({ action:'status', batch_id:batchId });
+      if (w.stop) return;
+      await w.check?.(st);
+      const sig = JSON.stringify([st.generated, st.failed, st.pending, st.collections ?? null]);
+      if (sig !== w.sig) { w.sig = sig; await refreshBatch(batchId); }
+      if (w.stop) return;
+      if (Number(st.pending) === 0 && (!st.collections || Number(st.collections.pending) === 0)) {
+        stopWatch(); toast(t('progressDone', { ok:st.generated, bad:st.failed }), 6000); return;
+      }
+      $('#prog').textContent = t('progress', { done:Number(st.generated) + Number(st.failed), total:Number(st.total) }); $('#prog').classList.remove('hidden');
+    } catch { /* a missed poll just tries again */ }
+    if (!w.stop) w.timer = setTimeout(tick, 4000);
+  };
+  tick();
+}
+async function watchIfRunning(batchId){
+  try { const st = await API({ action:'status', batch_id:batchId }); if (Number(st.pending) > 0 || Number(st.collections?.pending) > 0) startWatch(batchId); } catch { /* not running, or no status */ }
+}
+async function refreshBatch(batchId){
+  if ($('#batch').value !== batchId) return;
+  const d = await API({ action:'review_load', batch_id:batchId });
+  if ($('#batch').value === batchId && table) refreshRows(d.rows);
+}
+// update the rows that changed in place (selection and typing survive); a new field column needs a redraw
+function refreshRows(rows){
+  const known = new Set(fields.map(f => f.name));
+  if (rows.some(r => !byId.has(r.batch_item_id) || Object.keys(r.ai || {}).some(k => !known.has(k)))) { drawGrid(rows); updateCounts(); updateBulk(); return; }
+  for (const r of rows) {
+    const old = byId.get(r.batch_item_id);
+    const same = old.status === r.status && old.note === r.note && old.category === r.category && old.photo_url === r.photo_url && JSON.stringify(old.ai) === JSON.stringify(r.ai);
+    if (same) continue;
+    Object.assign(old, { status:r.status, note:r.note, category:r.category, item_type:r.item_type, ai:r.ai, photo_url:r.photo_url, photo_big:r.photo_big });
+    table.getRow(r.batch_item_id)?.update(rowData(old)); reformatRow(r.batch_item_id);
+  }
+  updateCounts(); applyFilters();
+}
+
 // ---------------------------------------------------------------- export CSV
 // Same file as "Download results" on the generators (edited copy + a Review Status column); the scope picks which rows go in.
 async function exportCsv(){
@@ -676,13 +854,14 @@ function fillBatches(){
 }
 async function loadBatch(){
   const id = $('#batch').value;
+  stopWatch(); if (draft) leaveDraft();
   $('#expBtn').disabled = !id;
   anchor = null; hideFab();
   if (!id) { if (table) { table.destroy(); table = null; } $('#grid').innerHTML = `<div class="empty">${esc(t('empty'))}</div>`; closePanel(); return; }
   $('#grid').innerHTML = `<div class="empty">${esc(t('loading'))}</div>`;
   try {
     const d = await API({ action:'review_load', batch_id:id });
-    ME = d.me; $('#who').textContent = ME.name; closePanel(); drawGrid(d.rows); updateCounts(); updateBulk(); $('#expBtn').disabled = false;
+    ME = d.me; $('#who').textContent = ME.name; closePanel(); drawGrid(d.rows); updateCounts(); updateBulk(); $('#expBtn').disabled = false; watchIfRunning(id);
     try { history.replaceState(null, '', '?batch=' + encodeURIComponent(id)); } catch {}
   } catch (e) { $('#grid').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
 }
@@ -693,12 +872,13 @@ function applyLang(){
   $('#tourbtn').textContent = t('tourBtn'); $('#tourbtn').title = t('tourTip'); $('#guidelink').textContent = t('guideBtn'); $('#guidelink').title = t('guideTip');
   $('#title').textContent = t('title'); $('#homeLink').textContent = t('home'); $('#signout').textContent = t('signout');
   $('#reload').textContent = t('reload'); $('#q').placeholder = t('search'); $('#onlyNotesL').textContent = t('onlyNotes');
-  $('#bulk').textContent = t('bulkNone');
+  $('#bulk').textContent = t('bulkNone'); $('#newBatch').textContent = t('newBatch');
+  if (draft) { fillDraftMp(); applyDraftText(); renderDraft(); }
   { const keepScope = $('#expScope').value || 'approved'; $('#expScope').innerHTML = `<option value="approved">${esc(t('expApproved'))}</option><option value="all">${esc(t('expAll'))}</option>`; $('#expScope').value = keepScope; }
   $('#expBtn').textContent = t('exportCsv'); $('#expBtn').title = t('tipExport');
   $('#hint').textContent = t('dblclick'); $('#bulk').title = t('tipRegen'); $('#bApprove').title = t('tipApprove'); $('#bReturn').title = t('tipReturn'); $('#bAll').title = t('tipAll');
   updateStatusButtons(); if (table) updateCounts();
-  if (!table) $('#grid').innerHTML = `<div class="empty">${esc(t('empty'))}</div>`;
+  if (!table && !draft) $('#grid').innerHTML = `<div class="empty">${esc(t('empty'))}</div>`;
   fillCreators(); fillBatches(); const mpv = $('#mp').value; $('#mp').options[0].textContent = t('pickMp'); $('#mp').value = mpv;
   if (table) { const keep = $('#batch').value; loadBatch(); $('#batch').value = keep; } else updateBulk();
 }
@@ -706,6 +886,7 @@ function applyLang(){
 // Called once the session is known: `api(body)` posts to listing-api with the signed-in user's token.
 window.RV_start = async (api, lang) => {
   API = api; LANGV = lang === 'en' ? 'en' : 'zh'; applyLang();
+  try { ME = (await API({ action:'review_me' })).me; $('#who').textContent = ME.name; updateBulk(); } catch { /* the first batch load reads it too */ }
   $('#mp').onchange = () => { fillCreators(); fillBatches(); };
   $('#by').onchange = () => { fillBatches(); };
   $('#batch').onchange = loadBatch; $('#reload').onclick = async () => { await loadBatches(); loadBatch(); };
@@ -717,6 +898,10 @@ window.RV_start = async (api, lang) => {
   window.addEventListener('resize', placeFab);
   $('#lb').onclick = closePhoto;
   $('#expBtn').onclick = exportCsv;
+  $('#newBatch').onclick = enterDraft; $('#dGo').onclick = draftGo; $('#dMp').onchange = draftCounts;
+  $('#dClear').onclick = () => { if (draft) { draft.rows = Array(DRAFT_ROWS).fill(''); renderDraft(0); } };
+  $('#dCancel').onclick = () => { leaveDraft(); $('#grid').innerHTML = `<div class="empty">${esc(t('empty'))}</div>`; $('#batch').value = ''; };
+  wireDraft();
   $('#bApprove').onclick = () => approveRows(selectedRowIds()); $('#bReturn').onclick = () => returnRows(selectedRowIds());
   $('#bAll').onclick = () => { const ids = shownPendingIds(); if (ids.length && confirm(t('confirmApproveAll', {n:ids.length}))) setStatus(ids, 'approved'); };
   await loadBatches();

@@ -1800,6 +1800,7 @@ async function handleReview(req: Request, action: string, payload: Record<string
   const field = String(payload.field ?? "");
   const needCell = () => { if (!UUID_ANY.test(item) || !field) throw new Error("batch_item_id and field are required"); };
 
+  if (action === "review_me") return json({ me: { name: who, can_regen: EXPORT_ROLES.includes(me.role) } });
   if (action === "review_load") {
     if (!payload.batch_id) return json({ error: "batch_id is required" }, 400);
     const rows = await rpc("review_rows", { p_batch_id: payload.batch_id }) as Record<string, unknown>[];

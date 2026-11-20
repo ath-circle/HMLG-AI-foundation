@@ -213,11 +213,12 @@
     <a class="rail-back" href="/review/"><span>&larr;</span><span data-zh="返回审核表">Back to the Review Table</span></a>
     <nav>
       <a href="#overview" class="active"><span class="n">01</span><span data-zh="先看这一页">The short version</span></a>
-      <a href="#table"><span class="n">02</span><span data-zh="表格怎么看">Reading the table</span></a>
-      <a href="#edit"><span class="n">03</span><span data-zh="改格子">Changing a cell</span></a>
-      <a href="#notes"><span class="n">04</span><span data-zh="备注和标记">Notes and flags</span></a>
-      <a href="#regen"><span class="n">05</span><span data-zh="重新生成">Regenerate</span></a>
-      <a href="#status"><span class="n">06</span><span data-zh="批准、退回和导出">Approve, return and export</span></a>
+      <a href="#newbatch"><span class="n">02</span><span data-zh="直接开新批次">Start a new batch here</span></a>
+      <a href="#table"><span class="n">03</span><span data-zh="表格怎么看">Reading the table</span></a>
+      <a href="#edit"><span class="n">04</span><span data-zh="改格子">Changing a cell</span></a>
+      <a href="#notes"><span class="n">05</span><span data-zh="备注和标记">Notes and flags</span></a>
+      <a href="#regen"><span class="n">06</span><span data-zh="重新生成">Regenerate</span></a>
+      <a href="#status"><span class="n">07</span><span data-zh="批准、退回和导出">Approve, return and export</span></a>
     </nav>
     <p class="rail-foot" data-zh="内容按 2026-11-20 的页面整理。如果页面有变动，以实际界面为准。">Reflects the page as of 2026-11-20. If the page looks different, trust what is on screen over this guide.</p>
   </aside>
@@ -234,15 +235,29 @@
     <p class="chapter-sub" data-zh="选批次、看表格、改格子、批准、导出。">Pick a batch, read the table, change cells, approve, export.</p>
 <ol class="steps">
   <li><span class="n">1</span><span class="t" data-zh="在首页打开 <b>审核表</b>。">Open the <b>Review Table</b> from the home page.</span></li>
-  <li><span class="n">2</span><span class="t" data-zh="选<b>平台</b>，需要的话再选<b>创建人</b>，然后在批次下拉里选一个批次。表格里一行是一个型号。">Pick a <b>marketplace</b>, a <b>creator</b> if you want, then a batch in the batch list. One row is one model.</span></li>
+  <li><span class="n">2</span><span class="t" data-zh="选<b>平台</b>，需要的话再选<b>创建人</b>，然后在批次下拉里选一个批次；或者点<b>＋ 新批次</b>，直接粘贴型号生成。表格里一行是一个型号。">Pick a <b>marketplace</b>, a <b>creator</b> if you want, then a batch in the batch list; or click <b>+ New batch</b> and paste model numbers to generate. One row is one model.</span></li>
   <li><span class="n">3</span><span class="t" data-zh="点一个格子，旁边出现 4 个按钮：<b>批准、退回、重新生成、备注</b>。双击格子可以直接改字。">Click a cell and four buttons appear beside it: <b>approve, return, regenerate, note</b>. Double-click a cell to edit its text.</span></li>
   <li><span class="n">4</span><span class="t" data-zh="文案没问题的行点<b>批准</b>；要改的点<b>退回</b>，写上原因。">Click <b>Approve</b> on rows that are fine; <b>Return</b> the ones that need changes and say why.</span></li>
   <li><span class="n">5</span><span class="t" data-zh="点右上角的<b>导出 CSV</b>。默认只导出已批准的行，也可以选导出全部。">Click <b>Export CSV</b> at the top right. By default only approved rows go in; you can export all.</span></li>
 </ol>
 <div class="callout" data-zh="<b>导览</b>：页面右上角的「导览」按钮会带你按步骤走一遍，需要时随时可以再点。"><b>Tour</b>: the “Tour” button at the top right walks you through the page step by step; click it again any time.</div>
   </section>
+  <section class="chapter" id="newbatch">
+    <div class="chapter-head"><span class="chapter-num">02</span><h2 data-zh="直接开新批次">Start a new batch here</h2></div>
+    <p class="chapter-sub" data-zh="不用离开这个页面：粘贴型号、选平台、生成。">Without leaving the page: paste model numbers, pick a marketplace, generate.</p>
+<ol class="steps">
+  <li><span class="n">1</span><span class="t" data-zh="点顶部的 <b>＋ 新批次</b>。表格变成一张空白表，第一列是型号，下面是空行。">Click <b>+ New batch</b> at the top. The table becomes a blank sheet with a column for model numbers and empty rows below.</span></li>
+  <li><span class="n">2</span><span class="t" data-zh="从 Excel 或别处<b>复制一列型号</b>，点第一格，<b>Ctrl+V 粘贴</b>：每个型号占一行，从你点的那一格往下填。也可以一格一格输入，Enter 跳到下一行。逗号、分号、空格分隔的一串也能粘。"><b>Copy a column of model numbers</b> from Excel (or anywhere), click the first cell and <b>paste with Ctrl+V</b>: each model takes a row, filling downwards from the cell you clicked. Typing works too, Enter jumps to the next row. A list separated by commas or semicolons pastes as well.</span></li>
+  <li><span class="n">3</span><span class="t" data-zh="重复的型号会被划掉，生成时自动去掉；右上的数字是实际会生成的个数，一次最多 150 个。行右边的 ✕ 删掉这一行，「清空」重来。">Duplicates are struck out and dropped when generating; the number at the top right is how many will actually be generated, at most 150 at a time. The ✕ on a row removes it; “Clear” starts over.</span></li>
+  <li><span class="n">4</span><span class="t" data-zh="在上面选<b>平台</b>（Wholesale 只有 editor 和 admin 看得到），点<b>生成</b>。会先确认个数，因为每个型号都要调用 AI。">Pick the <b>marketplace</b> above (Wholesale is only offered to editors and admins) and click <b>Generate</b>. It confirms the count first, because every model is an AI call.</span></li>
+  <li><span class="n">5</span><span class="t" data-zh="生成开始后，这个新批次自动打开：每个型号一行，还没生成的显示 <b>Waiting</b> 和一道淡淡的光带，顶部有「生成中 3/20」。每完成一个，那一行就自己填上文案，不用刷新。">The new batch opens by itself: one row per model, the ones not generated yet show <b>Waiting</b> and a faint moving light, with “Generating 3/20” at the top. As each finishes its row fills in; no refresh needed.</span></li>
+  <li><span class="n">6</span><span class="t" data-zh="没生成出来的型号标成 <b>Failed</b>，下面用红字写原因，比如「Not in the product catalog」「No prompt for …」。先改好目录或 Prompt，再开一个批次补上。">A model that could not be generated is marked <b>Failed</b> with the reason in red, such as “Not in the product catalog” or “No prompt for …”. Fix the catalog or the prompt, then start another batch for it.</span></li>
+  <li><span class="n">7</span><span class="t" data-zh="生成一半时你可以直接开始审核已经好了的行。如果批次卡住不动，页面会自动重新启动后台处理；关掉页面也没关系，批次在后台继续跑，回来选这个批次就能接着看。">You can start reviewing the finished rows while the rest runs. If a batch stalls the page restarts the background work for it; closing the page is fine, the batch keeps running and picking it again shows its progress.</span></li>
+</ol>
+<div class="callout" data-zh="<b>批次的创建人</b>是你的账号名，之后可以在「创建人」下拉里找到自己开的批次。">The batch’s <b>creator</b> is your account name; you can find your own batches later in the “Created by” list.</div>
+  </section>
   <section class="chapter" id="table">
-    <div class="chapter-head"><span class="chapter-num">02</span><h2 data-zh="表格怎么看">Reading the table</h2></div>
+    <div class="chapter-head"><span class="chapter-num">03</span><h2 data-zh="表格怎么看">Reading the table</h2></div>
     <p class="chapter-sub" data-zh="一行一个型号，一列一个字段。">One row per model, one column per field.</p>
 <ol class="steps">
   <li><span class="n">1</span><span class="t" data-zh="<b>照片</b>来自 R2，铺满整个格子，点一下放大，按 Esc 或点任意处关闭。R2 里没有这个型号的照片（包括没有自己照片的套装）时显示灰色的「—」。"><b>Photo</b> comes from R2 and fills its cell; click to enlarge, press Esc or click anywhere to close. A gray “—” means R2 has no photo for this model (a set with no photo of its own included).</span></li>
@@ -255,7 +270,7 @@
 <div class="callout" data-zh="<b>创建人</b>是开这个批次的人。较早的批次没有记录创建人，在「未记录」里；新开的批次会自动记下。"><b>Creator</b> is who started the batch. Older batches have no recorded creator and sit under “Unknown”; new batches record it automatically.</div>
   </section>
   <section class="chapter" id="edit">
-    <div class="chapter-head"><span class="chapter-num">03</span><h2 data-zh="改格子">Changing a cell</h2></div>
+    <div class="chapter-head"><span class="chapter-num">04</span><h2 data-zh="改格子">Changing a cell</h2></div>
     <p class="chapter-sub" data-zh="改的每个版本都留着，随时能放回去。">Every version is kept; you can always put one back.</p>
 <ol class="steps">
   <li><span class="n">1</span><span class="t" data-zh="<b>双击</b>格子，直接改字，Enter 保存（文本框里换行用 Shift+Enter）。"><b>Double-click</b> a cell, type, and press Enter to save (Shift+Enter for a new line).</span></li>
@@ -266,7 +281,7 @@
 </ol>
   </section>
   <section class="chapter" id="notes">
-    <div class="chapter-head"><span class="chapter-num">04</span><h2 data-zh="备注和标记">Notes and flags</h2></div>
+    <div class="chapter-head"><span class="chapter-num">05</span><h2 data-zh="备注和标记">Notes and flags</h2></div>
     <p class="chapter-sub" data-zh="对一个格子说意见，不改它的内容。">Say something about a cell without changing it.</p>
 <ol class="steps">
   <li><span class="n">1</span><span class="t" data-zh="点 ✎ 备注（或先选格子再打开面板），在「备注」里点一个<b>标记</b>：待确认、事实不对、太长、太短、语气不对。">Click ✎ note (or select a cell and open the panel), then click a <b>flag</b> under “Notes”: needs checking, facts wrong, too long, too short, wrong tone.</span></li>
@@ -276,7 +291,7 @@
 </ol>
   </section>
   <section class="chapter" id="regen">
-    <div class="chapter-head"><span class="chapter-num">05</span><h2 data-zh="重新生成">Regenerate</h2></div>
+    <div class="chapter-head"><span class="chapter-num">06</span><h2 data-zh="重新生成">Regenerate</h2></div>
     <p class="chapter-sub" data-zh="让 AI 只重写这一个格子。">Have the AI rewrite just this one cell.</p>
 <ol class="steps">
   <li><span class="n">1</span><span class="t" data-zh="选中格子，点旁边的<b>重新生成</b>按钮（↻）。只选了一个格子时马上开始，不再确认。">Select a cell and click the <b>regenerate</b> button (↻). With a single cell it starts at once, with no confirmation.</span></li>
@@ -288,7 +303,7 @@
 <div class="callout" data-zh="<b>谁能用</b>：重新生成和批准只有 editor 和 admin 能用；reviewer 看到这两个按钮是灰色的。"><b>Who can</b>: regenerate and approve are for editors and admins; for a reviewer these two buttons are grayed out.</div>
   </section>
   <section class="chapter" id="status">
-    <div class="chapter-head"><span class="chapter-num">06</span><h2 data-zh="批准、退回和导出">Approve, return and export</h2></div>
+    <div class="chapter-head"><span class="chapter-num">07</span><h2 data-zh="批准、退回和导出">Approve, return and export</h2></div>
     <p class="chapter-sub" data-zh="批准过的文案才会当成最终文案。">Approved copy is what counts as final.</p>
 <ol class="steps">
   <li><span class="n">1</span><span class="t" data-zh="<b>待审</b>是默认状态。<b>批准</b>把这一行现在的文案（包括你改过的）存为审核过的文案，导出模板和字段计算读的就是它。"><b>Pending</b> is the default. <b>Approve</b> saves the row’s current copy (your edits included) as the reviewed copy, which the template exports and field calculations read.</span></li>

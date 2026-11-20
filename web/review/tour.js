@@ -19,6 +19,14 @@ export function makeSteps({ pick, panel, reset }) {
       },
     },
     {
+      section: SEC.open, target: '#newBatch',
+      title: { zh: '也可以直接开新批次', en: 'Or start a new batch right here' },
+      body: {
+        zh: '<p>点<b>＋ 新批次</b>，表格变成一张空白表：从 Excel 复制一列型号，点第一格粘贴，或一格一格输入（重复的会划掉）。选好平台后点<b>生成</b>。</p><p>生成开始后，表格里的行会随着完成一行一行填上，没生成出来的会写明原因。不用离开这个页面。</p>',
+        en: '<p>Click <b>+ New batch</b> and the table becomes a blank sheet: copy a column of model numbers from Excel and paste into the first cell, or type them one by one (duplicates are struck out). Pick a marketplace and click <b>Generate</b>.</p><p>Once it runs, the rows fill in as each one finishes, and a model that could not be generated says why. You never leave this page.</p>',
+      },
+    },
+    {
       section: SEC.open, target: '#chips',
       title: { zh: '三种状态', en: 'Three states' },
       body: {
