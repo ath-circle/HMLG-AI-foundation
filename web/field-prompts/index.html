@@ -1309,7 +1309,7 @@ function applyData(d){
   const names = Object.fromEntries(d.marketplaces.map(m => [m.code, m.name]));
   const codes = [...PROD];
   MARKETPLACES.length = 0;
-  MARKETPLACES.push({code:null, name:'Global', sub:'所有平台的默认'}, ...codes.map(c => ({code:c, name: c === 'website-wholesale' ? 'Wholesale' : (names[c] || c)})));
+  MARKETPLACES.push({code:null, name:'Global', sub:'所有平台的默认'}, ...codes.map(c => ({code:c, name: c === 'website-wholesale' ? 'Wholesale' : c === 'AMZLEX' ? 'Amazon' : (names[c] || c)})));
 
   for (const k of Object.keys(TAXONOMY)) delete TAXONOMY[k];
   const addTax = (c, i) => { if (!c) return; (TAXONOMY[c] = TAXONOMY[c] || []); if (i && !TAXONOMY[c].includes(i)) TAXONOMY[c].push(i); };
