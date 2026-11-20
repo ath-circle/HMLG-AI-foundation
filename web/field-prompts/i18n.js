@@ -104,6 +104,9 @@
     '自由文字：段落结构、人称、不要怎样写': 'Free text: structure, voice, what to avoid', '空着时用通用：': 'Empty → uses general: ',
     '所有平台的底稿。平台页面里空着的项会用这里的写法。': 'The base for every marketplace. Items left empty on a marketplace use this wording.',
     '只填和通用不一样的地方；空着 = 沿用「Homelegance 通用」。': 'Fill in only what differs from the general voice; empty = uses “Homelegance general”.',
+    '(本层)': '(this level)', '这一层改了': 'changed here:', '只写这一层要补充或改掉的要求…': 'Write only what this level adds or changes…',
+    '+ 输入后回车': '+ type, then Enter', '例如：': 'e.g. ', '例如:': 'e.g. ',
+    '青 = 选择规则　紫 = 品牌语气　蓝 = 这一格共用（套装规则等）　橙 = 这个字段自己的指令　绿 = 类目偏好（Call 1 和 Call 2 都附）。': 'Teal = selection rules · Purple = brand voice · Blue = shared in this cell (set rules…) · Orange = this field’s own instructions · Green = category preferences (attached to Call 1 and Call 2).',
     '2 次调用': '2 calls', '1 次调用': '1 call',
     '回滚': 'Rollback', '回到以前发布过的某个版本': 'Go back to a version published earlier', '发布': 'Publish', '查看': 'View', '测试': 'Test',
     '保存并测试': 'Save & test', '型号，例如 1198BP-1': 'Model number, e.g. 1198BP-1', '总览': 'Overview', '未使用 +': 'Unused +', '收起': 'Collapse',
@@ -157,7 +160,7 @@
   };
   const KEYS = Object.keys(D).sort((a, b) => b.length - a.length);
   const CJK = /[　-〿一-鿿＀-￯]/;
-  const SKIP = '.readv, .seg-block .txt, pre, .tag, textarea, input, .chain .v, .tres .v, [data-noi18n], .modal-user';
+  const SKIP = '.readv, .seg-block .txt, pre, .tag, textarea, input, .tres .v, [data-noi18n], .modal-user';
 
   function tr(s) {
     if (!CJK.test(s)) return s;
@@ -190,7 +193,8 @@
         if (n._zh === undefined) n._zh = n.nodeValue;   // so switching back to 中 can restore it
         n.nodeValue = tr(n.nodeValue);
       }
-      const els = root.querySelectorAll ? root.querySelectorAll('[placeholder],[title],[data-tip]') : [];
+      const els = root.querySelectorAll ? [...root.querySelectorAll('[placeholder],[title],[data-tip]')] : [];
+      if (root.matches && root.matches('[placeholder],[title],[data-tip]')) els.unshift(root);
       for (const el of els) {
         if (el.closest('[data-noi18n]')) continue;
         for (const a of ['placeholder', 'title', 'data-tip']) {
