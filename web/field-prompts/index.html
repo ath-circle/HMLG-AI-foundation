@@ -343,6 +343,14 @@ body.ro textarea,body.ro input[type=text]{opacity:.85}
     </div>
   </nav>
   <div class="spacer"></div>
+  <div class="actbar" id="actbar">
+    <span class="stat" id="dirty"></span>
+    <span class="stat pub" id="pubstat"></span>
+    <button class="btn ghost sm" id="undoAll">撤销全部</button>
+    <button class="btn sm" id="rollbackBtn" title="把一个范围（某个平台或共用部分）回到它以前发布过的版本">回滚</button>
+    <button class="btn sm" id="save" disabled title="只存到草稿，不影响正在生成的批次">保存</button>
+    <button class="btn primary sm" id="publish" disabled title="把草稿发布到正式；可以只发布某一个平台或共用部分">发布</button>
+  </div>
   <span class="topend">
     <button class="btn ghost sm hidden" id="tourbtn" type="button" title="按步骤带你认识这个页面">导览</button>
     <a class="btn ghost sm" id="guidelink" href="/field-prompts/guide" title="完整的使用说明">使用说明</a>
@@ -366,16 +374,6 @@ body.ro textarea,body.ro input[type=text]{opacity:.85}
     <div class="scope-head">
       <div class="scope-top">
         <div class="headrow"><div class="crumb" id="crumb"></div></div>
-        <div class="actslot" id="actslot-fields">
-          <div class="actbar" id="actbar">
-            <span class="stat" id="dirty"></span>
-            <span class="stat pub" id="pubstat"></span>
-            <button class="btn ghost sm" id="undoAll">撤销全部</button>
-            <button class="btn sm" id="rollbackBtn" title="回到以前发布过的某个版本">回滚</button>
-            <button class="btn sm" id="save" disabled>保存</button>
-            <button class="btn primary sm" id="publish" disabled>发布</button>
-          </div>
-        </div>
       </div>
       <div class="fpick" id="fpick"></div>
     </div>
@@ -394,12 +392,13 @@ body.ro textarea,body.ro input[type=text]{opacity:.85}
       <h2>模型实际收到的指令<i class="tip" tabindex="0" data-tip="查看：按当前范围把几层合起来之后，模型实际收到的指令。
 青 = 选择规则　紫 = 品牌语气　蓝 = 这一格共用（套装规则等）　橙 = 这个字段自己的指令　绿 = 类目偏好（Call 1 和 Call 2 都附）。
 字段指令按「最具体的那层」整段生效，不会拼接各层。
-测试：用草稿里的规则，真的跑一个型号，看每个字段会写出什么。不会存任何东西。">i</i></h2>
+测试：真的跑一个型号，看每个字段会写出什么。可以选「草稿」（含你还没保存的改动，只临时用，不会保存）或「已发布」。不会存任何东西。">i</i></h2>
       <div class="seg" id="pvMode"><button data-m="view" class="on">查看</button><button data-m="test">测试</button></div>
     </div>
     <div id="testBar" class="testbar hidden">
       <input type="text" id="testModel" placeholder="型号，例如 1198BP-1" autocomplete="off" spellcheck="false">
-      <button class="btn primary sm" id="saveTest">保存并测试</button>
+      <div class="seg" id="testSrc"><button data-s="draft" class="on" title="草稿，加上你还没保存的改动（只临时用，不会保存）">草稿</button><button data-s="live" title="现在已发布的规则">已发布</button></div>
+      <button class="btn primary sm" id="saveTest">测试</button>
     </div>
     <div id="pv"></div>
   </div></aside>
@@ -411,7 +410,7 @@ body.ro textarea,body.ro input[type=text]{opacity:.85}
     <p class="h3">平台 Marketplace</p>
     <div class="mk-list" id="selList"></div>
   </div></aside>
-  <main><div class="actslot" id="actslot-sel"></div><div class="card bv-form" id="selForm"></div></main>
+  <main><div class="card bv-form" id="selForm"></div></main>
   <aside class="preview"><div class="card preview-in">
     <h2>放进 Call 1 的样子<i class="tip" tabindex="0" data-tip="每个字段的 Call 1（规划）最前面都是这一段；1 次调用的字段也会带上。">i</i></h2>
     <div id="selPv"></div>
@@ -423,7 +422,7 @@ body.ro textarea,body.ro input[type=text]{opacity:.85}
     <p class="h3">平台 Marketplace</p>
     <div class="mk-list" id="bvList"></div>
   </div></aside>
-  <main><div class="actslot" id="actslot-voice"></div><div class="card bv-form" id="bvForm"></div></main>
+  <main><div class="card bv-form" id="bvForm"></div></main>
   <aside class="preview"><div class="card preview-in">
     <h2>放进 Prompt 的样子<i class="tip" tabindex="0" data-tip="这一段会放在这个平台每个字段写作指令的最前面。">i</i></h2>
     <div id="bvPv"></div>
@@ -437,7 +436,7 @@ body.ro textarea,body.ro input[type=text]{opacity:.85}
     <input class="search" id="prefSearch" placeholder="搜索类目 / 品类…">
     <div class="tree" id="prefTree"></div>
   </div></aside>
-  <main><div class="actslot" id="actslot-pref"></div><div class="card bv-form" id="prefForm"></div></main>
+  <main><div class="card bv-form" id="prefForm"></div></main>
   <aside class="preview"><div class="card preview-in">
     <h2>附进 Prompt 的 JSON<i class="tip" tabindex="0" data-tip="所有平台共用。这一小段会附在每次调用的输入里，意思是「如果产品资料里有，就优先写」。">i</i></h2>
     <div id="prefPv"></div>
@@ -446,7 +445,7 @@ body.ro textarea,body.ro input[type=text]{opacity:.85}
 
 <div class="toast" id="toast"></div>
 
-<script src="/field-prompts/i18n.js?v=3"></script>
+<script src="/field-prompts/i18n.js?v=4"></script>
 <script>
 /* ---------------------------------------------------------------
    Reference data (names taken from the live taxonomy / prompt rows)
@@ -895,11 +894,12 @@ function setView(v){
 ---------------------------------------------------------------- */
 let pvMode = 'view', testState = null;
 function renderTest(){
-  if (!testState) return '<div class="tbusy">填一个型号，点「保存并测试」。<br>用的是草稿里的规则；类目取这个产品自己的。</div>';
+  if (!testState) return '<div class="tbusy">填一个型号，点「测试」。<br>可以测草稿（含你没保存的改动，不会保存）或已发布的规则；类目取这个产品自己的。</div>';
   if (testState.busy) return `<div class="tbusy">正在跑 <span data-noi18n>${esc(testState.model)}</span>…<br>大约 30–60 秒</div>`;
+  const srcNote = testState.data?.source === 'live' ? '用的是已发布的规则' : (testState.withEdits ? '用的是草稿 + 你还没保存的改动（只临时用，没有保存）' : '用的是草稿');
   if (testState.error) return `<div class="tres"><div class="v" style="color:var(--bad)" data-noi18n>${esc(testState.error)}</div></div>`;
   const d = testState.data, nm = id => (FIELDS.find(x => x.id === id) || {name: id}).name;
-  return `<div class="tmeta"><span data-noi18n>${esc(d.model_number)} · ${esc(d.category || '-')} › ${esc(d.item_type || '-')}</span><br>${d.photo ? '用了产品图' : '没有产品图'} · ${esc(mkName(d.marketplace_code))}</div>` +
+  return `<div class="tmeta"><span data-noi18n>${esc(d.model_number)} · ${esc(d.category || '-')} › ${esc(d.item_type || '-')}</span><br>${d.photo ? '用了产品图' : '没有产品图'} · ${esc(mkName(d.marketplace_code))}<br>${srcNote}</div>` +
     d.fields.map(f => {
       const v = f.value, body = f.error ? `<div class="v" style="color:var(--bad)" data-noi18n>${esc(f.error)}</div>`
         : Array.isArray(v) ? `<ol class="v">${v.map(x => `<li>${esc(x)}</li>`).join('')}</ol>`
@@ -914,18 +914,28 @@ async function runTest(){
   const model = $('#testModel').value.trim();
   if (!model){ toast('先填一个型号'); return; }
   if (!scope.mk){ toast('先在左边选一个平台（不是 Global）'); return; }
-  if (CAN_EDIT && countChanges() && !(await doSave())) return;
+  const source = testSource;
+  const withEdits = source === 'draft' && CAN_EDIT && countChanges() > 0;
   testState = {busy: true, model}; renderPreview();
   try {
-    const { data, error } = await SB.functions.invoke('listing-api', { body: { action: 'field_test', marketplace_code: scope.mk, model_number: model } });
+    // nothing is saved: the unsaved edits travel with the request and are thrown away after the run
+    const { data, error } = await SB.functions.invoke('listing-api', { body: { action: 'field_test', marketplace_code: scope.mk, model_number: model,
+      source, changes: withEdits ? collectChanges() : null } });
     if (error){
       let msg = error.message; try { msg = (await error.context.json()).error || msg; } catch { /* not JSON */ }
       throw new Error(msg);
     }
-    testState = {data};
+    data.source = source;
+    testState = {data, withEdits};
   } catch (err){ testState = {error: err.message}; }
   renderPreview();
 }
+let testSource = 'draft';
+$('#testSrc').addEventListener('click', e => {
+  const b = e.target.closest('[data-s]'); if (!b) return;
+  testSource = b.dataset.s;
+  document.querySelectorAll('#testSrc button').forEach(x => x.classList.toggle('on', x === b));
+});
 $('#saveTest').onclick = runTest;
 $('#testModel').addEventListener('keydown', e => { if (e.key === 'Enter') runTest(); });
 $('#pvMode').addEventListener('click', e => {
@@ -1035,7 +1045,7 @@ function renderSelPv(){
   const mk = selMk || null;
   $('#selPv').innerHTML = `<div class="seg-block gen"><div class="lab">选择规则 · ${esc(mk ? mkName(mk) : '通用')}</div><div class="txt">${esc(selectionText(mk) || '（还没写）')}</div></div>`;
 }
-$('#selList').addEventListener('click', e => { const b = e.target.closest('[data-sel]'); if (!b) return; selMk = b.dataset.sel; renderSel(); });
+$('#selList').addEventListener('click', e => { const b = e.target.closest('[data-sel]'); if (!b) return; selMk = b.dataset.sel; renderSel(); renderDirty(); });
 $('#selForm').addEventListener('input', e => { if (e.target.id !== 'selText') return; sels[selMk] = e.target.value; renderSelPv(); renderDirty();
   const st = document.querySelector(`[data-sel="${CSS.escape(selMk)}"] .st`); if (st){ const has = e.target.value.trim(); st.textContent = has ? '已写' : '空'; st.classList.toggle('live', !!has); } });
 
@@ -1077,7 +1087,7 @@ function renderVoicePv(){
   $('#bvPv').innerHTML = `<div class="seg-block bv"><div class="lab">品牌语气 · ${esc(mk ? mkName(mk) : 'Homelegance 通用')}</div><div class="txt">${esc(voiceText(mk))}</div></div>`;
 }
 function voiceChanged(full){ if (full) renderVoiceForm(); renderVoiceList(); renderVoicePv(); renderDirty(); }
-$('#bvList').addEventListener('click', e => { const b = e.target.closest('[data-bv]'); if (!b) return; bvMk = b.dataset.bv; voiceChanged(true); });
+$('#bvList').addEventListener('click', e => { const b = e.target.closest('[data-bv]'); if (!b) return; bvMk = b.dataset.bv; voiceChanged(true); renderDirty(); });
 $('#bvForm').addEventListener('input', e => { const k = e.target.dataset.bvk; if (!k) return; voices[bvMk ?? ''][k] = e.target.value; voiceChanged(false); });
 $('#bvForm').addEventListener('click', e => {
   const t = e.target, o = voices[bvMk ?? ''];
@@ -1263,23 +1273,39 @@ function renderDirty(){
   $('#dirty').textContent = n ? `${n} 处未保存` : '';
   $('#save').disabled = !n;
   $('#undoAll').classList.toggle('hidden', !n);
-  const pend = STATUS ? Object.values(STATUS.pending || {}).reduce((a, b) => a + Number(b || 0), 0) : 0;
+  const sc = STATUS?.scopes || {}, cs = curScope(), cur = sc[cs], sh = sc.shared;
+  const pendAll = Object.values(sc).reduce((a, s) => a + (s.pending?.total || 0), 0);
   const ps = $('#pubstat');
-  ps.textContent = STATUS ? (pend ? `v${STATUS.version} · ${pend} 处草稿未发布` : `v${STATUS.version} · 已是最新`) : '';
-  ps.classList.toggle('pend', pend > 0);
-  $('#publish').disabled = !(n || pend);
+  let t = '';
+  if (cur){
+    t = `${scopeName(cs)} v${cur.version}` + (cur.pending.total ? ` · ${cur.pending.total} 处未发布` : ' · 已是最新');
+    if (cs !== 'shared' && sh) t += ` · 共用 v${sh.version}` + (sh.pending.total ? ` · ${sh.pending.total} 处未发布` : '');
+    const other = pendAll - cur.pending.total - (cs !== 'shared' && sh ? sh.pending.total : 0);
+    if (other > 0) t += ` · 其他平台 ${other} 处未发布`;
+  }
+  ps.textContent = t;
+  ps.classList.toggle('pend', pendAll > 0);
+  $('#publish').disabled = !(n || pendAll);
+}
+let curTab = 'fields';
+const scopeName = s => s === 'shared' ? '共用部分' : mkName(s);
+// the scope the page is showing: a marketplace, or 'shared' (Global, the general selection rules / voice, the category preferences)
+function curScope(){
+  const mk = curTab === 'fields' ? scope.mk : curTab === 'sel' ? selMk : curTab === 'voice' ? bvMk : null;
+  return mk || 'shared';
 }
 function changed(){ renderDirty(); }
 $('#tabs').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const tab = b.dataset.tab; if (!tab) return;
-  document.getElementById('actslot-' + tab)?.appendChild($('#actbar'));
+  curTab = tab;
   document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
   for (const v of ['fields','sel','voice','pref']) $('#view-' + v).classList.toggle('hidden', tab !== v);
   if (tab === 'sel'){ selMk = scope.mk ?? ''; renderSel(); }
   if (tab === 'voice'){ bvMk = scope.mk ?? ''; voiceChanged(true); }
   else if (tab === 'pref'){ if (scope.cat){ prefScope = {cat:scope.cat, it:scope.it}; prefOpen.add(scope.cat); } renderPref(); }
   else renderAll();
+  renderDirty();
 });
 
 function renderAll(){
@@ -1395,7 +1421,9 @@ function confirmBox(title, html, okText){
     bg.addEventListener('click', e => {
       const b = e.target.closest('[data-x]'); if (!b) return;
       const note = bg.querySelector('#pubNote')?.value ?? '';
-      bg.remove(); res(b.dataset.x === '1' ? {note} : null);
+      const scopes = [...bg.querySelectorAll('input[data-scope]:checked')].map(x => x.dataset.scope);
+      if (b.dataset.x === '1' && bg.querySelector('input[data-scope]') && !scopes.length){ toast('至少选一个要发布的范围'); return; }
+      bg.remove(); res(b.dataset.x === '1' ? {note, scopes} : null);
     });
     document.body.appendChild(bg);
   });
@@ -1423,19 +1451,27 @@ async function doSave(){
 
 async function doPublish(){
   if (countChanges() && !(await doSave())) return;
-  const st = STATUS || {}, p = st.pending || {}, sw = st.switches || [];
-  const on = sw.filter(x => x.on), off = sw.filter(x => !x.on);
+  const sc = STATUS?.scopes || {}, cs = curScope();
+  const list = Object.entries(sc).filter(([, s]) => s.pending.total > 0)
+    .sort((a, b) => (a[0] === cs ? -1 : b[0] === cs ? 1 : a[0] === 'shared' ? -1 : b[0] === 'shared' ? 1 : 0));
+  if (!list.length){ toast('没有要发布的改动：草稿和已发布的一样'); return; }
+  const rowOf = ([k, s]) => {
+    const p = s.pending, bits = [[p.rules, '字段规则'], [p.selection, '选择规则'], [p.voices, '品牌语气'], [p.preferences, '类目偏好']]
+      .filter(x => x[0]).map(x => `${x[0]} 条${x[1]}`).join('、');
+    const sw = k !== 'shared' && s.switch.draft !== s.switch.live ? `<div class="meta" style="color:var(--warn)">${s.switch.draft ? '会改用字段 Prompt' : '会回到旧的一次生成'}</div>` : '';
+    return `<label class="vrow" style="grid-template-columns:auto 1fr auto;cursor:pointer"><input type="checkbox" data-scope="${esc(k)}" ${k === cs ? 'checked' : ''}>
+      <div><b>${esc(scopeName(k))}</b><div class="meta">${bits}</div>${sw}</div><span class="meta">v${s.version} → v${s.version + 1}</span></label>`;
+  };
+  const sharedNote = list.some(([k]) => k === 'shared') ? '<p class="muted">「共用部分」包括 Global 规则、通用的选择规则和品牌语气、类目偏好；发布后<b>所有平台</b>都会用到。</p>' : '';
   const ok = await confirmBox('发布到正式',
-    `<p>草稿里有 <b>${p.rules || 0}</b> 条字段规则、<b>${p.selection || 0}</b> 条选择规则、<b>${p.voices || 0}</b> 条品牌语气、<b>${p.preferences || 0}</b> 条类目偏好没有发布。发布后，<b>新开始的批次</b>马上用这套规则（会生成 v${(st.version || 0) + 1}）。</p>` +
-    (on.length ? `<p>这些平台会<b>改用字段 Prompt</b>：</p><ul>${on.map(x => `<li>${esc(mkName(x.code))}</li>`).join('')}</ul>` : '') +
-    (off.length ? `<p>这些平台会<b>回到旧的一次生成</b>：</p><ul>${off.map(x => `<li>${esc(mkName(x.code))}</li>`).join('')}</ul>` : '') +
+    `<p>选择要发布的范围。发布后，<b>新开始的批次</b>马上用这套规则；每个范围有自己的版本，可以单独回滚。</p><div class="vlist">${list.map(rowOf).join('')}</div>${sharedNote}` +
     `<input type="text" id="pubNote" placeholder="这次改了什么（选填）" maxlength="300">`, '发布');
   if (!ok) return;
   $('#publish').disabled = true;
   try {
-    const d = await api({action: 'publish', note: ok.note});
+    const d = await api({action: 'publish', scopes: ok.scopes, note: ok.note});
     applyData(d); renderAll(); voiceChanged(true); renderPref(); renderSel();
-    toast(`已发布 v${d.published?.version ?? ''}`);
+    toast('已发布：' + Object.entries(d.published || {}).map(([k, v]) => `${scopeName(k)} v${v}`).join('、'));
   } catch (err){
     toast('没能发布：' + err.message);
   } finally { renderDirty(); }
@@ -1455,21 +1491,41 @@ function modalBox(title, html){
 }
 const KIND = {baseline: '起点', publish: '发布', rollback: '回滚'};
 async function doRollback(){
-  let list;
-  try { list = (await api({action: 'versions'})).versions; } catch (err){ toast('没能读取版本：' + err.message); return; }
-  const cur = STATUS?.version;
-  const rows = list.map(v => `<div class="vrow"><b>v${v.version}</b>
-      <div><div>${esc(KIND[v.kind] || v.kind)}${v.note ? ' · <span data-noi18n>' + esc(v.note) + '</span>' : ''}</div><div class="meta" data-noi18n>${esc(v.published_by || '')} · ${esc(new Date(v.published_at).toLocaleString())}</div></div>
-      ${v.version === cur ? '<span class="cur">当前</span>' : `<button class="btn sm" data-x="${v.version}">回滚到这个</button>`}</div>`).join('');
-  const pick = await modalBox('回滚到以前的版本', `<p class="muted">选一个版本，把它的整套规则恢复成正式规则和草稿。回滚本身也会记成一个新版本，所以随时还能再回来。</p><div class="vlist">${rows}</div>`);
-  if (!pick) return;
-  const ok = await confirmBox(`回滚到 v${pick}？`, `<p>正式规则和草稿都会换成 v${pick} 的内容，<b>新开始的批次</b>马上用它。现在草稿里没有发布的改动会丢掉。</p>`, '回滚');
-  if (!ok) return;
-  try {
-    const d = await api({action: 'rollback', version: Number(pick)});
-    applyData(d); renderAll(); voiceChanged(true); renderPref(); renderSel();
-    toast(`已回滚，现在是 v${d.rolled?.version ?? ''}`);
-  } catch (err){ toast('没能回滚：' + err.message); }
+  const sc = STATUS?.scopes || {};
+  const names = Object.keys(sc).sort((a, b) => a === 'shared' ? -1 : b === 'shared' ? 1 : scopeName(a).localeCompare(scopeName(b)));
+  let cs = curScope(); if (!sc[cs]) cs = names[0];
+  const bg = document.createElement('div');
+  bg.className = 'modal-bg';
+  bg.innerHTML = `<div class="modal" style="max-width:640px"><h3>回滚</h3>
+    <p class="muted">选一个范围（某个平台或共用部分），再选它的一个版本，把那个版本的规则恢复成正式规则和草稿。回滚本身也会记成新版本，所以随时还能再回来。其他范围不受影响。</p>
+    <select id="rbScope" style="width:100%;margin-bottom:10px">${names.map(k => `<option value="${esc(k)}" ${k === cs ? 'selected' : ''}>${esc(scopeName(k))} · v${sc[k].version}</option>`).join('')}</select>
+    <div class="vlist" id="rbList"><div class="tbusy">…</div></div><div class="acts"><button class="btn" data-x="">关闭</button></div></div>`;
+  document.body.appendChild(bg);
+  const load = async () => {
+    const k = bg.querySelector('#rbScope').value, box = bg.querySelector('#rbList');
+    box.innerHTML = '<div class="tbusy">…</div>';
+    try {
+      const list = (await api({action: 'versions', scope: k})).versions, cur = sc[k]?.version;
+      box.innerHTML = list.map(v => `<div class="vrow"><b>v${v.version}</b>
+        <div><div>${esc(KIND[v.kind] || v.kind)}${v.note ? ' · <span data-noi18n>' + esc(v.note) + '</span>' : ''}</div><div class="meta" data-noi18n>${esc(v.published_by || '')} · ${esc(new Date(v.published_at).toLocaleString())}</div></div>
+        ${v.version === cur ? '<span class="cur">当前</span>' : `<button class="btn sm" data-v="${v.version}">回滚到这个</button>`}</div>`).join('');
+    } catch (err){ box.innerHTML = `<div class="tbusy" data-noi18n>${esc(err.message)}</div>`; }
+  };
+  bg.querySelector('#rbScope').onchange = load; load();
+  bg.addEventListener('click', async e => {
+    if (e.target === bg || e.target.closest('[data-x]')){ bg.remove(); return; }
+    const b = e.target.closest('[data-v]'); if (!b) return;
+    const k = bg.querySelector('#rbScope').value, v = Number(b.dataset.v);
+    const ok = await confirmBox(`${scopeName(k)} 回滚到 v${v}？`,
+      `<p>${esc(scopeName(k))}的正式规则和草稿都会换成 v${v} 的内容，<b>新开始的批次</b>马上用它。这个范围里现在没有发布的改动会丢掉。${k === 'shared' ? '<b>所有平台</b>的共用部分都会变。' : '其他平台不受影响。'}</p>`, '回滚');
+    if (!ok) return;
+    bg.remove();
+    try {
+      const d = await api({action: 'rollback', scope: k, version: v});
+      applyData(d); renderAll(); voiceChanged(true); renderPref(); renderSel();
+      toast(`已回滚：${scopeName(k)} 现在是 v${d.rolled?.version ?? ''}`);
+    } catch (err){ toast('没能回滚：' + err.message); }
+  });
 }
 $('#publish').onclick = doPublish;
 $('#rollbackBtn').onclick = doRollback;
@@ -1516,7 +1572,7 @@ window.FP_boot = async (sb) => {
 </script>
 <script type="module">
 import { sb, initPrefs, lang } from '/export-template/shared.js';
-import { makeSteps } from '/field-prompts/tour.js?v=2';
+import { makeSteps } from '/field-prompts/tour.js?v=3';
 FP_I18N.set(lang());
 // 中 / EN and light / dark, like the other tool pages (shared.js draws them into #prefs; /switch.js turns them into sliders)
 initPrefs(() => { FP_I18N.set(lang()); FP_rerender(); });

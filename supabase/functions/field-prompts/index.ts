@@ -8,10 +8,11 @@
 //
 //   {action: "load"}                    the DRAFT + the reference lists + who you are + version / pending status
 //   {action: "save", changes: {...}}    admin only; writes the draft in one transaction (sql/143, sql/144)
-//   {action: "publish", note}           admin only; draft -> published rules, a new version (sql/144)
-//   {action: "versions"}                the version history (newest first)
-//   {action: "rollback", version}       admin only; that version becomes the published rules and the draft
-//   {action: "discard"}                 admin only; the draft goes back to what is published
+//   {action: "publish", scopes, note}   admin only; draft -> published rules for the chosen scopes (a marketplace code
+//                                       or "shared"), each gets its own new version (sql/145)
+//   {action: "versions", scope}         that scope's version history (newest first)
+//   {action: "rollback", scope, version} admin only; that scope's version becomes its published rules and draft
+//   {action: "discard", scope?}         admin only; the draft of that scope (or all) goes back to what is published
 // listing-api reads only the published tables; the page edits the draft (schema fp_draft).
 //
 // Deploy: python scripts/deploy_function.py field-prompts   (verify_jwt off: the function checks the caller)
@@ -94,12 +95,16 @@ Deno.serve(async (req) => {
     switch (p?.action) {
       case "load":
         return json(await actionLoad(me));
-      case "versions":
-        return json({ versions: await get("field_prompt_versions?select=version,kind,note,published_by,published_at&order=version.desc&limit=50") });
+      case "versions": {
+        const scope = String(p.scope ?? "shared");
+        return json({ scope, versions: await get(`field_prompt_scope_versions?scope=eq.${encodeURIComponent(scope)}&select=version,kind,note,published_by,published_at&order=version.desc&limit=50`) });
+      }
       case "publish": {
         if (me.role !== "admin") throw new HttpError(403, "只有 admin 账号可以发布（你的账号只能查看）。", "NOT_ADMIN");
+        const scopes = Array.isArray(p.scopes) ? p.scopes.map(String) : [];
+        if (!scopes.length) throw new HttpError(400, "请选择要发布的范围");
         const by = me.email || me.display_name || me.user_id;
-        const published = await rpc("field_prompts_publish", { p_by: by, p_note: String(p.note ?? "").slice(0, 300) });
+        const published = await rpc("field_prompts_publish", { p_scopes: scopes, p_by: by, p_note: String(p.note ?? "").slice(0, 300) });
         return json({ published, ...(await actionLoad(me)) });
       }
       case "rollback": {
@@ -107,12 +112,13 @@ Deno.serve(async (req) => {
         const v = Number(p.version);
         if (!Number.isInteger(v) || v < 1) throw new HttpError(400, "version 不对");
         const by = me.email || me.display_name || me.user_id;
-        const rolled = await rpc("field_prompts_rollback", { p_version: v, p_by: by });
+        const rolled = await rpc("field_prompts_rollback", { p_scope: String(p.scope ?? ""), p_version: v, p_by: by });
         return json({ rolled, ...(await actionLoad(me)) });
       }
       case "discard": {
         if (me.role !== "admin") throw new HttpError(403, "只有 admin 账号可以放弃草稿（你的账号只能查看）。", "NOT_ADMIN");
-        await rpc("field_prompts_discard_draft", { p_by: me.email || me.display_name || me.user_id });
+        const scope = p.scope ? String(p.scope) : null;
+        await rpc("field_prompts_discard_draft", { p_scope: scope, p_by: me.email || me.display_name || me.user_id });
         return json(await actionLoad(me));
       }
       case "save": {

@@ -79,8 +79,8 @@ export function makeSteps({ show }) {
       section: SEC.field, target: '#pvMode',
       title: { zh: '测试：真的跑一个型号', en: 'Test: really run one model' },
       body: {
-        zh: '<p>切到「测试」，填一个型号，点「保存并测试」：先把改动存进草稿，再用草稿里的规则跑这个型号，看每个字段会写出什么。不会存任何东西，类目取这个产品自己的。</p>',
-        en: '<p>Switch to “Test”, enter a model number and press “Save & test”: your changes are saved to the draft, then the draft rules are run on that model so you can see what each field would write. Nothing is stored; the category is the product’s own.</p>',
+        zh: '<p>切到「测试」，填一个型号，选「草稿」或「已发布」，点「测试」：真的跑这个型号，看每个字段会写出什么。选「草稿」时会带上你还没保存的改动，但只是临时用，<b>不会保存</b>，也不用先保存。类目取这个产品自己的。</p>',
+        en: '<p>Switch to “Test”, enter a model number, pick “Draft” or “Published” and press “Test”: it really runs that model so you can see what each field would write. “Draft” includes your unsaved edits, but only temporarily: <b>nothing is saved</b> and you do not need to save first. The category is the product’s own.</p>',
       },
     },
     {
@@ -111,8 +111,8 @@ export function makeSteps({ show }) {
       section: SEC.end, target: '#actbar', enter: () => show('fields'),
       title: { zh: '保存、发布、回滚', en: 'Save, publish, roll back' },
       body: {
-        zh: '<p><b>保存</b>只存进草稿，不影响正在生成的内容。<b>发布</b>才把草稿变成正式规则，新开始的批次马上用，并记成一个新版本（打开或关闭正式平台的开关时会先让你确认）。<b>回滚</b>可以回到以前发布过的任何一个版本。</p><p>editor 账号只能查看和测试，看不到保存、发布、回滚。</p>',
-        en: '<p><b>Save</b> only stores the draft and does not touch what is being generated. <b>Publish</b> turns the draft into the published rules, which new batches use at once, and records a new version (switching a production marketplace on or off asks you to confirm). <b>Rollback</b> returns to any version published earlier.</p><p>Editor accounts can only view and test; they do not see Save, Publish or Rollback.</p>',
+        zh: '<p>这排按钮在每个标签页都在最上面。<b>保存</b>只存进草稿，不影响正在生成的内容。<b>发布</b>把草稿变成正式规则：可以勾选只发布某个平台、或「共用部分」（Global 规则、通用选择规则和品牌语气、类目偏好），每个范围有自己的版本；新开始的批次马上用。<b>回滚</b>先选范围，再选它以前发布过的版本。</p><p>editor 账号只能查看和测试，看不到保存、发布、回滚。</p>',
+        en: '<p>These buttons stay at the very top on every tab. <b>Save</b> only stores the draft and does not touch what is being generated. <b>Publish</b> turns the draft into the published rules: tick just one marketplace, or the “Shared part” (Global rules, general selection rules and brand voice, category preferences); each scope has its own version, and new batches use it at once. <b>Rollback</b> asks for a scope first, then one of that scope’s earlier versions.</p><p>Editor accounts can only view and test; they do not see Save, Publish or Rollback.</p>',
       },
     },
   ]

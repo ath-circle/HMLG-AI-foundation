@@ -1482,7 +1482,7 @@ interface FieldCtx {
   brand_voice?: string | null;                              // sql/138, 142: first in each writing call's system prompt
   selection_rules?: string | null;                          // sql/142: first in each call that reads the facts
   taxonomy_preference?: Record<string, unknown> | null;     // sql/138, 142: attached to every call's input
-  rules_version?: number;                                   // sql/144: the published version this round used
+  rules_version?: Record<string, number>;                   // sql/145: published version per scope this round used
 }
 
 // The taxonomy preference JSON as a block at the end of a user message.
@@ -1496,8 +1496,9 @@ async function loadFieldContext(batchId: string, items: ItemCtx[]): Promise<Map<
   const r = await rpc("wf2_field_context", { p_batch_id: batchId, p_item_ids: items.map((i) => i.batch_item_id) });
   const map = new Map(Object.entries((r ?? {}) as Record<string, FieldCtx>));
   if (map.size) {
-    const rulesVersion = Number(await rpc("field_rules_version", {}));   // sql/144: which published version this round used
-    for (const fc of map.values()) fc.rules_version = rulesVersion;
+    // sql/145: the published version of every scope (each marketplace and 'shared') this round used
+    const rulesVersions = (await rpc("field_rules_versions", {})) as Record<string, number>;
+    for (const fc of map.values()) fc.rules_version = rulesVersions;
   }
   return map;
 }
@@ -1747,7 +1748,10 @@ async function handleFieldTest(payload: Record<string, unknown>) {
   const mp = String(payload.marketplace_code ?? "").trim();
   const model = String(payload.model_number ?? "").trim();
   if (!mp || !model) return json({ error: "Pick a marketplace and enter a model number." }, 400);
-  const ctx = await rpc("field_test_context_draft", { p_marketplace_code: mp, p_model_number: model }) as
+  // sql/145: the draft plus the page's unsaved edits (never stored), or the published rules
+  const source = payload.source === "live" ? "live" : "draft";
+  const changes = payload.changes && typeof payload.changes === "object" ? payload.changes : null;
+  const ctx = await rpc("field_test_context_run", { p_marketplace_code: mp, p_model_number: model, p_changes: changes, p_source: source }) as
     (FieldCtx & { photo_key?: string | null }) | null;
   if (!ctx) return json({ error: `There is no product ${model} or no marketplace ${mp}.` }, 404);
   const item = attachPhotos({

@@ -1,7 +1,7 @@
 """Backup of the prompt configuration kept in Supabase, to airtable-backup/prompt-rows.json (in git):
   prompt_rows + its three reference lists (sql/121), and the field-prompt configuration:
   field_prompt_rules (sql/137), marketplace_brand_voice, taxonomy_preferences, compliance_rules (sql/138),
-  marketplace_selection_rules (sql/142); and the version history (field_prompt_versions, sql/144) in
+  marketplace_selection_rules (sql/142); and the version history (field_prompt_scope_versions, sql/145: one history per marketplace and for 'shared') in
   airtable-backup/field-prompt-versions.json (the page's unpublished draft is not backed up).
 
   python scripts/export_prompt_rows.py             write the snapshot
@@ -67,7 +67,7 @@ if "--restore" in sys.argv:
     if os.path.exists(VERSIONS):
         vers = json.load(open(VERSIONS, encoding="utf-8"))
         if vers:
-            sql(f"insert into field_prompt_versions select * from jsonb_populate_recordset(null::field_prompt_versions, {lit(vers)}) on conflict (version) do nothing")
+            sql(f"insert into field_prompt_scope_versions select * from jsonb_populate_recordset(null::field_prompt_scope_versions, {lit(vers)}) on conflict (scope, version) do nothing")
             print(f"restored {len(vers)} field-prompt versions (existing ones are left as they are)")
     sys.exit(0)
 
@@ -87,7 +87,7 @@ snap = {
 with open(OUT, "w", encoding="utf-8", newline="\n") as f:
     json.dump(snap, f, ensure_ascii=False, indent=1)
     f.write("\n")
-versions = sql("select version, kind, note, doc, published_by, published_at from field_prompt_versions order by version")
+versions = sql("select scope, version, kind, note, doc, published_by, published_at from field_prompt_scope_versions order by scope, version")
 with open(VERSIONS, "w", encoding="utf-8", newline="\n") as f:
     f.write("[\n" + ",\n".join(json.dumps(v, ensure_ascii=False, separators=(",", ":")) for v in versions) + "\n]\n")
 print(f"  wrote field-prompt-versions.json ({len(versions)} versions)")

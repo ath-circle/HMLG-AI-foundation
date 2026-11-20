@@ -157,6 +157,28 @@
     '取消': 'Cancel', '确认并保存': 'Confirm and save', '已保存': 'Saved', '处': 'changes', '没能保存：': 'Could not save: ',
     '已撤销所有未保存的改动': 'All unsaved changes undone', '正在读取…': 'Loading…', '没能打开': 'Could not open',
     '，': ', ', '：': ': ', '、': ', ', '）': ')', '（': ' (', '。': '. ',
+    // sql/145: publish / roll back per marketplace and for the shared part; test without saving
+    '共用部分': 'Shared part', '共用 v': 'Shared v', '处未发布': 'unpublished', '其他平台 ': 'Other marketplaces ',
+    '把一个范围（某个平台或共用部分）回到它以前发布过的版本': 'Put one scope (a marketplace or the shared part) back to a version it published earlier',
+    '只存到草稿，不影响正在生成的批次': 'Saves to the draft only; running batches are not affected',
+    '把草稿发布到正式；可以只发布某一个平台或共用部分': 'Publish the draft; you can publish just one marketplace or the shared part',
+    '草稿': 'Draft', '已发布': 'Published', '草稿，加上你还没保存的改动（只临时用，不会保存）': 'The draft plus your unsaved edits (used temporarily, never saved)',
+    '现在已发布的规则': 'The rules published now',
+    '用的是已发布的规则': 'Uses the published rules', '用的是草稿 + 你还没保存的改动（只临时用，没有保存）': 'Uses the draft + your unsaved edits (temporary, nothing was saved)', '用的是草稿': 'Uses the draft',
+    '填一个型号，点「测试」。': 'Enter a model number and press “Test”.',
+    '可以测草稿（含你没保存的改动，不会保存）或已发布的规则；类目取这个产品自己的。': 'You can test the draft (including your unsaved edits, which are not saved) or the published rules; the category is the product’s own.',
+    '测试：真的跑一个型号，看每个字段会写出什么。可以选「草稿」（含你还没保存的改动，只临时用，不会保存）或「已发布」。不会存任何东西。': 'Test: really runs one model and shows what each field would write. Pick “Draft” (includes your unsaved edits, used temporarily, never saved) or “Published”. Nothing is stored.',
+    '没有要发布的改动：草稿和已发布的一样': 'Nothing to publish: the draft is the same as the published rules',
+    '选择要发布的范围。发布后，': 'Choose what to publish. After publishing, ', '马上用这套规则；每个范围有自己的版本，可以单独回滚。': ' use these rules at once; each scope has its own version and can be rolled back on its own.',
+    '条字段规则': ' field rules', '条选择规则': ' selection rules', '条品牌语气': ' brand voices', '条类目偏好': ' category preferences',
+    '会改用字段 Prompt': 'Will switch to field prompts', '会回到旧的一次生成': 'Will go back to the old one-call flow',
+    '「共用部分」包括 Global 规则、通用的选择规则和品牌语气、类目偏好；发布后': '“Shared part” covers the Global rules, the general selection rules and brand voice, and the category preferences; once published, ',
+    '所有平台': 'every marketplace', '都会用到。': ' uses them.',
+    '至少选一个要发布的范围': 'Pick at least one scope to publish', '已发布：': 'Published: ', '已回滚：': 'Rolled back: ', ' 现在是 v': ' is now v',
+    '选一个范围（某个平台或共用部分），再选它的一个版本，把那个版本的规则恢复成正式规则和草稿。回滚本身也会记成新版本，所以随时还能再回来。其他范围不受影响。': 'Pick a scope (a marketplace or the shared part), then one of its versions, to restore that version’s rules as the published rules and the draft. A rollback is recorded as a new version, so you can always come back. Other scopes are not affected.',
+    '的正式规则和草稿都会换成 v': ' published rules and draft will both become v', '回滚到 v': 'Roll back to v',
+    '的内容，': ' content, ', '这个范围里现在没有发布的改动会丢掉。': 'Unpublished changes in this scope will be lost. ', '其他平台不受影响。': 'Other marketplaces are not affected.',
+    '的共用部分都会变。': ' shared parts will change.',
   };
   const KEYS = Object.keys(D).sort((a, b) => b.length - a.length);
   const CJK = /[　-〿一-鿿＀-￯]/;
