@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Review Table · 审核表</title>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/tabulator/6.3.0/css/tabulator.min.css">
+<style>
+:root{
+  --bg:#f5eee6; --panel:#fffbf6; --panel2:#f9f2ea; --ink:#2b1d12; --muted:#7a6553;
+  --line:#e3d3c2; --accent:#c57535; --accent-text:#9a531d; --accent-ink:#fff;
+  --ok:#3a5a40; --bad:#9b3232; --warn:#8a6d1f; --info:#3d5a80;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#120b06; --panel:#1c130c; --panel2:#24190f; --ink:#f0e6da; --muted:#b3a08e;
+    --line:#3b2e23; --accent:#e08f50; --accent-text:#e08f50; --accent-ink:#1f1108;
+    --ok:#7fa683; --bad:#d98080; --warn:#d3b268; --info:#8fb0d6; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#120b06; --panel:#1c130c; --panel2:#24190f; --ink:#f0e6da; --muted:#b3a08e;
+  --line:#3b2e23; --accent:#e08f50; --accent-text:#e08f50; --accent-ink:#1f1108;
+  --ok:#7fa683; --bad:#d98080; --warn:#d3b268; --info:#8fb0d6; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 ui-sans-serif,-apple-system,"Segoe UI","Microsoft YaHei",Roboto,sans-serif;display:flex;flex-direction:column}
+button,select,input,textarea{font:inherit;color:inherit}
+.hidden{display:none!important}
+.muted{color:var(--muted)}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 18px;background:var(--panel);border-bottom:1px solid var(--line)}
+.top h1{font-size:16px;margin:0}
+.top a.home{color:var(--accent-text);text-decoration:none;font-size:13px}
+.spacer{flex:1}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:5px 12px;cursor:pointer;font-size:13px}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.btn.sm{padding:3px 9px;font-size:12px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+select,input[type=search],input[type=text],textarea{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:5px 9px}
+.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 18px;border-bottom:1px solid var(--line)}
+.bar label{display:inline-flex;align-items:center;gap:5px;font-size:13px}
+.main{flex:1;min-height:0;display:flex}
+#gridwrap{flex:1;min-width:0;padding:10px 18px 14px}
+#grid{height:100%}
+.empty{padding:60px 20px;text-align:center;color:var(--muted)}
+
+/* Tabulator, in the page's colours */
+.tabulator{background:var(--panel);border:1px solid var(--line);border-radius:10px;font-size:13px}
+.tabulator .tabulator-header{background:var(--panel2);border-bottom:1px solid var(--line);color:var(--ink)}
+.tabulator .tabulator-header .tabulator-col{background:var(--panel2);border-right:1px solid var(--line)}
+.tabulator .tabulator-header .tabulator-col .tabulator-col-content{padding:7px 9px}
+.tabulator-row{background:var(--panel);color:var(--ink);border-bottom:1px solid var(--line)}
+.tabulator-row.tabulator-row-even{background:var(--panel)}
+.tabulator-row:hover{background:var(--panel2)}
+.tabulator-row .tabulator-cell{border-right:1px solid var(--line);padding:6px 9px;vertical-align:top}
+.tabulator-row .tabulator-cell.tabulator-range-selected{background:color-mix(in srgb,var(--accent) 18%,transparent)}
+.tabulator-row .tabulator-cell.tabulator-range-only-cell-selected{outline:2px solid var(--accent);outline-offset:-2px}
+.tabulator .tabulator-footer{background:var(--panel2);border-top:1px solid var(--line);color:var(--muted)}
+.tabulator-cell textarea{background:var(--bg);color:var(--ink)}
+.cv{white-space:pre-wrap;word-break:break-word;max-height:118px;overflow:hidden;position:relative}
+.cv.long::after{content:"";position:absolute;left:0;right:0;bottom:0;height:22px;background:linear-gradient(transparent,var(--panel))}
+.tabulator-row:hover .cv.long::after{background:linear-gradient(transparent,var(--panel2))}
+.tags{display:flex;gap:5px;margin-bottom:3px;min-height:0}
+.tag{font-size:11px;border-radius:10px;padding:0 7px;border:1px solid var(--line);color:var(--muted);line-height:17px}
+.tag.human{color:var(--info);border-color:var(--info)}
+.tag.regen{color:var(--ok);border-color:var(--ok)}
+.tag.note{color:var(--warn);border-color:var(--warn)}
+.tag.busy{color:var(--accent-text);border-color:var(--accent)}
+.cell-note{box-shadow:inset 3px 0 0 var(--warn)}
+.st-Generated{color:var(--ok)} .st-Failed{color:var(--bad)} .st-Waiting{color:var(--muted)}
+
+/* side panel */
+#panel{width:380px;flex:none;border-left:1px solid var(--line);background:var(--panel);overflow:auto;padding:14px 16px 24px}
+#panel h2{font-size:14px;margin:0 0 2px}
+#panel h3{font-size:12px;margin:16px 0 6px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+#panel textarea{width:100%;min-height:130px;resize:vertical}
+#panel .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px}
+.note{border:1px solid var(--line);border-radius:8px;padding:6px 9px;margin-bottom:6px;background:var(--bg)}
+.note.resolved{opacity:.6}
+.note .meta{font-size:11px;color:var(--muted);display:flex;gap:8px;align-items:center}
+.note .body{white-space:pre-wrap}
+.hist{border-left:2px solid var(--line);padding:2px 0 2px 9px;margin:0 0 8px}
+.hist .meta{font-size:11px;color:var(--muted)}
+.hist .val{white-space:pre-wrap;max-height:90px;overflow:auto;font-size:12.5px}
+#toast{position:fixed;right:18px;bottom:18px;max-width:420px;background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50}
+#toast.on{opacity:.95}
+@media (max-width:900px){#panel{position:fixed;right:0;top:0;bottom:0;z-index:30;box-shadow:-8px 0 24px #0005}}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="home" href="/" id="homeLink">← 首页</a>
+  <h1 id="title">审核表</h1>
+  <div class="spacer"></div>
+  <span id="prefs"></span>
+  <span class="muted" id="who"></span>
+  <button class="btn sm" id="signout">退出</button>
+</header>
+
+<div class="bar">
+  <select id="mp"><option value="">—</option></select>
+  <select id="batch" style="min-width:230px"><option value="">—</option></select>
+  <button class="btn sm" id="reload"></button>
+  <input type="search" id="q" style="width:170px">
+  <label><input type="checkbox" id="onlyNotes"><span id="onlyNotesL"></span></label>
+  <span class="spacer"></span>
+  <span class="muted" id="count"></span>
+  <button class="btn sm" id="bulk" disabled></button>
+</div>
+
+<div class="main">
+  <div id="gridwrap"><div id="grid"><div class="empty" id="emptyMsg"></div></div></div>
+  <aside id="panel" class="hidden"></aside>
+</div>
+<div id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tabulator/6.3.0/js/tabulator.min.js"></script>
+<script>
+// ---------------------------------------------------------------- strings (中 / EN)
+const TXT = {
+  zh: {
+    title:'审核表', home:'← 首页', signout:'退出', reload:'刷新', search:'搜型号…', onlyNotes:'只看有未解决备注的行',
+    pickBatch:'选择批次', pickMp:'全部平台', empty:'先在上面选一个批次。', loading:'读取中…', noRows:'这个批次还没有结果。',
+    model:'型号', status:'状态', rows:'{n} 行', bulk:'重新生成选中的格子（{n}）', bulkNone:'重新生成选中的格子',
+    panelHint:'点一个格子，在这里看详情、写备注、重新生成。', edit:'修改内容', save:'保存', revert:'还原为 AI 原文',
+    aiOrig:'AI 原文', history:'历史', notes:'备注', noNotes:'还没有备注。', addFlag:'标记', addComment:'写备注',
+    commentPh:'比如：标题太长，要在 80 个字符内', add:'添加', resolve:'已解决', reopen:'重新打开', del:'删除',
+    regen:'重新生成这个格子', regenNote:'这次重新生成的额外要求（可留空）', regenOpenNotes:'未解决的备注会一并交给 AI。',
+    regenNoRole:'重新生成只有 editor / admin 能用。', busy:'生成中…', edited:'已改', regenerated:'重生成', openNotes:'{n} 条备注',
+    saved:'已保存', conflict:'这个格子刚被别人改过，已经刷新。', fail:'失败：{m}', regenDone:'已重新生成', regenFail:'重新生成失败：{m}',
+    confirmBulk:'要重新生成 {n} 个格子。每个格子会调用 AI，花一点费用，确定吗？', tooMany:'一次最多 {n} 个格子。',
+    flags:['待确认','事实不对','太长','太短','语气不对'], human:'人工', ai:'AI', regenSrc:'重新生成', you:'（你）',
+    close:'关闭', cellOf:'{m} · {f}', sources:{ai:'AI 原文', human:'人工修改', regen:'重新生成'}, nothingSel:'没有选中格子。',
+    dblclick:'双击格子可直接修改；拖选多个格子后可批量重新生成。'
+  },
+  en: {
+    title:'Review Table', home:'← Home', signout:'Sign out', reload:'Reload', search:'Search model…', onlyNotes:'Only rows with open notes',
+    pickBatch:'Pick a batch', pickMp:'All marketplaces', empty:'Pick a batch above first.', loading:'Loading…', noRows:'This batch has no results yet.',
+    model:'Model', status:'Status', rows:'{n} rows', bulk:'Regenerate selected cells ({n})', bulkNone:'Regenerate selected cells',
+    panelHint:'Click a cell to see details, add notes and regenerate it here.', edit:'Edit the text', save:'Save', revert:'Put back the AI original',
+    aiOrig:'AI original', history:'History', notes:'Notes', noNotes:'No notes yet.', addFlag:'Flag', addComment:'Comment',
+    commentPh:'e.g. the title is too long, keep it under 80 characters', add:'Add', resolve:'Resolve', reopen:'Reopen', del:'Delete',
+    regen:'Regenerate this cell', regenNote:'Extra request for this run (optional)', regenOpenNotes:'Open notes are sent to the AI too.',
+    regenNoRole:'Only editors and admins can regenerate.', busy:'Generating…', edited:'edited', regenerated:'regenerated', openNotes:'{n} note(s)',
+    saved:'Saved', conflict:'Someone just changed this cell — reloaded.', fail:'Failed: {m}', regenDone:'Regenerated', regenFail:'Regenerate failed: {m}',
+    confirmBulk:'Regenerate {n} cells? Each one calls the AI and costs a little. Continue?', tooMany:'At most {n} cells at a time.',
+    flags:['Needs checking','Facts wrong','Too long','Too short','Wrong tone'], human:'Person', ai:'AI', regenSrc:'Regenerate', you:'(you)',
+    close:'Close', cellOf:'{m} · {f}', sources:{ai:'AI original', human:'Edited by a person', regen:'Regenerated'}, nothingSel:'No cells selected.',
+    dblclick:'Double-click a cell to edit it; drag over several cells to regenerate them together.'
+  }
+};
+let LANGV = 'zh';
+const t = (k, v) => { let s = (TXT[LANGV][k] ?? TXT.zh[k] ?? k); if (typeof s !== 'string') return s; for (const [a,b] of Object.entries(v||{})) s = s.replaceAll('{'+a+'}', b); return s; };
+
+// ---------------------------------------------------------------- state
+const FIELD_ORDER = ['product_name','item_highlight','product_description','feature_bullets'];
+const MAX_BULK = 12, BULK_PARALLEL = 3;
+let API = null, ME = {name:'', can_regen:false};
+let table = null, fields = [], byId = new Map();
+let target = null;                       // {id, field} of the cell shown in the side panel
+const busy = new Set();                  // "id|field" being regenerated
+let hist = null;                         // history rows of the target cell
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function toast(msg, ms=2600){ const el=$('#toast'); el.textContent=msg; el.classList.add('on'); clearTimeout(toast.t); toast.t=setTimeout(()=>el.classList.remove('on'), ms); }
+
+// ---------------------------------------------------------------- cell helpers
+const isList = (f) => fields.find(x => x.name === f)?.list === true;
+const toText = (v) => v === null || v === undefined ? '' : Array.isArray(v) ? v.join('\n') : typeof v === 'object' ? JSON.stringify(v) : String(v);
+const fromText = (txt, f) => isList(f) ? txt.split('\n').map(s => s.trim()).filter(Boolean) : txt;
+function cellInfo(id, f){
+  const r = byId.get(id); const c = r.cells?.[f];
+  return { value: c ? c.value : r.ai?.[f], version: c?.version_id || 0, source: c?.source || 'ai', by: c?.by, at: c?.at };
+}
+const openNotes = (id, f) => (byId.get(id).notes || []).filter(n => n.field === f && !n.resolved);
+
+function cellFormatter(cell){
+  const f = cell.getField(), id = cell.getRow().getData().id, r = byId.get(id);
+  if (!r) return '';
+  const info = cellInfo(id, f), txt = toText(info.value), n = openNotes(id, f).length, b = busy.has(id+'|'+f);
+  const tags = [];
+  if (b) tags.push(`<span class="tag busy">${esc(t('busy'))}</span>`);
+  if (info.source === 'human') tags.push(`<span class="tag human">${esc(t('edited'))}</span>`);
+  if (info.source === 'regen') tags.push(`<span class="tag regen">${esc(t('regenerated'))}</span>`);
+  if (n) tags.push(`<span class="tag note">⚑ ${n}</span>`);
+  cell.getElement().classList.toggle('cell-note', n > 0);
+  return `${tags.length ? `<div class="tags">${tags.join('')}</div>` : ''}<div class="cv ${txt.length > 330 ? 'long' : ''}">${esc(txt)}</div>`;
+}
+
+// ---------------------------------------------------------------- the grid
+function buildFields(rows){
+  const seen = new Set();
+  for (const r of rows) for (const k of Object.keys(r.ai || {})) seen.add(k);
+  for (const r of rows) for (const k of Object.keys(r.cells || {})) seen.add(k);
+  const names = [...seen].sort((a,b) => (FIELD_ORDER.indexOf(a)+1||99) - (FIELD_ORDER.indexOf(b)+1||99) || a.localeCompare(b));
+  fields = names.map(name => ({ name, list: rows.some(r => Array.isArray(r.ai?.[name])) }));
+}
+function rowData(r){ const o = { id:r.batch_item_id, model_number:r.model_number, status:r.status, category:r.category }; for (const f of fields) o[f.name] = toText(cellInfo(r.batch_item_id, f.name).value); return o; }
+
+function drawGrid(rows){
+  byId = new Map(rows.map(r => [r.batch_item_id, r]));
+  buildFields(rows);
+  if (table) { table.destroy(); table = null; }
+  $('#grid').innerHTML = '';
+  if (!rows.length) { $('#grid').innerHTML = `<div class="empty">${esc(t('noRows'))}</div>`; return; }
+  const cols = [
+    { title:t('model'), field:'model_number', frozen:true, width:150, headerSort:true, editable:false,
+      formatter:(c)=>`<b>${esc(c.getValue())}</b><div class="muted" style="font-size:11px">${esc(c.getRow().getData().category||'')}</div>` },
+    { title:t('status'), field:'status', width:90, editable:false, formatter:(c)=>`<span class="st-${esc(c.getValue())}">${esc(c.getValue())}</span>` },
+    ...fields.map(f => ({
+      title:f.name.replace(/_/g,' '), field:f.name, width:f.name === 'product_name' || f.name === 'item_highlight' ? 260 : 380,
+      formatter:cellFormatter, editor:'textarea', editorParams:{ shiftEnterSubmit:true }, headerSort:false,
+      cellEdited:onEdited,
+    })),
+  ];
+  table = new Tabulator('#grid', {
+    data: rows.map(rowData), index:'id', columns:cols, layout:'fitData', height:'100%',
+    selectableRange:true, selectableRangeColumns:false, selectableRangeRows:false, editTriggerEvent:'dblclick',
+    placeholder:t('noRows'),
+  });
+  table.on('cellClick', (_e, cell) => { const f = cell.getField(); if (fields.some(x => x.name === f)) openPanel(cell.getRow().getData().id, f); });
+  table.on('rangeChanged', updateBulk);
+  table.on('dataFiltered', (_f, rs) => { $('#count').textContent = t('rows', {n: rs.length}); });
+  $('#count').textContent = t('rows', {n: rows.length});
+  applyFilters();
+}
+function applyFilters(){
+  if (!table) return;
+  const q = $('#q').value.trim().toLowerCase(), only = $('#onlyNotes').checked;
+  table.setFilter(row => {
+    if (q && !String(row.model_number).toLowerCase().includes(q)) return false;
+    if (only && !(byId.get(row.id)?.notes || []).some(n => !n.resolved)) return false;
+    return true;
+  });
+}
+function reformatRow(id){ const row = table?.getRow(id); if (row) row.reformat(); }
+
+// ---------------------------------------------------------------- editing
+async function onEdited(cell){
+  const f = cell.getField(), id = cell.getRow().getData().id, old = toText(cellInfo(id, f).value), neu = String(cell.getValue() ?? '');
+  if (neu === old) return;
+  try {
+    const out = await API({ action:'review_save_cell', batch_item_id:id, field:f, value:fromText(neu, f), base:cellInfo(id, f).version });
+    const r = byId.get(id); r.cells = r.cells || {};
+    r.cells[f] = { value:fromText(neu, f), version_id:out.version_id, source:'human', by:ME.name, at:out.at };
+    cell.getRow().update({ [f]: neu }); reformatRow(id); if (target?.id === id && target.field === f) renderPanel(); toast(t('saved'));
+  } catch (e) {
+    cell.restoreOldValue?.();
+    if (/CONFLICT/.test(e.message)) { toast(t('conflict'), 4000); loadBatch(); } else toast(t('fail', {m:e.message}), 5000);
+  }
+}
+async function saveFromPanel(){
+  const {id, field} = target, neu = $('#pv').value, old = toText(cellInfo(id, field).value);
+  if (neu === old) return;
+  try {
+    const out = await API({ action:'review_save_cell', batch_item_id:id, field, value:fromText(neu, field), base:cellInfo(id, field).version });
+    const r = byId.get(id); r.cells = r.cells || {};
+    r.cells[field] = { value:fromText(neu, field), version_id:out.version_id, source:'human', by:ME.name, at:out.at };
+    table.getRow(id).update({ [field]: neu }); reformatRow(id); hist = null; renderPanel(); loadHist(); toast(t('saved'));
+  } catch (e) { if (/CONFLICT/.test(e.message)) { toast(t('conflict'), 4000); loadBatch(); } else toast(t('fail', {m:e.message}), 5000); }
+}
+
+// ---------------------------------------------------------------- notes
+async function addNote(kind, body){
+  if (!body.trim()) return;
+  const {id, field} = target;
+  try {
+    const out = await API({ action:'review_note_add', batch_item_id:id, field, kind, body });
+    byId.get(id).notes.push({ id:out.id, field, kind, body:body.trim(), resolved:false, by:ME.name, at:new Date().toISOString() });
+    reformatRow(id); renderPanel();
+  } catch (e) { toast(t('fail', {m:e.message}), 5000); }
+}
+async function noteAct(nid, act){
+  const r = byId.get(target.id), n = r.notes.find(x => x.id === nid);
+  try {
+    if (act === 'del') { await API({ action:'review_note_delete', id:nid }); r.notes = r.notes.filter(x => x.id !== nid); }
+    else { await API({ action:'review_note_resolve', id:nid, resolved: act === 'resolve' }); n.resolved = act === 'resolve'; n.resolved_by = act === 'resolve' ? ME.name : null; }
+    reformatRow(target.id); renderPanel();
+  } catch (e) { toast(t('fail', {m:e.message}), 5000); }
+}
+
+// ---------------------------------------------------------------- regenerate
+async function regenCell(id, field, note){
+  const key = id+'|'+field; if (busy.has(key)) return false;
+  busy.add(key); reformatRow(id); if (target?.id === id && target.field === field) renderPanel();
+  try {
+    const out = await API({ action:'review_regen', batch_item_id:id, field, note: note || '' });
+    const r = byId.get(id); r.cells = r.cells || {};
+    r.cells[field] = { value:out.value, version_id:out.version_id, source:'regen', by:ME.name, at:new Date().toISOString() };
+    for (const n of r.notes) if (out.resolved_notes?.includes(n.id)) { n.resolved = true; n.resolved_by = 'regenerate'; }
+    table.getRow(id).update({ [field]: toText(out.value) });
+    return true;
+  } catch (e) { toast(t('regenFail', {m:e.message}), 6000); return false; }
+  finally { busy.delete(key); reformatRow(id); if (target?.id === id && target.field === field) { hist = null; renderPanel(); loadHist(); } }
+}
+function selectedCells(){
+  if (!table) return [];
+  const out = new Map();
+  for (const range of table.getRanges?.() || []) for (const c of range.getCells().flat()) {
+    const f = c.getField(); if (fields.some(x => x.name === f)) out.set(c.getRow().getData().id + '|' + f, [c.getRow().getData().id, f]);
+  }
+  return [...out.values()];
+}
+function updateBulk(){
+  const n = selectedCells().length, b = $('#bulk');
+  b.textContent = n ? t('bulk', {n}) : t('bulkNone'); b.disabled = !n || !ME.can_regen;
+  b.title = ME.can_regen ? '' : t('regenNoRole');
+}
+async function bulkRegen(){
+  const cells = selectedCells();
+  if (!cells.length) return toast(t('nothingSel'));
+  if (cells.length > MAX_BULK) return toast(t('tooMany', {n:MAX_BULK}));
+  if (!confirm(t('confirmBulk', {n:cells.length}))) return;
+  let ok = 0, i = 0;
+  const worker = async () => { while (i < cells.length) { const [id, f] = cells[i++]; if (await regenCell(id, f, '')) ok++; } };
+  await Promise.all(Array.from({length: Math.min(BULK_PARALLEL, cells.length)}, worker));
+  toast(`${t('regenDone')}: ${ok}/${cells.length}`, 4000);
+}
+
+// ---------------------------------------------------------------- side panel
+function openPanel(id, field){ target = { id, field }; hist = null; $('#panel').classList.remove('hidden'); renderPanel(); loadHist(); table?.redraw(); }
+function closePanel(){ target = null; $('#panel').classList.add('hidden'); table?.redraw(); }
+async function loadHist(){
+  if (!target) return; const {id, field} = target;
+  try { const h = await API({ action:'review_history', batch_item_id:id, field }); if (target?.id === id && target.field === field) { hist = h; renderHist(); } } catch { /* the panel works without it */ }
+}
+function renderHist(){
+  const el = $('#hist'); if (!el) return;
+  el.innerHTML = !hist || hist.length < 2 ? `<span class="muted">—</span>` : hist.map(h =>
+    `<div class="hist"><div class="meta">${esc(t('sources')[h.source] || h.source)} · ${esc(h.by || '')} · ${esc(new Date(h.at).toLocaleString())}${h.note ? ' · ' + esc(h.note.replace(/\n/g,' ')) : ''}</div>
+     <div class="val">${esc(toText(h.value))}</div><button class="btn sm" data-put="${h.id}">${esc(t('revert').replace(/.*/, LANGV==='zh'?'放回这一版':'Put this back'))}</button></div>`).join('');
+  el.querySelectorAll('[data-put]').forEach(b => b.onclick = () => { const h = hist.find(x => String(x.id) === b.dataset.put); $('#pv').value = toText(h.value); saveFromPanel(); });
+}
+function renderPanel(){
+  const p = $('#panel'); if (!target) return;
+  const {id, field} = target, r = byId.get(id), info = cellInfo(id, field), isBusy = busy.has(id+'|'+field);
+  const notes = (r.notes || []).filter(n => n.field === field);
+  p.innerHTML = `
+    <div class="row" style="justify-content:space-between;margin:0"><h2>${esc(t('cellOf', {m:r.model_number, f:field.replace(/_/g,' ')}))}</h2><button class="btn sm" id="pclose">${esc(t('close'))}</button></div>
+    <div class="muted" style="font-size:12px">${esc(t('sources')[info.source] || '')}${info.by ? ' · ' + esc(info.by) : ''}</div>
+    <h3>${esc(t('edit'))}</h3>
+    <textarea id="pv" ${isBusy ? 'disabled' : ''}>${esc(toText(info.value))}</textarea>
+    <div class="row"><button class="btn primary sm" id="psave" ${isBusy ? 'disabled' : ''}>${esc(t('save'))}</button>
+      ${info.source !== 'ai' ? `<button class="btn sm" id="pai">${esc(t('revert'))}</button>` : ''}</div>
+    <h3>${esc(t('notes'))}</h3>
+    <div id="notes">${notes.length ? notes.map(n => `<div class="note ${n.resolved ? 'resolved' : ''}">
+        <div class="meta"><span>${n.kind === 'flag' ? '⚑' : '✎'}</span><span>${esc(n.by || '')}</span>${n.resolved ? `<span>✓ ${esc(n.resolved_by || '')}</span>` : ''}<span style="flex:1"></span>
+          <a href="#" data-n="${n.id}" data-act="${n.resolved ? 'reopen' : 'resolve'}">${esc(t(n.resolved ? 'reopen' : 'resolve'))}</a>
+          <a href="#" data-n="${n.id}" data-act="del">${esc(t('del'))}</a></div>
+        <div class="body">${esc(n.body)}</div></div>`).join('') : `<div class="muted">${esc(t('noNotes'))}</div>`}</div>
+    <div class="row">${t('flags').map(f => `<button class="btn sm" data-flag="${esc(f)}">⚑ ${esc(f)}</button>`).join('')}</div>
+    <div class="row"><input type="text" id="ncomment" placeholder="${esc(t('commentPh'))}" style="flex:1;min-width:0"><button class="btn sm" id="nadd">${esc(t('add'))}</button></div>
+    <h3>${esc(t('regen'))}</h3>
+    <input type="text" id="rnote" placeholder="${esc(t('regenNote'))}" style="width:100%" ${ME.can_regen ? '' : 'disabled'}>
+    <div class="muted" style="font-size:12px;margin-top:4px">${esc(ME.can_regen ? t('regenOpenNotes') : t('regenNoRole'))}</div>
+    <div class="row"><button class="btn primary sm" id="pregen" ${ME.can_regen && !isBusy ? '' : 'disabled'}>${esc(isBusy ? t('busy') : t('regen'))}</button></div>
+    <h3>${esc(t('history'))}</h3><div id="hist"></div>`;
+  $('#pclose').onclick = closePanel; $('#psave').onclick = saveFromPanel;
+  $('#pai')?.addEventListener('click', () => { $('#pv').value = toText(r.ai?.[field]); saveFromPanel(); });
+  p.querySelectorAll('[data-flag]').forEach(b => b.onclick = () => addNote('flag', b.dataset.flag));
+  $('#nadd').onclick = () => addNote('comment', $('#ncomment').value);
+  $('#ncomment').onkeydown = (e) => { if (e.key === 'Enter') addNote('comment', e.target.value); };
+  p.querySelectorAll('[data-n]').forEach(a => a.onclick = (e) => { e.preventDefault(); noteAct(Number(a.dataset.n), a.dataset.act); });
+  $('#pregen').onclick = () => regenCell(id, field, $('#rnote').value);
+  renderHist();
+}
+
+// ---------------------------------------------------------------- loading
+let BATCHES = [];
+async function loadBatches(){
+  try { BATCHES = await API({ action:'list_batches', limit:60 }); } catch (e) { toast(t('fail', {m:e.message}), 5000); BATCHES = []; }
+  const mps = [...new Set(BATCHES.map(b => b.marketplace_code))].sort();
+  const cur = $('#mp').value;
+  $('#mp').innerHTML = `<option value="">${esc(t('pickMp'))}</option>` + mps.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join('');
+  $('#mp').value = mps.includes(cur) ? cur : '';
+  fillBatches();
+}
+function fillBatches(){
+  const mp = $('#mp').value, cur = $('#batch').value;
+  const list = BATCHES.filter(b => !mp || b.marketplace_code === mp);
+  $('#batch').innerHTML = `<option value="">${esc(t('pickBatch'))}</option>` + list.map(b =>
+    `<option value="${esc(b.batch_id)}">${esc(b.batch_code)} · ${esc(b.marketplace_code)} · ${esc(b.item_count)} · ${esc(new Date(b.created_at).toLocaleDateString())}</option>`).join('');
+  if (list.some(b => b.batch_id === cur)) $('#batch').value = cur;
+}
+async function loadBatch(){
+  const id = $('#batch').value;
+  if (!id) { if (table) { table.destroy(); table = null; } $('#grid').innerHTML = `<div class="empty">${esc(t('empty'))}</div>`; closePanel(); return; }
+  $('#grid').innerHTML = `<div class="empty">${esc(t('loading'))}</div>`;
+  try {
+    const d = await API({ action:'review_load', batch_id:id });
+    ME = d.me; $('#who').textContent = ME.name; closePanel(); drawGrid(d.rows); updateBulk();
+    try { history.replaceState(null, '', '?batch=' + encodeURIComponent(id)); } catch {}
+  } catch (e) { $('#grid').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+
+function applyLang(){
+  document.documentElement.lang = LANGV;
+  document.title = 'Review Table · ' + t('title');
+  $('#title').textContent = t('title'); $('#homeLink').textContent = t('home'); $('#signout').textContent = t('signout');
+  $('#reload').textContent = t('reload'); $('#q').placeholder = t('search'); $('#onlyNotesL').textContent = t('onlyNotes');
+  $('#bulk').textContent = t('bulkNone'); $('#bulk').title = t('dblclick');
+  if (!table) $('#grid').innerHTML = `<div class="empty">${esc(t('empty'))}</div>`;
+  fillBatches(); const mpv = $('#mp').value; $('#mp').options[0].textContent = t('pickMp'); $('#mp').value = mpv;
+  if (table) { const keep = $('#batch').value; loadBatch(); $('#batch').value = keep; } else updateBulk();
+}
+
+// Called once the session is known: `api(body)` posts to listing-api with the signed-in user's token.
+window.RV_start = async (api, lang) => {
+  API = api; LANGV = lang === 'en' ? 'en' : 'zh'; applyLang();
+  $('#mp').onchange = () => { fillBatches(); };
+  $('#batch').onchange = loadBatch; $('#reload').onclick = async () => { await loadBatches(); loadBatch(); };
+  $('#q').oninput = applyFilters; $('#onlyNotes').onchange = applyFilters; $('#bulk').onclick = bulkRegen;
+  await loadBatches();
+  const want = new URLSearchParams(location.search).get('batch');
+  if (want && BATCHES.some(b => b.batch_id === want)) { $('#mp').value = ''; fillBatches(); $('#batch').value = want; loadBatch(); }
+};
+window.RV_lang = (l) => { LANGV = l === 'en' ? 'en' : 'zh'; applyLang(); };
+</script>
+<script type="module">
+import { sb, initPrefs, lang } from '/export-template/shared.js';
+const toLogin = () => location.replace('/?next=' + encodeURIComponent(location.pathname + location.search));
+const { data } = await sb.auth.getSession();
+if (!data.session) { toLogin(); }
+else {
+  sb.auth.onAuthStateChange((_e, s) => { if (!s) toLogin(); });
+  document.getElementById('signout').onclick = () => sb.auth.signOut();
+  const api = async (body) => {
+    const { data, error } = await sb.functions.invoke('listing-api', { body });
+    if (error) { let m = error.message; try { const j = await error.context.json(); m = j.error || m; } catch { /* not JSON */ } throw new Error(m); }
+    if (data?.error) throw new Error(data.error);
+    return data;
+  };
+  initPrefs(() => window.RV_lang(lang()));
+  await window.RV_start(api, lang());
+}
+</script>
+<script src="/switch.js"></script>
+</body>
+</html>

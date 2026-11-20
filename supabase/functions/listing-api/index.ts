@@ -1601,8 +1601,12 @@ function fieldOutputSchema(name: string, s: FieldSettings): Record<string, unkno
 }
 
 // One field: its own Call 1 (mode 'plan'), then the call that writes it.
-async function runField(item: ItemCtx, fc: FieldCtx, name: string, s: FieldSettings): Promise<FieldResult> {
+// hint (review table, Regenerate): what a reviewer asked to change; goes at the end of every call's input.
+async function runField(item: ItemCtx, fc: FieldCtx, name: string, s: FieldSettings, hint = ""): Promise<FieldResult> {
   const base = { name, s, raw: "", system: "", user: "", model: "" };
+  const withHint = (msg: string) => hint.trim()
+    ? `${msg}\n\n## REVIEWER NOTES\n\nA person reviewed an earlier version of this part and asked for the changes below. Apply them, but keep every rule above and use only facts that the product info confirms.\n\n${hint.trim()}`
+    : msg;
   const prefs = s.taxonomy_preference !== false;
   const shared = s.use_shared_rules !== false;
   const label = String(s.label ?? name.replace(/_/g, " "));
@@ -1624,7 +1628,7 @@ async function runField(item: ItemCtx, fc: FieldCtx, name: string, s: FieldSetti
     const alwaysPhoto = PHOTO_REQUIRED && attempts >= 2;
     if (alwaysPhoto && (item.image_urls ?? []).length === 0) return { ...base, error: "no product photo in R2 and Call 1 photo is Always attach" };
     const planUserBase = renderTemplate(String(s.plan_user_template ?? ""), pickKeys(fc.facts, s.plan_facts), pickKeys(fc.attributes, s.plan_attributes));
-    const planUser = withPhotoLabels(prefs ? withTaxonomyPreference(planUserBase, fc) : planUserBase, item);
+    const planUser = withHint(withPhotoLabels(prefs ? withTaxonomyPreference(planUserBase, fc) : planUserBase, item));
     const mc = fieldModelConfig(s.plan_model || "gpt-6.1-terra", s.plan_max_completion_tokens, `${name}_plan`);
     const out = await callLLMWithRetries(planSystem, planUser, mc, s.plan_output_schema ?? {},
       attempts > 0 ? item.image_urls ?? [] : [], attempts, alwaysPhoto);
@@ -1640,11 +1644,11 @@ async function runField(item: ItemCtx, fc: FieldCtx, name: string, s: FieldSetti
     const keys = Array.isArray(s.plan_keys) && s.plan_keys.length ? s.plan_keys.map(String) : null;
     const slice = keys ? Object.fromEntries(keys.filter((k: string) => k in plan!).map((k: string) => [k, plan![k]])) : plan;
     const fromPlan = renderTemplate(tpl, {}, {}, slice);
-    user = prefs ? withTaxonomyPreference(fromPlan, fc) : fromPlan;
+    user = withHint(prefs ? withTaxonomyPreference(fromPlan, fc) : fromPlan);
   } else {
     if (!hasAnyRequired(fc, s.required_any_of)) return { ...base, error: "required facts are empty" };
     const own = renderTemplate(tpl, pickKeys(fc.facts, s.facts), pickKeys(fc.attributes, s.attributes));
-    user = withPhotoLabels(prefs ? withTaxonomyPreference(own, fc) : own, item);
+    user = withHint(withPhotoLabels(prefs ? withTaxonomyPreference(own, fc) : own, item));
     attempts = Number(s.image_attempts ?? 0);
     images = attempts > 0 ? item.image_urls ?? [] : [];
   }
@@ -1772,6 +1776,83 @@ async function handleFieldTest(payload: Record<string, unknown>) {
     })),
   });
 }
+
+// -------------------------------------------------------------
+// actions review_*: the in-app review table (sql/145). Any active account can read, edit and annotate; Regenerate calls
+// the model, so it is for editor and admin only. The AI's own output is never changed: edits and regenerations are new
+// versions of the cell (review_cell_versions) and the newest one is what the table shows.
+// -------------------------------------------------------------
+async function handleReview(req: Request, action: string, payload: Record<string, unknown>) {
+  const me = await callerRole(req);
+  if (!me?.active) throw new Error("Sign in with an active account to use this.");
+  const who = me.display_name || "unknown";
+  const item = String(payload.batch_item_id ?? "");
+  const field = String(payload.field ?? "");
+  const needCell = () => { if (!UUID_ANY.test(item) || !field) throw new Error("batch_item_id and field are required"); };
+
+  if (action === "review_load") {
+    if (!payload.batch_id) return json({ error: "batch_id is required" }, 400);
+    const rows = await rpc("review_rows", { p_batch_id: payload.batch_id });
+    const b = await sbTable(`batches?id=eq.${encodeURIComponent(String(payload.batch_id))}&select=batch_code`) as { batch_code: string }[];
+    return json({ batch_code: b?.[0]?.batch_code ?? "", rows, me: { name: who, can_regen: EXPORT_ROLES.includes(me.role) } });
+  }
+  if (action === "review_save_cell") {
+    needCell();
+    return json(await rpc("review_save_cell", {
+      p_item: item, p_field: field, p_value: payload.value ?? null, p_base: Number(payload.base ?? 0), p_user: who,
+    }));
+  }
+  if (action === "review_history") { needCell(); return json(await rpc("review_cell_history", { p_item: item, p_field: field })); }
+  if (action === "review_note_add") {
+    needCell();
+    return json(await rpc("review_note_add", {
+      p_item: item, p_field: field, p_kind: String(payload.kind ?? "comment"), p_body: String(payload.body ?? ""), p_user: who,
+    }));
+  }
+  if (action === "review_note_resolve") {
+    await rpc("review_note_resolve", { p_id: Number(payload.id), p_resolved: payload.resolved !== false, p_user: who });
+    return json({ ok: true });
+  }
+  if (action === "review_note_delete") { await rpc("review_note_delete", { p_id: Number(payload.id) }); return json({ ok: true }); }
+
+  if (action === "review_regen") {
+    needCell();
+    if (!EXPORT_ROLES.includes(me.role)) throw new Error("Regenerate is for editor and admin accounts — ask an admin for access.");
+    const info = await rpc("review_item_info", { p_item: item }) as {
+      model_number: string; marketplace_code: string; parsed: Record<string, unknown>; plans: Record<string, unknown>;
+    } | null;
+    if (!info) return json({ error: "That item does not exist." }, 404);
+    // the published rules, the same context "Save & test" builds (own R2 photo only)
+    const ctx = await rpc("field_test_context", { p_marketplace_code: info.marketplace_code, p_model_number: info.model_number }) as
+      (FieldCtx & { photo_key?: string | null }) | null;
+    if (!ctx) return json({ error: `There is no product ${info.model_number}.` }, 404);
+    const entry = fieldList(ctx.config).find(([n]) => n === field);
+    if (!entry) return json({ error: `The published rules do not write "${field}" for this product's category.` }, 400);
+    const [, s] = entry;
+    if (s.plan_record === true) return json({ error: `"${field}" is not copy, it cannot be regenerated on its own.` }, 400);
+
+    // what the reviewer asked for: the note typed in the box plus every open note on the cell
+    const open = await sbTable(`review_cell_notes?batch_item_id=eq.${item}&field=eq.${encodeURIComponent(field)}&resolved=eq.false&select=id,body&order=id`) as { id: number; body: string }[];
+    const typed = String(payload.note ?? "").trim();
+    const hint = [typed, ...open.map((n) => n.body)].filter(Boolean).map((t) => `- ${t}`).join("\n");
+
+    const it = attachPhotos({ batch_item_id: item, model_number: info.model_number, photo_key: ctx.photo_key ?? null, component_photos: [], image_url: null } as unknown as ItemCtx);
+    const r = await runField(it, ctx, field, s, hint);
+    if (r.error) return json({ error: `Could not regenerate: ${r.error}` }, 422);
+    const plans = { ...(info.plans ?? {}), ...(r.plan ? { [field]: r.plan } : {}) };
+    const value = s.assembly
+      ? fieldAssemble(String(s.assembly), { value: r.value, plan: r.plan ?? null, plans, fields: { ...(info.parsed ?? {}), [field]: r.value }, facts: ctx.facts }, s.lookups ?? {})
+      : r.value;
+    const saved = await rpc("review_save_cell", {
+      p_item: item, p_field: field, p_value: value ?? null, p_base: null, p_user: who, p_source: "regen",
+      p_note: hint || null, p_meta: { model: r.model, plan: r.plan ?? null, retries: r.trace?.retries ?? 0 },
+    }) as { version_id: number };
+    for (const n of open) await rpc("review_note_resolve", { p_id: n.id, p_resolved: true, p_user: "regenerate" });
+    return json({ value, version_id: saved.version_id, model: r.model, resolved_notes: open.map((n) => n.id) });
+  }
+  return json({ error: `Unknown action: ${action}` }, 400);
+}
+const UUID_ANY = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // -------------------------------------------------------------
 // action: process  (internal — one round of work on one batch)
@@ -3830,6 +3911,8 @@ Deno.serve(async (req) => {
       await requireAdminRole(req);
       return json(await rpc("wf2_batch_payload_rows", { p_batch_id: payload.batch_id }));
     }
+    // The review table (sql/145, web/review): read, type over a cell, notes, Regenerate one cell.
+    if (action.startsWith("review_")) return await handleReview(req, action, payload);
     return json({ error: `Unknown action: ${action}` }, 400);
   } catch (err) {
     return json({ error: err instanceof Error ? err.message : String(err) }, 500);
