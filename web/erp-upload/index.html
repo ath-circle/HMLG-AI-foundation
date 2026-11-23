@@ -183,22 +183,33 @@ $('file').onchange = async () => {
         : String(cell.v).trim()
       return s === '' ? null : s
     }
-    const seen = {}
-    const renamed = []
-    const header = []
-    for (let c = ref.s.c; c <= ref.e.c; c++) {
-      const name = String(cellText(ref.s.r, c) ?? '').replace(/\s+/g, ' ').trim()
-      seen[name] = (seen[name] || 0) + 1
-      if (seen[name] === 1) { header.push(name); continue }
-      const nm = name + ' (' + seen[name] + ')'
-      renamed.push(nm)
-      header.push(nm)
+    // "Catalog Report By Master" puts a title and a run-time line above the column names: the header is the
+    // first row (within the top 15) that has both a Master and a Single cell
+    const namesOf = r => {
+      const seen = {}
+      const names = []
+      const renamed = []
+      for (let c = ref.s.c; c <= ref.e.c; c++) {
+        const name = String(cellText(r, c) ?? '').replace(/\s+/g, ' ').trim()
+        seen[name] = (seen[name] || 0) + 1
+        if (seen[name] === 1) { names.push(name); continue }
+        const nm = name + ' (' + seen[name] + ')'
+        renamed.push(nm)
+        names.push(nm)
+      }
+      return { names, renamed }
     }
+    let headerRow = ref.s.r
+    for (let r = ref.s.r; r <= Math.min(ref.e.r, ref.s.r + 14); r++) {
+      const n = namesOf(r).names
+      if (n.includes('Master') && n.includes('Single')) { headerRow = r; break }
+    }
+    const { names: header, renamed } = namesOf(headerRow)
     if (!header.includes('Master') || !header.includes('Single')) {
       throw new Error(t('pg.noHeaders', { h: header.slice(0, 12).join(', ') }))
     }
     const rows = []
-    for (let r = ref.s.r + 1; r <= ref.e.r; r++) {
+    for (let r = headerRow + 1; r <= ref.e.r; r++) {
       const o = {}
       header.forEach((h, i) => {
         if (h === '') return
