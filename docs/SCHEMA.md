@@ -57,6 +57,10 @@ person changed it to, and nothing ever lets the former clobber the latter.
   repeats them while `remaining > 0`. A line is pending when its `apply_hash`
   (only the cells the apply step reads) changes, so stock counts or sale dates
   changing in the ERP queue nothing.
+- **Taxonomy** (`sql/164`): category / item type come from the ERP `Categories` split (plus
+  13 overrides in `category_crosswalk` and the set rules in `apply_bundle_set_labels`). A product
+  with a category but no item type gets item type `Other`; `prompt_ref_taxonomy` (the scopes the
+  Prompt Assistant offers) is topped up from the products by `prompt_ref_taxonomy_sync()`.
 - `assembly_required` is the ERP's `Need Assembled` flag (written by
   `erp_apply_catalog`); the features text is not parsed for it any more.
 - **`product_upc_codes`** (`sql/159`) keeps every `(code_type, upc)` pair of an ERP
