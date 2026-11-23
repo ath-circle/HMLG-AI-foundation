@@ -229,6 +229,7 @@ function loadWorkspace(boot) {
   const known = new Set();
   for (const d of (boot.docs || []).filter(x => x.kind === 'prompt')) {
     const T = tplFromSource(d.key, d.body);
+    if (!isProd(T.marketplace)) continue;     // a prompt of a retired test marketplace stays stored, but is not shown
     const row = T.airtableId ? byRecord.get(T.airtableId) : null;
     if (row) { known.add(row.id); attachRow(T, row); if (!T.last) T.last = clone(S.at[T.id]); }
     else { T.orphan = !!T.airtableId; S.at[T.id] = null; }
@@ -271,6 +272,7 @@ function sbAdoptRemote() {
     else if (kind === 'block') S.blocks.push(Object.assign({ id }, body));
     else if (kind === 'prompt') {
       const T = tplFromSource(id, body);
+      if (!isProd(T.marketplace)) continue;
       const row = T.airtableId ? DATA.rows.find(r => r.id === T.airtableId) : null;
       if (row) { attachRow(T, row); if (!T.last) T.last = clone(S.at[T.id]); } else { T.orphan = !!T.airtableId; S.at[T.id] = null; }
       S.tpls.push(T);
