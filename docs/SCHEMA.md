@@ -81,7 +81,7 @@ person changed it to, and nothing ever lets the former clobber the latter.
   `v_product_for_ai` is the plain columns again. `ai_facts_fill(product_id, facts)` is called where an AI call's facts are
   built (`wf2_field_context`, `field_test_context`): for a product whose ERP MASTER row has `Single (2)` = False and an
   empty `Bullet Point 2`, each empty fact in its list (description, long_description, setup_size_raw, carton_dimension_raw,
-  cbf, weights, features, fabric_*, country_of_origin, selling_features) becomes `{component model: value or "-"}`.
+  cbf, weights, features, fabric_*, country_of_origin, selling_features) becomes `{component model: value or ""}`.
   Nothing is stored. `wf0_refresh_bundle_components` no longer copies features (`sql/173`).
 - **`erp_catalog_wide`** (`sql/170`): `erp_catalog_raw` with every Excel column as a real text column (service_role).
 - `assembly_required` is the ERP's `Need Assembled` flag (written by

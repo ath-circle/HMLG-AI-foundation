@@ -4,8 +4,8 @@
 -- Rule (the ERP's own flags): a product whose ERP MASTER row has "Single (2)" = False (a set) and an empty "Bullet Point 2"
 -- is a set the ERP gave no bullet points. When its facts are read for an AI call, every field in the list below that is
 -- empty on the set becomes a JSON object with one entry per component, e.g. fabric_type:
---   {"5919-71T": "-", "5919-71B": "-", "5919S": "Textured"}
--- (a component without a value shows "-"; a field no component has a value for stays empty). Nothing is stored: the
+--   {"5919-71T": "", "5919-71B": "", "5919S": "Textured"}
+-- (a component without a value shows ""; a field no component has a value for stays empty). Nothing is stored: the
 -- product table keeps exactly what the ERP wrote. A set with its own Bullet Point 2 is read as it is.
 --
 -- This replaces two earlier ways of filling a set: set_rollup_fields (a stored value when all components agreed; every row
@@ -76,7 +76,7 @@ begin
                              'fabric_cleaning_code', 'fabric_type', 'country_of_origin', 'selling_features']
   loop
     if p_facts -> v_k is null or p_facts -> v_k in ('null'::jsonb, '""'::jsonb, '[]'::jsonb) then
-      select case when bool_or(t.val is not null) then jsonb_object_agg(t.model_number, coalesce(t.val, '"-"'::jsonb)) end
+      select case when bool_or(t.val is not null) then jsonb_object_agg(t.model_number, coalesce(t.val, '""'::jsonb)) end
         into v_obj
         from (select c.model_number,
                      case when to_jsonb(c) -> v_k is null or to_jsonb(c) -> v_k in ('null'::jsonb, '""'::jsonb, '[]'::jsonb)
