@@ -10,7 +10,7 @@
 //   - Live Status / Live Summary / Synced At are worked out from what is live (prompt_active_scopes).
 // No I/O of its own: the handler passes in a small REST client, so the tests run it against a fake.
 // =============================================================
-import { MARKETPLACE_CODE, PERMANENT_MARKETPLACES } from "../_shared/marketplaces.ts";
+import { PROMPT_MARKETPLACES } from "../_shared/marketplaces.ts";
 import { RETIRE_MARKER, bareCode, buildPromptWrite, compactRecord } from "./fields.ts";
 import type { AirtableRecord, Lookups } from "./fields.ts";
 
@@ -79,7 +79,9 @@ function toRecord(row: Record<string, any>, live: Live): AirtableRecord {
 }
 
 async function listRows(rest: Rest): Promise<Record<string, any>[]> {
-  return (await rest.get("prompt_rows?select=*&order=prompt_code")) as Record<string, any>[];
+  const rows = (await rest.get("prompt_rows?select=*&order=prompt_code")) as Record<string, any>[];
+  // rows of a retired test marketplace stay in the table but are not shown
+  return rows.filter((r) => PROMPT_MARKETPLACES.includes(String(r.marketplace || "")));
 }
 
 async function refs(rest: Rest) {
@@ -98,7 +100,7 @@ async function refs(rest: Rest) {
 }
 
 function optionsOf(rows: Record<string, any>[], gi?: string[] | null) {
-  const mp = new Set<string>([...Object.keys(MARKETPLACE_CODE), ...PERMANENT_MARKETPLACES, ...rows.map((r) => String(r.marketplace || "")).filter(Boolean)]);
+  const mp = new Set<string>(PROMPT_MARKETPLACES);
   const models = new Set<string>(KNOWN_MODELS);
   for (const r of rows) for (const k of ["call1_model", "call2_model"]) if (r[k]) models.add(String(r[k]));
   const sorted = (s: Set<string>) => [...s].sort();
@@ -133,11 +135,14 @@ export async function sbPush(rest: Rest, recordId: string | null, input: Record<
   const [rows, r] = await Promise.all([listRows(rest), refs(rest)]);
   const o = optionsOf(rows);
   const mpIn = String(input["Marketplace"] ?? "").trim();
+  if (!PROMPT_MARKETPLACES.includes(mpIn)) {
+    throw new SbError(422, `Marketplace 只能是这六个之一：${PROMPT_MARKETPLACES.join("、")}（「${mpIn}」不行，已经没有测试 marketplace 了）。`, "INVALID");
+  }
   const lk: Lookups = {
     facts: new Map(r.facts.map((x) => [x.name, x.name])), attrs: new Map(r.attrs.map((x) => [x.name, x.name])),
     taxonomy: new Map(r.taxonomy.map((x) => [x.scope, x.scope])),
-    // a marketplace or a model the list does not have yet is simply added: nothing here restricts it
-    options: { marketplace: new Set([...o.pm, mpIn]), photo: new Set(o.photo), c1model: new Set([...o.c1model, String(input["Call 1 Model"] ?? "").trim()]), c2model: new Set([...o.c2model, String(input["Call 2 Model"] ?? "").trim()]) },
+    // a model the list does not have yet is simply added; the marketplace is one of the six (checked above)
+    options: { marketplace: new Set(o.pm), photo: new Set(o.photo), c1model: new Set([...o.c1model, String(input["Call 1 Model"] ?? "").trim()]), c2model: new Set([...o.c2model, String(input["Call 2 Model"] ?? "").trim()]) },
   };
   if (!lk.taxonomy.has(RETIRE_MARKER)) lk.taxonomy.set(RETIRE_MARKER, RETIRE_MARKER);
   const w = buildPromptWrite(input, lk);

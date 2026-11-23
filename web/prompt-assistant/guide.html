@@ -488,15 +488,9 @@
 
   <!-- 10 -->
   <section class="chapter" id="test">
-    <div class="chapter-head"><span class="chapter-num">10</span><h2>测试与合回生产</h2></div>
-    <p class="chapter-sub">不动生产，先在测试 marketplace 里试。</p>
-    <ol class="steps">
-      <li><span class="n">1</span><span class="t">在生产 prompt 上点 <span class="ui">Fork 成测试</span>，起个后缀（如 <code>test0930</code> 或你的名字）。测试的 Marketplace 是「原名-后缀」。它复制所有格子和设置；<b>共享块默认变成各自的本地文字</b>，改测试不会影响生产（勾「测试副本继续共享这些块」才继续共享，那样在测试里改共享块会连生产一起改）。</span></li>
-      <li><span class="n">2</span><span class="t">Fork 本身不碰 Airtable。第一次推送这个测试 prompt 时，才会在 Prompt Manager 新建一行（有权限的话顺带创建 Marketplace 选项）。</span></li>
-      <li><span class="n">3</span><span class="t">试：在 Product Content Generation 里 Marketplace 选「Other…」，输入这个测试名，就会用测试 prompt 生成。</span></li>
-      <li><span class="n">4</span><span class="t">做好了，在测试 prompt 上点 <span class="ui">合回生产</span>：列出它和生产模板的差异，勾选要搬回去的改动，<span class="ui">应用到生产模板</span>。<b>这只改工具里的生产模板</b>；Airtable 里的生产那一行还没动。要让它生效，到生产模板里「推到 Airtable」，需要的话再 Publish。</span></li>
-    </ol>
-<figure class="shot"><a href="img/fork.png" target="_blank" rel="noopener"><img src="img/fork.png" alt="Fork 成测试" loading="lazy"></a><figcaption>Fork 成测试：起个后缀，看清会做什么。</figcaption></figure>
+    <div class="chapter-head"><span class="chapter-num">10</span><h2>只有六个 marketplace</h2></div>
+    <p class="chapter-sub">Prompt Manager 的行只属于这六个：Wholesale、Wayfair、Amazon、Home Depot、Overstock、Walmart（和 Field Prompt Manager 一致）。</p>
+    <div class="callout">已经没有「Fork 成测试」「合回生产」和测试 marketplace 了。Marketplace 填别的名字会被拒绝；以前建的测试 prompt 行还在库里，但不再显示。</div>
 
       </section>
 
@@ -818,15 +812,9 @@
 
   <!-- 10 -->
   <section class="chapter" id="test-en">
-    <div class="chapter-head"><span class="chapter-num">10</span><h2>Testing and merging back</h2></div>
-    <p class="chapter-sub">Do not touch production; try it in a test marketplace first.</p>
-    <ol class="steps">
-      <li><span class="n">1</span><span class="t">On a production prompt click <span class="ui">Fork as test</span> and give a suffix (such as <code>test0930</code> or your name). The test's Marketplace is “name-suffix”. It copies every cell and setting; <b>shared blocks become local text by default</b>, so editing the test does not affect production (tick “The test copy keeps sharing these blocks” to keep sharing, in which case editing a shared block in the test changes production too).</span></li>
-      <li><span class="n">2</span><span class="t">The fork itself does not touch Airtable. Only the first time you push this test prompt is a row created in the Prompt Manager (along with the Marketplace option, if you have the permission).</span></li>
-      <li><span class="n">3</span><span class="t">To try it: in the Product Content Generation choose “Other…” as the Marketplace and type this test name; listings are then generated with the test prompt.</span></li>
-      <li><span class="n">4</span><span class="t">When it is good, click <span class="ui">Merge back to production</span> on the test prompt: it lists the differences from the production prompt, you tick the changes to move back and click <span class="ui">Apply to the production prompt</span>. <b>This only changes the production prompt in the tool</b>; the production row in Airtable has not been touched. To make it take effect, open the production prompt, “Push to Airtable”, and Publish if needed.</span></li>
-    </ol>
-<figure class="shot"><a href="img/en/fork.png" target="_blank" rel="noopener"><img src="img/en/fork.png" alt="Fork as test" loading="lazy"></a><figcaption>Fork as test: give a suffix and see what will be done.</figcaption></figure>
+    <div class="chapter-head"><span class="chapter-num">10</span><h2>Only six marketplaces</h2></div>
+    <p class="chapter-sub">A Prompt Manager row belongs to one of six: Wholesale, Wayfair, Amazon, Home Depot, Overstock, Walmart (the same as the Field Prompt Manager).</p>
+    <div class="callout">There is no “Fork as test”, “Merge back to production” or test marketplace any more. Any other Marketplace name is refused; test prompts made earlier are still in the database but are no longer shown.</div>
 
       </section>
 

@@ -179,14 +179,6 @@ const TOUR_STEPS = [
     },
   },
   {
-    section: TOUR_SEC.ship, target: '[data-act="fork-open"], [data-act="promote-open"]', enter: () => tourView({ rail: false }),
-    title: { zh: '测试：Fork 与合回生产', en: 'Testing: fork and promote' },
-    body: {
-      zh: '<p>生产 prompt 上有 <b>Fork 成测试</b>：复制一份测试（Marketplace 变成「原名-后缀」），生产那一行完全不动。测试做好后，在测试 prompt 上点<b>合回生产</b>，把有用的改动勾选搬回去。</p>',
-      en: '<p>A production prompt has <b>Fork as test</b>: it makes a test copy (marketplace becomes “name-suffix”) and leaves the production row alone. When the test is good, “Merge back to production” on the test prompt moves the changes you tick back.</p>',
-    },
-  },
-  {
     section: TOUR_SEC.ship, target: '[data-act="del-open"]', enter: () => tourView({ rail: false }),
     title: { zh: '删除：先停用，再确认两次', en: 'Delete: retire first, confirm twice' },
     body: {

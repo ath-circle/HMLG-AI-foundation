@@ -66,3 +66,8 @@ const PERMANENT_CUSTOM_PREFIX: Record<string, string> = {
 // The permanent custom marketplaces by name. Prompt Assistant lists them next to MARKETPLACE_CODE as production
 // marketplaces (they are real, not tests), without moving them into MARKETPLACE_CODE (see above).
 export const PERMANENT_MARKETPLACES: string[] = Object.keys(PERMANENT_CUSTOM_PREFIX);
+
+// The six marketplaces Prompt Manager rows may belong to (the same six the Field Prompt Manager offers). Names, as the
+// Marketplace column holds them; Wholesale's is the permanent custom one above. Website / Extract Data have no prompt, and
+// there are no test marketplaces any more: a row for any other name is refused.
+export const PROMPT_MARKETPLACES: string[] = ["Wayfair", "Amazon", "Home Depot", "Overstock", "Walmart", "website-wholesale"];

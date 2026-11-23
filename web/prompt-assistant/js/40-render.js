@@ -111,7 +111,7 @@ function renderRail() {
       <div class="searchbox">${ic('search')}<input class="inp" placeholder="${tr('搜索名称 / marketplace / Prompt Code', 'Search name / marketplace / Prompt Code')}" data-in="rail-q" value="${esc(f.q)}"></div>
       <div class="rail-f">
         <div class="chiprow"><button class="fchip${!f.mp ? ' on' : ''}" data-act="rail-f" data-k="mp" data-v="">${tr('全部', 'All')}</button>${bases.map(b => `<button class="fchip${f.mp === b ? ' on' : ''}" data-act="rail-f" data-k="mp" data-v="${esc(b)}">${esc(b)}</button>`).join('')}</div>
-        <div class="frow"><span class="fl">${tr('环境', 'Env')}</span>${seg('env', [['', tr('全部', 'All')], ['prod', tr('生产', 'Prod')], ['test', tr('测试', 'Test')]])}<span class="fl">${tr('调用', 'Calls')}</span>${seg('calls', [['', tr('全部', 'All')], ['1', '1'], ['2', '2']])}</div>
+        <div class="frow"><span class="fl">${tr('调用', 'Calls')}</span>${seg('calls', [['', tr('全部', 'All')], ['1', '1'], ['2', '2']])}</div>
       </div>
     </div>
     <div class="rail-list">${groups}</div>
@@ -125,8 +125,6 @@ function headHTML(T) {
   const test = !isProd(T.marketplace);
   const nChanged = S.at[T.id] ? changedKeys(toAirtable(T), S.at[T.id]).length : 0;
   const acts = [];
-  if (!test) acts.push(`<button class="btn" data-act="fork-open">${ic('branch')}${tr('Fork 成测试', 'Fork as test')}</button>`);
-  if (test && T.forkedFrom && byId(T.forkedFrom)) acts.push(`<button class="btn" data-act="promote-open">${ic('merge')}${tr('合回生产', 'Merge back to production')}</button>`);
   acts.push(`<button class="btn primary" data-act="push-open">${ic('upload')}${tr('推到 Airtable', 'Push to Airtable')}${nChanged ? ` <span class="pill" id="push-n">${nChanged}</span>` : '<span class="pill" id="push-n" hidden></span>'}</button>`);
   return `<div class="mhead">
     <div class="mh1">

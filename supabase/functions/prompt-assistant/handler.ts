@@ -38,7 +38,7 @@ import {
   bareCode, blockedField, buildPromptWrite, compactRecord, isDocKind, nameMap, summarizeLive,
 } from "./fields.ts";
 import type { AirtableRecord, Lookups } from "./fields.ts";
-import { MARKETPLACE_CODE, PERMANENT_MARKETPLACES } from "../_shared/marketplaces.ts";
+import { PROMPT_MARKETPLACES } from "../_shared/marketplaces.ts";
 import { SbError, sbDelete, sbGetRow, sbOtherTicked, sbPayload, sbPush, sbTick } from "./sbstore.ts";
 import type { Rest } from "./sbstore.ts";
 
@@ -288,7 +288,7 @@ async function actionLoad(d: Deps, admin: Admin) {
     me: { userId: admin.user_id, displayName: admin.display_name, email: admin.email, role: admin.role },
     docs,
     airtable,
-    marketplaces: [...Object.keys(MARKETPLACE_CODE), ...PERMANENT_MARKETPLACES],   // the production marketplaces
+    marketplaces: PROMPT_MARKETPLACES,   // the six marketplaces
     capabilities: { createOptions: !!d.env("AIRTABLE_SCHEMA_TOKEN") },
     source: sb ? "supabase" : "airtable",
   };
@@ -314,6 +314,10 @@ async function actionDeleteDoc(d: Deps, p: any) {
 
 async function actionPush(d: Deps, p: any, admin: Admin) {
   if (!p?.fields || typeof p.fields !== "object") throw new HttpError(400, "fields 缺失");
+  const mpIn = String((p.fields as Record<string, unknown>)["Marketplace"] ?? "").trim();
+  if (!PROMPT_MARKETPLACES.includes(mpIn)) {
+    throw new HttpError(422, `Marketplace 只能是这六个之一：${PROMPT_MARKETPLACES.join("、")}（「${mpIn}」不行，已经没有测试 marketplace 了）。`, "INVALID");
+  }
   const recordId = p.recordId == null ? null : recordIdOf(p.recordId);
   if (await usesSupabase(d)) {
     try {
