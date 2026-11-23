@@ -653,7 +653,12 @@ async function dbxPost(accessToken: string, api: string, body: unknown): Promise
       await new Promise((res) => setTimeout(res, (wait + 1) * 1000));
       continue;
     }
-    if (!r.ok) throw new Error(`Dropbox ${api} ${r.status}: ${text.slice(0, 400)}`);
+    // 502/503/504: Dropbox itself is briefly down; it usually answers on the next try
+    if (r.status >= 502 && r.status <= 504 && attempt < 3 && 3000 < budgetLeftMs()) {
+      await new Promise((res) => setTimeout(res, 1000 * (attempt + 1)));
+      continue;
+    }
+    if (!r.ok) throw new Error(`Dropbox ${api} ${r.status}: ${r.status >= 500 ? "Dropbox is temporarily unavailable, retry later" : text.slice(0, 400)}`);
     return text ? JSON.parse(text) : null;
   }
 }
