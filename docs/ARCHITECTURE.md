@@ -259,7 +259,7 @@ orchestrator (predating `listing-api`) and was deleted 2026-09-04 — see §7
 if you find a reference to it in something older than that date.
 
 **Where the prompt rows live (2026-10-29).** The Prompt Manager rows are kept in Supabase now: `prompt_rows` plus the
-reference lists `prompt_ref_taxonomy` / `prompt_ref_fact_fields` / `prompt_ref_attribute_fields` (sql/121). The switch is
+reference lists `pim_taxonomy` (was prompt_ref_taxonomy) / `prompt_ref_fact_fields` / `prompt_ref_attribute_fields` (sql/121). The switch is
 `prompt_settings` key `prompt_source` (sql/122): `supabase` (current) or `airtable` (the old way, kept so it can be
 flipped back with one `update`; run `scripts/import_prompt_rows.py` first so the rows match). Everything follows it:
 `sync-prompts` (no `source` in the body = the switch), the Prompt Assistant (`prompt-assistant/sbstore.ts`), and
