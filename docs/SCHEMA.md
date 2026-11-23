@@ -210,17 +210,11 @@ now (see above). Only 73 rows exist today, all from a small validation
 run of the ERP by-master file; the Wayfair/Amazon/Overstock/WMDV imports
 have not been run at production scale.
 
-**`product_assets`** — images, one row per `(product, sequence_no)`,
-`asset_type = 'PRODUCT'` for essentially all current rows. The website
-export's image links (`import_02_images.ps1`, `wf0_import_images`) are retired
-and the 70k rows were cleared (`sql/158`): the table is empty and kept for
-assets the system generates itself. Image columns of the marketplace templates
-(ASSET mapping rules) and the batch field values read the R2 photos through
-`product_image_urls(product_id)` (`sql/157`): the model's `walmart` photos
-ordered by the `_N` suffix, else its `wholesale` photo, as public
-`app_settings.r2_image_base` links. Don't run any bulk clear against `product_info_master`
-without checking this table's `ON DELETE CASCADE` first; it will silently
-take every image down with it.
+**Images** — there is no images table. The website export's image links (`product_assets`, 70k rows) were
+cleared in `sql/158` and the table dropped in `sql/169`. Image columns of the marketplace templates (ASSET
+mapping rules) and the batch field values read the R2 photos through `product_image_urls(product_id)`
+(`sql/157`): the model's `walmart` photos ordered by the `_N` suffix, else its `wholesale` photo, as public
+`app_settings.r2_image_base` links.
 
 The best-matching image (`wf2_next_items()`'s pick, same ranking logic
 either way) is not just metadata any more — as of 2026-09-03 `listing-api`
