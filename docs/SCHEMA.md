@@ -67,6 +67,10 @@ person changed it to, and nothing ever lets the former clobber the latter.
 - **`erp_orphans()`** (`sql/160`) lists the products the ERP does not list, with the
   batch items, relations, reviewed listings, generation items and R2 files that point
   at each: read it before removing products that came from the old website export.
+- **`erp_purge_orphans(dry_run, limit)`** (`sql/163`) removes the products the ERP does not
+  list, except ones with batch items, generation items or reviewed listings and ones that
+  are a component of a set that stays; run it with `dry_run = true` first, then repeat
+  the real run while `remaining > 0`. Only meaningful after a full ERP export is loaded.
 - Page: `/erp-upload/`; function: `import-catalog` (kinds `erp_ingest`,
   `erp_status`, `erp_diff`, `erp_apply_catalog`, `erp_apply_relations`).
 - Retired with it: the website export upload, `wf0_import_website_export`,
