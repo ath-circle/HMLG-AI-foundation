@@ -32,7 +32,7 @@
 
 import { Image } from "https://deno.land/x/imagescript@1.2.17/mod.ts";
 import { encodeBase64 } from "https://deno.land/std@0.224.0/encoding/base64.ts";
-import { MARKETPLACE_CODE, resolveMarketplaceCode, batchCodePrefix } from "../_shared/marketplaces.ts";
+import { MARKETPLACE_CODE, PERMANENT_MARKETPLACES, resolveMarketplaceCode, batchCodePrefix } from "../_shared/marketplaces.ts";
 import { ItemQueue } from "../_shared/item-queue.ts";
 import { airtableIds, batchRow, itemRows } from "../_shared/gen-mirror.ts";
 
@@ -1082,9 +1082,16 @@ async function handleStart(payload: StartPayload) {
     return json({ error: "Marketplace is required." }, 400);
   }
 
+  // No test marketplaces: a batch runs under one of the known marketplaces (the fixed ones plus Wholesale), nothing typed freely.
+  if (!(marketplace in MARKETPLACE_CODE) && !PERMANENT_MARKETPLACES.includes(marketplace)) {
+    return json({
+      error: `"${marketplace}" is not a marketplace. Choose one of: ${[...Object.keys(MARKETPLACE_CODE), ...PERMANENT_MARKETPLACES].join(", ")}.`,
+    }, 400);
+  }
+
   const mpCode = resolveMarketplaceCode(marketplace);
   if (!(marketplace in MARKETPLACE_CODE)) {
-    // Custom ("Other") marketplace: must already be a real choice in Airtable
+    // A permanent custom marketplace (Wholesale): must already be a real choice in Airtable
     // before anything is created in Supabase, or every item in this batch
     // would fail to write there with a confusing Airtable error instead.
     let choices: string[];
