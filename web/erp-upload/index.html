@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ERP Catalog</title>
+<link rel="stylesheet" href="../export-template/tool.css">
+<style>
+  .card{border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);padding:16px 18px;margin:0 0 16px}
+  .card h2{font-size:15px;margin:0 0 4px}
+  .step{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:12px;font-weight:700;margin-right:8px}
+  .tbl{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
+  .tbl th,.tbl td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+  .tbl th{color:var(--muted);font-weight:600;font-size:11.5px}
+  .tbl td.n,.tbl th.n{text-align:right;font-variant-numeric:tabular-nums}
+  .bad{color:var(--bad)} .ok{color:var(--ok)} .warn{color:var(--warn)}
+  .bar2{height:8px;border-radius:5px;background:var(--line);overflow:hidden;margin:8px 0}
+  .bar2 i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;font-size:13px;margin-top:8px}
+  .kv b{color:var(--muted);font-weight:600}
+  ul.rules{margin:6px 0 0;padding-left:20px;font-size:13px;line-height:1.55}
+  ul.rules li{margin:3px 0}
+</style>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/bg.css">
+<link rel="stylesheet" href="/hdr-icons.css?v=3">
+<script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+</head>
+<body data-title-key="pg.title">
+<div class="page">
+  <div class="topbar">
+    <a class="home-link" href="/" data-i18n="home">&larr; 首页</a>
+    <h1 data-i18n="pg.title">ERP 产品目录</h1>
+    <div class="spacer"></div>
+    <div class="prefs" id="prefs"></div>
+    <div class="auth" id="auth"></div>
+  </div>
+
+  <div class="main" style="max-width:900px;margin:0 auto">
+    <ul class="rules hint" id="hint"></ul>
+
+    <div class="card">
+      <h2><span class="step">1</span><span data-i18n="pg.s1">选择 ERP 导出文件并存入数据库</span></h2>
+      <p class="hint" data-i18n="pg.s1hint">读取文件第一个工作表。文件在这个浏览器标签页里解析，ERP 的每一列原样存进 ERP 原始表，这一步不改产品资料。</p>
+      <div class="row">
+        <input type="file" id="file" accept=".xlsx,.xls">
+        <button class="btn" id="store" disabled data-i18n="pg.store">存入 ERP 原始表</button>
+      </div>
+      <div id="fileInfo" style="margin-top:10px"></div>
+      <div class="bar2" id="storeBar" hidden><i></i></div>
+      <div id="storeResult"></div>
+    </div>
+
+    <div class="card">
+      <h2><span class="step">2</span><span data-i18n="pg.s2">看这次会改什么</span></h2>
+      <p class="hint" data-i18n="pg.s2hint">只比较、不写入。“ERP 为空”的列不会清掉现有值；已经被 New Arrival 文案导入过的 long_description 不会被覆盖。</p>
+      <div class="row">
+        <button class="btn" id="status" data-i18n="pg.refresh">刷新状态</button>
+        <button class="btn" id="diff" data-i18n="pg.diff">预览变化</button>
+      </div>
+      <div id="statusBox"></div>
+      <div id="diffBox"></div>
+    </div>
+
+    <div class="card">
+      <h2><span class="step">3</span><span data-i18n="pg.s3">写入产品资料</span></h2>
+      <p class="hint" data-i18n="pg.s3hint">把有变化的 ERP 行写进产品表、UPC、属性和套装组件。可以重复点，已经写过的行不会再处理。</p>
+      <div class="row"><button class="btn" id="apply" disabled data-i18n="pg.apply">写入产品资料</button></div>
+      <div class="bar2" id="applyBar" hidden><i></i></div>
+      <div id="applyResult"></div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import { sb, $, esc, initPrefs, initAuth, t, addStrings } from '../export-template/shared.js'
+
+addStrings({
+  zh: {
+    'pg.title': 'ERP 产品目录',
+    'pg.hint': '<li>产品资料以 <b>ERP 导出</b>为准，网站导出已停用。</li><li>只有 <code>editor</code> / <code>admin</code> 能用这一页。</li><li>文件里的重复列名会自动改名：第二个 <code>Master</code> 叫 <code>Master (2)</code>，以此类推。</li><li>空单元格<b>不会清掉</b>产品里已有的值。</li>',
+    'pg.s1': '选择 ERP 导出文件并存入数据库',
+    'pg.s1hint': '读取文件第一个工作表。文件在这个浏览器标签页里解析，ERP 的每一列原样存进 ERP 原始表，这一步不改产品资料。',
+    'pg.store': '存入 ERP 原始表',
+    'pg.s2': '看这次会改什么',
+    'pg.s2hint': '只比较、不写入。“ERP 为空”的列不会清掉现有值；已经被 New Arrival 文案导入过的 long_description 不会被覆盖。',
+    'pg.refresh': '刷新状态', 'pg.diff': '预览变化',
+    'pg.s3': '写入产品资料',
+    'pg.s3hint': '把有变化的 ERP 行写进产品表、UPC、属性和套装组件。可以重复点，已经写过的行不会再处理。',
+    'pg.apply': '写入产品资料',
+    'pg.reading': '正在读取…', 'pg.noSheet': '文件里没有工作表。',
+    'pg.noHeaders': '这个文件没有 Master 和 Single 两列，不像 ERP 目录导出。读到的列：{h}',
+    'pg.noRows': '文件里没有任何带型号的行。',
+    'pg.info': '{file}：<b>{lines}</b> 行（单品 {single}、套装 {master}、套装组件 {comp}），<b>{models}</b> 个不同型号，{cols} 列。',
+    'pg.dupCols': '重复的列名已改名：{list}',
+    'pg.storing': '存入中… {done} / {total}',
+    'pg.stored': '已存入：<b>{n}</b> 行新增，<b>{c}</b> 行有变化，<b>{u}</b> 行没变。',
+    'pg.st.lines': 'ERP 原始表行数', 'pg.st.models': '不同型号', 'pg.st.pendingModels': '待写入的型号', 'pg.st.pendingMasters': '待更新组件的套装',
+    'pg.st.last': '最近一次文件',
+    'pg.diff.field': '字段', 'pg.diff.same': '一致', 'pg.diff.differ': '会改变', 'pg.diff.dbEmpty': '现在为空、ERP 有值', 'pg.diff.erpEmpty': 'ERP 为空、保持现值',
+    'pg.diff.pending': '待写入的型号', 'pg.diff.new': '其中数据库里还没有的型号',
+    'pg.diff.none': '没有待写入的变化。',
+    'pg.applying': '写入中… 型号还剩 {a}，套装还剩 {b}',
+    'pg.applied': '完成：写入了 <b>{models}</b> 个型号、<b>{masters}</b> 个套装的组件（移除了 {removed} 条 ERP 里已经没有的组件关系）。',
+    'pg.err': '出错：{m}'
+  },
+  en: {
+    'pg.title': 'ERP Catalog',
+    'pg.hint': '<li>Product data now comes from the <b>ERP export</b>; the website export is retired.</li><li>Only <code>editor</code> / <code>admin</code> accounts can use this page.</li><li>Repeated column names are renamed: the second <code>Master</code> becomes <code>Master (2)</code>, and so on.</li><li>An empty cell <b>never clears</b> a value the product already has.</li>',
+    'pg.s1': 'Choose the ERP export file and store it',
+    'pg.s1hint': 'Reads the first sheet. The file is parsed in this browser tab and every ERP column is stored as-is in the ERP raw table. This step does not change product data.',
+    'pg.store': 'Store in the ERP raw table',
+    'pg.s2': 'See what this would change',
+    'pg.s2hint': 'Compare only, nothing is written. A column that is empty in the ERP never clears the current value; a long_description already imported from New Arrival copy is not overwritten.',
+    'pg.refresh': 'Refresh status', 'pg.diff': 'Preview changes',
+    'pg.s3': 'Write to product data',
+    'pg.s3hint': 'Writes the changed ERP lines to the product table, UPC, attributes and set components. Safe to click again: lines already written are skipped.',
+    'pg.apply': 'Write to product data',
+    'pg.reading': 'Reading…', 'pg.noSheet': 'The file has no sheet.',
+    'pg.noHeaders': 'This file has no Master and Single columns, so it does not look like an ERP catalog export. Columns read: {h}',
+    'pg.noRows': 'No row in the file has a model number.',
+    'pg.info': '{file}: <b>{lines}</b> lines (single {single}, set {master}, set component {comp}), <b>{models}</b> distinct models, {cols} columns.',
+    'pg.dupCols': 'Repeated column names were renamed: {list}',
+    'pg.storing': 'Storing… {done} / {total}',
+    'pg.stored': 'Stored: <b>{n}</b> new lines, <b>{c}</b> changed, <b>{u}</b> unchanged.',
+    'pg.st.lines': 'Lines in the ERP raw table', 'pg.st.models': 'Distinct models', 'pg.st.pendingModels': 'Models waiting to be written', 'pg.st.pendingMasters': 'Sets waiting for a component update',
+    'pg.st.last': 'Latest file',
+    'pg.diff.field': 'Field', 'pg.diff.same': 'Same', 'pg.diff.differ': 'Would change', 'pg.diff.dbEmpty': 'Empty now, ERP has a value', 'pg.diff.erpEmpty': 'Empty in ERP, current value kept',
+    'pg.diff.pending': 'Models waiting to be written', 'pg.diff.new': 'of which not in the database yet',
+    'pg.diff.none': 'Nothing pending.',
+    'pg.applying': 'Writing… models left {a}, sets left {b}',
+    'pg.applied': 'Done: wrote <b>{models}</b> models and the components of <b>{masters}</b> sets ({removed} component links the ERP no longer lists were removed).',
+    'pg.err': 'Error: {m}'
+  }
+})
+
+const paintStatic = () => { $('hint').innerHTML = t('pg.hint') }
+initPrefs(paintStatic)
+initAuth(() => refreshStatus())
+paintStatic()
+
+let ROWS = null
+let META = null
+let busy = false
+
+async function describe(error) {
+  try { const j = await error.context.json(); return j.error || error.message } catch { return error.message }
+}
+async function call(body) {
+  const { data, error } = await sb.functions.invoke('import-catalog', { body })
+  if (error) throw new Error(await describe(error))
+  return data
+}
+const show = (id, html) => { $(id).innerHTML = html }
+const fail = (id, e) => show(id, `<p class="bad">${esc(t('pg.err', { m: e.message || e }))}</p>`)
+const sha256Hex = async buf => [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].map(b => b.toString(16).padStart(2, '0')).join('')
+
+// ---------- 1 · read the file ----------
+$('file').onchange = async () => {
+  ROWS = null; META = null
+  $('store').disabled = true
+  show('fileInfo', ''); show('storeResult', '')
+  const f = $('file').files[0]
+  if (!f) return
+  show('fileInfo', `<p class="hint">${t('pg.reading')}</p>`)
+  try {
+    const buf = await f.arrayBuffer()
+    const hash = await sha256Hex(buf)
+    const wb = XLSX.read(buf, { type: 'array', cellNF: true })
+    const ws = wb.Sheets[wb.SheetNames[0]]
+    if (!ws) throw new Error(t('pg.noSheet'))
+    const ref = XLSX.utils.decode_range(ws['!ref'] || 'A1')
+    // a date cell is stored as readable text ("2026-11-16 01:02:28"), not as an Excel serial number
+    const cellText = (r, c) => {
+      const cell = ws[XLSX.utils.encode_cell({ r, c })]
+      if (!cell || cell.v === undefined || cell.v === null) return null
+      if (cell.t === 'b') return cell.v ? 'True' : 'False'
+      const s = (cell.t === 'n' && cell.z && XLSX.SSF.is_date(cell.z))
+        ? XLSX.SSF.format('yyyy-mm-dd hh:mm:ss', cell.v)
+        : String(cell.v).trim()
+      return s === '' ? null : s
+    }
+    const seen = {}
+    const renamed = []
+    const header = []
+    for (let c = ref.s.c; c <= ref.e.c; c++) {
+      const name = String(cellText(ref.s.r, c) ?? '').replace(/\s+/g, ' ').trim()
+      seen[name] = (seen[name] || 0) + 1
+      if (seen[name] === 1) { header.push(name); continue }
+      const nm = name + ' (' + seen[name] + ')'
+      renamed.push(nm)
+      header.push(nm)
+    }
+    if (!header.includes('Master') || !header.includes('Single')) {
+      throw new Error(t('pg.noHeaders', { h: header.slice(0, 12).join(', ') }))
+    }
+    const rows = []
+    for (let r = ref.s.r + 1; r <= ref.e.r; r++) {
+      const o = {}
+      header.forEach((h, i) => {
+        if (h === '') return
+        const s = cellText(r, ref.s.c + i)
+        if (s !== null) o[h] = s
+      })
+      if (o['Master'] || o['Single']) rows.push(o)
+    }
+    if (!rows.length) throw new Error(t('pg.noRows'))
+    const kind = r => (!r['Master'] ? 'single' : !r['Single'] ? 'master' : 'comp')
+    const count = k => rows.filter(r => kind(r) === k).length
+    const models = new Set(rows.map(r => r['Single'] || r['Master']))
+    ROWS = rows
+    META = { file_name: f.name, file_hash: hash }
+    show('fileInfo',
+      `<p>${t('pg.info', { file: esc(f.name), lines: rows.length, single: count('single'), master: count('master'), comp: count('comp'), models: models.size, cols: header.length })}</p>` +
+      (renamed.length ? `<p class="hint">${t('pg.dupCols', { list: esc(renamed.join(', ')) })}</p>` : ''))
+    $('store').disabled = false
+  } catch (e) {
+    fail('fileInfo', e)
+  }
+}
+
+$('store').onclick = async () => {
+  if (!ROWS || busy) return
+  busy = true; $('store').disabled = true
+  const CH = 200
+  const tot = { lines_new: 0, lines_changed: 0, lines_unchanged: 0 }
+  $('storeBar').hidden = false
+  try {
+    for (let i = 0; i < ROWS.length; i += CH) {
+      show('storeResult', `<p class="hint">${t('pg.storing', { done: Math.min(i, ROWS.length), total: ROWS.length })}</p>`)
+      $('storeBar').firstElementChild.style.width = Math.round(i / ROWS.length * 100) + '%'
+      const r = await call({ kind: 'erp_ingest', rows: ROWS.slice(i, i + CH), ...META })
+      for (const k in tot) tot[k] += r[k] || 0
+    }
+    $('storeBar').firstElementChild.style.width = '100%'
+    show('storeResult', `<p class="ok">${t('pg.stored', { n: tot.lines_new, c: tot.lines_changed, u: tot.lines_unchanged })}</p>`)
+    await refreshStatus()
+  } catch (e) { fail('storeResult', e) }
+  finally { busy = false; $('store').disabled = false }
+}
+
+// ---------- 2 · status and preview ----------
+async function refreshStatus() {
+  try {
+    const { result: s } = await call({ kind: 'erp_status' })
+    const last = s.last_file ? `${esc(s.last_file.file_name)} (${esc(String(s.last_file.uploaded_at).slice(0, 16).replace('T', ' '))})` : '-'
+    show('statusBox', `<div class="kv"><b>${t('pg.st.lines')}</b><span>${s.lines}</span><b>${t('pg.st.models')}</b><span>${s.models}</span>` +
+      `<b>${t('pg.st.pendingModels')}</b><span>${s.pending_models}</span><b>${t('pg.st.pendingMasters')}</b><span>${s.pending_relation_masters}</span>` +
+      `<b>${t('pg.st.last')}</b><span>${last}</span></div>`)
+    $('apply').disabled = !(s.pending_models || s.pending_relation_masters)
+  } catch (e) { fail('statusBox', e) }
+}
+$('status').onclick = refreshStatus
+
+$('diff').onclick = async () => {
+  show('diffBox', `<p class="hint">${t('pg.reading')}</p>`)
+  try {
+    const { result } = await call({ kind: 'erp_diff' })
+    const meta = result.filter(r => r.field.startsWith('('))
+    const rows = result.filter(r => !r.field.startsWith('('))
+    const pend = meta.find(r => r.field === '(models pending)')?.differ || 0
+    const fresh = meta.find(r => r.field === '(models new to the database)')?.differ || 0
+    if (!pend) { show('diffBox', `<p class="hint">${t('pg.diff.none')}</p>`); return }
+    show('diffBox',
+      `<p>${t('pg.diff.pending')}: <b>${pend}</b> &middot; ${t('pg.diff.new')}: <b>${fresh}</b></p>` +
+      `<table class="tbl"><thead><tr><th>${t('pg.diff.field')}</th><th class="n">${t('pg.diff.same')}</th><th class="n">${t('pg.diff.differ')}</th><th class="n">${t('pg.diff.dbEmpty')}</th><th class="n">${t('pg.diff.erpEmpty')}</th></tr></thead><tbody>` +
+      rows.map(r => `<tr><td class="mono">${esc(r.field)}</td><td class="n">${r.same}</td><td class="n ${r.differ ? 'warn' : ''}">${r.differ}</td><td class="n">${r.db_empty}</td><td class="n">${r.erp_empty}</td></tr>`).join('') +
+      '</tbody></table>')
+  } catch (e) { fail('diffBox', e) }
+}
+
+// ---------- 3 · apply ----------
+$('apply').onclick = async () => {
+  if (busy) return
+  busy = true; $('apply').disabled = true; $('applyBar').hidden = false
+  let models = 0, masters = 0, removed = 0
+  try {
+    const { result: s0 } = await call({ kind: 'erp_status' })
+    const total = (s0.pending_models || 0) + (s0.pending_relation_masters || 0) || 1
+    let left = s0.pending_models, leftM = s0.pending_relation_masters
+    const paint = () => {
+      show('applyResult', `<p class="hint">${t('pg.applying', { a: left, b: leftM })}</p>`)
+      $('applyBar').firstElementChild.style.width = Math.round((1 - (left + leftM) / total) * 100) + '%'
+    }
+    paint()
+    // products first: set components are matched against product rows that must exist
+    while (left > 0) {
+      const { result: r } = await call({ kind: 'erp_apply_catalog' })
+      models += r.models_applied; left = r.remaining; paint()
+      if (!r.models_applied) break
+    }
+    while (leftM > 0) {
+      const { result: r } = await call({ kind: 'erp_apply_relations' })
+      masters += r.masters_applied; removed += r.relations_removed; leftM = r.remaining; paint()
+      if (!r.masters_applied) break
+    }
+    $('applyBar').firstElementChild.style.width = '100%'
+    show('applyResult', `<p class="ok">${t('pg.applied', { models, masters, removed })}</p>`)
+  } catch (e) {
+    fail('applyResult', e)
+  } finally {
+    busy = false
+    await refreshStatus()
+  }
+}
+</script>
+</body>
+</html>
