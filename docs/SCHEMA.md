@@ -73,6 +73,14 @@ person changed it to, and nothing ever lets the former clobber the latter.
   cleaning code, country, collection name, long description); `set_rollup_apply()` does it and
   `wf0_refresh_bundle_components` calls it. Piece-specific data stays per piece in
   `bundle_components`.
+- **ERP-only values** (`sql/171`): `erp_write_products` writes the ERP cell as the value (an empty ERP cell empties
+  the field; it used to keep the old value). `erp_clear_non_erp()` empties product fields no ERP row feeds
+  (rollup fields on sets and `long_description_imported` texts are left); the pre-clean copy is
+  `_bak_pim_before_erp_only`. R2 photos are the only non-ERP data.
+- **Set features** (`sql/172`, `173`): `product_info_master.features` is exactly the ERP Bullet Points. A set with fewer
+  than 2 own entries gets its components' entries (component order, no repeats, max 20) in `v_product_for_ai`, which is
+  what generation and exports read; nothing is stored. `wf0_refresh_bundle_components` no longer copies features.
+- **`erp_catalog_wide`** (`sql/170`): `erp_catalog_raw` with every Excel column as a real text column (service_role).
 - `assembly_required` is the ERP's `Need Assembled` flag (written by
   `erp_apply_catalog`); the features text is not parsed for it any more.
 - **`product_upc_codes`** (`sql/159`) keeps every `(code_type, upc)` pair of an ERP
