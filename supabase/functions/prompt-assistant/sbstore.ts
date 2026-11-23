@@ -86,7 +86,7 @@ async function listRows(rest: Rest): Promise<Record<string, any>[]> {
 
 async function refs(rest: Rest) {
   const [tax, facts, attrs, counts] = await Promise.all([
-    rest.get("prompt_ref_taxonomy?select=*") as Promise<any[]>,
+    rest.get("pim_taxonomy?select=*") as Promise<any[]>,
     rest.get("prompt_ref_fact_fields?select=name&order=name") as Promise<any[]>,
     rest.get("prompt_ref_attribute_fields?select=name&order=name") as Promise<any[]>,
     rest.rpc("prompt_taxonomy_products", {}).catch(() => []) as Promise<{ scope: string; products: number }[]>,

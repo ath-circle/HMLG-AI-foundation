@@ -72,7 +72,7 @@ async function actionLoad(me: Caller) {
     rpc("field_prompts_status", {}),
     get("compliance_rules?select=topic,rule,source,applies_to,active&order=topic"),
     get("marketplaces?select=marketplace_code,marketplace_name,parent_marketplace_id,id,active&order=marketplace_code"),
-    get("prompt_ref_taxonomy?select=category,item_type&category=not.is.null"),
+    get("pim_taxonomy?select=category,item_type&category=not.is.null"),
     get("prompt_ref_fact_fields?select=name&order=name"),
     get("prompt_ref_attribute_fields?select=name&order=name"),
   ]);

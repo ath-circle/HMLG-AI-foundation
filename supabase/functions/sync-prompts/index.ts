@@ -361,7 +361,7 @@ async function syncFromSupabase(payload: Record<string, unknown>): Promise<Respo
   const byName = typeof payload.published_by_name === "string" && payload.published_by_name.trim() ? payload.published_by_name.trim() : null;
 
   const rows = await sbRest("prompt_rows?select=*&order=prompt_code") as PromptRow[];
-  const tax = new Map((await sbRest("prompt_ref_taxonomy?select=*") as PromptRow[]).map((t) => [String(t.scope), t]));
+  const tax = new Map((await sbRest("pim_taxonomy?select=*") as PromptRow[]).map((t) => [String(t.scope), t]));
   const seenCodes = new Set<string>(rows.map((r) => String(r.prompt_code)));
   const report: Record<string, unknown>[] = [];
 
@@ -383,7 +383,7 @@ async function syncFromSupabase(payload: Record<string, unknown>): Promise<Respo
       for (const name of row.scopes ?? []) {
         if (name === RETIRE_MARKER) { retire = true; break; }
         const t = tax.get(name);
-        if (!t) throw new Error(`Unknown scope "${name}" (not in prompt_ref_taxonomy)`);
+        if (!t) throw new Error(`Unknown scope "${name}" (not in pim_taxonomy)`);
         scopes.push(String(t.level ?? "").trim() === "All"
           ? { category: null, item_type: null }
           : { category: t.category || null, item_type: t.item_type || null });

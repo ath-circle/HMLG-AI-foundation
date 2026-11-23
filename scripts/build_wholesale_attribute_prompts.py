@@ -158,7 +158,7 @@ class SupabaseRows:
 
     def taxonomy(self):
         return [{"id": r["scope"], "fields": {"Level": r["level"], "Category": r["category"], "Item Type": r["item_type"]}}
-                for r in sql("select * from prompt_ref_taxonomy")]
+                for r in sql("select * from pim_taxonomy")]
 
     def save(self, fields, existing):
         cols = {FIELD_COLS[k]: v for k, v in fields.items() if k in FIELD_COLS}

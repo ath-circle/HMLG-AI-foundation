@@ -100,7 +100,7 @@ if "--dry-run" in sys.argv:
     sys.exit(0)
 
 sql(f"""
-insert into prompt_ref_taxonomy select * from jsonb_populate_recordset(null::prompt_ref_taxonomy, {jsonb_literal(tax_rows)})
+insert into pim_taxonomy select * from jsonb_populate_recordset(null::pim_taxonomy, {jsonb_literal(tax_rows)})
   on conflict (scope) do update set level = excluded.level, category = excluded.category, item_type = excluded.item_type;
 insert into prompt_ref_fact_fields select n from jsonb_array_elements_text({jsonb_literal(sorted(set(fact.values()) - {''}))}) n on conflict do nothing;
 insert into prompt_ref_attribute_fields select n from jsonb_array_elements_text({jsonb_literal(sorted(set(attr.values()) - {''}))}) n on conflict do nothing;
@@ -111,4 +111,4 @@ insert into prompt_rows ({', '.join(rows[0])})
 select {', '.join(rows[0])} from jsonb_populate_recordset(null::prompt_rows, {jsonb_literal(rows)})
 on conflict (prompt_code) do update set {', '.join(f'{c} = excluded.{c}' for c in cols)}, updated_by = 'import_prompt_rows.py';
 """)
-print(sql("select (select count(*) from prompt_rows) rows, (select count(*) from prompt_ref_taxonomy) scopes, (select count(*) from prompt_ref_fact_fields) facts, (select count(*) from prompt_ref_attribute_fields) attrs"))
+print(sql("select (select count(*) from prompt_rows) rows, (select count(*) from pim_taxonomy) scopes, (select count(*) from prompt_ref_fact_fields) facts, (select count(*) from prompt_ref_attribute_fields) attrs"))

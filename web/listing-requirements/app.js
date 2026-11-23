@@ -500,7 +500,7 @@ function paintTx() {
     const cat = t.level !== 'Item Type'
     const label = cat ? t.scope : (t.item_type || t.scope)
     return `<label class="${cat ? 'cat' : 'item'}"><input type="checkbox" data-tx="${esc(t.scope)}"${S.sheet.taxonomies.includes(t.scope) ? ' checked' : ''}${ed ? '' : ' disabled'}>${esc(label)}</label>`
-  }).join('') : `<div class="lr-hint" style="padding:8px 12px">${S.opts.taxonomies.length ? tr('没有匹配', 'No match') : tr('类目列表是空的（prompt_ref_taxonomy 还没数据）', 'The taxonomy list is empty (prompt_ref_taxonomy has no rows yet)')}</div>`
+  }).join('') : `<div class="lr-hint" style="padding:8px 12px">${S.opts.taxonomies.length ? tr('没有匹配', 'No match') : tr('类目列表是空的（pim_taxonomy 还没数据）', 'The taxonomy list is empty (pim_taxonomy has no rows yet)')}</div>`
   $('txchips').innerHTML = S.sheet.taxonomies.map(t =>
     `<span class="lr-chip">${esc(t)}${ed ? `<button data-act="tx-rm" data-name="${esc(t)}">×</button>` : ''}</span>`).join('')
 }

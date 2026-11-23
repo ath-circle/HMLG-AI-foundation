@@ -57,10 +57,22 @@ person changed it to, and nothing ever lets the former clobber the latter.
   repeats them while `remaining > 0`. A line is pending when its `apply_hash`
   (only the cells the apply step reads) changes, so stock counts or sale dates
   changing in the ERP queue nothing.
-- **Taxonomy** (`sql/164`): category / item type come from the ERP `Categories` split (plus
-  13 overrides in `category_crosswalk` and the set rules in `apply_bundle_set_labels`). A product
-  with a category but no item type gets item type `Other`; `prompt_ref_taxonomy` (the scopes the
-  Prompt Assistant offers) is topped up from the products by `prompt_ref_taxonomy_sync()`.
+- **Taxonomy** (`sql/164`-`168`): the PIM category / item type of a product comes from the ERP
+  `Categories` text through **`erp_category_map`** (rows: phase 1 = the exact ERP text, phase 2 =
+  refine by components and description, e.g. a master with components whose description is not a
+  carton count `(N)` is `<Department> Set`, a sectional with components is `Sectionals`),
+  resolved by `erp_taxonomy_resolve()` inside `derive_product_taxonomy()` /
+  `apply_bundle_set_labels()`; no rule matching a product with a category gives item type `Other`.
+  The default for an ERP text no row mentions is the split at ";" (left = category, right =
+  item type). **`pim_taxonomy`** (renamed from `prompt_ref_taxonomy`) is the list of valid PIM
+  categories and item types that prompts, field prompts and the review table scope by; it is
+  topped up from the products by `pim_taxonomy_sync()`. `erp_taxonomy_diff()` shows what a rule
+  change would alter before it is applied.
+- **`set_rollup_fields`** (`sql/168`): the product columns a set takes from its components when
+  its own value is empty and the components agree on one value (fabric type / content / color,
+  cleaning code, country, collection name, long description); `set_rollup_apply()` does it and
+  `wf0_refresh_bundle_components` calls it. Piece-specific data stays per piece in
+  `bundle_components`.
 - `assembly_required` is the ERP's `Need Assembled` flag (written by
   `erp_apply_catalog`); the features text is not parsed for it any more.
 - **`product_upc_codes`** (`sql/159`) keeps every `(code_type, upc)` pair of an ERP

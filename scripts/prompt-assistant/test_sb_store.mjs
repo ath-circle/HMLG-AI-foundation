@@ -60,7 +60,7 @@ function setup(source = "supabase", { airtable = false } = {}) {
       const p = url.pathname;
       sbCalls.push(`${method} ${p}${url.search}`);
       if (p === "/rest/v1/prompt_settings") return resp(Object.entries(db.settings).filter(([k]) => `eq.${k}` === url.searchParams.get("key")).map(([, value]) => ({ value })));
-      if (p === "/rest/v1/prompt_ref_taxonomy") return resp(clone(db.tax));
+      if (p === "/rest/v1/pim_taxonomy") return resp(clone(db.tax));
       if (p === "/rest/v1/prompt_ref_fact_fields") return resp(clone(db.facts));
       if (p === "/rest/v1/prompt_ref_attribute_fields") return resp(clone(db.attrs));
       if (p === "/rest/v1/rpc/prompt_taxonomy_products") return resp(db.tax.map((t, i) => ({ scope: t.scope, products: i })));

@@ -47,7 +47,7 @@ if "--restore" in sys.argv:
     snap = json.load(open(OUT, encoding="utf-8"))
     rows = [dict(r, publish=False) for r in snap["prompt_rows"]]
     cols = list(rows[0])
-    sql(f"insert into prompt_ref_taxonomy select * from jsonb_populate_recordset(null::prompt_ref_taxonomy, {lit(snap['taxonomy'])}) on conflict (scope) do update set level = excluded.level, category = excluded.category, item_type = excluded.item_type")
+    sql(f"insert into pim_taxonomy select * from jsonb_populate_recordset(null::pim_taxonomy, {lit(snap['taxonomy'])}) on conflict (scope) do update set level = excluded.level, category = excluded.category, item_type = excluded.item_type")
     sql(f"insert into prompt_ref_fact_fields select * from jsonb_populate_recordset(null::prompt_ref_fact_fields, {lit(snap['fact_fields'])}) on conflict do nothing")
     sql(f"insert into prompt_ref_attribute_fields select * from jsonb_populate_recordset(null::prompt_ref_attribute_fields, {lit(snap['attribute_fields'])}) on conflict do nothing")
     sql(f"insert into prompt_rows ({', '.join(cols)}) select {', '.join(cols)} from jsonb_populate_recordset(null::prompt_rows, {lit(rows)}) "
@@ -74,7 +74,7 @@ if "--restore" in sys.argv:
 snap = {
     "source": sql("select value from prompt_settings where key = 'prompt_source'")[0]["value"],
     "prompt_rows": sql("select * from prompt_rows order by prompt_code::int"),
-    "taxonomy": sql("select * from prompt_ref_taxonomy order by scope"),
+    "taxonomy": sql("select * from pim_taxonomy order by scope"),
     "fact_fields": sql("select * from prompt_ref_fact_fields order by name"),
     "attribute_fields": sql("select * from prompt_ref_attribute_fields order by name"),
     "field_prompt_rules": sql("select * from field_prompt_rules order by coalesce(marketplace_code, ''), "
