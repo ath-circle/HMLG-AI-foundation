@@ -83,7 +83,7 @@ Deno.serve(async (req) => {
   const SINGLE: Record<string, { rpc: string; args: Record<string, unknown> }> = {
     erp_status: { rpc: "erp_status", args: {} },
     erp_diff: { rpc: "erp_diff", args: {} },
-    erp_apply_catalog: { rpc: "erp_apply_catalog", args: { p_limit: 40 } },
+    erp_apply_catalog: { rpc: "erp_apply_catalog", args: { p_limit: 25 } },
     erp_apply_relations: { rpc: "erp_apply_relations", args: { p_limit: 40 } },
   };
   if (SINGLE[kind]) {

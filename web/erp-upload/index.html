@@ -154,6 +154,14 @@ async function call(body) {
   if (error) throw new Error(await describe(error))
   return data
 }
+// the apply steps are safe to repeat (a finished line is skipped), so one failed call, usually the database's 8s limit
+// on a cold start, is retried once before it is reported
+async function callRetry(body) {
+  try { return await call(body) } catch (e) {
+    await new Promise(r => setTimeout(r, 1500))
+    return await call(body)
+  }
+}
 const show = (id, html) => { $(id).innerHTML = html }
 const fail = (id, e) => show(id, `<p class="bad">${esc(t('pg.err', { m: e.message || e }))}</p>`)
 const sha256Hex = async buf => [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].map(b => b.toString(16).padStart(2, '0')).join('')
@@ -299,12 +307,12 @@ $('apply').onclick = async () => {
     paint()
     // products first: set components are matched against product rows that must exist
     while (left > 0) {
-      const { result: r } = await call({ kind: 'erp_apply_catalog' })
+      const { result: r } = await callRetry({ kind: 'erp_apply_catalog' })
       models += r.models_applied; left = r.remaining; paint()
       if (!r.models_applied) break
     }
     while (leftM > 0) {
-      const { result: r } = await call({ kind: 'erp_apply_relations' })
+      const { result: r } = await callRetry({ kind: 'erp_apply_relations' })
       masters += r.masters_applied; removed += r.relations_removed; leftM = r.remaining; paint()
       if (!r.masters_applied) break
     }

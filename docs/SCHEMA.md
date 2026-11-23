@@ -59,6 +59,14 @@ person changed it to, and nothing ever lets the former clobber the latter.
   changing in the ERP queue nothing.
 - `assembly_required` is the ERP's `Need Assembled` flag (written by
   `erp_apply_catalog`); the features text is not parsed for it any more.
+- **`product_upc_codes`** (`sql/159`) keeps every `(code_type, upc)` pair of an ERP
+  line (HMLG, WFAIR, AMZLEX, OVSTK, WMDV, HOMDP, ...), replaced per product on each
+  apply. `wf_lookup_model_numbers_by_upc` / `wf_lookup_model_upcs` search it besides
+  `upc` / `master_upc`, so a new set (which has no multi-carton `master_upc`) or a
+  marketplace's own code is found.
+- **`erp_orphans()`** (`sql/160`) lists the products the ERP does not list, with the
+  batch items, relations, reviewed listings, generation items and R2 files that point
+  at each: read it before removing products that came from the old website export.
 - Page: `/erp-upload/`; function: `import-catalog` (kinds `erp_ingest`,
   `erp_status`, `erp_diff`, `erp_apply_catalog`, `erp_apply_relations`).
 - Retired with it: the website export upload, `wf0_import_website_export`,
@@ -184,9 +192,13 @@ have not been run at production scale.
 
 **`product_assets`** — images, one row per `(product, sequence_no)`,
 `asset_type = 'PRODUCT'` for essentially all current rows. The website
-export's "Image Link" path (`import_02_images.ps1`, `wf0_import_images`) is
-retired; photos come from the R2 upload page (`sql/119_photos_from_r2.sql`).
-Don't run any bulk clear against `product_info_master`
+export's image links (`import_02_images.ps1`, `wf0_import_images`) are retired
+and the 70k rows were cleared (`sql/158`): the table is empty and kept for
+assets the system generates itself. Image columns of the marketplace templates
+(ASSET mapping rules) and the batch field values read the R2 photos through
+`product_image_urls(product_id)` (`sql/157`): the model's `walmart` photos
+ordered by the `_N` suffix, else its `wholesale` photo, as public
+`app_settings.r2_image_base` links. Don't run any bulk clear against `product_info_master`
 without checking this table's `ON DELETE CASCADE` first; it will silently
 take every image down with it.
 
