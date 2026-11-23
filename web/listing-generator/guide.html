@@ -944,51 +944,16 @@
 
   <section class="chapter" id="catalog">
     <div class="chapter-head"><span class="chapter-num">4</span><h2 data-zh="更新目录数据">Update catalog data</h2></div>
-    <p class="chapter-sub" data-zh="只有商品信息缺失或过期时才需要——下载最新导出文件，再上传。<code>Upload Catalog</code> 标签页要 <code>editor</code> 或 <code>admin</code> 账号才看得到；<code>reviewer</code> 账号没有这个标签页。">Only needed when product facts are missing or stale — grab the latest export, then upload it. The <code>Upload Catalog</code> tab only shows up for an <code>editor</code> or <code>admin</code> account; <code>reviewer</code> doesn't get this tab.</p>
-
-    <p style="font-weight:600;font-size:14.5px;margin-bottom:10px" data-zh="第一步，从 Homelegance 后台下载最新文件——">First, get the latest file from the Homelegance dashboard —</p>
-    <div class="dash-frame">
-      <div class="dash-top"><b>HOMELEGANCE</b> &nbsp; dealer dashboard</div>
-      <div class="dash-body">
-        <div class="dash-side">
-          <div>Dashboard</div>
-          <div>Orders</div>
-          <div>Item</div>
-          <div class="on">Product Downloads</div>
-          <div>Your Top Sellers</div>
-        </div>
-        <div class="dash-main">
-          Item &rsaquo; Product Downloads
-          <div><a class="dl-link">Product Sheet Download</a> &nbsp; Price Book Download</div>
-        </div>
-      </div>
-    </div>
-
-    <div class="screen-frame">
-      <div class="screen-chrome"><i></i><i></i><i></i><span>ai.homelegance.work</span></div>
-      <div class="screen-body app">
-        <div class="a-tabs" style="margin-top:0;margin-bottom:18px">
-          <span class="a-tab">Generate</span>
-          <span class="a-tab">Payload Viewer</span>
-          <span class="a-tab active">Upload Catalog</span>
-        </div>
-        <div class="a-card">
-          <label>Website Export file</label>
-          <p class="a-sub" style="margin-bottom:12px">the .xlsx from the website dashboard. Reads the "Catalog" sheet (required), plus "Bundle" and "Image Link" if present.</p>
-          <input class="a-input" type="text" value="Choose File   No file chosen" readonly style="width:100%;color:var(--a-muted)">
-          <div style="margin-top:16px"><span class="a-btn">Read file</span></div>
-        </div>
-      </div>
-    </div>
+    <p class="chapter-sub" data-zh="只有商品信息缺失或过期时才需要。产品资料现在来自 <b>ERP 导出</b>，在单独的 <a href='/erp-upload/'>ERP 产品目录</a> 页上传（要 <code>editor</code> 或 <code>admin</code> 账号）；<code>reviewer</code> 账号用不了。">Only needed when product facts are missing or stale. Product data now comes from the <b>ERP export</b>, uploaded on the separate <a href="/erp-upload/">ERP Catalog</a> page (needs an <code>editor</code> or <code>admin</code> account); a <code>reviewer</code> account can't use it.</p>
 
     <ol class="steps">
-      <li><span class="n">1</span><span class="t" data-zh="在 Homelegance 后台：<b>Item</b> &rsaquo; <b>Product Downloads</b> &rsaquo; 点 <code>Product Sheet Download</code> 拿到最新导出文件。">In the Homelegance dashboard: <b>Item</b> &rsaquo; <b>Product Downloads</b> &rsaquo; click <code>Product Sheet Download</code> to get the latest export.</span></li>
-      <li><span class="n">2</span><span class="t" data-zh="网页版 <b>Upload Catalog</b> 标签页，点 <code>Choose File</code> 选那份文件，再点 <code>Read file</code>——这一步只是在浏览器里解析，还没写数据。">On the web form's <b>Upload Catalog</b> tab, click <code>Choose File</code> and pick that file, then <code>Read file</code> — this only parses it in the browser, nothing is written yet.</span></li>
-      <li><span class="n">3</span><span class="t" data-zh="确认下面显示的行数、以及有没有识别到 <code>Bundle</code> / <code>Image Link</code> 这两个 sheet，然后点 <code>Import all rows</code>。">Check the row count shown below, and whether a <code>Bundle</code> / <code>Image Link</code> sheet was found, then click <code>Import all rows</code>.</span></li>
-      <li><span class="n">4</span><span class="t" data-zh="文件大的话，先点 <code>Try 25 rows first</code> 小范围试一遍，没问题再跑全量。">For a large file, try <code>Try 25 rows first</code> on a small batch before running the full one.</span></li>
+      <li><span class="n">1</span><span class="t" data-zh="从 ERP 导出 <b>Catalog Report By Master</b>（表头在第 3 行的那种报表），存成 .xlsx。">Export <b>Catalog Report By Master</b> from the ERP (the report whose column names are on row 3) and save it as .xlsx.</span></li>
+      <li><span class="n">2</span><span class="t" data-zh="打开 <a href='/erp-upload/'>ERP 产品目录</a> 页，选那份文件，点 <code>存入 ERP 原始表</code>——这一步只把 ERP 的原始行存起来，不改产品资料。">Open the <a href="/erp-upload/">ERP Catalog</a> page, pick the file and click <code>Store in the ERP raw table</code> — this only stores the ERP lines as they are, product data is not touched.</span></li>
+      <li><span class="n">3</span><span class="t" data-zh="点 <code>预览变化</code>，看有多少个型号、哪些字段会改。">Click <code>Preview changes</code> to see how many models and which fields would change.</span></li>
+      <li><span class="n">4</span><span class="t" data-zh="确认没问题，点 <code>写入产品资料</code>。可以重复点，已经写过的行不会再处理。">If it looks right, click <code>Write to product data</code>. Safe to click again: lines already written are skipped.</span></li>
     </ol>
-    <div class="callout" data-zh="文件里某一格是空的，<b>不会</b>把 Supabase 里已有的值清空——只有真的填了新值才会覆盖。可以放心重复上传同一份文件。">
-      A blank cell in the file <b>never</b> clears an existing value in Supabase — only a cell that actually has something in it overwrites. Safe to re-upload the same file as often as you like.
+    <div class="callout" data-zh="文件里某一格是空的，<b>不会</b>把已有的值清空；ERP 报表里没有的列（比如没带价格列的那种）也保持现值。ERP 的 <code>Need Assembled</code> 决定是否需要组装。">
+      A blank cell in the file <b>never</b> clears an existing value, and a column the report doesn't carry (for example one without the price columns) leaves the current value alone. The ERP's <code>Need Assembled</code> flag decides whether assembly is required.
     </div>
 
     <p style="font-weight:600;font-size:14.5px;margin:30px 0 10px" data-zh="套装（Set）型号还没进过目录？——Upload Catalog 页最下面「按规则创建套装（Set）」">A Set model number that's never been in the catalog at all? — "Create a Set from the naming rule", at the bottom of Upload Catalog</p>

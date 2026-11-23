@@ -39,20 +39,49 @@ person changed it to, and nothing ever lets the former clobber the latter.
 
 ### Product data
 
+**ERP catalog layer (`sql/150`, `153`-`155`)** — product data comes from the ERP's
+"Catalog Report By Master" export, not the website export any more.
+- **`erp_catalog_raw`** keeps every ERP line as it came (JSONB keyed by the ERP
+  header; a repeated header gets " (2)", " (3)"), one row per `(master_model,
+  single_model)`: a plain single (`row_kind` SINGLE), a set's own line (MASTER) or
+  one of a set's components (COMPONENT, with `QTY`). It holds cost/vendor/factory
+  columns, so it is `service_role` only. `erp_catalog_changes` logs the cells an
+  upload changed. Only `erp_ingest(rows)` writes it - the Upload page today, an
+  ERP API sync later.
+- **`erp_field_map`** (ERP column -> product field) and **`erp_value_map`** (value
+  replacements) are the translation config; an ERP column not listed stays in the
+  raw table only. After editing the map run `erp_rehash()`.
+- **`erp_diff()`** previews what the pending lines would change;
+  **`erp_apply_catalog(n)`** and **`erp_apply_relations(n)`** write the product
+  tables in chunks (`erp_write_products`, `erp_write_relations`), the Upload page
+  repeats them while `remaining > 0`. A line is pending when its `apply_hash`
+  (only the cells the apply step reads) changes, so stock counts or sale dates
+  changing in the ERP queue nothing.
+- `assembly_required` is the ERP's `Need Assembled` flag (written by
+  `erp_apply_catalog`); the features text is not parsed for it any more.
+- Page: `/erp-upload/`; function: `import-catalog` (kinds `erp_ingest`,
+  `erp_status`, `erp_diff`, `erp_apply_catalog`, `erp_apply_relations`).
+- Retired with it: the website export upload, `wf0_import_website_export`,
+  `wf0_import_bundle`, `wf0_import_images` (`sql/154`), and the columns
+  `product_url`, `promo_expire_on`, `oversea_direct_price`, `confirmed_raw`,
+  `estimated_raw`, `availability_raw`, `factory_item_no`, `field_provenance`,
+  `primary_source_record_id` (`sql/155`).
+
 **`product_info_master`** — one row per model. `model_number` is the real
 identity (`uk_pim_model`, unique); `id` is a surrogate key that seven other
 tables' foreign keys point at, so a model can be renamed without a
 cascading update across all of them.
 
 Columns split by where they come from:
-- **Website Export** (the file you upload from the web form's Upload
-  Catalog tab): `description`, `long_description`, `internal_category_raw`,
-  `collection_name`, `setup_size_raw`, `carton_dimension_raw`, `cbf`,
-  `gross_weight`, `net_weight`, `pcs_raw`, `freight_type_raw`, `features`,
-  the `fabric_*` columns, `country_of_origin`, pricing (`unit_price`,
-  `promo_price`, `promo_expire_on`, `oversea_direct_price`),
-  `availability_raw`/`confirmed_raw`/`estimated_raw`, `product_url`,
-  `upc`, `master_upc`.
+- **ERP export** (`erp_catalog_raw` -> `erp_write_products`): `description`,
+  `long_description` (ERP `Product Romance`), `internal_category_raw` (ERP
+  `Categories`), `collection_name`, `setup_size_raw`, `carton_dimension_raw`,
+  `cbf`, `gross_weight`, `net_weight`, `pcs_raw`, `freight_type_raw`, `features`
+  (ERP `Bullet Point 1-15`), the `fabric_*` columns, `country_of_origin`,
+  pricing (`unit_price`, `promo_price` - absent from the Report By Master
+  layout, which then leaves the stored value alone) and `upc` (the ERP UPC
+  entry typed HMLG). `master_upc` (multi-carton codes) has no ERP source and is
+  kept as it was.
 - **Derived from the above**, not written directly by the importer's
   column list: `internal_category`, `internal_item_type` (split from
   `internal_category_raw` by `derive_product_taxonomy()`, called at the end
@@ -74,7 +103,7 @@ Columns split by where they come from:
   boundary as everything else in that view). A prompt whitelists it like
   any other fact to write copy that actually knows what's in the set.
   Built/refreshed by `wf0_refresh_bundle_components()`, called
-  automatically at the end of `wf0_import_bundle()` for the master codes
+  automatically at the end of `erp_write_relations()` for the master codes
   that import touched. Deliberately does **not** get written to a master's
   own `long_description` — confirmed live that a master's own
   `long_description`, when it has one, is collection-level boilerplate
@@ -104,12 +133,13 @@ Columns split by where they come from:
   sharing a footboard-storage box, for instance). Never assume exactly one
   of the two is set without checking — a row with neither means this
   product's UPC cell was blank in every import so far.
-- **`internal_category_code`** — dead weight, not dead code: still written
-  by `wf0_import_website_export`'s crosswalk-alignment step and still
-  selected by `v_product_for_ai`/`v_product_public`, but nothing downstream
-  branches on it any more (`resolve_prompt_version` uses
-  `internal_category`/`internal_item_type` instead). Don't build anything
-  new on it. The same-named column was already dropped from
+- **`internal_category_code`** — frozen: nothing writes it any more (the ERP
+  apply step does not align it) and 217 of the products still carry an old
+  value. Still read by `wf2_prepare_batch` (it joins `marketplace_categories` on
+  it for the legacy template pick) and selected by `v_product_for_ai`/
+  `v_product_public`; `resolve_prompt_version` uses
+  `internal_category`/`internal_item_type` instead. Don't build anything
+  new on it; dropping it means reworking `wf2_prepare_batch` first. The same-named column was already dropped from
   `selection_rules` for being fully unreferenced there.
 - **`internal_only_info`** (jsonb) — the AI-visibility boundary.
   `v_product_for_ai` physically does not `SELECT` this column, so a prompt
@@ -122,7 +152,7 @@ Columns split by where they come from:
   `component_dimensions` (unrecognised Additional Dimension labels from
   Website Export, zero-loss fallback) and `pi_extra` (leftover from the
   now-deleted Product Info Sheet importer, 5 rows only).
-- **`data_version`** increments on every write via `wf0_import_website_export`
+- **`data_version`** increments on every write via `erp_write_products`
   — a churn counter, not a meaningful version number on its own.
 
 **`product_attributes`** — one row per `(product, canonical_field)`, numeric
@@ -153,13 +183,10 @@ run of the ERP by-master file; the Wayfair/Amazon/Overstock/WMDV imports
 have not been run at production scale.
 
 **`product_assets`** — images, one row per `(product, sequence_no)`,
-`asset_type = 'PRODUCT'` for essentially all current rows. Written by
-`import_02_images.ps1` (local PowerShell, reads the "Image Link" sheet) and,
-as of `sql/44_import_bundle_and_images.sql`, by the same Upload Catalog tab
-in `web/index.html` that handles the Catalog sheet — it now also reads
-"Image Link" (and "Bundle") from the same workbook if those sheets are
-present, and calls `wf0_import_images` via `import-catalog` with
-`kind: "images"`. Don't run any bulk clear against `product_info_master`
+`asset_type = 'PRODUCT'` for essentially all current rows. The website
+export's "Image Link" path (`import_02_images.ps1`, `wf0_import_images`) is
+retired; photos come from the R2 upload page (`sql/119_photos_from_r2.sql`).
+Don't run any bulk clear against `product_info_master`
 without checking this table's `ON DELETE CASCADE` first; it will silently
 take every image down with it.
 
@@ -198,15 +225,15 @@ cascades on delete (deleting a bundle head deletes its component links);
 `child_product_id` is `RESTRICT` (a component can't be deleted while still
 referenced). This asymmetry means a bulk delete across
 `product_info_master` can fail outright if it hits a child row, not just
-cascade unexpectedly. Written by `import_03_bundle.ps1` (local, reads the
-"Bundle" sheet), `import_05_catalog_master.ps1` (ERP Catalog by Master), and
-now also the Upload Catalog tab (`wf0_import_bundle`, `kind: "bundle"`) —
-see `product_assets` above for how that path works. A "Single" row whose
+cascade unexpectedly. Written by `erp_apply_relations`
+(from the ERP's Master/Single/QTY lines: the ERP's component list replaces the
+stored one for each set it covers, and a component the ERP no longer lists is
+removed) and `import_05_catalog_master.ps1`. A "Single" row whose
 model doesn't exist yet in `product_info_master` is skipped, not an error —
 some bundle components are pure sub-identifiers with no catalog row of
 their own; the RPC reports `singles_not_found`/`masters_not_found` counts
 rather than failing the batch over it. As of `sql/88` (2026-09-30),
-`wf0_import_bundle` also calls `wf0_refresh_bundle_components()` for every
+`erp_write_relations` also calls `wf0_refresh_bundle_components()` for every
 master code it just wrote a relation for — see `bundle_components` above.
 **Neither that function nor `derive_product_taxonomy()`'s bundle-Set pass
 filters on `product_relations.active`** — both treat any row with
@@ -658,7 +685,7 @@ cancelled batch's un-generated items need resubmitting as a new batch.
 registers a `source_files` row (dedup'd on `file_hash`); `source_records`
 is the staging table for the two workflows that actually use it (New
 Arrival → Workflow 1, and manual web-form pastes). The catalog-family
-imports (Website Export, Catalog by Model/Master) write straight to their
+imports (ERP export, Catalog by Model/Master) write straight to their
 target tables and never touch `source_records` — its being nearly empty
 for those source types is normal, not a failed import.
 
@@ -666,7 +693,7 @@ for those source types is normal, not a failed import.
 
 - **`v_product_for_ai`** — the *only* view a prompt-assembly function should
   read from. Deliberately excludes `internal_only_info`, `unit_price`,
-  `promo_price`, `oversea_direct_price`, `factory_item_no`, `port_of_origin`
+  `promo_price`, `port_of_origin`
   — physically absent from the `SELECT`, not filtered by convention.
 - **`v_product_public`** — a wider export view; also excludes
   `internal_only_info` but does include pricing.
@@ -674,12 +701,11 @@ for those source types is normal, not a failed import.
   collapsed into a single jsonb object keyed by `field_code`. What
   `wf2_next_items` actually joins against for the AI payload's fact set.
 - **`v_product_upc`** — pivots `product_identifiers` into one column per
-  marketplace (`upc_hmlg`, `upc_ovstk`, ...). **Stale**: `upc_hmlg` reads
+  marketplace (`upc_hmlg`, `upc_ovstk`, ...). `upc_hmlg` reads
   the marketplace-null UPC slot in `product_identifiers`, which
-  `wf0_import_website_export` stopped writing to as of
-  `sql/41_upc_two_columns.sql` — that data is in
-  `product_info_master.upc`/`master_upc` now. This view hasn't been
-  updated to match; don't trust `upc_hmlg` from it.
+  `erp_write_products` still fills (together with
+  `product_info_master.upc`); the multi-carton codes in `master_upc` have
+  no row there.
 - **`v_generated_results`** / **`v_generated_results_latest`** — every
   `batch_items` row with `workflow2_status = 'GENERATED'`, flattened out of
   `ai_responses.last_parsed` and joined to `marketplaces` for
@@ -833,20 +859,15 @@ match there always means "flag for a person," never an automatic verdict.
 
 ### "I need to re-run the catalog import / add a new label alias"
 
-- New Website Export file → the web form's **Upload Catalog** tab. One file
-  read covers all three sheets: "Catalog" (required) writes
-  `product_info_master`, "Bundle" and "Image Link" (both optional — skipped,
-  not an error, if absent) write `product_relations` and `product_assets`.
-  The tab imports Catalog first, then Bundle, then Image Link, so component/
-  image rows can join against product rows the same upload just created.
-- Same thing from SQL directly, one call per sheet: `select
-  wf0_import_website_export(p_rows, p_file_name, p_file_hash)`,
-  `wf0_import_bundle(...)`, `wf0_import_images(...)` — `p_rows` is the jsonb
-  array shape the Edge Function builds for that `kind` (see
-  `supabase/functions/import-catalog/index.ts` for the exact keys per kind).
-  Chunk to ≤500 rows per call regardless of which function — the
-  `authenticator` role has an 8s `statement_timeout`, a platform limit, and
-  one call for a 5000-row file will not fit.
+- New ERP export file → the **ERP Catalog** page (`/erp-upload/`): store the file
+  in `erp_catalog_raw`, preview the changes (`erp_diff()`), then write them
+  (`erp_apply_catalog`, then `erp_apply_relations`). Reading the file in the
+  browser is what handles the report's title rows above the column names.
+- Same thing from SQL: `select erp_ingest(rows)` (rows = jsonb array of
+  header->value objects, ≤200 per call), then `select erp_apply_catalog(40)` and
+  `erp_apply_relations(40)` until their `remaining` is 0. Keep the chunks small:
+  the `authenticator` role has an 8s `statement_timeout`, a platform limit, and
+  each apply call also re-derives taxonomy and variant groups for everything.
 - New Additional Dimension label → insert into `attribute_label_aliases`
   directly; no code change needed, `wf0_import_website_export` reads it
   live on the next run.

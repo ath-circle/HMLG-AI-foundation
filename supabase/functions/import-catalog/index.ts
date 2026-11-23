@@ -1,7 +1,6 @@
 // =============================================================
 // import-catalog · ERP catalog export → erp_catalog_raw (sql/150), then raw →
-// product_info_master / product_relations. (The Website Export kinds
-// "catalog" / "bundle" / "images" are retired and answer 410.)
+// product_info_master / product_relations (erp_write_products / erp_write_relations, sql/153).
 //
 // Parsing the .xlsx happens in the browser (web/erp-upload/), not here: a
 // first version parsed it in this function and hit the Edge Function's CPU
@@ -78,13 +77,6 @@ Deno.serve(async (req) => {
   }
 
   const kind = typeof payload.kind === "string" ? payload.kind : "";
-
-  // The website export is no longer an input: product data comes from the ERP export (sql/150).
-  if (kind === "catalog" || kind === "bundle" || kind === "images") {
-    return json({
-      error: "The website export upload is retired. Upload the ERP catalog export on the ERP Catalog page (/erp-upload/) instead.",
-    }, 410);
-  }
 
   // No-row calls: each runs one database function once and returns its result. The apply steps work in
   // chunks (the caller repeats while "remaining" > 0) because one call must stay inside the 8s statement limit.

@@ -335,32 +335,7 @@
   </div>
 
   <div class="card hidden" id="uploadCard">
-    <label for="catalogFile"><span data-i18n="lg.u.file">Website Export file</span> <span class="hint" data-i18n="lg.u.fileHint">— the .xlsx from the website dashboard. Reads the "Catalog" sheet (required), plus "Bundle" and "Image Link" if present.</span></label>
-    <input type="file" id="catalogFile" accept=".xlsx">
-    <div class="hint" style="margin-top:8px" data-i18n="lg.u.note">
-      Parsed in this browser tab, then sent for writing. Existing values are never blanked by an
-      empty cell in the file — a column left blank here simply leaves the current value alone.
-      "Bundle" rows write component relations; "Image Link" rows write product images. Both are
-      skipped (not an error) if the sheet isn't in the file.
-    </div>
-
-    <div style="margin-top:16px"><button id="parseFile" type="button" data-i18n="lg.u.read">Read file</button></div>
-
-    <div id="uploadPreview" class="hidden" style="margin-top:18px">
-      <div class="detail-meta hint" id="uploadSummary"></div>
-      <div style="margin-top:10px">
-        <button id="runImport" type="button" data-i18n="lg.u.importAll">Import all rows</button>
-        <button id="runImportSample" type="button" data-i18n="lg.u.trySample" style="margin-left:8px;background:var(--panel);color:var(--ink);border:1px solid var(--line)">Try 25 rows first</button>
-      </div>
-    </div>
-
-    <div id="uploadProgress" class="hidden" style="margin-top:16px">
-      <div class="bar"><i id="uploadBarFill"></i></div>
-      <div class="hint" id="uploadLine"></div>
-    </div>
-
-    <div id="uploadResult" class="hidden" style="margin-top:16px"></div>
-    <div id="uploadErr" class="err hidden" style="margin-top:14px"></div>
+    <div class="hint"><a href="/erp-upload/" data-i18n="lg.u.moved">Product data now comes from the ERP export: upload it on the ERP Catalog page.</a></div>
 
     <div style="margin-top:30px;padding-top:20px;border-top:1px solid var(--line)">
       <details id="cbDetails">
@@ -671,6 +646,7 @@ addStrings({
     'lg.coll.mapGo': '载入名称',
     'lg.coll.mapSame': '两个下拉选了同一列，请重新选。',
     'lg.coll.mapPreview': '将读取 {n} 行（跳过 {blank} 行该平台名称为空）。示例：{sample}',
+    'lg.u.moved': '产品资料现在来自 ERP 导出：到“ERP 产品目录”页上传。',
     'lg.coll.parseFile': '读取 Excel',
     'lg.coll.reading': '读取中…',
     'lg.coll.noFile': '请先选择一个 .xlsx 文件。',
@@ -726,27 +702,6 @@ addStrings({
     'lg.p.notRecorded': '（未记录）',
     'lg.p.notRecordedOld': '（未记录——生成时还没有这个查看器）',
     'lg.p.none': '（无）',
-    'lg.u.file': '网站导出文件',
-    'lg.u.fileHint': '— 从网站后台导出的 .xlsx。读取“Catalog”表（必需），如果有的话也读取“Bundle”和“Image Link”。',
-    'lg.u.note': '文件在这个浏览器标签页里解析，然后再发去写入。文件里的空单元格永远不会清空已有的值——这一列留空，就是保持现有值不变。“Bundle”行写入组件关系；“Image Link”行写入产品图片。文件里没有这两个表时会直接跳过（不算错误）。',
-    'lg.u.read': '读取文件',
-    'lg.u.reading': '读取中…',
-    'lg.u.importAll': '导入全部行',
-    'lg.u.trySample': '先试 25 行',
-    'lg.u.chooseFile': '请先选择文件。',
-    'lg.u.noCatalog': '这个文件里没有“Catalog”表。找到的表：{sheets}',
-    'lg.u.noData': 'Catalog 表里没有数据行。',
-    'lg.u.noModelCol': '没找到“Model”列。看到的表头：{headers}',
-    'lg.u.noModelRows': '没有任何一行有 Model 值。',
-    'lg.u.sumCatalog': 'Catalog 里有 {n} 个产品',
-    'lg.u.sumBundle': 'Bundle 里有 {n} 条组件关系',
-    'lg.u.sumNoBundle': '没有 Bundle 表',
-    'lg.u.sumImage': 'Image Link 里有 {n} 张图片',
-    'lg.u.sumNoImage': '没有 Image Link 表',
-    'lg.u.sumTail': '，来自“{file}”。目前还没有写入任何内容。',
-    'lg.u.writing': '正在写入 {kind}（{n} 行）…',
-    'lg.u.done': '完成。',
-    'lg.u.sets': '正在补建目录里没有的套装（Seating *3、Bedroom *3）…',
 
     'lg.cb.title': '按规则创建套装（Set）',
     'lg.cb.note': '给还没有出现在目录里的 master（比如 <code>9646DV*3</code>），按固定规则找到对应的单品并创建。规则固定，不能改：<code>*2</code> = <code>-2</code> + <code>-3</code>；<code>*3</code> = <code>-1</code> + <code>-2</code> + <code>-3</code>；<code>*2PW</code> / <code>*3PW</code> 同理带 PW 后缀。单品必须已经在目录里，且类目（部门）要一致，否则不会创建。',
@@ -890,6 +845,7 @@ addStrings({
     'lg.coll.mapGo': 'Load names',
     'lg.coll.mapSame': 'Both dropdowns point at the same column - pick again.',
     'lg.coll.mapPreview': 'Will read {n} row(s) (skipping {blank} with a blank name for this marketplace). Sample: {sample}',
+    'lg.u.moved': 'Product data now comes from the ERP export: upload it on the ERP Catalog page.',
     'lg.coll.parseFile': 'Read Excel',
     'lg.coll.reading': 'Reading…',
     'lg.coll.noFile': 'Choose an .xlsx file first.',
@@ -945,27 +901,6 @@ addStrings({
     'lg.p.notRecorded': '(not recorded)',
     'lg.p.notRecordedOld': '(not recorded — generated before this viewer existed)',
     'lg.p.none': '(none)',
-    'lg.u.file': 'Website Export file',
-    'lg.u.fileHint': '— the .xlsx from the website dashboard. Reads the "Catalog" sheet (required), plus "Bundle" and "Image Link" if present.',
-    'lg.u.note': 'Parsed in this browser tab, then sent for writing. Existing values are never blanked by an empty cell in the file — a column left blank here simply leaves the current value alone. "Bundle" rows write component relations; "Image Link" rows write product images. Both are skipped (not an error) if the sheet isn\'t in the file.',
-    'lg.u.read': 'Read file',
-    'lg.u.reading': 'Reading…',
-    'lg.u.importAll': 'Import all rows',
-    'lg.u.trySample': 'Try 25 rows first',
-    'lg.u.chooseFile': 'Choose a file first.',
-    'lg.u.noCatalog': 'This file has no "Catalog" sheet. Sheets found: {sheets}',
-    'lg.u.noData': 'Catalog sheet has no data rows.',
-    'lg.u.noModelCol': 'No "Model" column found. Headers seen: {headers}',
-    'lg.u.noModelRows': 'No rows had a Model value.',
-    'lg.u.sumCatalog': '{n} product(s) in "Catalog"',
-    'lg.u.sumBundle': '{n} component relation(s) in "Bundle"',
-    'lg.u.sumNoBundle': 'no "Bundle" sheet',
-    'lg.u.sumImage': '{n} image(s) in "Image Link"',
-    'lg.u.sumNoImage': 'no "Image Link" sheet',
-    'lg.u.sumTail': ', from "{file}". Nothing has been written yet.',
-    'lg.u.writing': 'Writing {kind} ({n} row(s))…',
-    'lg.u.done': 'Done.',
-    'lg.u.sets': 'Building the sets the export does not carry (Seating *3, Bedroom *3)…',
 
     'lg.cb.title': 'Create a Set from the naming rule',
     'lg.cb.note': 'For a master that isn\'t in the catalog at all yet (e.g. <code>9646DV*3</code>) — finds its components from a fixed rule and creates it. The rule is fixed, not editable here: <code>*2</code> = <code>-2</code> + <code>-3</code>; <code>*3</code> = <code>-1</code> + <code>-2</code> + <code>-3</code>; <code>*2PW</code> / <code>*3PW</code> the same with a PW suffix. Every component must already be in the catalog, and they must all agree on department — otherwise nothing is created.',
@@ -997,7 +932,6 @@ addStrings({
 const SUPABASE_URL = "https://hblbiephzplhcjiyhugd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_jwoSe50x5Ad1s0KWJWbVuQ_vreiZDis"; // 2026-09-15 换成新版 publishable key
 const API = SUPABASE_URL + "/functions/v1/listing-api";
-const IMPORT_API = SUPABASE_URL + "/functions/v1/import-catalog";
 
 // Shared Airtable view holding the generated rows, opened once a batch finishes.
 const REVIEW_URL = "https://airtable.com/invite/l?inviteId=inv51KQuN2Dmqs6mA&inviteToken=ef65d5fccda179fb86a64500e4f00d9156d73141068b3b0d7f85b36bd46928b9&utm_medium=email&utm_source=product_team&utm_content=transactional-alerts";
@@ -1313,7 +1247,7 @@ var tour = initTour({
     // for a reviewer account, so these steps are auto-skipped for one) ----
     { target: "#tabUpload", enter: () => { if (isEditorUp) tourView("upload"); }, section: TOUR_SEC_UPLOAD,
       title: { zh: "导入产品目录", en: "Importing the product catalog" },
-      body: { zh: "<code>editor</code>/<code>admin</code> 才有这个标签。上传网站导出的 .xlsx，写入产品资料、组件关系（Bundle）、图片——生成文案要用到的原始事实都从这里来。只有 <code>editor</code>/<code>admin</code> 能看到这个标签。", en: "Only <code>editor</code>/<code>admin</code> accounts get this tab. Upload the website's exported .xlsx to write product facts, component relations (Bundle), and images — this is where the raw facts generation relies on come from." } },
+      body: { zh: "<code>editor</code>/<code>admin</code> 才有这个标签。产品资料现在来自 ERP 导出，到“ERP 产品目录”页上传；这个标签只留下按规则创建套装。只有 <code>editor</code>/<code>admin</code> 能看到这个标签。", en: "Only <code>editor</code>/<code>admin</code> accounts get this tab. Product data now comes from the ERP export, uploaded on the ERP Catalog page; this tab only keeps creating a set from the naming rule." } },
     { target: "#cbModels", enter: () => { if (isEditorUp) tourView("upload", { cbModels: true }); }, demo: true, section: TOUR_SEC_UPLOAD,
       title: { zh: "按规则创建套装（Set）", en: "Create a Set from the naming rule" },
       body: { zh: "<p>给一个<b>目录里压根还没有</b>的 master 型号（比如这里的 <code>9646DV*3</code>），不用等 Bundle 表重新导出——按固定规则去找它的单品并创建。</p><p>规则写死：<code>*2</code>=<code>-2</code>+<code>-3</code>，<code>*3</code>=<code>-1</code>+<code>-2</code>+<code>-3</code>，<code>*2PW</code>/<code>*3PW</code> 同理带 PW 后缀。</p>", en: "<p>For a master model number that <b>isn't in the catalog at all</b> yet (e.g. <code>9646DV*3</code> here) — no need to wait for a re-exported Bundle sheet, this finds its components from a fixed rule and creates it.</p><p>The rule is fixed: <code>*2</code>=<code>-2</code>+<code>-3</code>, <code>*3</code>=<code>-1</code>+<code>-2</code>+<code>-3</code>, <code>*2PW</code>/<code>*3PW</code> the same with a PW suffix.</p>" } },
@@ -2165,248 +2099,8 @@ $("resumeBatch").addEventListener("click", async () => {
 })();
 
 // ---------------------------------------------------------------
-// Upload Catalog tab — parses the Website Export .xlsx in this tab (a
-// browser has no CPU budget problem; an earlier version parsed it in the
-// Edge Function and hit its compute limit on the real ~3 MB file), then
-// sends plain rows to import-catalog, which only forwards them to the
-// database function that does the actual writing. Same column names and
-// the same never-blank-a-value-with-an-empty-cell rule as the PowerShell
-// scripts this replaces — see sql/42_fix_upc_mutual_exclusion.sql (Catalog)
-// and sql/44_import_bundle_and_images.sql (Bundle, Image Link) for the rules.
-// ---------------------------------------------------------------
-let parsedCatalogRows = null;
-let parsedBundleRows = null;
-let parsedImageRows = null;
-let parsedFileMeta = null;
-
-function xlsxCell(row, idx) {
-  if (idx === undefined || idx === -1) return null;
-  const v = row[idx];
-  if (v === null || v === undefined) return null;
-  const s = String(v).trim();
-  return s === "" ? null : s;
-}
-
-async function sha256Hex(buf) {
-  const digest = await crypto.subtle.digest("SHA-256", buf);
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-// Bundle sheet: a "Master" cell opens a new bundle group; subsequent rows
-// with a "Single" cell (and no Master) are that group's components. Same
-// structure import_03_bundle.ps1 relies on, validated against real data.
-function parseBundleSheet(wb) {
-  if (!wb.SheetNames.includes("Bundle")) return null;
-  const raw = XLSX.utils.sheet_to_json(wb.Sheets["Bundle"], { header: 1, defval: null, blankrows: true });
-  if (raw.length < 2) return [];
-  const header = raw[0].map((h) => String(h ?? "").replace(/\s+/g, " ").trim());
-  const col = (name) => header.indexOf(name);
-  const H = { master: col("Master"), single: col("Single"), qty: col("QTY") };
-  const rows = [];
-  let currentMaster = null;
-  for (const r of raw.slice(1)) {
-    const master = xlsxCell(r, H.master);
-    const single = xlsxCell(r, H.single);
-    const qty = xlsxCell(r, H.qty);
-    if (master) { currentMaster = master; continue; }
-    if (single && currentMaster) rows.push({ master: currentMaster, single, qty: qty ?? "1" });
-  }
-  return rows;
-}
-
-// Image Link sheet: one row per model, up to 61 "Image Link N" columns.
-// Flattened here into one row per (model, sequence, url) so the database
-// function (sql/44_import_bundle_and_images.sql) can write it set-based,
-// same shape import_02_images.ps1 sends.
-function parseImageSheet(wb) {
-  if (!wb.SheetNames.includes("Image Link")) return null;
-  const raw = XLSX.utils.sheet_to_json(wb.Sheets["Image Link"], { header: 1, defval: null, blankrows: true });
-  if (raw.length < 2) return [];
-  const header = raw[0].map((h) => String(h ?? "").replace(/\s+/g, " ").trim());
-  const col = (name) => header.indexOf(name);
-  const modelCol = col("Model");
-  const linkCols = Array.from({ length: 61 }, (_, i) => col(`Image Link ${i + 1}`));
-  const rows = [];
-  for (const r of raw.slice(1)) {
-    const model = xlsxCell(r, modelCol);
-    if (!model) continue;
-    let seq = 0;
-    for (const c of linkCols) {
-      const url = xlsxCell(r, c);
-      if (!url) continue;
-      seq++;
-      rows.push({ model, seq, url });
-    }
-  }
-  return rows;
-}
-
-$("parseFile").addEventListener("click", async () => {
-  $("uploadErr").classList.add("hidden");
-  $("uploadPreview").classList.add("hidden");
-  const file = $("catalogFile").files[0];
-  if (!file) {
-    $("uploadErr").textContent = t("lg.u.chooseFile");
-    $("uploadErr").classList.remove("hidden");
-    return;
-  }
-  $("parseFile").disabled = true;
-  $("parseFile").textContent = t("lg.u.reading");
-  try {
-    const buf = await file.arrayBuffer();
-    const fileHash = await sha256Hex(buf);
-    const wb = XLSX.read(buf, { type: "array" });
-    if (!wb.SheetNames.includes("Catalog")) {
-      throw new Error(t("lg.u.noCatalog", { sheets: wb.SheetNames.join(", ") }));
-    }
-    const raw = XLSX.utils.sheet_to_json(wb.Sheets["Catalog"], { header: 1, defval: null, blankrows: true });
-    if (raw.length < 2) throw new Error(t("lg.u.noData"));
-
-    const header = raw[0].map((h) => String(h ?? "").replace(/\s+/g, " ").trim());
-    const col = (name) => header.indexOf(name);
-    const H = {
-      model: col("Model"), description: col("Description"), longDesc: col("Long Description"),
-      categories: col("Categories"), upc: col("UPC Code"), setupSize: col("Setup Size"),
-      cartonDim: col("Carton Dimension"), cbf: col("CBF"), grossW: col("Gross Weight"),
-      netW: col("Net Weight"), pcs: col("PCS"), freight: col("Freight Type"),
-      collection: col("Collection Name"), fabColor: col("Fabric Color"),
-      fabContent: col("Fabric Content"), fabClean: col("Fabric Cleaning Code"),
-      fabType: col("Fabric Type"), country: col("COUNTRY OF ORIGIN"),
-      price: col("UNIT PRICE"), promo: col("PROMO PRICE"), promoExp: col("Promo Expire On"),
-      oversea: col("OVERSEA DIRECT PRICE"), avail: col("AVAILABILITY"),
-      confirmed: col("CONFIRMED"), estimated: col("ESTIMATED?"), url: col("URL"),
-    };
-    if (H.model === -1) throw new Error(t("lg.u.noModelCol", { headers: header.join(", ") }));
-    const featureCols = Array.from({ length: 10 }, (_, i) => col(`Feature ${i + 1}`));
-    const dimCols = Array.from({ length: 10 }, (_, i) => col(`Additional Dimension ${i + 1}`));
-
-    const rows = [];
-    for (const r of raw.slice(1)) {
-      const model = xlsxCell(r, H.model);
-      if (!model) continue;
-      const features = featureCols.map((c) => xlsxCell(r, c)).filter(Boolean);
-      const dims = dimCols.map((c) => xlsxCell(r, c)).filter(Boolean);
-      rows.push({
-        model, description: xlsxCell(r, H.description), long_description: xlsxCell(r, H.longDesc),
-        categories: xlsxCell(r, H.categories), upc: xlsxCell(r, H.upc),
-        setup_size: xlsxCell(r, H.setupSize), carton_dimension: xlsxCell(r, H.cartonDim),
-        cbf: xlsxCell(r, H.cbf), gross_weight: xlsxCell(r, H.grossW), net_weight: xlsxCell(r, H.netW),
-        pcs: xlsxCell(r, H.pcs), freight: xlsxCell(r, H.freight), collection: xlsxCell(r, H.collection),
-        fabric_color: xlsxCell(r, H.fabColor), fabric_content: xlsxCell(r, H.fabContent),
-        fabric_cleaning_code: xlsxCell(r, H.fabClean), fabric_type: xlsxCell(r, H.fabType),
-        country: xlsxCell(r, H.country), unit_price: xlsxCell(r, H.price), promo_price: xlsxCell(r, H.promo),
-        promo_expire_on: xlsxCell(r, H.promoExp), oversea_direct_price: xlsxCell(r, H.oversea),
-        availability: xlsxCell(r, H.avail), confirmed: xlsxCell(r, H.confirmed), estimated: xlsxCell(r, H.estimated),
-        url: xlsxCell(r, H.url), features, additional_dimensions: dims,
-      });
-    }
-    if (rows.length === 0) throw new Error(t("lg.u.noModelRows"));
-
-    parsedCatalogRows = rows;
-    parsedBundleRows = parseBundleSheet(wb);
-    parsedImageRows = parseImageSheet(wb);
-    parsedFileMeta = { file_name: file.name, file_hash: fileHash };
-
-    const parts = [t("lg.u.sumCatalog", { n: rows.length })];
-    parts.push(parsedBundleRows === null ? t("lg.u.sumNoBundle") : t("lg.u.sumBundle", { n: parsedBundleRows.length }));
-    parts.push(parsedImageRows === null ? t("lg.u.sumNoImage") : t("lg.u.sumImage", { n: parsedImageRows.length }));
-    $("uploadSummary").textContent = parts.join(" · ") + t("lg.u.sumTail", { file: file.name });
-    $("uploadPreview").classList.remove("hidden");
-  } catch (e) {
-    $("uploadErr").textContent = e.message;
-    $("uploadErr").classList.remove("hidden");
-  } finally {
-    $("parseFile").disabled = false;
-    $("parseFile").textContent = t("lg.u.read");
-  }
-});
-
-// One call to import-catalog for one sheet's worth of rows. `kind` tells
-// the Edge Function which database function to forward to (see
-// supabase/functions/import-catalog/index.ts). Returns the parsed response;
-// throws on any failure.
-async function runImportKind(kind, rows) {
-  // import-catalog is editor/admin only — forwards the signed-in user's own
-  // token the same way call() does (see requireAnyRole's comment for why the
-  // anon key alone no longer gets in).
-  const resp = await fetch(IMPORT_API, {
-    method: "POST",
-    headers: { Authorization: "Bearer " + (currentSession?.access_token || SUPABASE_ANON_KEY), "Content-Type": "application/json" },
-    body: JSON.stringify({ kind, rows, ...parsedFileMeta }),
-  });
-  const data = await resp.json().catch(() => ({}));
-  if (!resp.ok) throw new Error(data.error || ("HTTP " + resp.status));
-  return data;
-}
-
-function summarizeImportResult(data) {
-  return Object.entries(data)
-    .filter(([k, v]) => typeof v === "number" && k !== "rows_sent")
-    .map(([k, v]) => `${v} ${k.replace(/_/g, " ")}`)
-    .join(" &middot; ");
-}
-
-// Runs Catalog (required), then Bundle and Image Link if that sheet was
-// present in the file. Catalog goes first so component/image rows can find
-// the product_info_master rows they join against, including ones the same
-// upload is about to create.
-async function runFullImport(sample) {
-  $("uploadErr").classList.add("hidden");
-  $("uploadResult").classList.add("hidden");
-  $("uploadProgress").classList.remove("hidden");
-  $("runImport").disabled = true;
-  $("runImportSample").disabled = true;
-
-  const stages = [["catalog", parsedCatalogRows]];
-  if (parsedBundleRows && parsedBundleRows.length > 0) stages.push(["bundle", parsedBundleRows]);
-  if (parsedImageRows && parsedImageRows.length > 0) stages.push(["images", parsedImageRows]);
-
-  const summaries = [];
-  try {
-    for (let i = 0; i < stages.length; i++) {
-      const [kind, allRows] = stages[i];
-      const rows = sample ? allRows.slice(0, 25) : allRows;
-      $("uploadBarFill").style.width = `${Math.round(((i + 0.5) / stages.length) * 100)}%`;
-      $("uploadLine").textContent = t("lg.u.writing", { kind, n: rows.length });
-      const data = await runImportKind(kind, rows);
-      summaries.push(`<strong>${kind}:</strong> ${summarizeImportResult(data)}`);
-    }
-    // The export does not carry the Seating *3 / Bedroom *3 sets: build them from the components now in
-    // the catalog (skipped for the 25-row sample). Failing here does not undo the import.
-    if (!sample) {
-      try {
-        $("uploadLine").textContent = t("lg.u.sets");
-        let made = 0, skipped = 0, guard = 0;
-        for (;;) {
-          const r = await call({ action: "create_missing_sets" });
-          made += r.created || 0; skipped += (r.not_created || []).length;
-          if (!r.created || !r.remaining || ++guard > 20) break;
-        }
-        summaries.push(`<strong>sets:</strong> ${made} created${skipped ? " &middot; " + skipped + " not created" : ""}`);
-      } catch (e) {
-        summaries.push(`<strong>sets:</strong> not checked (${e.message})`);
-      }
-    }
-    $("uploadBarFill").style.width = "100%";
-    $("uploadLine").textContent = t("lg.u.done");
-    $("uploadResult").innerHTML = summaries.join("<br>");
-    $("uploadResult").classList.remove("hidden");
-  } catch (e) {
-    $("uploadErr").textContent = e.message;
-    $("uploadErr").classList.remove("hidden");
-  } finally {
-    $("uploadProgress").classList.add("hidden");
-    $("runImport").disabled = false;
-    $("runImportSample").disabled = false;
-  }
-}
-
-$("runImport").addEventListener("click", () => { if (parsedCatalogRows) runFullImport(false); });
-$("runImportSample").addEventListener("click", () => { if (parsedCatalogRows) runFullImport(true); });
-
-// ---------------------------------------------------------------
 // "Create a Set" box — a master model number that isn't in the catalog at
-// all yet (unlike the Bundle-sheet path above, which links an *existing*
+// all yet (the ERP file's Master/Single lines link an *existing*
 // master to its components). Fixed root*2/*3/*2PW/*3PW naming rule, no
 // file involved; posts straight to listing-api (sql/89), editor/admin only
 // same as the rest of this tab.
