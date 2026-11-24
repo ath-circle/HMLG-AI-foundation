@@ -185,18 +185,15 @@ table.draft input.dup{color:var(--bad);text-decoration:line-through}
 #toast.on{opacity:.95}
 @media (max-width:900px){#panel{position:fixed;right:0;top:0;bottom:0;z-index:30;box-shadow:-8px 0 24px #0005}}
 </style>
-<link rel="stylesheet" href="/hdr-icons.css?v=3">
+<link rel="stylesheet" href="/site-header.css?v=2">
 </head>
 <body>
 <header class="top">
   <a class="home" href="/" id="homeLink">← 首页</a>
   <h1 id="title">文案表</h1>
   <div class="spacer"></div>
-  <button class="btn sm hidden ic-tour" id="tourbtn" type="button"></button>
-  <a class="btn sm ic-guide" id="guidelink" href="/review/guide"></a>
-  <span id="prefs"></span>
-  <span class="muted" id="who"></span>
-  <button class="btn sm" id="signout">退出</button>
+  <div data-site-controls data-tour data-guide="/review/guide" data-prefs data-auth="who" data-who-class="muted"></div>
+  <script src="/site-header.js?v=2"></script>
 </header>
 
 <div class="bar">
@@ -1006,6 +1003,5 @@ else {
 }
 </script>
 <script src="/switch.js"></script>
-<script src="/hdr-icons.js?v=3"></script>
 </body>
 </html>

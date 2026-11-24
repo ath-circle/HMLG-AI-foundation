@@ -27,18 +27,12 @@
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="/bg.css">
-<link rel="stylesheet" href="/hdr-icons.css?v=3">
+<link rel="stylesheet" href="/site-header.css?v=2">
 </head>
 <body data-title-key="pg.title">
 <div class="page">
-  <div class="topbar">
-    <a class="home-link" href="/" data-i18n="home">&larr; 首页</a>
-    <h1 data-i18n="pg.title">照片上传到 Cloud</h1>
-    <div class="spacer"></div>
-    <a class="btn ic-guide" href="/r2-upload/guide" style="text-decoration:none" data-i18n="pg.guide">使用说明</a>
-    <div class="prefs" id="prefs"></div>
-    <div class="auth" id="auth"></div>
-  </div>
+  <div data-site-header data-home-text="&larr; 首页" data-title="照片上传到 Cloud" data-title-i18n="pg.title" data-guide="/r2-upload/guide" data-guide-i18n="pg.guide" data-guide-text="使用说明" data-prefs data-auth="shared"></div>
+  <script src="/site-header.js?v=2"></script>
 
   <div class="main" style="max-width:900px;margin:0 auto">
     <ul class="hint rules" id="hint"></ul>
@@ -572,6 +566,5 @@ initTour({
 })
 </script>
 <script src="/switch.js"></script>
-<script src="/hdr-icons.js?v=3"></script>
 </body>
 </html>

@@ -1,0 +1,49 @@
+<!doctype html>
+<!--
+  START A NEW PAGE FROM THIS FILE (copy it to web/<your-page>/index.html), never from another page.
+  What it gives you, so you do not rebuild it:
+    - the standard top bar: back link, title, Guide button, video / language / theme buttons, sign-in (web/site-header.js + site-header.css)
+    - the sign-in check (shared.js initAuth)  - the language / theme switch (shared.js initPrefs + switch.js, loaded by the header)
+  Rules (also in CLAUDE.md):
+    - the header is only ever <div data-site-header ...> (a full bar) or <div data-site-controls ...> (the control row inside a bigger header);
+      never write #prefs, #auth, #tourbtn, #guidelink, #signout or the Guide / Tour buttons by hand
+    - never restyle the header controls in the page's CSS: fix site-header.css instead, for every page at once
+    - after the page works: python scripts/check_headers.py, then look at the header (scripts/header_test_copies.py + scripts/header_measure.js)
+  A page with a Tour: add data-tour to the placeholder and call initTour(...) (see web/review/tour.js); with a Guide: put guide.html next to it.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>New page · Homelegance PIM Platform</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="/export-template/tool.css">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="stylesheet" href="/bg.css">
+<link rel="stylesheet" href="/site-header.css?v=2">
+</head>
+<body data-title-key="pg.title">
+<div class="page">
+  <!-- the header: data-guide= makes the Guide button, data-tour adds the Tour button, data-prefs / data-auth="shared" are the shared buttons and sign-in -->
+  <div data-site-header data-home-text="&larr; Home" data-title="New page" data-title-i18n="pg.title" data-guide="/new-page/guide" data-guide-i18n="pg.guide" data-guide-text="Guide" data-prefs data-auth="shared"></div>
+  <script src="/site-header.js?v=2"></script>
+
+  <div class="main" style="max-width:900px;margin:0 auto">
+    <p class="hint" data-i18n="pg.hint">What this page does.</p>
+  </div>
+</div>
+
+<script type="module">
+import { initPrefs, initAuth, addStrings } from '/export-template/shared.js'
+
+addStrings({
+  zh: { 'pg.title': '新页面', 'pg.guide': '使用说明', 'pg.hint': '这个页面做什么。' },
+  en: { 'pg.title': 'New page', 'pg.guide': 'Guide', 'pg.hint': 'What this page does.' },
+})
+
+initPrefs(() => { /* repaint what the page draws itself when the language changes */ })
+initAuth((session) => { /* session is null when signed out; the shared lock covers the page until sign-in */ })
+</script>
+</body>
+</html>

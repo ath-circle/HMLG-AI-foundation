@@ -156,16 +156,11 @@
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="/bg.css">
-<link rel="stylesheet" href="/hdr-icons.css?v=3">
+<link rel="stylesheet" href="/site-header.css?v=2">
 </head>
 <body>
-<div class="topbar">
-  <a class="home-link" href="/" data-i18n="home">&larr; Home</a>
-  <div class="spacer"></div>
-  <a class="btn ic-guide" href="/wholesale-generator/guide" data-i18n="wg.guide">Guide</a>
-  <div class="prefs" id="prefs"></div>
-  <div class="auth" id="auth"></div>
-</div>
+<div data-site-header data-home-text="&larr; Home" data-guide="/wholesale-generator/guide" data-guide-i18n="wg.guide" data-guide-text="Guide" data-prefs data-auth="shared"></div>
+<script src="/site-header.js?v=2"></script>
 <div class="wrap">
 
   <div id="wgHead">
@@ -1263,6 +1258,5 @@ $("resumeBatch").addEventListener("click", async () => {
 
 </script>
 <script src="/switch.js"></script>
-<script src="/hdr-icons.js?v=3"></script>
 </body>
 </html>

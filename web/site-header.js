@@ -87,7 +87,18 @@
     });
   }
 
+  // The language / theme buttons (#prefs, drawn by shared.js) become the one-button toggles through /switch.js. A page that forgot to load it
+  // showed two-part pills instead (it happened twice), so the header makes sure it is there.
+  function ensureToggles() {
+    if (!document.getElementById('prefs') || document.querySelector('script[src*="/switch.js"]')) return;
+    var s = document.createElement('script');
+    s.src = '/switch.js';
+    document.body.appendChild(s);
+  }
+
   window.SiteHeader = { controlsHtml: controlsHtml, barHtml: barHtml, mount: mount, options: options };
   mount();
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', syncTitles);
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function () { syncTitles(); ensureToggles(); });
+  } else { ensureToggles(); }
 })();
