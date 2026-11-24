@@ -1765,7 +1765,7 @@ async function handleReview(req: Request, action: string, payload: Record<string
   const field = String(payload.field ?? "");
   const needCell = () => { if (!UUID_ANY.test(item) || !field) throw new Error("batch_item_id and field are required"); };
 
-  if (action === "review_me") return json({ me: { name: who, can_regen: EXPORT_ROLES.includes(me.role) } });
+  if (action === "review_me") return json({ me: { name: who, can_regen: EXPORT_ROLES.includes(me.role), is_admin: me.role === "admin" } });
   if (action === "review_load") {
     if (!payload.batch_id) return json({ error: "batch_id is required" }, 400);
     const rows = await rpc("review_rows", { p_batch_id: payload.batch_id }) as Record<string, unknown>[];
@@ -1780,7 +1780,7 @@ async function handleReview(req: Request, action: string, payload: Record<string
       }
     }
     const b = await sbTable(`batches?id=eq.${encodeURIComponent(String(payload.batch_id))}&select=batch_code`) as { batch_code: string }[];
-    return json({ batch_code: b?.[0]?.batch_code ?? "", rows, me: { name: who, can_regen: EXPORT_ROLES.includes(me.role) } });
+    return json({ batch_code: b?.[0]?.batch_code ?? "", rows, me: { name: who, can_regen: EXPORT_ROLES.includes(me.role), is_admin: me.role === "admin" } });
   }
   if (action === "review_save_cell") {
     needCell();
@@ -1801,6 +1801,40 @@ async function handleReview(req: Request, action: string, payload: Record<string
       if (locked.length) throw new Error("Some of these items are already approved — only editor and admin can change them.");
     }
     return json(await rpc("review_set_status", { p_items: ids, p_status: status, p_user: who, p_reason: String(payload.reason ?? "") || null }));
+  }
+  if (action === "review_trace") {
+    // admin only: exactly what was sent to the model for one field of one item (read back from what generation stored)
+    needCell();
+    if (me.role !== "admin") throw new Error("Only admin accounts can see what was sent to the model.");
+    const r = await sbTable(`batch_items?id=eq.${item}&select=model_number,ai_responses`) as { model_number: string; ai_responses: Record<string, any> | null }[];
+    if (!r.length) return json({ error: "That item does not exist." }, 404);
+    const ai = r[0].ai_responses ?? {};
+    const fieldsCfg = (ai.last_model_config?.fields ?? {}) as Record<string, unknown>;
+    const planCfg = (ai.last_selection_model_config?.fields ?? {}) as Record<string, unknown>;
+    // The call texts are stored as one text per call kind, one "### <field>" section per field (see processFieldItem).
+    const names = [...new Set([...Object.keys(fieldsCfg), ...Object.keys(planCfg)])];
+    const part = (text: unknown): string | null => {
+      const t = typeof text === "string" ? text : "";
+      if (!t) return null;
+      if (!names.length) return t;
+      // field names are plain identifiers, so they need no escaping in the pattern
+      const ids = names.filter((n) => /^[A-Za-z0-9_]+$/.test(n));
+      const marks = [...t.matchAll(new RegExp("^### (" + ids.join("|") + ")$", "gm"))];
+      const hit = marks.find((m) => m[1] === field);
+      if (!hit) return names.includes(field) ? null : t;
+      const start = (hit.index ?? 0) + hit[0].length + 1;
+      const next = marks.find((m) => (m.index ?? 0) > (hit.index ?? 0));
+      return t.slice(start, next ? next.index : undefined).trimEnd();
+    };
+    return json({
+      model_number: r[0].model_number, field,
+      mode: ai.last_model_config?.mode ?? null, rules_version: ai.last_model_config?.version ?? null,
+      model: fieldsCfg[field] ?? null, plan_model: planCfg[field] ?? null,
+      plan_system: part(ai.last_selection_sent_system), plan_user: part(ai.last_selection_sent_user),
+      system: part(ai.sent_system_prompt), user: part(ai.sent_user_message),
+      config: ai.last_model_config ?? null, plan_config: ai.last_selection_model_config ?? null,
+      validation: ai.last_validation ?? null, called_at: ai.last_called_at ?? null,
+    });
   }
   if (action === "review_history") { needCell(); return json(await rpc("review_cell_history", { p_item: item, p_field: field })); }
   if (action === "review_note_add") {
