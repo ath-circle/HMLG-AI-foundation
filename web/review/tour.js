@@ -43,6 +43,14 @@ export function makeSteps({ pick, panel, reset }) {
       },
     },
     {
+      section: SEC.table, target: '#colsBtn',
+      title: { zh: '选择要看的列', en: 'Choose the columns you see' },
+      body: {
+        zh: '<p>点<b>「列」</b>可以显示或隐藏每一列，选择会记在这台电脑上。<b>失败的行</b>在「状态」列里用一句话写出原因。</p><p>默认隐藏、可以打开的：<b>HTML 格式</b>（固定文字 + HTML + 描述 + 卖点）、<b>要点 1、2、3…</b>（卖点拆成独立的列，可以单独改）。editor 和 admin 还能打开<b>提示词</b>列，看当时发给 AI 的内容和它的回答。</p>',
+        en: '<p><b>Columns</b> shows or hides each column; your choice is remembered on this computer. <b>A failed row</b> gives its reason in one line in the “State” column.</p><p>Hidden by default and ready to switch on: <b>HTML format</b> (fixed words + HTML + description + bullets) and <b>Bullet 1, 2, 3…</b> (the feature bullets as separate columns you can edit one by one). Editors and admins can also switch on the <b>prompt</b> columns to see what was sent to the AI and what it answered.</p>',
+      },
+    },
+    {
       section: SEC.act, target: '#fab', enter: pick,
       title: { zh: '选中格子，旁边出现 4 个按钮', en: 'Select a cell: four buttons appear' },
       body: {

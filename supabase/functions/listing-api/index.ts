@@ -1545,9 +1545,9 @@ async function handleReview(req: Request, action: string, payload: Record<string
     return json(await rpc("review_set_status", { p_items: ids, p_status: status, p_user: who, p_reason: String(payload.reason ?? "") || null }));
   }
   if (action === "review_trace") {
-    // admin only: exactly what was sent to the model for one field of one item (read back from what generation stored)
+    // editor and admin: exactly what was sent to the model for one field of one item (read back from what generation stored)
     needCell();
-    if (me.role !== "admin") throw new Error("Only admin accounts can see what was sent to the model.");
+    if (!EXPORT_ROLES.includes(me.role)) throw new Error("Only editor and admin accounts can see what was sent to the model.");
     const r = await sbTable(`batch_items?id=eq.${item}&select=model_number,ai_responses`) as { model_number: string; ai_responses: Record<string, any> | null }[];
     if (!r.length) return json({ error: "That item does not exist." }, 404);
     const ai = r[0].ai_responses ?? {};
@@ -1577,6 +1577,22 @@ async function handleReview(req: Request, action: string, payload: Record<string
       config: ai.last_model_config ?? null, plan_config: ai.last_selection_model_config ?? null,
       validation: ai.last_validation ?? null, called_at: ai.last_called_at ?? null,
     });
+  }
+  if (action === "review_prompts") {
+    // editor and admin: for every item of a batch, what was sent to the model (Call 1 plan prompt, Call 2 write prompt) and what came back,
+    // for the table's hidden prompt columns. One text per item and kind, with the "### <field>" sections as stored. Loaded only when such a
+    // column is shown, because the texts are long.
+    if (!payload.batch_id) return json({ error: "batch_id is required" }, 400);
+    if (!EXPORT_ROLES.includes(me.role)) throw new Error("Only editor and admin accounts can see what was sent to the model.");
+    const rows = await sbTable(
+      `batch_items?batch_id=eq.${encodeURIComponent(String(payload.batch_id))}` +
+      `&select=id,plan_system:ai_responses->>last_selection_sent_system,plan_user:ai_responses->>last_selection_sent_user,` +
+      `system:ai_responses->>sent_system_prompt,user:ai_responses->>sent_user_message,raw:ai_responses->>last_raw`,
+    ) as { id: string; plan_system: string | null; plan_user: string | null; system: string | null; user: string | null; raw: string | null }[];
+    const join = (a: string | null, b: string | null) => [a ? `[system]\n${a}` : "", b ? `[user]\n${b}` : ""].filter(Boolean).join("\n\n") || null;
+    const out: Record<string, { plan: string | null; write: string | null; raw: string | null }> = {};
+    for (const r of rows) out[r.id] = { plan: join(r.plan_system, r.plan_user), write: join(r.system, r.user), raw: r.raw };
+    return json({ prompts: out });
   }
   if (action === "review_history") { needCell(); return json(await rpc("review_cell_history", { p_item: item, p_field: field })); }
   if (action === "review_note_add") {

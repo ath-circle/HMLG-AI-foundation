@@ -106,6 +106,22 @@ select,input[type=search],input[type=text],textarea{background:var(--bg);border:
 .rs.approved{color:var(--ok);border-color:var(--ok)} .rs.returned{color:var(--bad);border-color:var(--bad)} .rs.pending{color:var(--muted)}
 .st-Generated{color:var(--ok)} .st-Failed{color:var(--bad)} .st-Waiting{color:var(--muted)}
 
+/* column menu, state column, read-only code cells, text viewer */
+.colswrap{position:relative;display:inline-block}
+.colsmenu{position:absolute;right:0;top:34px;z-index:40;min-width:260px;max-height:70vh;overflow:auto;padding:8px 12px 10px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 30px #0006}
+.colsmenu h4{margin:11px 0 4px;font-size:11.5px;color:var(--muted);letter-spacing:.04em;font-weight:600}
+.colsmenu h4:first-child{margin-top:2px}
+.colsmenu label{display:flex;align-items:center;gap:8px;padding:3px 2px;font-size:13px;cursor:pointer}
+.colsmenu label.fixed{opacity:.55;cursor:default}
+.colsmenu .reset{display:block;margin-top:10px;font-size:12px}
+.why{font-size:11px;line-height:1.3;color:var(--bad);margin-top:3px}
+.why2{font-size:11px;line-height:1.3;margin-top:3px}
+.cv.code{font:11.5px/1.45 ui-monospace,"Cascadia Code",Consolas,monospace}
+#tv{position:fixed;inset:0;z-index:62;display:grid;place-items:center;background:#000c}
+#tv .box{width:min(860px,94vw);max-height:86vh;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+#tv .head{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+#tv .head b{flex:1}
+#tv pre{margin:0;overflow:auto;white-space:pre-wrap;word-break:break-word;font:12.5px/1.5 ui-monospace,"Cascadia Code",Consolas,monospace;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
 /* model photo from R2 */
 /* the photo fills its whole cell: no card, no border */
 .tabulator-row .tabulator-cell.photo-cell{padding:0;min-height:96px;position:relative;overflow:hidden}
@@ -208,6 +224,7 @@ table.draft input.dup{color:var(--bad);text-decoration:line-through}
   <label><input type="checkbox" id="onlyNotes"><span id="onlyNotesL"></span></label>
   <span class="spacer"></span>
   <span class="muted" id="count"></span>
+  <span class="colswrap"><button class="btn sm" id="colsBtn" type="button"></button><div class="colsmenu hidden" id="colsMenu"></div></span>
   <select id="expScope" title=""></select>
   <button class="btn sm" id="expBtn" disabled></button>
 </div>
@@ -234,6 +251,7 @@ table.draft input.dup{color:var(--bad);text-decoration:line-through}
   <div id="gridwrap"><div id="grid"><div class="empty" id="emptyMsg"></div></div></div>
   <aside id="panel" class="hidden"></aside>
 </div>
+<div id="tv" class="hidden"><div class="box"><div class="head"><b></b><button class="btn sm" id="tvCopy" type="button"></button><button class="btn sm" id="tvClose" type="button"></button></div><pre></pre></div></div>
 <div id="lb" class="hidden"><figure><img alt=""><figcaption></figcaption></figure></div>
 <div id="fab" class="hidden">
   <button type="button" data-a="approve"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
@@ -265,6 +283,13 @@ const TXT = {
     exportEmpty:'没有已批准的行可导出。先批准一些行，或改成「导出全部」。', exported:'已导出 {n} 行', exporting:'导出中…',
     tipRegen:'重新生成选中的格子（每个格子调用一次 AI）', tipApprove:'批准选中格子所在的行', tipReturn:'退回选中格子所在的行', tipAll:'批准当前显示的全部待审行',
     fieldLabels:{product_name:'产品名称', item_highlight:'亮点', product_description:'产品描述', feature_bullets:'卖点', romance_copy:'产品描述'},
+    cols:'列', colsTip:'选择要显示的列', colsReset:'恢复默认', colFixed:'型号（一直显示）',
+    colGroups:{basic:'基本', copy:'文案字段', extra:'拆分 / 格式（默认隐藏）', prompt:'提示词（只有 editor / admin 看得到，默认隐藏）'},
+    colLabels:{photo:'照片', state:'状态', review:'审核', html:'HTML 格式', bullet:'要点 {n}', p_plan:'提示词 · Call 1（规划）', p_write:'提示词 · Call 2（写作）', p_raw:'AI 原始回答'},
+    st:{Generated:'已生成', Waiting:'等待中', Failed:'失败'},
+    failCodes:{no_product:'目录里没有这个型号', no_prompt:'这个类目还没有生成规则', no_facts:'缺少必要的产品资料', no_plan:'AI 没能规划出有效内容', no_photo:'R2 里没有这个型号的照片',
+      bad_answer:'AI 的回答读不出来，可以重试', ai_error:'AI 调用出错，可以重试', field_error:'有字段没写出来', skipped:'被跳过了', unknown:'没有记录原因（旧数据）', failed:'生成失败'},
+    viewCopy:'复制', viewClose:'关闭', copied:'已复制', htmlTip:'双击查看完整内容', promptsFail:'读不到提示词：{m}',
     newBatch:'+ 新批次', dTitle:'新批次', dPickMp:'选择平台', dClear:'清空', dCancel:'取消', dGo:'生成',
     dHint:'从 Excel 复制一列型号，点第一格粘贴；也可以一格一格输入。重复的型号会自动去掉。', dPaste:'在这里粘贴型号…',
     dStarting:'正在创建批次…',
@@ -298,6 +323,13 @@ const TXT = {
     exportEmpty:'No approved rows to export. Approve some rows first, or switch to "Export all".', exported:'Exported {n} row(s)', exporting:'Exporting…',
     tipRegen:'Regenerate the selected cells (one AI call per cell)', tipApprove:'Approve the rows of the selected cells', tipReturn:'Return the rows of the selected cells', tipAll:'Approve every pending row shown',
     fieldLabels:{product_name:'Product Name', item_highlight:'Item Highlight', product_description:'Product Description', feature_bullets:'Feature Bullets', romance_copy:'Product Description'},
+    cols:'Columns', colsTip:'Choose which columns to show', colsReset:'Reset to default', colFixed:'Model (always shown)',
+    colGroups:{basic:'Basic', copy:'Copy fields', extra:'Split / format (hidden by default)', prompt:'Prompts (editors and admins only, hidden by default)'},
+    colLabels:{photo:'Photo', state:'State', review:'Review', html:'HTML format', bullet:'Bullet {n}', p_plan:'Prompt · Call 1 (plan)', p_write:'Prompt · Call 2 (write)', p_raw:'Raw AI answer'},
+    st:{Generated:'Generated', Waiting:'Waiting', Failed:'Failed'},
+    failCodes:{no_product:'Not in the product catalog', no_prompt:'No generation rules for this category yet', no_facts:'Required product facts are missing', no_plan:'The AI could not plan valid content', no_photo:'No photo in R2 for this model',
+      bad_answer:'The AI answer could not be read (can retry)', ai_error:'The AI call failed (can retry)', field_error:'A field could not be written', skipped:'Skipped', unknown:'No reason was recorded (older data)', failed:'Generation failed'},
+    viewCopy:'Copy', viewClose:'Close', copied:'Copied', htmlTip:'Double-click to see all of it', promptsFail:'Could not read the prompts: {m}',
     newBatch:'+ New batch', dTitle:'New batch', dPickMp:'Pick a marketplace', dClear:'Clear', dCancel:'Cancel', dGo:'Generate',
     dHint:'Copy a column of model numbers from Excel and paste into the first cell, or type them one by one. Duplicates are dropped.', dPaste:'Paste model numbers here…',
     dStarting:'Creating the batch…',
@@ -343,26 +375,72 @@ function cellInfo(id, f){
 }
 const openNotes = (id, f) => (byId.get(id).notes || []).filter(n => n.field === f && !n.resolved);
 
+// ---------------------------------------------------------------- columns: which exist, which are shown (remembered in this browser)
+const PROMPT_COLS = ['p_plan', 'p_write', 'p_raw'];                 // editor / admin only, loaded when shown
+const COL_STORE = 'rv.cols.v1';
+let colPref = {}; try { colPref = JSON.parse(localStorage.getItem(COL_STORE) || '{}') || {}; } catch { colPref = {}; }
+let bulletCols = 5;                                                 // "Bullet n" columns: the most bullets any row has, at least 5
+let promptsState = '';                                              // '' | 'loading' | 'loaded'
+const isBulletCol = (c) => /^bullet_\d+$/.test(c);
+const bulletNo = (c) => Number(c.slice(7));
+const hasField = (f) => fields.some(x => x.name === f);
+// the real field a column stands for: a bullet column edits feature_bullets, the HTML column is built from the description and the bullets
+const realField = (c) => isBulletCol(c) ? (hasField('feature_bullets') ? 'feature_bullets' : null)
+  : c === 'html' ? (hasField('product_description') ? 'product_description' : null) : (hasField(c) ? c : null);
+const colShown = (k) => (k in colPref) ? !!colPref[k] : !(k === 'html' || isBulletCol(k) || PROMPT_COLS.includes(k));
+const colLabel = (k, n) => k === 'bullet' ? (t('colLabels').bullet || '').replace('{n}', n) : ((t('colLabels') || {})[k] ?? fieldLabel(k));
+const bulletsOf = (id) => { const v = cellInfo(id, 'feature_bullets').value; return Array.isArray(v) ? v : (typeof v === 'string' && v ? v.split('\n').map(x => x.trim()).filter(Boolean) : []); };
+const TAG_RE = /<\/?[a-z][^>]*>/i;
+// The listing's HTML: when the description already is HTML (a marketplace whose rules assemble it: fixed words + tags + description + bullets)
+// it is shown as it is; otherwise it is built the same way: the description paragraph and a Highlights list of the bullets.
+function htmlOf(id){
+  const txt = toText(cellInfo(id, 'product_description').value);
+  if (!txt) return '';
+  if (TAG_RE.test(txt)) return txt;
+  const b = bulletsOf(id);
+  const li = b.map(x => { const i = x.indexOf(':'); return `<li>${i > 0 ? `<strong>${esc(x.slice(0, i).trim())}</strong>: ${esc(x.slice(i + 1).trim())}` : esc(x)}</li>`; }).join('\n');
+  return `<p>${esc(txt)}</p>` + (b.length ? `\n<p><strong>Highlights</strong></p>\n<ul>\n${li}\n</ul>` : '');
+}
+const promptsText = (r, k) => r.prompts ? ({ p_plan:r.prompts.plan, p_write:r.prompts.write, p_raw:r.prompts.raw })[k] : null;
+function failText(fail){
+  const codes = t('failCodes') || {}, base = codes[fail?.code] || codes.failed;
+  return ['field_error', 'ai_error', 'skipped', 'failed'].includes(fail?.code) && fail.note ? `${base} (${fail.note})` : base;
+}
+function stateFormatter(c){
+  const r = byId.get(c.getRow().getData().id); if (!r) return '';
+  const st = r.status, cls = st === 'Failed' ? 'returned' : st === 'Waiting' ? 'pending' : 'approved';
+  const why = st === 'Failed' && r.fail ? `<div class="why" title="${esc(r.fail.note || '')}">${esc(failText(r.fail))}</div>`
+    : r.note ? `<div class="muted why2">${esc(r.note)}</div>` : '';
+  return `<span class="rs ${cls}">${esc((t('st') || {})[st] || st)}</span>${why}`;
+}
+
 // A cell shows readable text: HTML copy (the description) is shown without its tags. Editing still works on the raw value.
 function preview(txt){
   if (!/<\/?[a-z][^>]*>/i.test(txt)) return txt;
-  return txt.replace(/<\s*br\s*\/?>|<\/(p|div|li|h[1-6]|ul|ol)>/gi, '\n').replace(/<li[^>]*>/gi, '• ').replace(/<[^>]+>/g, '')
-    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
-    .replace(/\n{3,}/g, '\n\n').trim();
+  const plain = txt.replace(/<\s*br\s*\/?>|<\/(p|div|li|h[1-6]|ul|ol)>/gi, '\n').replace(/<li[^>]*>/gi, '• ').replace(/<[^>]+>/g, '');
+  const ta = document.createElement('textarea'); ta.innerHTML = plain;        // every HTML entity (&amp; &ndash; &rsquo; &#8217; ...) back to its character
+  return ta.value.replace(/ /g, ' ').replace(/\n{3,}/g, '\n\n').trim();
 }
 function cellFormatter(cell){
   const f = cell.getField(), id = cell.getRow().getData().id, r = byId.get(id);
   if (!r) return '';
-  const info = cellInfo(id, f), txt = preview(toText(info.value)), n = openNotes(id, f).length, b = busy.has(id+'|'+f);
+  const rf = realField(f) || f, el = cell.getElement(), code = f === 'html' || PROMPT_COLS.includes(f);
+  const info = cellInfo(id, rf);
+  let txt;
+  if (isBulletCol(f)) txt = bulletsOf(id)[bulletNo(f) - 1] || '';
+  else if (f === 'html') txt = htmlOf(id);
+  else if (PROMPT_COLS.includes(f)) txt = r.prompts ? (promptsText(r, f) || '') : (promptsState === 'loading' ? '…' : '');
+  else txt = preview(toText(info.value));
+  const n = code ? 0 : openNotes(id, rf).length, b = !code && busy.has(id+'|'+rf);
   const tags = [];
   if (b) tags.push(`<span class="tag busy">${esc(t('busy'))}</span>`);
-  if (info.source === 'human') tags.push(`<span class="tag human">${esc(t('edited'))}</span>`);
-  if (info.source === 'regen') tags.push(`<span class="tag regen">${esc(t('regenerated'))}</span>`);
+  if (!code && info.source === 'human') tags.push(`<span class="tag human">${esc(t('edited'))}</span>`);
+  if (!code && info.source === 'regen') tags.push(`<span class="tag regen">${esc(t('regenerated'))}</span>`);
   if (n) tags.push(`<span class="tag note">⚑ ${n}</span>`);
-  cell.getElement().classList.toggle('cell-note', n > 0);
-  cell.getElement().classList.toggle('cell-busy', b);
-  cell.getElement().classList.toggle('cell-wait', r.status === 'Waiting');
-  return `${tags.length ? `<div class="tags">${tags.join('')}</div>` : ''}<div class="cv ${txt.length > 240 ? 'long' : ''}">${esc(txt)}</div>`;
+  el.classList.toggle('cell-note', n > 0);
+  el.classList.toggle('cell-busy', b);
+  el.classList.toggle('cell-wait', r.status === 'Waiting' && !PROMPT_COLS.includes(f));
+  return `${tags.length ? `<div class="tags">${tags.join('')}</div>` : ''}<div class="cv ${code ? 'code ' : ''}${txt.length > (code ? 200 : 240) ? 'long' : ''}"${code && txt ? ` title="${esc(t('htmlTip'))}"` : ''}>${esc(txt)}</div>`;
 }
 
 // ---------------------------------------------------------------- the grid
@@ -374,34 +452,51 @@ function buildFields(rows){
   const names = [...seen].sort((a,b) => (FIELD_ORDER.indexOf(a)+1||99) - (FIELD_ORDER.indexOf(b)+1||99) || a.localeCompare(b));
   fields = names.map(name => ({ name, list: rows.some(r => Array.isArray(r.ai?.[name])) || (name === 'feature_bullets' && !rows.some(r => typeof r.ai?.[name] === 'string')) }));
 }
-function rowData(r){ const o = { id:r.batch_item_id, model_number:r.model_number, status:r.status, category:r.category, review:r.review_status }; for (const f of fields) o[f.name] = toText(cellInfo(r.batch_item_id, f.name).value); return o; }
+function rowData(r){
+  const id = r.batch_item_id, o = { id, model_number:r.model_number, status:r.status, state:r.status, category:r.category, review:r.review_status };
+  for (const f of fields) o[f.name] = toText(cellInfo(id, f.name).value);
+  if (hasField('feature_bullets')) { const b = bulletsOf(id); for (let k = 1; k <= bulletCols; k++) o['bullet_' + k] = b[k - 1] || ''; }
+  if (hasField('product_description')) o.html = htmlOf(id);
+  for (const k of PROMPT_COLS) o[k] = r.prompts ? (promptsText(r, k) || '') : '';
+  return o;
+}
+// refresh every cell of a row after one of its values changed (a bullet, the description, the HTML built from both)
+function syncRow(id){ const r = byId.get(id), row = table?.getRow(id); if (!r || !row) return; row.update(rowData(r)); row.reformat(); }
 
 function drawGrid(rows){
   byId = new Map(rows.map(r => [r.batch_item_id, r]));
-  buildFields(rows);
+  buildFields(rows); promptsState = '';
+  bulletCols = hasField('feature_bullets') ? Math.min(10, Math.max(5, ...rows.map(r => bulletsOf(r.batch_item_id).length))) : 0;
   if (table) { table.destroy(); table = null; }
   anchor = null; hideFab();
   $('#grid').innerHTML = '';
   if (!rows.length) { $('#grid').innerHTML = `<div class="empty">${esc(t('noRows'))}</div>`; return; }
+  const col = (key, def) => ({ field:key, visible:colShown(key), ...def });
   const cols = [
-    { title:t('photo'), field:'photo', frozen:true, width:96, headerSort:false, editable:false, cssClass:'photo-cell', formatter:(c)=>{
+    col('photo', { title:colLabel('photo'), frozen:true, width:96, headerSort:false, editable:false, cssClass:'photo-cell', formatter:(c)=>{
         const r = byId.get(c.getRow().getData().id);
         return r?.photo_url
           ? `<img class="thumb" loading="lazy" src="${esc(r.photo_url)}" alt="" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'thumb nothumb',textContent:'—'}))">`
-          : `<div class="thumb nothumb" title="${esc(t('noPhoto'))}">—</div>`; } },
+          : `<div class="thumb nothumb" title="${esc(t('noPhoto'))}">—</div>`; } }),
     { title:t('model'), field:'model_number', frozen:true, width:150, headerSort:true, editable:false,
       formatter:(c)=>{ const d = c.getRow().getData();
-        const st = d.status !== 'Generated' ? ` <span class="rs ${d.status === 'Failed' ? 'returned' : 'pending'}">${esc(d.status)}</span>` : '';
-        const why = d.status === 'Failed' && byId.get(d.id)?.note ? `<div style="font-size:11px;color:var(--bad);line-height:1.3">${esc(byId.get(d.id).note)}</div>` : '';
-        return `<b>${esc(c.getValue())}</b>${st}<div class="muted" style="font-size:11px">${esc(d.category || '')}</div>${why}`; } },
-    { title:t('review'), field:'review', frozen:true, width:84, editable:false, headerSort:false, formatter:(c)=>{
+        const st = d.status === 'Failed' ? ` <span class="rs returned">${esc((t('st') || {}).Failed)}</span>` : '';
+        return `<b>${esc(c.getValue())}</b>${st}<div class="muted" style="font-size:11px">${esc(d.category || '')}</div>`; } },
+    col('review', { title:colLabel('review'), frozen:true, width:84, editable:false, headerSort:false, formatter:(c)=>{
         const r = byId.get(c.getRow().getData().id), st = r?.review_status || 'pending';
-        return `<span class="rs ${st}" ${r?.review_reason ? `title="${esc(t('reasonLabel') + ' ' + r.review_reason)}"` : ''}>${esc(t('rs')[st])}</span>`; } },
-    ...fields.map(f => ({
-      title:fieldLabel(f.name), field:f.name, width:f.name === 'product_name' || f.name === 'item_highlight' ? 250 : 400,
+        return `<span class="rs ${st}" ${r?.review_reason ? `title="${esc(t('reasonLabel') + ' ' + r.review_reason)}"` : ''}>${esc(t('rs')[st])}</span>`; } }),
+    col('state', { title:colLabel('state'), width:210, editable:false, headerSort:false, formatter:stateFormatter }),
+    ...fields.map(f => col(f.name, {
+      title:fieldLabel(f.name), width:f.name === 'product_name' || f.name === 'item_highlight' ? 250 : 400,
       formatter:cellFormatter, editor:'textarea', editorParams:{ shiftEnterSubmit:true }, headerSort:false,
       cellEdited:onEdited,
     })),
+    ...(hasField('product_description') ? [col('html', { title:colLabel('html'), width:420, editable:false, headerSort:false, formatter:cellFormatter })] : []),
+    ...Array.from({ length:bulletCols }, (_, i) => col('bullet_' + (i + 1), {
+      title:colLabel('bullet', i + 1), width:300, formatter:cellFormatter, editor:'textarea', editorParams:{ shiftEnterSubmit:true }, headerSort:false,
+      cellEdited:onEdited,
+    })),
+    ...(ME.can_regen ? PROMPT_COLS.map(k => col(k, { title:colLabel(k), width:380, editable:false, headerSort:false, formatter:cellFormatter })) : []),
   ];
   table = new Tabulator('#grid', {
     data: rows.map(rowData), index:'id', columns:cols, layout:'fitData', height:'100%',
@@ -411,14 +506,19 @@ function drawGrid(rows){
   table.on('cellClick', (_e, cell) => {
     const f = cell.getField();
     if (f === 'photo') { const r = byId.get(cell.getRow().getData().id); if (r?.photo_big) openPhoto(r); return; }
-    if (!fields.some(x => x.name === f)) return;
-    const id = cell.getRow().getData().id; anchor = { id, field:f };
-    if (target) openPanel(id, f);
+    const rf = realField(f); if (!rf) return;
+    const id = cell.getRow().getData().id; anchor = { id, field:rf, col:f };
+    if (target) openPanel(id, rf);
     updateBulk();
   });
+  table.on('cellDblClick', (_e, cell) => {                       // the read-only long-text columns open in a viewer
+    const f = cell.getField(); if (f !== 'html' && !PROMPT_COLS.includes(f)) return;
+    const r = byId.get(cell.getRow().getData().id), txt = f === 'html' ? htmlOf(r.batch_item_id) : promptsText(r, f);
+    if (txt) openViewer(`${r.model_number} · ${colLabel(f)}`, txt);
+  });
   table.on('rangeChanged', () => {
-    const last = (table.getRanges?.() || []).flatMap(r => r.getCells().flat()).filter(c => fields.some(x => x.name === c.getField())).at(-1);
-    if (last) anchor = { id: last.getRow().getData().id, field: last.getField() };
+    const last = (table.getRanges?.() || []).flatMap(r => r.getCells().flat()).filter(c => realField(c.getField())).at(-1);
+    if (last) anchor = { id: last.getRow().getData().id, field: realField(last.getField()), col: last.getField() };
     updateBulk();
   });
   table.on('scrollVertical', placeFab); table.on('scrollHorizontal', placeFab);
@@ -426,6 +526,7 @@ function drawGrid(rows){
   table.on('dataFiltered', (_f, rs) => { $('#count').textContent = t('rows', {n: rs.length}); updateStatusButtons(); });
   $('#count').textContent = t('rows', {n: rows.length});
   applyFilters();
+  if (ME.can_regen && PROMPT_COLS.some(colShown)) loadPrompts();
 }
 function applyFilters(){
   if (!table) return;
@@ -441,13 +542,32 @@ function reformatRow(id){ const row = table?.getRow(id); if (row) row.reformat()
 
 // ---------------------------------------------------------------- editing
 async function onEdited(cell){
+  if (isBulletCol(cell.getField())) return onBulletEdited(cell);
   const f = cell.getField(), id = cell.getRow().getData().id, old = toText(cellInfo(id, f).value), neu = String(cell.getValue() ?? '');
   if (neu === old) return;
   try {
     const out = await API({ action:'review_save_cell', batch_item_id:id, field:f, value:fromText(neu, f), base:cellInfo(id, f).version });
     const r = byId.get(id); r.cells = r.cells || {};
     r.cells[f] = { value:fromText(neu, f), version_id:out.version_id, source:'human', by:ME.name, at:out.at };
-    cell.getRow().update({ [f]: neu }); if (out.reopened) setLocalStatus([id], 'pending', null); reformatRow(id); if (target?.id === id && target.field === f) renderPanel(); toast(out.reopened ? t('reopened') : t('saved'), out.reopened ? 5000 : 2600);
+    syncRow(id); if (out.reopened) setLocalStatus([id], 'pending', null); if (target?.id === id && target.field === f) renderPanel(); toast(out.reopened ? t('reopened') : t('saved'), out.reopened ? 5000 : 2600);
+  } catch (e) {
+    cell.restoreOldValue?.();
+    if (/CONFLICT/.test(e.message)) { toast(t('conflict'), 4000); loadBatch(); } else toast(t('fail', {m:e.message}), 5000);
+  }
+}
+// one bullet edited: the whole feature_bullets list is saved (an emptied bullet drops out of the list)
+async function onBulletEdited(cell){
+  const f = cell.getField(), id = cell.getRow().getData().id, k = bulletNo(f), oldArr = bulletsOf(id), neu = String(cell.getValue() ?? '').trim();
+  if ((oldArr[k - 1] || '') === neu) return;
+  const arr = oldArr.slice(); while (arr.length < k) arr.push(''); arr[k - 1] = neu;
+  const value = arr.map(x => String(x).trim()).filter(Boolean);
+  try {
+    const out = await API({ action:'review_save_cell', batch_item_id:id, field:'feature_bullets', value, base:cellInfo(id, 'feature_bullets').version });
+    const r = byId.get(id); r.cells = r.cells || {};
+    r.cells.feature_bullets = { value, version_id:out.version_id, source:'human', by:ME.name, at:out.at };
+    syncRow(id); if (out.reopened) setLocalStatus([id], 'pending', null);
+    if (target?.id === id && target.field === 'feature_bullets') renderPanel();
+    toast(out.reopened ? t('reopened') : t('saved'), out.reopened ? 5000 : 2600);
   } catch (e) {
     cell.restoreOldValue?.();
     if (/CONFLICT/.test(e.message)) { toast(t('conflict'), 4000); loadBatch(); } else toast(t('fail', {m:e.message}), 5000);
@@ -460,7 +580,7 @@ async function saveFromPanel(){
     const out = await API({ action:'review_save_cell', batch_item_id:id, field, value:fromText(neu, field), base:cellInfo(id, field).version });
     const r = byId.get(id); r.cells = r.cells || {};
     r.cells[field] = { value:fromText(neu, field), version_id:out.version_id, source:'human', by:ME.name, at:out.at };
-    table.getRow(id).update({ [field]: neu }); if (out.reopened) setLocalStatus([id], 'pending', null); reformatRow(id); hist = null; renderPanel(); loadHist(); toast(out.reopened ? t('reopened') : t('saved'), out.reopened ? 5000 : 2600);
+    syncRow(id); if (out.reopened) setLocalStatus([id], 'pending', null); hist = null; renderPanel(); loadHist(); toast(out.reopened ? t('reopened') : t('saved'), out.reopened ? 5000 : 2600);
   } catch (e) { if (/CONFLICT/.test(e.message)) { toast(t('conflict'), 4000); loadBatch(); } else toast(t('fail', {m:e.message}), 5000); }
 }
 
@@ -500,7 +620,7 @@ async function regenCell(id, field, note){
     const r = byId.get(id); r.cells = r.cells || {};
     r.cells[field] = { value:out.value, version_id:out.version_id, source:'regen', by:ME.name, at:new Date().toISOString() };
     for (const n of r.notes) if (out.resolved_notes?.includes(n.id)) { n.resolved = true; n.resolved_by = 'regenerate'; }
-    table.getRow(id).update({ [field]: toText(out.value) });
+    syncRow(id);
     if (out.reopened) { setLocalStatus([id], 'pending', null); toast(t('reopened'), 5000); }
     done = true; return true;
   } catch (e) { toast(t('regenFail', {m:e.message}), 6000); return false; }
@@ -510,7 +630,7 @@ function selectedCells(){
   if (!table) return [];
   const out = new Map();
   for (const range of table.getRanges?.() || []) for (const c of range.getCells().flat()) {
-    const f = c.getField(); if (fields.some(x => x.name === f)) out.set(c.getRow().getData().id + '|' + f, [c.getRow().getData().id, f]);
+    const f = realField(c.getField()); if (f) out.set(c.getRow().getData().id + '|' + f, [c.getRow().getData().id, f]);
   }
   if (!out.size && anchor) return [[anchor.id, anchor.field]];
   return [...out.values()];
@@ -528,7 +648,7 @@ function placeFab(){
   markRows();
   const fab = $('#fab');
   if (!anchor || !table) return hideFab();
-  const el = table.getRow(anchor.id)?.getCell(anchor.field)?.getElement();
+  const el = table.getRow(anchor.id)?.getCell(anchor.col || anchor.field)?.getElement();
   if (!el || !el.isConnected) return hideFab();
   const rc = el.getBoundingClientRect(), gw = $('#grid').getBoundingClientRect();
   if (rc.bottom < gw.top + 36 || rc.top > gw.bottom - 6 || rc.right < gw.left + 4 || rc.left > gw.right - 4) return hideFab();
@@ -617,7 +737,7 @@ window.RV_tour = {
   pick(){
     if (!table || !fields.length) return;
     const row = table.getRows('active')[0]; if (!row) return;
-    anchor = { id:row.getData().id, field:fields[0].name }; closePanel(); updateBulk();
+    anchor = { id:row.getData().id, field:fields[0].name, col:fields[0].name }; closePanel(); updateBulk();
     row.getCell(anchor.field)?.getElement()?.scrollIntoView?.({ block:'nearest', inline:'nearest' }); placeFab();
   },
   panel(){ if (!anchor) this.pick(); if (anchor) openPanel(anchor.id, anchor.field); },
@@ -781,16 +901,71 @@ async function refreshBatch(batchId){
 // update the rows that changed in place (selection and typing survive); a new field column needs a redraw
 function refreshRows(rows){
   const known = new Set(fields.map(f => f.name));
-  if (rows.some(r => !byId.has(r.batch_item_id) || Object.keys(r.ai || {}).some(k => !known.has(k)))) { drawGrid(rows); updateCounts(); updateBulk(); return; }
+  const manyBullets = hasField('feature_bullets') && rows.some(r => (Array.isArray(r.ai?.feature_bullets) ? r.ai.feature_bullets.length : 0) > bulletCols);
+  if (manyBullets || rows.some(r => !byId.has(r.batch_item_id) || Object.keys(r.ai || {}).some(k => !known.has(k)))) { drawGrid(rows); updateCounts(); updateBulk(); return; }
+  let changed = false;
   for (const r of rows) {
     const old = byId.get(r.batch_item_id);
-    const same = old.status === r.status && old.note === r.note && old.category === r.category && old.photo_url === r.photo_url && JSON.stringify(old.ai) === JSON.stringify(r.ai);
+    const same = old.status === r.status && old.note === r.note && JSON.stringify(old.fail) === JSON.stringify(r.fail) && old.category === r.category && old.photo_url === r.photo_url && JSON.stringify(old.ai) === JSON.stringify(r.ai);
     if (same) continue;
-    Object.assign(old, { status:r.status, note:r.note, category:r.category, item_type:r.item_type, ai:r.ai, photo_url:r.photo_url, photo_big:r.photo_big });
+    changed = true;
+    Object.assign(old, { status:r.status, note:r.note, fail:r.fail, category:r.category, item_type:r.item_type, ai:r.ai, photo_url:r.photo_url, photo_big:r.photo_big });
     table.getRow(r.batch_item_id)?.update(rowData(old)); reformatRow(r.batch_item_id);
   }
   updateCounts(); applyFilters();
+  if (changed && promptsState === 'loaded' && PROMPT_COLS.some(colShown)) { promptsState = ''; loadPrompts(); }
 }
+
+// ---------------------------------------------------------------- columns menu, prompts, viewer
+function renderColsMenu(){
+  const m = $('#colsMenu'); if (!table) { m.innerHTML = ''; return; }
+  const g = t('colGroups');
+  const item = (key, label) => `<label><input type="checkbox" data-col="${esc(key)}" ${colShown(key) ? 'checked' : ''}> ${esc(label)}</label>`;
+  const bullets = hasField('feature_bullets') ? Array.from({ length:bulletCols }, (_, i) => item('bullet_' + (i + 1), colLabel('bullet', i + 1))).join('') : '';
+  m.innerHTML =
+    `<h4>${esc(g.basic)}</h4><label class="fixed"><input type="checkbox" checked disabled> ${esc(t('colFixed'))}</label>` +
+    ['photo', 'review', 'state'].map(k => item(k, colLabel(k))).join('') +
+    `<h4>${esc(g.copy)}</h4>` + fields.map(f => item(f.name, fieldLabel(f.name))).join('') +
+    (hasField('product_description') || bullets ? `<h4>${esc(g.extra)}</h4>` + (hasField('product_description') ? item('html', colLabel('html')) : '') + bullets : '') +
+    (ME.can_regen ? `<h4>${esc(g.prompt)}</h4>` + PROMPT_COLS.map(k => item(k, colLabel(k))).join('') : '') +
+    `<a href="#" class="reset" id="colsReset">${esc(t('colsReset'))}</a>`;
+  m.querySelectorAll('[data-col]').forEach(cb => cb.onchange = () => setCol(cb.dataset.col, cb.checked));
+  m.querySelector('#colsReset').onclick = (e) => { e.preventDefault(); colPref = {}; saveColPref(); applyColPref(); renderColsMenu(); };
+}
+function saveColPref(){ try { localStorage.setItem(COL_STORE, JSON.stringify(colPref)); } catch { /* not remembered */ } }
+function setCol(key, on){
+  colPref[key] = on; saveColPref();
+  try { if (on) table.showColumn(key); else table.hideColumn(key); } catch { /* no such column in this batch */ }
+  if (on && PROMPT_COLS.includes(key)) loadPrompts();
+  placeFab();
+}
+function applyColPref(){
+  if (!table) return;
+  for (const c of table.getColumns()) { const k = c.getField(); if (k === 'model_number') continue; try { colShown(k) ? c.show() : c.hide(); } catch { /* */ } }
+  if (ME.can_regen && PROMPT_COLS.some(colShown)) loadPrompts();
+  placeFab();
+}
+function toggleColsMenu(force){
+  const m = $('#colsMenu'), open = force === undefined ? m.classList.contains('hidden') : force;
+  if (open) renderColsMenu();
+  m.classList.toggle('hidden', !open);
+}
+// what was sent to the model and what came back, for the hidden prompt columns: fetched once, when one of them is shown
+async function loadPrompts(){
+  const batchId = $('#batch').value;
+  if (!ME.can_regen || !batchId || !table || promptsState) return;
+  promptsState = 'loading';
+  try {
+    const d = await API({ action:'review_prompts', batch_id:batchId });
+    if ($('#batch').value !== batchId || !table) return;
+    for (const [id, p] of Object.entries(d.prompts || {})) { const r = byId.get(id); if (r) r.prompts = p; }
+    promptsState = 'loaded';
+    for (const r of byId.values()) table.getRow(r.batch_item_id)?.update(rowData(r));
+  } catch (e) { promptsState = ''; toast(t('promptsFail', { m:e.message }), 5000); }
+}
+// a long read-only text (the HTML, a prompt) in a window with a Copy button
+function openViewer(title, text){ const v = $('#tv'); v.querySelector('b').textContent = title; v.querySelector('pre').textContent = text || '—'; v.classList.remove('hidden'); }
+function closeViewer(){ $('#tv').classList.add('hidden'); }
 
 // ---------------------------------------------------------------- export CSV
 // Same file as "Download results" on the generators (edited copy + a Review Status column); the scope picks which rows go in.
@@ -856,7 +1031,7 @@ function renderPanel(){
           <div class="body">${esc(n.body)}</div></div>`).join('') : `<div class="muted" style="margin-bottom:6px">${esc(t('noNotes'))}</div>`}</div>
       <div class="row">${t('flags').map(f => `<button class="btn sm" data-flag="${esc(f)}">⚑ ${esc(f)}</button>`).join('')}</div>
       <div class="row"><input type="text" id="ncomment" placeholder="${esc(t('commentPh'))}" style="flex:1;min-width:0"><button class="btn sm" id="nadd">${esc(t('add'))}</button></div></div>
-    <div class="sect"><h3>${esc(t('history'))}</h3><div id="hist"></div></div>${ME.is_admin ? `<div class="sect"><h3>${esc(t('trace'))}</h3><div id="trace" class="trace muted">…</div></div>` : ''}`;
+    <div class="sect"><h3>${esc(t('history'))}</h3><div id="hist"></div></div>${ME.can_regen ? `<div class="sect"><h3>${esc(t('trace'))}</h3><div id="trace" class="trace muted">…</div></div>` : ''}`;
   // what was being typed in this same cell survives a re-render (a note added, a status changed)
   if (keep) { if (keep.dirty) $('#pv').value = keep.pv; $('#rnote').value = keep.rnote; $('#ncomment').value = keep.ncomment; }
   const pv = $('#pv'); pv.style.height = 'auto'; pv.style.height = Math.min(pv.scrollHeight + 4, window.innerHeight * 0.55) + 'px';
@@ -869,7 +1044,7 @@ function renderPanel(){
   p.querySelectorAll('[data-n]').forEach(a => a.onclick = (e) => { e.preventDefault(); noteAct(Number(a.dataset.n), a.dataset.act); });
   $('#pregen').onclick = () => regenCell(id, field, $('#rnote').value);
   renderHist();
-  if (ME.is_admin) loadTrace(id, field);
+  if (ME.can_regen) loadTrace(id, field);
 }
 
 // admin only: what generation sent to the model for this cell (read back from the batch item; cached per cell)
@@ -944,6 +1119,7 @@ function applyLang(){
   $('#title').textContent = t('title'); $('#homeLink').textContent = t('home'); $('#signout').textContent = t('signout');
   $('#reload').textContent = t('reload'); $('#q').placeholder = t('search'); $('#onlyNotesL').textContent = t('onlyNotes');
   $('#bulk').textContent = t('bulkNone'); $('#newBatch').textContent = t('newBatch');
+  $('#colsBtn').textContent = t('cols'); $('#colsBtn').title = t('colsTip'); $('#tvCopy').textContent = t('viewCopy'); $('#tvClose').textContent = t('viewClose');
   if (draft) { fillDraftMp(); applyDraftText(); renderDraft(); }
   { const keepScope = $('#expScope').value || 'approved'; $('#expScope').innerHTML = `<option value="approved">${esc(t('expApproved'))}</option><option value="all">${esc(t('expAll'))}</option>`; $('#expScope').value = keepScope; }
   $('#expBtn').textContent = t('exportCsv'); $('#expBtn').title = t('tipExport');
@@ -964,10 +1140,16 @@ window.RV_start = async (api, lang) => {
   $('#q').oninput = applyFilters; $('#onlyNotes').onchange = applyFilters; $('#bulk').onclick = bulkRegen;
   $('#fab').querySelectorAll('[data-a]').forEach(b => b.onclick = () => fabAct(b.dataset.a));
   document.addEventListener('mousedown', (e) => { if (anchor && !e.target.closest('#grid, #fab, #panel, .bar, .tabulator-edit-list')) { anchor = null; hideFab(); updateBulk(); } });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#lb').classList.contains('hidden')) { closePhoto(); return; }
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#tv').classList.contains('hidden')) { closeViewer(); return; }
+    if (e.key === 'Escape') toggleColsMenu(false);
+    if (e.key === 'Escape' && !$('#lb').classList.contains('hidden')) { closePhoto(); return; }
     if (e.key === 'Escape' && anchor && !e.target.closest('textarea, input')) { anchor = null; hideFab(); try { table?.clearRangeSelection?.(); } catch {} updateBulk(); } });
   window.addEventListener('resize', placeFab);
   $('#lb').onclick = closePhoto;
+  $('#colsBtn').onclick = (e) => { e.stopPropagation(); toggleColsMenu(); };
+  document.addEventListener('mousedown', (e) => { if (!e.target.closest('.colswrap')) toggleColsMenu(false); });
+  $('#tvClose').onclick = closeViewer; $('#tv').onclick = (e) => { if (e.target.id === 'tv') closeViewer(); };
+  $('#tvCopy').onclick = async () => { try { await navigator.clipboard.writeText($('#tv pre').textContent); toast(t('copied')); } catch { /* clipboard blocked */ } };
   $('#expBtn').onclick = exportCsv;
   $('#newBatch').onclick = enterDraft; $('#dGo').onclick = draftGo; $('#dMp').onchange = draftCounts;
   $('#dClear').onclick = () => { if (draft) { draft.rows = Array(DRAFT_ROWS).fill(''); renderDraft(0); } };
