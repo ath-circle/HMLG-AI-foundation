@@ -189,7 +189,6 @@
           </span>
           <span class="arrow">&rarr;</span>
         </a>
-      </div>
         <div class="app-card disabled" aria-disabled="true">
           <span class="body">
             <h2><span data-i18n="home.et.title">Export Template</span><span class="badge" data-i18n="home.soon">Coming soon</span></h2>
@@ -197,6 +196,7 @@
           </span>
         </div>
     </section>
+      </div>
 
     <section class="group">
       <h3 data-i18n="home.g.ws">Wholesale website</h3>
@@ -237,7 +237,6 @@
       <h3 data-i18n="home.g.qa">Content quality &amp; prompts</h3>
       <p class="group-sub" data-i18n="home.g.qa.sub">Review what the AI wrote and control how it writes, for every business.</p>
       <div class="cards">
-        <a class="app-card hidden" id="fpCard" href="/field-prompts/">
         <a class="app-card" href="/review/">
           <span class="body">
             <h2 data-i18n="home.rv.title">Copy Review</h2>
@@ -246,7 +245,8 @@
           <span class="arrow">&rarr;</span>
         </a>
           <span class="body">
-            <h2><span data-i18n="home.fp.title">Field Prompt Manager</span><span class="badge" data-i18n="home.fp.badge">admin</span></h2>
+        <a class="app-card hidden" id="fpCard" href="/field-prompts/">
+            <h2><span data-i18n="home.fp.title">Field Prompt Manager</span><span class="badge" data-i18n="home.fp.badge">admin / editor</span></h2>
             <p data-i18n="home.fp.desc">Per-field prompts by marketplace and category, with selection rules, brand voice and category preferences.</p>
           </span>
           <span class="arrow">&rarr;</span>
@@ -300,7 +300,7 @@ addStrings({
     'home.po.title': 'PO Dashboard', 'home.po.desc': '打开采购订单（PO）看板。',
     'home.pa.title': 'Prompt 助手', 'home.pa.badge': '仅 admin',
     'home.pa.desc': '把 prompt 拆成格子、共享块和变量来编辑，检查没问题后直接发布。',
-    'home.fp.title': '字段 Prompt 管理', 'home.fp.badge': 'admin 编辑 · editor 查看',
+    'home.fp.title': '字段 Prompt 管理', 'home.fp.badge': 'admin / editor',
     'home.fp.desc': '按平台、类目、字段管理 prompt，以及选择规则、品牌语气和类目偏好。',
     'home.rv.title': '文案审核', 'home.rv.desc': '用表格审核 AI 写的内容：直接改格子、打标记或写备注、重新生成。',
     'home.erp.title': 'ERP 产品资料上传', 'home.erp.badge': 'editor / admin',
@@ -340,7 +340,7 @@ addStrings({
     'home.po.title': 'PO Dashboard', 'home.po.desc': 'Open the purchase-order (PO) dashboard.',
     'home.pa.title': 'Prompt Assistant', 'home.pa.badge': 'admin only',
     'home.pa.desc': "Build a prompt out of cells, shared blocks and variables, check it, and publish it.",
-    'home.fp.title': 'Field Prompt Manager', 'home.fp.badge': 'admin edits · editor views',
+    'home.fp.title': 'Field Prompt Manager', 'home.fp.badge': 'admin / editor',
     'home.fp.desc': 'Per-field prompts by marketplace and category, with selection rules, brand voice and category preferences.',
     'home.rv.title': 'Copy Review', 'home.rv.desc': 'Review what the AI wrote in a table: edit a cell, flag or comment on it, regenerate it.',
     'home.erp.title': 'ERP Catalog Upload', 'home.erp.badge': 'editor / admin',
@@ -399,12 +399,12 @@ function applyGate(session) {
 // only: the tool's page and its Edge Function check the role again. A signed-in
 // user may read their own app_users row (policy app_users_self_read), which is all this needs.
 const adminCards = [document.getElementById("paCard"), document.getElementById("wgCard"), document.getElementById("fpCard"), document.getElementById("erpCard")];
-let roleSeq = 0;
 // a group whose cards are all hidden (Wholesale, for a reviewer) is hidden too
 function syncGroups() {
   document.querySelectorAll("#apps .group").forEach((g) => g.classList.toggle("hidden", !g.querySelector(".app-card:not(.hidden)")));
 }
 let adminFor = null; // id of the user the cards were last shown for
+let roleSeq = 0;
 async function refreshAdminTools(session) {
   const seq = ++roleSeq;
   const uid = session ? session.user.id : null;
@@ -419,9 +419,9 @@ async function refreshAdminTools(session) {
   if (seq !== roleSeq) return; // a newer sign-in / sign-out answered first
   adminFor = admin ? uid : null;
   adminCards.forEach((c) => c.classList.toggle("hidden", !admin));
-}
   syncGroups();
 
+}
 // A tool page sends signed-out visitors here as /?next=/that/page; once signed
 // in, go back. Same-origin paths only.
 function goNext() {
