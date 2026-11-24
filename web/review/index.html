@@ -270,7 +270,7 @@ const TXT = {
     dStarting:'正在创建批次…',
     dNeedMp:'先选平台', dNeedModels:'先输入或粘贴型号',
     dCount:'{n} 个型号', dTooMany:'一次最多 {max} 个', dConfirm:'生成 {n} 个型号（{mp}）？每个型号会调用 AI。', dStarted:'已开始：{code}',
-    progress:'生成中 {done}/{total}', progressDone:'生成完成：成功 {ok}，失败 {bad}',
+    progress:'生成中 {done}/{total}', progressColl:'先写合集名称 {done}/{total}，之后才生成各型号', progressDone:'生成完成：成功 {ok}，失败 {bad}',
     tourBtn:'导览', tourTip:'按步骤带你认识这个页面', guideBtn:'使用说明', guideTip:'完整的使用说明',
     photo:'照片', noPhoto:'R2 里没有这个型号的照片', allBy:'全部创建人', noBy:'未记录',
     review:'审核', rs:{pending:'待审', approved:'已批准', returned:'退回'}, allStatus:'全部状态',
@@ -303,7 +303,7 @@ const TXT = {
     dStarting:'Creating the batch…',
     dNeedMp:'Pick a marketplace first', dNeedModels:'Enter or paste model numbers first',
     dCount:'{n} model(s)', dTooMany:'At most {max} at a time', dConfirm:'Generate {n} model(s) for {mp}? Each one calls the AI.', dStarted:'Started: {code}',
-    progress:'Generating {done}/{total}', progressDone:'Done: {ok} generated, {bad} failed',
+    progress:'Generating {done}/{total}', progressColl:'Writing collection names {done}/{total}, then the models', progressDone:'Done: {ok} generated, {bad} failed',
     tourBtn:'Tour', tourTip:'A step-by-step tour of this page', guideBtn:'Guide', guideTip:'The full guide',
     photo:'Photo', noPhoto:'No photo in R2 for this model', allBy:'All creators', noBy:'Unknown',
     review:'Review', rs:{pending:'Pending', approved:'Approved', returned:'Returned'}, allStatus:'All statuses',
@@ -758,7 +758,13 @@ async function startWatch(batchId){
       if (Number(st.pending) === 0 && (!st.collections || Number(st.collections.pending) === 0)) {
         stopWatch(); toast(t('progressDone', { ok:st.generated, bad:st.failed }), 6000); return;
       }
-      $('#prog').textContent = t('progress', { done:Number(st.generated) + Number(st.failed), total:Number(st.total) }); $('#prog').classList.remove('hidden');
+      // Wholesale writes every collection's name and copy first (several minutes for a big batch) and only then the models:
+      // show that phase, or the rows sit on "Waiting" with a 0/N counter and the batch looks stuck
+      const col = st.collections, inCollections = col && Number(col.total) > 0 && Number(col.pending) > 0;
+      $('#prog').textContent = inCollections
+        ? t('progressColl', { done:Number(col.generated) + Number(col.failed), total:Number(col.total) })
+        : t('progress', { done:Number(st.generated) + Number(st.failed), total:Number(st.total) });
+      $('#prog').classList.remove('hidden');
     } catch { /* a missed poll just tries again */ }
     if (!w.stop) w.timer = setTimeout(tick, 4000);
   };
