@@ -567,7 +567,8 @@ ok(/prompt\.system_prompt \+ STAGE_COPY_BATCH_ADDENDUM/.test(api) && /a fact abo
 // Phase 1 of moving prompt editing off Airtable: prompt_rows in Supabase, sync-prompts can publish from them
 {
   const sql121 = read("sql/121_prompt_rows.sql");
-  for (const t of ["prompt_rows", "pim_taxonomy", "prompt_ref_fact_fields", "prompt_ref_attribute_fields"]) {
+  // sql/121 is history: it made the table under its first name, prompt_ref_taxonomy (now pim_taxonomy)
+  for (const t of ["prompt_rows", "prompt_ref_taxonomy", "prompt_ref_fact_fields", "prompt_ref_attribute_fields"]) {
     ok(new RegExp(`create table if not exists ${t}\\b`).test(sql121) && new RegExp(`alter table ${t}\\s+enable row level security`).test(sql121), `${t} exists and is closed to anon / authenticated`);
   }
   ok(/call1_fact_for_ai\s+text\[\]/.test(sql121) && /call2_validation_rules/.test(sql121) && /publish\s+boolean/.test(sql121), "a row holds every Prompt Manager field, linked records as names");
