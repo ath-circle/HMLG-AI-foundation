@@ -1055,22 +1055,9 @@ async function handleStart(payload: StartPayload) {
 
   const mpCode = resolveMarketplaceCode(marketplace);
   if (!(marketplace in MARKETPLACE_CODE)) {
-    // A permanent custom marketplace (Wholesale): must already be a real choice in Airtable
-    // before anything is created in Supabase, or every item in this batch
-    // would fail to write there with a confusing Airtable error instead.
-    let choices: string[];
-    try {
-      choices = await fetchMarketplaceChoices(T_ITEMS);
-    } catch (err) {
-      return json({
-        error: `Could not check "${marketplace}" against Airtable: ${err instanceof Error ? err.message : String(err)}`,
-      }, 502);
-    }
-    if (!choices.includes(marketplace)) {
-      return json({
-        error: `"${marketplace}" is not a Marketplace option in Airtable yet. Open Generation Items, edit any row's Marketplace cell, type "${marketplace}" and choose "Create ${marketplace}", then try again.`,
-      }, 400);
-    }
+    // A permanent custom marketplace (Wholesale). It used to be checked against Airtable's Marketplace options first, which made
+    // starting a batch depend on Airtable being reachable (its monthly API limit being used up blocked every Wholesale batch).
+    // Supabase owns the batch; the Airtable mirror is best-effort (tryAirtable), so only the Supabase row is ensured here.
     await rpc("wf0_ensure_marketplace", { p_marketplace_code: mpCode, p_marketplace_name: marketplace });
   }
 
