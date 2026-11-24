@@ -1223,6 +1223,23 @@ async function adaptPlanColor(item: ItemCtx, plan: Record<string, unknown>): Pro
   return out;
 }
 
+// A strict JSON schema with the keys and shapes of an approved listing (strings, lists of strings, nested objects): what a
+// color-variant follower of a field-by-field scope must return.
+function schemaFromCopy(copy: unknown): Record<string, unknown> {
+  const of = (v: unknown): Record<string, unknown> => {
+    if (Array.isArray(v)) return { type: "array", items: v.length && typeof v[0] === "object" && v[0] !== null ? of(v[0]) : { type: "string" } };
+    if (v && typeof v === "object") {
+      const keys = Object.keys(v as Record<string, unknown>);
+      return {
+        type: "object", additionalProperties: false, required: keys,
+        properties: Object.fromEntries(keys.map((k) => [k, of((v as Record<string, unknown>)[k])])),
+      };
+    }
+    return { type: "string" };
+  };
+  return of(copy && typeof copy === "object" ? copy : {});
+}
+
 async function processFollower(
   item: ItemCtx, airtableBatchId: string, marketplace: string, createdBy: string,
 ): Promise<"generated" | "failed" | "released"> {
@@ -1239,13 +1256,17 @@ async function processFollower(
     `MODEL B (${item.model_number}), color: ${f.own_color}\nFacts for model B:\n${followerFactsText(item)}\n\n` +
     `Return the listing for model B.`;
 
+  // An item written field by field has no Prompt Manager prompt (write_prompt is null, sql/177): its call is built from the
+  // approved copy itself - same keys, same shapes.
+  const wp = item.write_prompt ?? null;
+  const callConfig = wp ? (wp.model_config ?? {}) : fieldModelConfig("gpt-6-luna", 10000, "color_variant");
   const outcome = await callLLMWithRetries(
-    COLOR_ADAPT_SYSTEM, userMsg, item.write_prompt.model_config ?? {}, item.write_prompt.output_schema,
+    COLOR_ADAPT_SYSTEM, userMsg, callConfig, wp ? wp.output_schema : schemaFromCopy(f.copy),
   );
   let parsed = outcome.parsed;
   if (!parsed) return await release("adaptation call failed");
 
-  const outcome2 = await runValidationWithRetries(item.write_prompt, userMsg, parsed);
+  const outcome2 = wp ? await runValidationWithRetries(wp, userMsg, parsed) : { parsed, trace: { valid: true, errors: [], retries: 0 } as ValidationTrace };
   parsed = outcome2.parsed;
   const validation = outcome2.trace;
 
@@ -1256,14 +1277,14 @@ async function processFollower(
     p_parsed: parsed,
     p_sent_system: COLOR_ADAPT_SYSTEM,
     p_sent_user: userMsg,
-    p_prompt_version_id: item.write_prompt.prompt_version_id,
+    p_prompt_version_id: wp?.prompt_version_id ?? null,
     ...(plan && item.select_prompt ? {
       p_selection_prompt_version_id: item.select_prompt.prompt_version_id,
       p_selection_raw: `(copied from ${f.model_number}; color attribute re-picked for ${f.own_color})`,
       p_selection_parsed: plan,
     } : {}),
     p_validation: validation,
-    p_model_config: item.write_prompt.model_config ?? {},
+    p_model_config: wp ? (wp.model_config ?? {}) : { mode: "fields", color_variant: true, model: callConfig.model },
   });
   await rpc("wf2_note_follower", {
     p_batch_item_id: item.batch_item_id,
@@ -1285,7 +1306,7 @@ async function processFollower(
         "Product Description": String(parsed!["product_description"] ?? parsed!["romance_copy"] ?? ""),
         "Feature Bullets": Array.isArray(bullets) ? bullets.join("\n") : "",
         "Raw AI Output": outcome.raw.slice(0, 100_000),
-        "Prompt Used": `${baseCode(item.write_prompt.prompt_code)} v${item.write_prompt.version}`,
+        "Prompt Used": wp ? `${baseCode(wp.prompt_code)} v${wp.version}` : `fields · ${marketplace} · color variant`,
         "Supabase Item ID": item.batch_item_id,
         "Image URL": item.image_url ?? "",
         ...(item.selection_result ? { "Selection Result": SELECTION_LABEL[item.selection_result] ?? item.selection_result } : {}),
