@@ -112,17 +112,20 @@ GRANT ALL ON SCHEMA public TO postgres, anon, authenticated, service_role;
 | Prompt Manager 实际内容（每个平台的 System Prompt / User Template / Validation Rules / Scope） | ✅ `airtable-backup/prompt-manager.json` | 同上，人工把内容抄回新表 |
 | Taxonomy / Fact / Attribute Fields 三张参考表 | ✅ `airtable-backup/*-fields.json` | Taxonomy 还能靠 `scripts/setup_18_push_taxonomy.ps1` 从 Supabase 现有数据重新生成；Fact/Attribute 没有生成脚本，只能照 JSON 手动重建 |
 | Cloudflare Pages 项目本身（项目名、自定义域名绑定） | ❌ | `wrangler pages project create` 之后手动重新绑域名 |
-| Supabase 里的 Prompt 配置：prompt_rows + 三张参考表、字段规则（field_prompt_rules）、品牌语气、类目偏好、合规规则 | ✅ `airtable-backup/prompt-rows.json` | `python scripts/export_prompt_rows.py --restore` 灌回去（upsert，不会发布） |
+| Supabase 里的配置：字段规则（field_prompt_rules）、品牌语气、选择规则、类目偏好、合规规则、prompt_ref 两张字段清单、ERP 翻译表（erp_field_map / erp_value_map / erp_category_map）、set_rollup_fields、pim_taxonomy、共用的 collection 提示词/extract 配置/app_settings，以及字段规则的每个已发布版本 | ✅ `airtable-backup/field-config.json` + `airtable-backup/field-prompt-versions.json` | `python scripts/export_config_backup.py --restore` 灌回去（按主键 upsert，不会发布、不会部署；已存在的版本不覆盖） |
 
-**“update backup” 现在只备份 Supabase**（2026-11-19 起，Airtable 不再备份；上面三行
-Airtable 的文件停在最后一次导出时的样子）。改了 Prompt 配置之后跑：
+**“update backup” 现在只备份 Supabase**（2026-11-19 起，Airtable 不再备份；上面几行
+Airtable 的文件停在最后一次导出时的样子；`airtable-backup/prompt-rows.json` 是 2026-11-24
+删除的旧 Prompt Manager 行的最后一份快照，只作历史存档，不再刷新）。改了配置之后跑：
 
 ```bash
-python scripts/export_prompt_rows.py
+python scripts/export_config_backup.py
 python scripts/regenerate_all_in_one.py
 ```
 
-然后把 `airtable-backup/prompt-rows.json` 和 `sql/ALL_IN_ONE.sql` 的改动提交到 git。
+然后把 `airtable-backup/field-config.json`、`airtable-backup/field-prompt-versions.json` 和
+`sql/ALL_IN_ONE.sql` 的改动提交到 git。（`export_config_backup.py` 取代了已删除的
+`export_prompt_rows.py`；Field Prompt Manager 里未发布的草稿不在备份范围内。）
 这一步不会自动发生，跟 SQL 文件一样靠人工纪律。
 
 **重建 Airtable base 后最大的坑**：新建的表/字段会拿到全新的 ID，跟代码里硬编码的
