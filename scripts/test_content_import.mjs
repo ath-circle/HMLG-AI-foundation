@@ -652,25 +652,6 @@ ok(/prompt\.system_prompt \+ STAGE_COPY_BATCH_ADDENDUM/.test(api) && /a fact abo
   ok(sql126.indexOf("wf0_refresh_bundle_components") > sql126.indexOf("on conflict (product_id, canonical_field_id) do update") && sql126.indexOf("wf0_refresh_bundle_components") < sql126.indexOf("set status = 'APPLIED'"), "...after the values are written, before the batch is closed");
 }
 
-// Component snapshot: selling features and filter style (sql/127), and what the Wholesale SET prompts are shown
-{
-  const { stripTypeScriptTypes } = await import("node:module");
-  const cut = (a, b) => stripTypeScriptTypes(api.slice(api.indexOf(a), api.indexOf(b)));
-  const fns = new Function(cut("function formatBundleComponents", "function renderTemplate") + "\n" + cut("const WHOLESALE_PIECE_KEYS", "async function nextItems") + "\nreturn { formatBundleComponents, trimBundleForWholesale };")();
-  const piece = { model_number: "T-1", description: "Dining Table", long_description: "A table. It is round.", features: ["Brown finish"], selling_features: ["Round: seats six"], fabric_type: "Textured", fabric_content: "100% polyester", fabric_color: "Gray", setup_size_raw: "60 Dia", quantity: 1, filter_style: "Rustic, Transitional", attributes: { rail_to_floor: { v: "26" } } };
-  const item = { facts: { bundle_components: [piece] }, select_facts: { bundle_components: [piece] } };
-  fns.trimBundleForWholesale(item);
-  eq(Object.keys(item.select_facts.bundle_components[0]).sort(), ["description", "fabric_type", "features", "filter_style", "long_description", "model_number", "quantity", "selling_features", "setup_size_raw"], "the Wholesale SET prompts get: model, description, long description, selling features, features, fabric type, size, quantity, style (no color, fabric content or measured attributes)");
-  const text = fns.formatBundleComponents(item.select_facts.bundle_components);
-  ok(text.includes("style Rustic, Transitional") && text.includes("selling features: Round: seats six") && text.includes("fabric Textured") && !/Gray|polyester|rail_to_floor/.test(text), "...and they are written into the prompt, without the color or the fabric content");
-  const other = fns.formatBundleComponents([piece]);
-  ok(other.includes("color Gray") && other.includes("style Rustic, Transitional") && other.includes("selling features: Round: seats six"), "every marketplace's SET prompt prints what the snapshot holds (color, style, selling features), nothing is switched per marketplace");
-  ok(/marketplace === WHOLESALE_MARKETPLACE \? withPhotos\.map\(trimBundleForWholesale\)/.test(api) && (api.match(/\}, marketplace\) as ItemCtx\[\]/g) || []).length === 2, "only a Wholesale batch trims, on both passes");
-  const sql127 = read("sql/127_bundle_components_selling_features_style.sql");
-  ok(/'selling_features',\s+to_jsonb\(selling_features\)/.test(sql127) && /'filter_style',\s+attributes -> 'filter_style' ->> 'v'/.test(sql127) && /'fabric_color',\s+fabric_color/.test(sql127), "sql/127: the snapshot gains selling_features and filter_style and loses nothing");
-  ok(/wf0_refresh_bundle_components/.test(read("sql/126_apply_refreshes_bundles.sql")), "a Content Import apply rebuilds the snapshots (sql/126), so an import made after the set was made reaches it");
-}
-
 // Catalog upload and content import in any order (sql/128)
 {
   const sql128 = read("sql/128_import_order_independent.sql");

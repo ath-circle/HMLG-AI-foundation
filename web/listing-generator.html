@@ -1256,7 +1256,7 @@ var tour = initTour({
       body: { zh: "系统会先确认每个需要的单品都已经在目录里、且类目一致，才会真正建这个 master——任何一条不满足都不会创建。下一步看看结果长什么样。", en: "The system first checks every required component is already in the catalog and that they agree on department — only then does it actually create the master; if either check fails, nothing is created. Next: what the results look like." } },
     { target: "#cbResultsTable", enter: () => { if (isEditorUp) { tourView("upload", { cbModels: true }); tourMockCreateResults(); } }, demo: true, section: TOUR_SEC_UPLOAD,
       title: { zh: "每一行的结果", en: "A result per row" },
-      body: { zh: "<p><b>已创建</b>：组件都齐、类目一致，master 行、组件关系、内容合并（<code>bundle_components</code>）、Set 分类全部自动做完，不用再手动补。</p><p><b>缺单品</b>会列出具体缺哪个；<b>已存在</b>说明这个 master 型号已经在目录里了——去用上面的 Bundle 表上传，补组件关系就行，不用这个工具。</p><br>导览到这里结束，右下角「导览」按钮可以随时重看。", en: "<p><b>Created</b>: every component was found and they agree on department — the master row, its component links, content rollup (<code>bundle_components</code>), and Set classification all happened automatically, nothing left to do by hand.</p><p><b>Missing component(s)</b> lists exactly which one; <b>Already exists</b> means this master model number is already in the catalog — use the Bundle-sheet upload above to add its component links instead of this tool.</p><br>That's the tour — replay it any time from the Tour button at the bottom right." } },
+      body: { zh: "<p><b>已创建</b>：组件都齐、类目一致，master 行、组件关系、Set 分类全部自动做完，不用再手动补。</p><p><b>缺单品</b>会列出具体缺哪个；<b>已存在</b>说明这个 master 型号已经在目录里了——去用上面的 Bundle 表上传，补组件关系就行，不用这个工具。</p><br>导览到这里结束，右下角「导览」按钮可以随时重看。", en: "<p><b>Created</b>: every component was found and they agree on department — the master row, its component links, content rollup (<code>bundle_components</code>), and Set classification all happened automatically, nothing left to do by hand.</p><p><b>Missing component(s)</b> lists exactly which one; <b>Already exists</b> means this master model number is already in the catalog — use the Bundle-sheet upload above to add its component links instead of this tool.</p><br>That's the tour — replay it any time from the Tour button at the bottom right." } },
   ],
 });
 
@@ -1429,7 +1429,7 @@ const X_FACT_GROUPS = [
   ["Copy", ["long_description", "features", "selling_features", "collection_marketing_copy"]],
   ["Size & packing", ["setup_size_raw", "carton_dimension_raw", "cbf", "gross_weight", "net_weight", "pieces_per_carton", "case_pack"]],
   ["Fabric", ["fabric_type", "fabric_color", "fabric_content", "fabric_cleaning_code"]],
-  ["Set pieces", ["bundle_components"]],
+  ["Set pieces", ["set_pieces"]],
 ];
 function xAttrGroup(n) {
   if (n.startsWith("filter_")) return "Marketplace filters";

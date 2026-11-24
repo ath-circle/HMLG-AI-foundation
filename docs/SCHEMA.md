@@ -71,18 +71,17 @@ person changed it to, and nothing ever lets the former clobber the latter.
 - **`set_rollup_fields`** (`sql/168`): the product columns a set takes from its components when
   its own value is empty and the components agree on one value (fabric type / content / color,
   cleaning code, country, collection name, long description); `set_rollup_apply()` does it and
-  `wf0_refresh_bundle_components` calls it. Piece-specific data stays per piece in
-  `bundle_components`.
+  `wf0_refresh_bundle_components` calls it (switched off since `sql/174`; the function is gone since `sql/176`).
 - **ERP-only values** (`sql/171`): `erp_write_products` writes the ERP cell as the value (an empty ERP cell empties
   the field; it used to keep the old value). `erp_clear_non_erp()` empties product fields no ERP row feeds
   (rollup fields on sets and `long_description_imported` texts are left); the pre-clean copy is
   `_bak_pim_before_erp_only`. R2 photos are the only non-ERP data.
-- **Set facts for the AI** (`sql/174`, replaces `sql/172`): `set_rollup_fields` is switched off (all rows inactive) and
+- **Set facts for the AI** (`sql/174`, `175`; replaces `sql/172`): `set_rollup_fields` is switched off (all rows inactive) and
   `v_product_for_ai` is the plain columns again. `ai_facts_fill(product_id, facts)` is called where an AI call's facts are
   built (`wf2_field_context`, `field_test_context`): for a product whose ERP MASTER row has `Single (2)` = False and an
   empty `Bullet Point 2`, each empty fact in its list (description, long_description, setup_size_raw, carton_dimension_raw,
   cbf, weights, features, fabric_*, country_of_origin, selling_features) becomes `{component model: value or ""}`.
-  Nothing is stored. `wf0_refresh_bundle_components` no longer copies features (`sql/173`).
+  Nothing is stored.
 - **`erp_catalog_wide`** (`sql/170`): `erp_catalog_raw` with every Excel column as a real text column (service_role).
 - `assembly_required` is the ERP's `Need Assembled` flag (written by
   `erp_apply_catalog`); the features text is not parsed for it any more.
@@ -133,30 +132,9 @@ Columns split by where they come from:
   Pre-existing set-level labels the website already got right (`"Dining
   Sets"`, `"Bed Frames"`) are left alone; see the full blacklist in that
   file's `derive_product_taxonomy()` body.
-- **`bundle_components`** (jsonb, default `[]`) — as of `sql/88`, only
-  non-empty on a confirmed bundle/master row. A structured rollup of every
-  `product_relations` component's own `model_number`/`description`/
-  `long_description`/`features`/`fabric_type`/`fabric_content`/
-  `setup_size_raw`/`quantity`/`attributes`, built from `v_product_for_ai` /
-  `v_product_facts` (never the raw columns — same AI cost/supplier
-  boundary as everything else in that view). A prompt whitelists it like
-  any other fact to write copy that actually knows what's in the set.
-  Built/refreshed by `wf0_refresh_bundle_components()`, called
-  automatically at the end of `erp_write_relations()` for the master codes
-  that import touched. Deliberately does **not** get written to a master's
-  own `long_description` — confirmed live that a master's own
-  `long_description`, when it has one, is collection-level boilerplate
-  shared verbatim across every product in that collection (e.g. "The
-  Cinderella Collection is your little child's dream...", no per-piece
-  detail), not a description of this specific set, so the two fields serve
-  different jobs and don't need reconciling. Same function also
-  conservatively backfills the master's own `fabric_type`/`fabric_content`
-  (only when every component agrees on one non-null value) and `features`
-  (deduplicated union) when those columns are still empty on the master.
-  Only ever populated for a master that already has components defined —
-  992 master-shaped codes (as of 2026-09-30) have none yet and get neither
-  this nor the taxonomy fix above until their Bundle sheet rows are
-  imported.
+- **`bundle_components`** was dropped in `sql/176`. What the AI reads about a set's pieces is built at call time:
+  `set_pieces` (each component's item type, quantity and attributes, `sql/175`) and the per-component values of
+  the set's empty facts (`sql/174`). Nothing about the pieces is stored on the set.
 - **ERP catalog files** (`Catalog - by model.xlsx`, `Catalog - by
   master.xlsx`, the old Product Info Sheet) — only ever run at small-scale
   validation, never full production volume: `mbs_type`, `homelegance_item_no`,
@@ -270,8 +248,6 @@ model doesn't exist yet in `product_info_master` is skipped, not an error —
 some bundle components are pure sub-identifiers with no catalog row of
 their own; the RPC reports `singles_not_found`/`masters_not_found` counts
 rather than failing the batch over it. As of `sql/88` (2026-09-30),
-`erp_write_relations` also calls `wf0_refresh_bundle_components()` for every
-master code it just wrote a relation for — see `bundle_components` above.
 **Neither that function nor `derive_product_taxonomy()`'s bundle-Set pass
 filters on `product_relations.active`** — both treat any row with
 `relation_type = 'COMPONENT'` as live regardless of `active`, unlike the
@@ -292,11 +268,9 @@ is the components' own descriptions joined with `, `, `internal_category_raw`
 is the shared bare department name so `derive_product_taxonomy()`
 classifies it the same way any naturally-imported bare-department bundle
 would), the `product_relations` links, and calls
-`wf0_refresh_bundle_components()` immediately — a created master comes back
-fully populated, not needing a separate Bundle-sheet upload afterward. Only
+a created master comes back with its relations, not needing a separate Bundle-sheet upload afterward. Only
 these four exact suffixes are recognized; the bedroom/dining `*4`/`*5`/
-`*6`/`*7`/`*9`-style codes (see `bundle_components`'s "992 master-shaped
-codes" note above) are a different, non-fixed composition per code and
+`*6`/`*7`/`*9`-style codes are a different, non-fixed composition per code and
 aren't handled by this rule. Exposed as `listing-api`'s
 `create_bundle_masters` action (same `editor`/`admin` gate as the rest of
 Upload Catalog) and the "Create a Set from the naming rule" box at the
@@ -757,11 +731,7 @@ for those source types is normal, not a failed import.
 ### "What's in this product's master/bundle set?"
 
 ```sql
--- Quick read: the AI-facing rollup, already joined and shaped (sql/88)
-select bundle_components from product_info_master where model_number = '1303K-1CK*';
-
--- The actual relation graph, if you need quantity/relation_type or the
--- rollup is empty (this master has no components defined yet)
+-- The relation graph: components with quantity and relation_type
 select child.model_number, r.relation_type, r.quantity
 from product_relations r
 join product_info_master parent on parent.id = r.parent_product_id
@@ -777,11 +747,8 @@ join product_info_master child  on child.id  = r.child_product_id
 where child.model_number = '<component model>' and r.active;
 ```
 
-`bundle_components` (see Product data above) is a point-in-time snapshot —
-it only reflects a component's own facts as of the last
-`wf0_refresh_bundle_components()` run, so re-run it (or re-import the
-Bundle sheet) after editing a component's own `long_description`/
-`features`/etc. if the set's copy needs to see the change.
+What the AI reads for a set (`set_pieces`, per-component facts) is computed from these relations and the components' own
+fields each time, so a change shows up in the next generation.
 
 See `product_relations` above for where the relation data comes from — the
 Upload Catalog tab's "Bundle" path is the one to re-run for a full-scale refresh;
@@ -1029,8 +996,8 @@ match there always means "flag for a person," never an automatic verdict.
   redeploy: `update product_info_master set internal_item_type = '<new>'
   where internal_item_type = '<old>'` — but check `prompt_version_scopes`
   first, since a live scope keyed on the old label would stop matching.
-  `wf0_refresh_bundle_components()`/`derive_product_taxonomy()`'s bundle
-  pass don't filter on `product_relations.active` — see the
+  `derive_product_taxonomy()`'s bundle
+  pass doesn't filter on `product_relations.active` — see the
   `product_relations` caveat above.
 - `wf0_create_bundle_master()`'s synthesized `description` (`sql/89`,
   2026-09-30) is the components' own full descriptions joined with `, `

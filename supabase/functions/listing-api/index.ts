@@ -597,45 +597,7 @@ async function callLLMWithRetries(
   return { raw, parsed };
 }
 
-// bundle_components (a set's per-piece rollup, sql/88) is a list of objects, so the
-// generic `Array.isArray(v) ? v.join("; ")` below would print "[object Object]".
-// Per piece: what it is, how many, size / color / fabric, its features, and its own
-// description (the piece's long_description). Pieces of one collection repeat the same
-// introductory sentences, so a sentence already shown for an earlier piece is dropped
-// from the later ones. Measured attributes are left out (the set's {attributes} slot
-// already carries the whitelisted ones).
-function formatBundleComponents(v: unknown): string | null {
-  if (!Array.isArray(v) || v.length === 0 || typeof v[0] !== "object" || v[0] === null) return null;
-  const pieces = v as Array<Record<string, unknown>>;
-  const total = pieces.reduce((n, p) => n + (Number(p.quantity) || 1), 0);
-  const seen = new Set<string>();
-  const lines = pieces.map((p, i) => {
-    const qty = Number(p.quantity) || 1;
-    // "(3) Queen Bed": the "(3)" is a carton count, not a piece count - drop it.
-    const name = String(p.description ?? "").replace(/^\s*\(\d+(?:\/\d+)?\)\s*/, "").trim() || "(piece)";
-    const facts: string[] = [];
-    if (p.setup_size_raw) facts.push(`size ${p.setup_size_raw}`);
-    if (p.fabric_color) facts.push(`color ${p.fabric_color}`);
-    if (p.filter_style) facts.push(`style ${p.filter_style}`);
-    const fabric = [p.fabric_type, p.fabric_content].filter(Boolean).join(", ");
-    if (fabric) facts.push(`fabric ${fabric}`);
-    const out = [`  ${i + 1}. ${name} x${qty}${facts.length ? " - " + facts.join(" | ") : ""}`];
-    if (Array.isArray(p.features) && p.features.length) out.push(`     features: ${p.features.join("; ")}`);
-    if (Array.isArray(p.selling_features) && p.selling_features.length) out.push(`     selling features: ${p.selling_features.join(" | ")}`);
-    const desc = String(p.long_description ?? "").trim();
-    if (desc) {
-      const fresh = desc.split(/(?<=[.!?])\s+/).filter((s) => {
-        const key = s.toLowerCase().replace(/\s+/g, " ").trim();
-        if (!key || seen.has(key)) return false;
-        seen.add(key);
-        return true;
-      });
-      if (fresh.length) out.push(`     description: ${fresh.join(" ")}`);
-    }
-    return out.join("\n");
-  });
-  return `${total} pieces in this set\n${lines.join("\n")}`;
-}
+const isPlainObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 function renderTemplate(
   tpl: string,
@@ -651,15 +613,9 @@ function renderTemplate(
   // them field-specific instructions a packed line can't carry) packed
   // into one line, so a new Fact for AI never requires a template edit.
   const packedFacts = Object.entries(facts)
-    .filter(([k, v]) => k !== "features" && k !== "long_description" && k !== "bundle_components" && v !== null && v !== undefined)
-    .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join("; ") : v}`)
+    .filter(([k, v]) => k !== "features" && k !== "long_description" && v !== null && v !== undefined)
+    .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.map((x) => (isPlainObject(x) ? JSON.stringify(x) : x)).join("; ") : isPlainObject(v) ? JSON.stringify(v) : v}`)
     .join("; ");
-  // bundle_components is multi-line (one line per piece), so it goes under the
-  // packed line instead of inside it; empty for anything that is not a set.
-  const bundleText = formatBundleComponents(facts.bundle_components);
-  const factBundleText = bundleText
-    ? `${packedFacts}${packedFacts ? "\n\n" : ""}bundle_components: ${bundleText}`
-    : packedFacts;
   // System Prompts across all four marketplaces call these "Existing
   // Features" / "Existing Long Description" throughout, so templates
   // drafted straight in Airtable naturally reach for these names instead
@@ -671,7 +627,7 @@ function renderTemplate(
   };
   return tpl.replace(/\{(\w+)\}/g, (_m, rawKey: string) => {
     if (rawKey === "attributes") return attrText || "(none)";
-    if (rawKey === "additional_verified_facts") return factBundleText || "(none)";
+    if (rawKey === "additional_verified_facts") return packedFacts || "(none)";
     // WRITE-stage slot: the Stage 1 (SELECT) Content Plan, rendered as
     // readable JSON. In the two-stage path this is what WRITE is driven
     // by instead of raw facts/attributes (see the SELECT/WRITE split in
@@ -686,8 +642,9 @@ function renderTemplate(
     const key = FIELD_ALIASES[rawKey] ?? rawKey;
     const v = facts[key];
     if (v === undefined || v === null) return "(not provided)";
-    if (key === "bundle_components") return formatBundleComponents(v) ?? "(not provided)";
     if (Array.isArray(v)) return "\n" + v.map((x) => `  - ${x}`).join("\n");
+    // a set's per-piece facts and set_pieces (sql/174, 175) are {piece model number: value} objects
+    if (isPlainObject(v)) return "\n" + JSON.stringify(v, null, 2);
     return String(v);
   });
 }
@@ -1225,10 +1182,7 @@ function followerFactsText(item: ItemCtx): string {
   const lines: string[] = [];
   for (const [k, v] of Object.entries(facts ?? {})) {
     if (v === null || v === undefined) continue;
-    if (k === "bundle_components") {
-      const b = formatBundleComponents(v);
-      if (b) lines.push(`bundle_components:\n${b}`);
-    } else if (Array.isArray(v)) {
+    if (Array.isArray(v)) {
       lines.push(`${k}:\n${v.map((x) => `  - ${x}`).join("\n")}`);
     } else {
       lines.push(`${k}: ${v}`);
@@ -1441,26 +1395,9 @@ function attachPhotos(item: ItemCtx): ItemCtx {
   item.photo_labels = labels;
   return item;
 }
-// A set's bundle_components snapshot (sql/127) holds more per piece than any one marketplace wants (the others' titles read its
-// color, for one). The Wholesale SET prompts are shown only: model, description, long description, selling features, features, fabric
-// type, size, quantity and style (filter_style). formatBundleComponents prints whatever a piece holds, so the others still see all of it.
-const WHOLESALE_PIECE_KEYS = ["model_number", "description", "long_description", "selling_features", "features", "fabric_type", "setup_size_raw", "quantity", "filter_style"];
-function trimBundleForWholesale(item: ItemCtx): ItemCtx {
-  for (const facts of [item.facts, item.select_facts] as (Record<string, unknown> | undefined)[]) {
-    const b = facts?.bundle_components;
-    if (!facts || !Array.isArray(b)) continue;
-    facts.bundle_components = b.map((piece) => {
-      const out: Record<string, unknown> = {};
-      for (const k of WHOLESALE_PIECE_KEYS) if (piece && piece[k] !== undefined && piece[k] !== null) out[k] = piece[k];
-      return out;
-    });
-  }
-  return item;
-}
 async function nextItems(args: Record<string, unknown>, marketplace = ""): Promise<ItemCtx[]> {
   const items = await rpc("wf2_next_items", args) as ItemCtx[];
-  const withPhotos = (items ?? []).map(attachPhotos);
-  return marketplace === WHOLESALE_MARKETPLACE ? withPhotos.map(trimBundleForWholesale) : withPhotos;
+  return (items ?? []).map(attachPhotos);
 }
 // With more than one photo the model needs to know which is which.
 function withPhotoLabels(msg: string, item: ItemCtx): string {
