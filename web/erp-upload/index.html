@@ -56,7 +56,7 @@
 
     <div class="card">
       <h2><span class="step">2</span><span data-i18n="pg.s2">看这次会改什么</span></h2>
-      <p class="hint" data-i18n="pg.s2hint">只比较、不写入。“ERP 为空”的列不会清掉现有值；已经被 New Arrival 文案导入过的 long_description 不会被覆盖。</p>
+      <p class="hint" data-i18n="pg.s2hint">只比较、不写入。ERP 为空的列写入时会清空产品里的现值；已经被 New Arrival 文案导入过的 long_description 不会被覆盖。</p>
       <div class="row">
         <button class="btn" id="status" data-i18n="pg.refresh">刷新状态</button>
         <button class="btn" id="diff" data-i18n="pg.diff">预览变化</button>
@@ -81,12 +81,12 @@ import { sb, $, esc, initPrefs, initAuth, t, addStrings } from '../export-templa
 addStrings({
   zh: {
     'pg.title': 'ERP 产品目录',
-    'pg.hint': '<li>产品资料以 <b>ERP 导出</b>为准，网站导出已停用。</li><li>只有 <code>editor</code> / <code>admin</code> 能用这一页。</li><li>文件里的重复列名会自动改名：第二个 <code>Master</code> 叫 <code>Master (2)</code>，以此类推。</li><li>空单元格<b>不会清掉</b>产品里已有的值。</li>',
+    'pg.hint': '<li>产品资料以 <b>ERP 导出</b>为准，网站导出已停用。</li><li>只有 <code>editor</code> / <code>admin</code> 能用这一页。</li><li>文件里的重复列名会自动改名：第二个 <code>Master</code> 叫 <code>Master (2)</code>，以此类推。</li><li>ERP 里的空单元格会<b>清空</b>产品里对应的字段（ERP 是唯一来源）；套装的空字段在生成时才从组件补，不写进数据库。</li>',
     'pg.s1': '选择 ERP 导出文件并存入数据库',
     'pg.s1hint': '读取文件第一个工作表。文件在这个浏览器标签页里解析，ERP 的每一列原样存进 ERP 原始表，这一步不改产品资料。',
     'pg.store': '存入 ERP 原始表',
     'pg.s2': '看这次会改什么',
-    'pg.s2hint': '只比较、不写入。“ERP 为空”的列不会清掉现有值；已经被 New Arrival 文案导入过的 long_description 不会被覆盖。',
+    'pg.s2hint': '只比较、不写入。ERP 为空的列写入时会清空产品里的现值；已经被 New Arrival 文案导入过的 long_description 不会被覆盖。',
     'pg.refresh': '刷新状态', 'pg.diff': '预览变化',
     'pg.s3': '写入产品资料',
     'pg.s3hint': '把有变化的 ERP 行写进产品表、UPC、属性和套装组件。可以重复点，已经写过的行不会再处理。',
@@ -100,7 +100,7 @@ addStrings({
     'pg.stored': '已存入：<b>{n}</b> 行新增，<b>{c}</b> 行有变化，<b>{u}</b> 行没变。',
     'pg.st.lines': 'ERP 原始表行数', 'pg.st.models': '不同型号', 'pg.st.pendingModels': '待写入的型号', 'pg.st.pendingMasters': '待更新组件的套装',
     'pg.st.last': '最近一次文件',
-    'pg.diff.field': '字段', 'pg.diff.same': '一致', 'pg.diff.differ': '会改变', 'pg.diff.dbEmpty': '现在为空、ERP 有值', 'pg.diff.erpEmpty': 'ERP 为空、保持现值',
+    'pg.diff.field': '字段', 'pg.diff.same': '一致', 'pg.diff.differ': '会改变', 'pg.diff.dbEmpty': '现在为空、ERP 有值', 'pg.diff.erpEmpty': 'ERP 为空、写入后会清空',
     'pg.diff.pending': '待写入的型号', 'pg.diff.new': '其中数据库里还没有的型号',
     'pg.diff.none': '没有待写入的变化。',
     'pg.applying': '写入中… 型号还剩 {a}，套装还剩 {b}',
@@ -109,12 +109,12 @@ addStrings({
   },
   en: {
     'pg.title': 'ERP Catalog',
-    'pg.hint': '<li>Product data now comes from the <b>ERP export</b>; the website export is retired.</li><li>Only <code>editor</code> / <code>admin</code> accounts can use this page.</li><li>Repeated column names are renamed: the second <code>Master</code> becomes <code>Master (2)</code>, and so on.</li><li>An empty cell <b>never clears</b> a value the product already has.</li>',
+    'pg.hint': '<li>Product data now comes from the <b>ERP export</b>; the website export is retired.</li><li>Only <code>editor</code> / <code>admin</code> accounts can use this page.</li><li>Repeated column names are renamed: the second <code>Master</code> becomes <code>Master (2)</code>, and so on.</li><li>An empty ERP cell <b>empties</b> the matching product field (the ERP is the only source); a set's empty fields are filled from its components only when the AI reads them, never stored.</li>',
     'pg.s1': 'Choose the ERP export file and store it',
     'pg.s1hint': 'Reads the first sheet. The file is parsed in this browser tab and every ERP column is stored as-is in the ERP raw table. This step does not change product data.',
     'pg.store': 'Store in the ERP raw table',
     'pg.s2': 'See what this would change',
-    'pg.s2hint': 'Compare only, nothing is written. A column that is empty in the ERP never clears the current value; a long_description already imported from New Arrival copy is not overwritten.',
+    'pg.s2hint': 'Compare only, nothing is written. A column that is empty in the ERP empties the current value when written; a long_description already imported from New Arrival copy is not overwritten.',
     'pg.refresh': 'Refresh status', 'pg.diff': 'Preview changes',
     'pg.s3': 'Write to product data',
     'pg.s3hint': 'Writes the changed ERP lines to the product table, UPC, attributes and set components. Safe to click again: lines already written are skipped.',
@@ -128,7 +128,7 @@ addStrings({
     'pg.stored': 'Stored: <b>{n}</b> new lines, <b>{c}</b> changed, <b>{u}</b> unchanged.',
     'pg.st.lines': 'Lines in the ERP raw table', 'pg.st.models': 'Distinct models', 'pg.st.pendingModels': 'Models waiting to be written', 'pg.st.pendingMasters': 'Sets waiting for a component update',
     'pg.st.last': 'Latest file',
-    'pg.diff.field': 'Field', 'pg.diff.same': 'Same', 'pg.diff.differ': 'Would change', 'pg.diff.dbEmpty': 'Empty now, ERP has a value', 'pg.diff.erpEmpty': 'Empty in ERP, current value kept',
+    'pg.diff.field': 'Field', 'pg.diff.same': 'Same', 'pg.diff.differ': 'Would change', 'pg.diff.dbEmpty': 'Empty now, ERP has a value', 'pg.diff.erpEmpty': 'Empty in ERP, cleared when written',
     'pg.diff.pending': 'Models waiting to be written', 'pg.diff.new': 'of which not in the database yet',
     'pg.diff.none': 'Nothing pending.',
     'pg.applying': 'Writing… models left {a}, sets left {b}',
