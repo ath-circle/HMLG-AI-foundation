@@ -43,6 +43,14 @@ const SB_URL = Deno.env.get("SB_URL") ?? Deno.env.get("SUPABASE_URL")!;
 const SB_KEY =
   Deno.env.get("SB_SERVICE_ROLE_KEY") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
+// Compares two secrets without stopping at the first character that differs.
+function sameSecret(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
 // Shared passcode for the web form. Checked here rather than in the page, so
 // it never appears in the HTML source — someone who finds the URL and reads
 // the source still cannot start a run or spend OpenAI credits.
@@ -2713,57 +2721,6 @@ async function handleSaveReviewed(payload: { marketplace?: string }) {
 }
 
 // -------------------------------------------------------------
-// action: diag
-// Answers "which Airtable identity and which base is this function actually
-// using", so a permissions error can be traced to the real cause instead of
-// being guessed at. Never returns the token itself — only what it can see.
-// -------------------------------------------------------------
-async function handleDiag() {
-  const out: Record<string, unknown> = {
-    airtable_base_id_secret: AIRTABLE_BASE_ID,
-    airtable_token_present: Boolean(AIRTABLE_API_KEY),
-    airtable_token_prefix: AIRTABLE_API_KEY ? AIRTABLE_API_KEY.slice(0, 7) + "..." : null,
-    airtable_token_length: AIRTABLE_API_KEY?.length ?? 0,
-  };
-
-  // Who does Airtable think this token is?
-  try {
-    const r = await fetch("https://api.airtable.com/v0/meta/whoami", {
-      headers: { Authorization: `Bearer ${AIRTABLE_API_KEY}` },
-    });
-    out.whoami = r.ok ? await r.json() : { status: r.status, body: await r.text() };
-  } catch (e) { out.whoami = String(e); }
-
-  // Which bases can it reach? If "Listing Content" is absent, the token is not the
-  // one that was granted access, whatever the Airtable UI shows.
-  try {
-    const r = await fetch("https://api.airtable.com/v0/meta/bases", {
-      headers: { Authorization: `Bearer ${AIRTABLE_API_KEY}` },
-    });
-    if (r.ok) {
-      const d = await r.json();
-      out.visible_bases = (d.bases ?? []).map((b: { id: string; name: string; permissionLevel?: string }) =>
-        ({ id: b.id, name: b.name, permission: b.permissionLevel }));
-      out.configured_base_visible =
-        (d.bases ?? []).some((b: { id: string }) => b.id === AIRTABLE_BASE_ID);
-    } else {
-      out.visible_bases = { status: r.status, body: await r.text() };
-    }
-  } catch (e) { out.visible_bases = String(e); }
-
-  // Can it actually read the Batches table it needs to write to?
-  try {
-    const r = await fetch(
-      `https://api.airtable.com/v0/${AIRTABLE_BASE_ID}/${encodeURIComponent(T_BATCHES)}?maxRecords=1`,
-      { headers: { Authorization: `Bearer ${AIRTABLE_API_KEY}` } },
-    );
-    out.can_read_batches = r.ok ? true : { status: r.status, body: await r.text() };
-  } catch (e) { out.can_read_batches = String(e); }
-
-  return json(out);
-}
-
-// -------------------------------------------------------------
 // Collection Names tab — resolve/generate/confirm
 //
 // Paste model numbers -> look up their internal collection_name in
@@ -3720,10 +3677,10 @@ Deno.serve(async (req) => {
 
   try {
     // "process" is the one exception below: it's only ever called by this
-    // function on itself (see spawnRound()), passing the passcode through
-    // from its own environment, so there's no browser caller to resolve a
-    // role for. Every action a browser can reach now requires a real
-    // signed-in account, at minimum — see requireAnyRole().
+    // function on itself (see spawnRound()), so there's no browser caller to
+    // resolve a role for; it is checked against the service key instead.
+    // Every action a browser can reach requires a real signed-in account,
+    // at minimum — see requireAnyRole().
     if (action === "start")   {
       await requireAnyRole(req);
       if (String(payload.marketplace ?? "").trim() === WHOLESALE_MARKETPLACE) await requireEditorUp(req);
@@ -3731,6 +3688,12 @@ Deno.serve(async (req) => {
     }
     if (action === "process") {
       if (!payload.batch_id) return json({ error: "batch_id is required" }, 400);
+      // Only this function's own self-call (spawnRound) may drive the worker: it sends the service key in
+      // Authorization, which nothing outside the function holds. A browser, or anyone who guessed a batch id, gets 401.
+      if (!sameSecret(req.headers.get("authorization") ?? "", `Bearer ${SB_KEY}`)) {
+        console.error("process refused: Authorization is not the service key");
+        return json({ error: "Not allowed." }, 401);
+      }
       return await guardedProcess(payload as unknown as ProcessPayload);
     }
     if (action === "resume_chain") {
@@ -3758,7 +3721,6 @@ Deno.serve(async (req) => {
       await requireAnyRole(req);
       return await handleCancel(payload as CancelPayload);
     }
-    if (action === "diag") return await handleDiag();
     // list_batches is dual-purpose — the Payload Viewer's batch dropdown
     // (admin-only) AND the plain "Resume a batch" box everyone gets on the
     // Generate tab (paste a Batch Code, any role) — so it only needs a real
