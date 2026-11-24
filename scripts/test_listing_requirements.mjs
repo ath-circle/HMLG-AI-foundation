@@ -140,9 +140,10 @@ test('a line break in fixed text survives parsing and the CSV format column', ()
   assert.equal(tokens.filter(t => t.t === 'attr').length, 2)
 })
 
-test('every fact and attribute name in the Airtable backup has a group', () => {
-  const names = ['fact-fields', 'attribute-fields'].flatMap(f =>
-    JSON.parse(fs.readFileSync(new URL(`../airtable-backup/${f}.json`, import.meta.url), 'utf8')).map(r => r.fields['Field Name']))
+test('every fact and attribute name in the field-prompt reference lists has a group', () => {
+  // prompt_ref_fact_fields / prompt_ref_attribute_fields as saved by scripts/export_config_backup.py
+  const cfg = JSON.parse(fs.readFileSync(new URL('../airtable-backup/field-config.json', import.meta.url), 'utf8'))
+  const names = [...cfg.prompt_ref_fact_fields, ...cfg.prompt_ref_attribute_fields].map(r => r.name)
   assert.ok(names.length >= 60)
   assert.deepEqual(names.filter(n => fieldGroup(n) === 'other'), [])
   assert.ok(FIELD_GROUPS.every(g => g.zh && g.en))

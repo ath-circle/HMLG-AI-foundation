@@ -393,7 +393,7 @@ const { stallWatch } = await import(pathToFileURL(path.join(ROOT, "web/stall-wat
 {
   let clock = 0;
   const calls = [];
-  const check = stallWatch({ call: async (b) => { calls.push(b); return { resumed: true }; }, batchId: "B1", airtableBatchId: "rec1", createdBy: "me", stallMs: 1000, now: () => clock });
+  const check = stallWatch({ call: async (b) => { calls.push(b); return { resumed: true }; }, batchId: "B1", createdBy: "me", stallMs: 1000, now: () => clock });
   const st = (g) => ({ generated: g, failed: 0, pending: 5 });
   await check(st(1)); clock = 900; await check(st(1));
   eq(calls.length, 0, "a quiet batch is left alone until the stall time has passed");
@@ -401,7 +401,7 @@ const { stallWatch } = await import(pathToFileURL(path.join(ROOT, "web/stall-wat
   eq(calls.length, 0, "progress restarts the clock");
   clock = 2600;
   const r = await check(st(2));
-  eq([calls.length, r, calls[0]?.action, calls[0]?.batch_id, calls[0]?.airtable_batch_id], [1, true, "resume_chain", "B1", "rec1"], "after the stall time it asks the server to restart the chain");
+  eq([calls.length, r, calls[0]?.action, calls[0]?.batch_id, "airtable_batch_id" in calls[0]], [1, true, "resume_chain", "B1", false], "after the stall time it asks the server to restart the chain");
   clock = 3000; await check(st(2));
   eq(calls.length, 1, "it waits a full stall period before asking again");
   clock = 9000; await check({ generated: 5, failed: 0, pending: 0 });
@@ -433,28 +433,6 @@ ok(/writeStageSingle\(prompt, g, takenNames\)/.test(api) && /if \(g\.catalog_nam
 ok(/checkStageOutput\(\{ collection_name: c\.name, collection_copy: item\.collection_copy \}, \{ \.\.\.c\.g, catalog_name: c\.name \}, null\)/.test(api), "each collection in a batched answer is checked on its own (length, '!', name kept)");
 ok(/had no entry for this collection/.test(api) && /String\(a\?\.key\) === String\(i \+ 1\)/.test(api), "a collection missing from the batched answer fails alone, with a reason");
 ok(/prompt\.system_prompt \+ STAGE_COPY_BATCH_ADDENDUM/.test(api) && /a fact about one collection must never appear in another/.test(api), "the saved one-collection prompt is kept; the code adds the several-collections rules");
-
-// Airtable API calls: the base's free plan is 1,000 a month and was at 6,164.
-{
-  const { ItemQueue } = await import(pathToFileURL(path.join(ROOT, "supabase/functions/_shared/item-queue.ts")).href);
-  const sent = [];
-  const errors = [];
-  const q = new ItemQueue(async (rows) => { sent.push(rows.map((r) => r.id)); if (rows.some((r) => r.bad)) throw new Error("INVALID"); }, 6, (what, err) => errors.push(what));
-  for (let i = 1; i <= 13; i++) await q.add("B1", "row " + i, { id: i });
-  eq(sent, [[1, 2, 3, 4, 5, 6], [7, 8, 9, 10, 11, 12]], "rows go six to a call as soon as six are queued");
-  eq(q.pending("B1"), 1, "the rest wait for the end of the round");
-  await q.flush("B1");
-  eq(sent[2], [13], "flush sends what is left");
-  await q.add("B2", "x", { id: "a" }); await q.add("B1", "y", { id: "b" });
-  eq([q.pending("B1"), q.pending("B2")], [1, 1], "each batch has its own queue");
-  sent.length = 0;
-  await q.add("B3", "good 1", { id: 1 }); await q.add("B3", "bad", { id: 2, bad: true }); await q.add("B3", "good 2", { id: 3 });
-  await q.flush("B3");
-  eq([sent, errors], [[[1, 2, 3], [1], [2], [3]], ["bad"]], "a group Airtable rejects is retried row by row, so one bad row costs only itself");
-  eq(new ItemQueue(async () => {}, 99, () => {}).size, 10, "never more than Airtable's 10 rows per call");
-  ok(!/atCreate\(T_ITEMS, \[\{/.test(api) && (api.match(/await queueItem\(/g) || []).length >= 10, "every Generation Items write goes through the queue");
-  ok(/await itemQueue\.flush\(airtableBatchId\);/.test(api) && /AT_ITEMS_PER_CALL = 6/.test(api), "the queue is flushed at the end of every round, six rows per call");
-}
 
 // Models of a round run three at a time; OpenAI rate limits are waited out.
 {
@@ -554,26 +532,6 @@ ok(/prompt\.system_prompt \+ STAGE_COPY_BATCH_ADDENDUM/.test(api) && /a fact abo
   ok(rulesJson.required.length > 10 && rulesJson.exclusive.length > 5, "the template's rules were extracted (scripts/extract_template_rules.mjs)");
   const builder = read("scripts/build_wholesale_attribute_prompts.py");
   ok(/def required_bullet/.test(builder) && !/def exclusive_bullet/.test(builder) && !/## Required attributes/.test(builder) && /RULES_HEAD\.format\(cat=cat\) \+ required_bullet\(cat, options\)/.test(builder), "the category prompts get the required attributes as one short bullet in General; the 'only one' boxes are enforced at export, not in the prompt");
-}
-
-// Generation Items / Batches are also written to Supabase (generation_items / generation_batches)
-{
-  const { itemRow, itemRows, batchRow, airtableIds } = await import(pathToFileURL(path.join(ROOT, "supabase/functions/_shared/gen-mirror.ts")).href);
-  const id1 = "11111111-1111-4111-8111-111111111111", id2 = "22222222-2222-4222-8222-222222222222";
-  const row = itemRow({ "Model Number": "A-1", Batch: ["recX"], Marketplace: "Wayfair", "Created By": "me", Status: "Needs Review", "Product Description": "d", "Feature Bullets": "b", "Supabase Item ID": id1, Notes: "" });
-  eq([row.batch_item_id, row.model_number, row.status, row.product_description, row.notes, row.raw_ai_output], [id1, "A-1", "Needs Review", "d", null, null], "an Airtable item becomes a generation_items row; empty cells are null, every column is present");
-  eq(Object.keys(itemRow({ "Supabase Item ID": id1 })).length, Object.keys(row).length, "a record with few fields still has every column (a bulk upsert must not null the others by leaving them out)");
-  eq(itemRow({ "Model Number": "A-1" }), null, "a record with no Supabase item is not mirrored");
-  eq(itemRows([{ "Supabase Item ID": id1, Status: "Error" }, { "Supabase Item ID": id1, Status: "Needs Review" }, { "Supabase Item ID": id2 }]).map((r) => [r.batch_item_id, r.status]), [[id1, "Needs Review"], [id2, null]], "two writes for one item in a group: the last wins");
-  eq(batchRow("B", { Status: "Completed", "Progress Log": "x" }), { batch_id: "B", status: "Completed", progress_log: "x" }, "a later batch write carries only what changed");
-  eq(batchRow("B", { "Batch Code": "WS-1", "Item Count": 3 }), { batch_id: "B", batch_code: "WS-1", item_count: 3 }, "the batch row at start");
-  eq(airtableIds([{ "Supabase Item ID": id1 }, { "Model Number": "x" }, { "Supabase Item ID": id2 }], [{ id: "rec1" }, { id: "rec2" }, { id: "rec3" }]), [{ batch_item_id: id1, airtable_record_id: "rec1" }, { batch_item_id: id2, airtable_record_id: "rec3" }], "Airtable's new record ids are paired with the Supabase items");
-  ok(/async function sendItems/.test(api) && /await mirrorItems\(rows\);\s*const created = await atCreate\(T_ITEMS, rows\)/.test(api), "an item group goes to Supabase first, then to Airtable");
-  ok((api.match(/await mirrorBatch\(/g) || []).length >= 5, "the batch row is mirrored at start, when finished (both paths) and when cancelled");
-  ok(/generation_items\?batch_item_id=in\./.test(api), "'Exported' is mirrored too");
-  ok(/catch \(err\) \{ console\.error\(`\[mirror\]/.test(api), "a failed Supabase mirror is logged and never stops the batch");
-  const sql123 = read("sql/123_generation_mirror.sql");
-  ok(/batch_item_id\s+uuid primary key references batch_items\(id\)/.test(sql123) && /batch_id\s+uuid primary key references batches\(id\)/.test(sql123) && /revoke all on generation_items, generation_batches/.test(sql123), "sql/123: the two tables are keyed by the Supabase ids and closed to anon / authenticated");
 }
 
 // The whole collection gets the same Style 1-3 (sql/124)

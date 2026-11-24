@@ -6,7 +6,7 @@
 // waiting, it asks the server to start a fresh chain ("resume_chain"). The server refuses
 // while a live chain still holds the batch, so a slow batch is never doubled up.
 
-export function stallWatch({ call, batchId, airtableBatchId = "", createdBy = "", stallMs = 240000, now = Date.now }) {
+export function stallWatch({ call, batchId, createdBy = "", stallMs = 240000, now = Date.now }) {
   let sig = null;
   let since = now();
   return async function check(st) {
@@ -17,7 +17,7 @@ export function stallWatch({ call, batchId, airtableBatchId = "", createdBy = ""
     if (t - since < stallMs) return false;
     since = t; // wait a full stall period again before the next attempt
     try {
-      const r = await call({ action: "resume_chain", batch_id: batchId, airtable_batch_id: airtableBatchId, created_by: createdBy });
+      const r = await call({ action: "resume_chain", batch_id: batchId, created_by: createdBy });
       return r?.resumed === true;
     } catch {
       return false; // a failed nudge must never break the progress view

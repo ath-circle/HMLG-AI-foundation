@@ -1,9 +1,10 @@
 """Deploy one Edge Function through the Management API (no Supabase CLI needed).
 
-  python scripts/deploy_function.py listing-api supabase/functions/_shared/marketplaces.ts supabase/functions/_shared/item-queue.ts
+  python scripts/deploy_function.py listing-api supabase/functions/_shared/marketplaces.ts
 
 The first argument is the function's slug; the rest are extra files (repo-relative) the function imports.
-verify_jwt is kept as the function has it now (listing-api: off, sync-prompts: on).
+verify_jwt is kept as the function has it now (a function that does not exist yet is created with it off).
+NOTE: this deploys the files in the WORKING TREE, not HEAD - check `git status` / `git diff -- supabase/` first.
 """
 import json
 import os

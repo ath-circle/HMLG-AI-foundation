@@ -22,22 +22,18 @@
 //   other's work. Every background round is bound to one batch_id.
 //
 // Trust boundary — this matters:
-//   The browser only ever holds the Supabase anon key, which grants nothing on
-//   its own. The Airtable token, the OpenAI key and the service role key exist
-//   only in this function's server-side environment and never reach the client.
+//   The browser only ever holds the Supabase publishable key, which grants nothing on
+//   its own. The OpenAI key and the service role key exist only in this function's
+//   server-side environment and never reach the client.
 //
-// Env vars: AIRTABLE_API_KEY / AIRTABLE_BASE_ID / OPENAI_API_KEY
+// Env vars: OPENAI_API_KEY (and optionally APP_PASSCODE, PHOTO_REQUIRED, WORD_VALIDATION, R2_IMAGE_BASE)
 //           SB_URL, SB_SERVICE_ROLE_KEY injected by the platform.
 // =============================================================
 
 import { Image } from "https://deno.land/x/imagescript@1.2.17/mod.ts";
 import { encodeBase64 } from "https://deno.land/std@0.224.0/encoding/base64.ts";
 import { MARKETPLACE_CODE, PERMANENT_MARKETPLACES, resolveMarketplaceCode, batchCodePrefix } from "../_shared/marketplaces.ts";
-import { ItemQueue } from "../_shared/item-queue.ts";
-import { airtableIds, batchRow, itemRows } from "../_shared/gen-mirror.ts";
 
-const AIRTABLE_API_KEY = Deno.env.get("AIRTABLE_API_KEY")!;
-const AIRTABLE_BASE_ID = Deno.env.get("AIRTABLE_BASE_ID")!;
 const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY")!;
 const SB_URL = Deno.env.get("SB_URL") ?? Deno.env.get("SUPABASE_URL")!;
 const SB_KEY =
@@ -64,39 +60,6 @@ function sameSecret(a: string, b: string): boolean {
 // Leaving APP_PASSCODE unset keeps the endpoint open, so adding the secret is
 // what switches protection on.
 const APP_PASSCODE = Deno.env.get("APP_PASSCODE") ?? "";
-
-const T_BATCHES = "Batches";
-const T_ITEMS = "Generation Items";
-const T_COLLECTIONS = "Marketplace Collection Names";
-
-// Turned off 2026-10-01: the Airtable "Marketplace Collection Names" table
-// was wiped on purpose (not needed as a review surface right now) and
-// confirmed collection names live in Supabase only until this is flipped
-// back on. Flip back to true to resume pushing confirms there - the push
-// code itself (handleConfirmCollectionNames below) is untouched, just
-// gated on this flag, so nothing else needs to change to re-enable it.
-const PUSH_COLLECTION_NAMES_TO_AIRTABLE = false;
-
-// Generation Items' "Notes" field is reserved for the human reviewer — a
-// normal successful generation (Status: Needs Review) leaves it empty
-// rather than auto-filling it with a trace summary that crowded out the
-// column's actual purpose (the full trace is always available in Supabase,
-// ai_responses, via the Payload Viewer). A row that couldn't be generated
-// at all (Missing Info / Error / Product Not Found / Category Not Set Up)
-// still gets a Notes explaining why - "there's a problem" is exactly the
-// case a reviewer needs the reason without leaving Airtable. One exception
-// stays Status: Needs Review but still gets a Notes: a word/character-count
-// validation that's still failing after targetedRetry()'s one attempt (see
-// validationNote()) - the listing is usable, but the reviewer should know
-// a length rule wasn't met before approving it as-is.
-
-// These must match options that already exist on Airtable's Status field.
-// The Airtable token has schema.bases:read but not write, so it cannot create
-// a new select option. Asking for one that does not exist fails the whole
-// record write with INVALID_PERMISSIONS, which reads like a broken token but
-// is really a spelling mismatch — worth keeping the values in one place.
-const ST_RUNNING = "Processing";
-const ST_DONE = "Completed";
 
 const MAX_MODELS_PER_BATCH = 150;
 const ROUND_BUDGET_MS = 25_000;
@@ -125,124 +88,6 @@ const json = (body: unknown, status = 200) =>
     headers: { ...CORS, "content-type": "application/json" },
   });
 
-// -------------------------------------------------------------
-// Airtable
-// -------------------------------------------------------------
-async function atFetch(path: string, init: RequestInit = {}) {
-  const resp = await fetch(`https://api.airtable.com/v0/${AIRTABLE_BASE_ID}/${path}`, {
-    ...init,
-    headers: {
-      Authorization: `Bearer ${AIRTABLE_API_KEY}`,
-      "Content-Type": "application/json",
-      ...(init.headers ?? {}),
-    },
-  });
-  if (resp.status === 429) {
-    await new Promise((r) => setTimeout(r, 1500));
-    return atFetch(path, init);
-  }
-  if (!resp.ok) throw new Error(`Airtable ${init.method ?? "GET"} ${path}: ${await resp.text()}`);
-  return resp.json();
-}
-
-const atCreate = (table: string, records: Record<string, unknown>[]) =>
-  atFetch(encodeURIComponent(table), {
-    method: "POST",
-    body: JSON.stringify({ records: records.map((fields) => ({ fields })), typecast: true }),
-  });
-
-// Generation Items rows are written in groups: one API call per row used up the base's free
-// 1,000-calls-a-month allowance (a 78-model batch was 78 calls). Rows queue per Airtable batch
-// and go AT_ITEMS_PER_CALL at a time; guardedProcess() flushes at the end of every round.
-const AT_ITEMS_PER_CALL = 6;
-// Everything written to Airtable's Generation Items / Batches is also written to Supabase (generation_items /
-// generation_batches, sql/123), so the day Airtable is dropped these tables already hold it. The Supabase write comes
-// first and never blocks: a failure is logged and the batch goes on (and the Airtable write is still tried).
-async function mirror(what: string, fn: () => Promise<unknown>): Promise<void> {
-  try { await fn(); } catch (err) { console.error(`[mirror] ${what}:`, err instanceof Error ? err.message : err); }
-}
-const mirrorItems = (rows: Record<string, unknown>[]) => mirror("generation_items", async () => {
-  const body = itemRows(rows);
-  if (body.length) await sbTable("generation_items?on_conflict=batch_item_id", { method: "POST", body: JSON.stringify(body), prefer: "resolution=merge-duplicates,return=minimal" });
-});
-const mirrorBatch = (batchId: string, fields: Record<string, unknown>, airtableRecordId?: string) => mirror("generation_batches", async () => {
-  const row = batchRow(batchId, fields);
-  if (airtableRecordId) row.airtable_record_id = airtableRecordId;
-  await sbTable("generation_batches?on_conflict=batch_id", { method: "POST", body: JSON.stringify(row), prefer: "resolution=merge-duplicates,return=minimal" });
-});
-async function sendItems(rows: Record<string, unknown>[]) {
-  await mirrorItems(rows);
-  const created = await atCreate(T_ITEMS, rows);
-  const ids = airtableIds(rows, (created as { records?: { id?: string }[] })?.records ?? []);
-  if (ids.length) {
-    await mirror("generation_items airtable ids", () => Promise.all(ids.map((x) =>
-      sbTable(`generation_items?batch_item_id=eq.${x.batch_item_id}`, { method: "PATCH", body: JSON.stringify({ airtable_record_id: x.airtable_record_id }) }))));
-  }
-  return created;
-}
-const itemQueue = new ItemQueue(
-  (rows) => sendItems(rows),
-  AT_ITEMS_PER_CALL,
-  (what, err) => tryAirtable(what, () => Promise.reject(err)),
-);
-const itemKey = (fields: Record<string, unknown>) => String((fields.Batch as string[] | undefined)?.[0] ?? "");
-const queueItem = (what: string, fields: Record<string, unknown>) => itemQueue.add(itemKey(fields), what, fields);
-
-const atPatch = (table: string, id: string, fields: Record<string, unknown>) =>
-  atFetch(`${encodeURIComponent(table)}/${id}`, {
-    method: "PATCH",
-    body: JSON.stringify({ fields, typecast: true }),
-  });
-
-// A custom ("Other") marketplace must already exist as a choice on Generation
-// Items' Marketplace field before a batch can start. The Airtable token only
-// has schema.bases:read, not write (see the ST_RUNNING/ST_DONE comment above
-// — same limit, same reason), so typecast:true cannot create the option
-// itself; writing one that doesn't exist fails the whole record. Adding it is
-// a one-time manual step in Airtable (edit any Marketplace cell, type the new
-// value, accept "Create ...") — this just turns a forgotten step into a clear
-// error instead of a confusing Airtable write failure later.
-async function fetchMarketplaceChoices(table: string): Promise<string[]> {
-  const resp = await fetch(`https://api.airtable.com/v0/meta/bases/${AIRTABLE_BASE_ID}/tables`, {
-    headers: { Authorization: `Bearer ${AIRTABLE_API_KEY}` },
-  });
-  if (!resp.ok) throw new Error(`Airtable meta GET tables: ${await resp.text()}`);
-  const data = await resp.json();
-  const tbl = (data.tables ?? []).find((t: { name: string }) => t.name === table);
-  const field = tbl?.fields?.find((f: { name: string }) => f.name === "Marketplace");
-  return ((field?.options?.choices ?? []) as { name: string }[]).map((c) => c.name);
-}
-
-// Airtable is the review surface, not the source of truth. Losing a write
-// there means someone cannot see a result yet; it does not mean the work
-// failed. Supabase already holds the batch, the facts and the generated
-// copy. So every Airtable write is best-effort: it records the problem and
-// lets generation carry on rather than failing the whole run.
-let airtableWarning: string | null = null;
-
-async function tryAirtable<T>(what: string, fn: () => Promise<T>): Promise<T | null> {
-  try {
-    return await fn();
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    if (!airtableWarning) {
-      airtableWarning = /INVALID_PERMISSIONS|NOT_AUTHORIZED|UNAUTHORIZED/i.test(msg)
-        ? `Results were generated but could not be written to Airtable: the Airtable token in Supabase secrets is missing write access to this base. Give it the data.records:write scope and add the base, then re-run. Detail while ${what}: ${msg}`
-        : `Airtable write failed while ${what}: ${msg}`;
-    }
-    console.error(`[airtable] ${what}: ${msg}`);
-    return null;
-  }
-}
-
-// The database uses SELECTED / NOT_SELECTED / NEEDS_REVIEW; the Airtable
-// column was set up with readable labels. Map rather than letting typecast
-// invent a second set of options alongside the first.
-const SELECTION_LABEL: Record<string, string> = {
-  SELECTED: "Selected",
-  NOT_SELECTED: "Not Selected",
-  NEEDS_REVIEW: "Needs Review",
-};
 // -------------------------------------------------------------
 async function rpc(fn: string, args: Record<string, unknown>) {
   const resp = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, {
@@ -625,7 +470,7 @@ function renderTemplate(
     .join("; ");
   // System Prompts across all four marketplaces call these "Existing
   // Features" / "Existing Long Description" throughout, so templates
-  // drafted straight in Airtable naturally reach for these names instead
+  // written by hand naturally reach for these names instead
   // of the real fact_whitelist keys — resolved the same way prompt_publish()
   // resolves them for the whitelist check (sql/50).
   const FIELD_ALIASES: Record<string, string> = {
@@ -669,7 +514,7 @@ function renderTemplate(
 //
 // Deliberately generic: reads whichever field names validation_config
 // happens to name, so the same function works for every marketplace's
-// WRITE output without a code change — only the Airtable JSON differs.
+// WRITE output without a code change — only the validation config differs.
 function countWords(value: unknown): number {
   if (typeof value !== "string") return 0;
   const m = value.trim().match(/\S+/g);
@@ -719,7 +564,7 @@ function fieldRules(config: ValidationConfig | undefined | null): [string, Field
 // and an accidental infinite loop if a rule is simply unreachable (e.g. a
 // total_min_words higher than item_max_words * exact_items can ever sum
 // to). Used to be configurable per prompt via a "max_retries" key in
-// Airtable's Call 2 Validation Rules JSON; fixed at 1 for every prompt now
+// the validation rules JSON; fixed at 1 for every prompt now
 // instead, so it's no longer something to set (or explain) per row.
 const MAX_RETRIES = 1;
 
@@ -953,26 +798,9 @@ async function targetedRetry(
 
 // Trace shape saved to ai_responses.last_validation — retries makes "did
 // this actually get a second attempt" answerable without re-deriving it
-// from anything else. Also summarized into Airtable's Notes (via
-// validationNote() below) whenever it's still invalid after retrying, so a
-// reviewer sees "why" without needing to open the Payload Viewer.
+// from anything else.
 interface ValidationTrace {
   valid: boolean; errors: ValidationError[]; retries: number;
-}
-
-// A still-failing validation is not a parse error — parsed is non-null and
-// Status still goes to "Needs Review" — but the reviewer should know the
-// word/character count is off and by how much, since targetedRetry() already
-// used up its one attempt to fix it. Returns null when there's nothing to
-// report (no config, or it passed, possibly after retrying).
-function validationNote(trace: ValidationTrace | null): string | undefined {
-  if (!trace || trace.valid) return undefined;
-  const lines = trace.errors.map((e) => {
-    const where = e.index !== undefined ? `${e.field}[${e.index + 1}]` : e.field;
-    return `${where}: ${e.rule} — expected ${e.expected}, got ${e.actual}`;
-  });
-  const attempts = trace.retries > 0 ? `after ${trace.retries} retry attempt(s)` : "and was not retried";
-  return `Still outside the configured word/character limits ${attempts}:\n${lines.join("\n")}`;
 }
 
 // The one loop that can call targetedRetry more than once. Bounded by the
@@ -981,7 +809,7 @@ function validationNote(trace: ValidationTrace | null): string | undefined {
 // in at most MAX_RETRIES+1 validation passes regardless of how the model
 // responds.
 // Secret WORD_VALIDATION=0 switches the word/character-count check (and its retries) off for every
-// prompt; anything else (or unset) leaves it on. Nothing in Airtable has to change.
+// prompt; anything else (or unset) leaves it on.
 const WORD_VALIDATION = Deno.env.get("WORD_VALIDATION") !== "0";
 
 async function runValidationWithRetries(
@@ -1006,7 +834,7 @@ async function runValidationWithRetries(
 // the response is deliberately not awaited so "start" can return at once.
 // -------------------------------------------------------------
 function spawnRound(
-  batchId: string, airtableBatchId: string, marketplace: string, chain: number, createdBy: string,
+  batchId: string, marketplace: string, chain: number, createdBy: string,
   extra: { lease?: string | null; errs?: number; delayMs?: number } = {},
 ) {
   if (chain >= MAX_CHAIN) return;
@@ -1016,7 +844,6 @@ function spawnRound(
     body: JSON.stringify({
       action: "process",
       batch_id: batchId,
-      airtable_batch_id: airtableBatchId,
       marketplace,
       chain: chain + 1,
       created_by: createdBy,
@@ -1055,9 +882,7 @@ async function handleStart(payload: StartPayload) {
 
   const mpCode = resolveMarketplaceCode(marketplace);
   if (!(marketplace in MARKETPLACE_CODE)) {
-    // A permanent custom marketplace (Wholesale). It used to be checked against Airtable's Marketplace options first, which made
-    // starting a batch depend on Airtable being reachable (its monthly API limit being used up blocked every Wholesale batch).
-    // Supabase owns the batch; the Airtable mirror is best-effort (tryAirtable), so only the Supabase row is ensured here.
+    // A permanent custom marketplace (Wholesale): make sure its row exists in Supabase.
     await rpc("wf0_ensure_marketplace", { p_marketplace_code: mpCode, p_marketplace_name: marketplace });
   }
 
@@ -1082,7 +907,7 @@ async function handleStart(payload: StartPayload) {
   }`;
 
   // Supabase owns the batch. This also snapshots the model list, so nothing
-  // downstream depends on the browser or on Airtable staying unchanged.
+  // downstream depends on the browser staying unchanged.
   const batchId: string = await rpc("wf2_prepare_batch", {
     p_batch_code: batchCode,
     p_marketplace_code: mpCode,
@@ -1108,46 +933,15 @@ async function handleStart(payload: StartPayload) {
     }
   }
 
-  // Mirror the batch into Airtable so results have something to hang off (and into generation_batches, sql/123).
-  // If either fails the run still goes ahead — see tryAirtable above.
-  const batchFields = {
-    "Batch Code": batchCode,
-    Marketplace: marketplace,
-    "Model Numbers Input": models.join("\n"),
-    Status: ST_RUNNING,
-    "Item Count": models.length,
-    "Supabase Batch ID": batchId,
-    "Progress Log": `Submitted from the web form. Working on ${models.length} model number(s).`,
-  };
-  await mirrorBatch(batchId, batchFields);
-  // Extract Data is plain data for the CSV, not copy to review: nothing of it goes to Airtable.
-  const created = marketplace === EXTRACT_MARKETPLACE
-    ? null
-    : await tryAirtable("creating the batch row", () => atCreate(T_BATCHES, [batchFields]));
-  const airtableBatchId = (created?.records?.[0]?.id as string) ?? "";
-  if (airtableBatchId) await mirrorBatch(batchId, {}, airtableBatchId);
-
-  spawnRound(batchId, airtableBatchId, marketplace, 0, createdBy);
+  spawnRound(batchId, marketplace, 0, createdBy);
 
   return json({
     batch_id: batchId,
     batch_code: batchCode,
-    airtable_batch_id: airtableBatchId,
     accepted: models.length,
     color_followers: colorFollowers,
     status: "queued",
-    airtable_warning: airtableWarning,
   });
-}
-
-// Call 1 (SELECT) and Call 2 (WRITE) are two separate prompt_versions rows
-// under the hood, with derived prompt_codes (`<code>-select`/`<code>-write`,
-// sql/54) — but that split is internal wiring the Airtable editor never
-// asked for and was never meant to see. Both codes always publish together
-// via prompt_publish_pair(), so they share one version number in every real
-// case; "Prompt Used" shows that one shared identity, not two.
-function baseCode(code: string): string {
-  return code.replace(/-(select|write)$/, "");
 }
 
 // -------------------------------------------------------------
@@ -1235,7 +1029,7 @@ function schemaFromCopy(copy: unknown): Record<string, unknown> {
 }
 
 async function processFollower(
-  item: ItemCtx, airtableBatchId: string, marketplace: string, createdBy: string,
+  item: ItemCtx,
 ): Promise<"generated" | "failed" | "released"> {
   const f = item.follows!;
   const release = async (why: string) => {
@@ -1285,28 +1079,6 @@ async function processFollower(
     p_info: { model_number: f.model_number, from_color: f.color, to_color: f.own_color },
   });
 
-  if (airtableBatchId) {
-    const bullets = parsed["feature_bullets"];
-    const adaptNote = `Color variant of ${f.model_number}: copy adapted from it (${f.color} → ${f.own_color}).`;
-    const vNote = validationNote(validation);
-    await queueItem("writing a color-variant result", {
-        "Model Number": item.model_number,
-        Batch: [airtableBatchId],
-        Marketplace: marketplace,
-        "Created By": createdBy,
-        Status: "Needs Review",
-        "Product Name": String(parsed!["product_name"] ?? ""),
-        ...(parsed!["item_highlight"] !== undefined ? { "Item Highlight": String(parsed!["item_highlight"]) } : {}),
-        "Product Description": String(parsed!["product_description"] ?? parsed!["romance_copy"] ?? ""),
-        "Feature Bullets": Array.isArray(bullets) ? bullets.join("\n") : "",
-        "Raw AI Output": outcome.raw.slice(0, 100_000),
-        "Prompt Used": wp ? `${baseCode(wp.prompt_code)} v${wp.version}` : `fields · ${marketplace} · color variant`,
-        "Supabase Item ID": item.batch_item_id,
-        "Image URL": item.image_url ?? "",
-        ...(item.selection_result ? { "Selection Result": SELECTION_LABEL[item.selection_result] ?? item.selection_result } : {}),
-        Notes: vNote ? `${adaptNote}\n${vNote}` : adaptNote,
-      });
-  }
   return "generated";
 }
 
@@ -1335,19 +1107,16 @@ async function guardedProcess(payload: ProcessPayload): Promise<Response> {
     rpc("wf2_note_chain_error", { p_batch_id: batchId, p_message: message, p_streak: streak, p_gave_up: gaveUp })
       .catch(() => { /* recording the error must never be what stops the chain */ });
   const marketplace = String(payload.marketplace ?? "Wayfair");
-  const airtableBatchId = String(payload.airtable_batch_id ?? "");
   const createdBy = String(payload.created_by ?? "").trim();
 
   try {
     const res = await handleProcess(payload);
-    await itemQueue.flush(airtableBatchId);
     if (errs > 0) await rpc("wf2_clear_chain_error", { p_batch_id: batchId }).catch(() => {});
     // Finished: give the batch back. (A round that spawned a successor keeps the lease for it.)
     const body = await res.clone().json().catch(() => null);
     if (body?.done) await rpc("wf2_release_lease", { p_batch_id: batchId, p_token: token }).catch(() => {});
     return res;
   } catch (err) {
-    await itemQueue.flush(airtableBatchId).catch(() => {});
     const message = err instanceof Error ? err.message : String(err);
     const streak = errs + 1;
     const giveUp = streak >= MAX_ROUND_ERRORS || chain >= MAX_CHAIN;
@@ -1355,7 +1124,7 @@ async function guardedProcess(payload: ProcessPayload): Promise<Response> {
     if (giveUp) {
       await rpc("wf2_release_lease", { p_batch_id: batchId, p_token: token }).catch(() => {});
     } else {
-      spawnRound(batchId, airtableBatchId, marketplace, chain, createdBy,
+      spawnRound(batchId, marketplace, chain, createdBy,
         { lease: token, errs: streak, delayMs: Math.min(streak * 4000, 20000) });
     }
     return json({ batch_id: batchId, chain, error: message, retrying: !giveUp, errors_in_a_row: streak }, 500);
@@ -1387,8 +1156,7 @@ async function handleResumeChain(payload: Record<string, unknown>) {
   }
   if (!leased) return json({ resumed: false, reason: "A chain is still working this batch." });
   await rpc("wf2_clear_chain_error", { p_batch_id: batchId }).catch(() => {});
-  spawnRound(batchId, String(payload.airtable_batch_id ?? ""), marketplace, 0,
-    String(payload.created_by ?? ""), { lease: token });
+  spawnRound(batchId, marketplace, 0, String(payload.created_by ?? ""), { lease: token });
   return json({ resumed: true, pending: Number(st.pending) });
 }
 
@@ -1630,7 +1398,7 @@ async function runField(item: ItemCtx, fc: FieldCtx, name: string, s: FieldSetti
 }
 
 async function processFieldItem(
-  item: ItemCtx, fc: FieldCtx, airtableBatchId: string, marketplace: string, createdBy: string,
+  item: ItemCtx, fc: FieldCtx,
 ): Promise<"generated" | "failed"> {
   const fields = fieldList(fc.config);
   const results = await Promise.all(fields.map(([name, s]) => runField(item, fc, name, s)));
@@ -1681,32 +1449,12 @@ async function processFieldItem(
     p_selection_model_config: withPlan.length ? { mode: "fields", fields: Object.fromEntries(withPlan.map((r) => [r.name, r.planModel])) } : null,
   });
 
-  if (airtableBatchId) {
-    const bullets = parsed?.["feature_bullets"];
-    await queueItem(parsed ? "writing a generated result" : "recording a field-prompt failure", {
-      "Model Number": item.model_number, Batch: [airtableBatchId], Marketplace: marketplace, "Created By": createdBy,
-      Status: parsed ? "Needs Review" : "Error",
-      "Product Name": String(parsed?.["product_name"] ?? ""),
-      ...(parsed?.["item_highlight"] !== undefined ? { "Item Highlight": String(parsed["item_highlight"]) } : {}),
-      "Product Description": String(parsed?.["product_description"] ?? ""),
-      "Feature Bullets": Array.isArray(bullets) ? bullets.join("\n") : "",
-      "Raw AI Output": rawText.slice(0, 100_000),
-      ...(withPlan.length ? { "Call 1 Raw Outcome": section(withPlan, (r) => r.planRaw).slice(0, 100_000) } : {}),
-      "Prompt Used": `fields · ${marketplace}`,
-      "Supabase Item ID": item.batch_item_id,
-      "Image URL": item.image_url ?? "",
-      ...(item.selection_result ? { "Selection Result": SELECTION_LABEL[item.selection_result] ?? item.selection_result } : {}),
-      ...(parsed
-        ? (validationNote(validation) ? { Notes: validationNote(validation)! } : {})
-        : { Notes: `These fields could not be written: ${failed.map((r) => `${r.name} (${r.error})`).join(", ")}.` }),
-    });
-  }
   return parsed ? "generated" : "failed";
 }
 
 // -------------------------------------------------------------
 // action: field_test — the Field Prompt Manager's "Save & test": run the DRAFT rules (sql/144) on one model for one
-// marketplace and return what each field would write. Nothing is stored, no batch, no Airtable. The category and item
+// marketplace and return what each field would write. Nothing is stored, no batch. The category and item
 // type are the product's own; only its own R2 photo is used (a set's piece photos are not).
 // -------------------------------------------------------------
 async function handleFieldTest(payload: Record<string, unknown>) {
@@ -1896,7 +1644,6 @@ async function handleProcess(payload: ProcessPayload) {
 
   const startedAt = Date.now();
   const batchId = String(payload.batch_id);
-  const airtableBatchId = String(payload.airtable_batch_id ?? "");
   const chain = Number(payload.chain ?? 0);
   const createdBy = String(payload.created_by ?? "").trim();
 
@@ -1942,7 +1689,7 @@ async function handleProcess(payload: ProcessPayload) {
       if (Date.now() - startedAt > ROUND_BUDGET_MS) return;
 
       if (followerPass) {
-        const outcome = await processFollower(item, airtableBatchId, marketplace, createdBy);
+        const outcome = await processFollower(item);
         if (outcome === "generated") generated++;
         else if (outcome === "failed") failed++;
         return;
@@ -1950,7 +1697,7 @@ async function handleProcess(payload: ProcessPayload) {
 
       const fc = fieldCtx.get(item.batch_item_id);
       if (fc) {
-        (await processFieldItem(item, fc, airtableBatchId, marketplace, createdBy)) === "generated" ? generated++ : failed++;
+        (await processFieldItem(item, fc)) === "generated" ? generated++ : failed++;
         return;
       }
 
@@ -1971,17 +1718,6 @@ async function handleProcess(payload: ProcessPayload) {
             p_raw_text: "SKIPPED: required product facts for content planning are empty",
             p_parsed: null,
           });
-          if (airtableBatchId) {
-            await queueItem("recording a Missing Info item", {
-                "Model Number": item.model_number,
-                Batch: [airtableBatchId],
-                Marketplace: marketplace,
-                "Created By": createdBy,
-                Status: "Missing Info",
-                "Supabase Item ID": item.batch_item_id,
-                Notes: "No facts available for the content-planning (SELECT) stage, so nothing was sent to the AI.",
-              });
-          }
           failed++;
           return;
         }
@@ -1996,26 +1732,13 @@ async function handleProcess(payload: ProcessPayload) {
             p_raw_text: "SKIPPED: no product photo in R2 and this prompt's Call 1 Photo is Always attach",
             p_parsed: null,
           });
-          if (airtableBatchId) {
-            await queueItem("recording a missing photo", {
-                "Model Number": item.model_number,
-                Batch: [airtableBatchId],
-                Marketplace: marketplace,
-                "Created By": createdBy,
-                Status: "Missing Info",
-                "Supabase Item ID": item.batch_item_id,
-                Notes: "No product photo in R2 (wholesale/) for this model, and this prompt is set to Always attach the photo, so nothing was sent to the AI. Upload the photo, then generate again.",
-              });
-          }
           failed++;
           return;
         }
 
         const selUserMsg = withPhotoLabels(renderTemplate(item.select_prompt.user_template, item.select_facts, item.select_attributes), item);
-        // How many attempts still carry the photo is configurable per prompt
-        // in Airtable ("Call 1 Photo") — defaults to 1 (first attempt only,
-        // then a text-only retry) for rows published before that field
-        // existed, same as the previous hardcoded behavior.
+        // How many attempts still carry the photo is configurable per prompt (image_attempts) —
+        // defaults to 1: the first attempt only, then a text-only retry.
         const { raw: selRaw, parsed: selParsed } = await callLLMWithRetries(
           item.select_prompt.system_prompt, selUserMsg,
           item.select_prompt.model_config ?? {}, item.select_prompt.output_schema,
@@ -2036,22 +1759,6 @@ async function handleProcess(payload: ProcessPayload) {
             p_selection_sent_user: selUserMsg,
             p_selection_model_config: item.select_prompt.model_config ?? {},
           });
-          if (airtableBatchId) {
-            await queueItem("recording a SELECT-stage failure", {
-                "Model Number": item.model_number,
-                Batch: [airtableBatchId],
-                Marketplace: marketplace,
-                "Created By": createdBy,
-                Status: "Error",
-                "Raw AI Output": selRaw.slice(0, 100_000),
-                "Call 1 Raw Outcome": selRaw.slice(0, 100_000),
-                "Prompt Used": `${baseCode(item.select_prompt!.prompt_code)} v${item.select_prompt!.version}`,
-                "Supabase Item ID": item.batch_item_id,
-                Notes: /PHOTO_ERROR/.test(selRaw)
-                  ? "The product photo could not be downloaded from R2 and this prompt is set to Always attach it, so nothing was sent to the AI. Check the photo link, then generate again."
-                  : "The content-planning (SELECT) stage response could not be read as JSON, even after a retry. The writing (WRITE) stage did not run.",
-              });
-          }
           failed++;
           return;
         }
@@ -2107,36 +1814,6 @@ async function handleProcess(payload: ProcessPayload) {
           p_selection_model_config: item.select_prompt.model_config ?? {},
         });
 
-        if (airtableBatchId) {
-          const bullets = parsed?.["feature_bullets"];
-          await queueItem("writing a generated result", {
-              "Model Number": item.model_number,
-              Batch: [airtableBatchId],
-              Marketplace: marketplace,
-              "Created By": createdBy,
-              Status: parsed ? "Needs Review" : "Error",
-              "Product Name": String(parsed?.["product_name"] ?? ""),
-              // Only Amazon's output_schema has this key today - every other
-              // marketplace's parsed result simply won't, so this stays
-              // absent (not written as blank) for them.
-              ...(parsed?.["item_highlight"] !== undefined ? { "Item Highlight": String(parsed["item_highlight"]) } : {}),
-              "Product Description": String(parsed?.["product_description"] ?? parsed?.["romance_copy"] ?? ""),
-              "Feature Bullets": Array.isArray(bullets) ? bullets.join("\n") : "",
-              "Raw AI Output": raw.slice(0, 100_000),
-              // Call 1 (SELECT) response as returned, before parsing. Raw AI
-              // Output above is Call 2 (WRITE); this is what led up to it.
-              "Call 1 Raw Outcome": selRaw.slice(0, 100_000),
-              "Prompt Used": `${baseCode(item.write_prompt.prompt_code)} v${item.write_prompt.version}`,
-              "Supabase Item ID": item.batch_item_id,
-              "Image URL": item.image_url ?? "",
-              ...(item.selection_result ? { "Selection Result": SELECTION_LABEL[item.selection_result] ?? item.selection_result } : {}),
-              // Empty on a normal success (Needs Review) — Notes is for the
-              // human reviewer. Only a real problem gets a reason written here.
-              ...(parsed
-                ? (validationNote(validation) ? { Notes: validationNote(validation)! } : {})
-                : { Notes: "The writing (WRITE) stage response could not be read as JSON, even after a retry." }),
-            });
-        }
         parsed ? generated++ : failed++;
         return;
       }
@@ -2153,18 +1830,6 @@ async function handleProcess(payload: ProcessPayload) {
           p_parsed: null,
           p_prompt_version_id: item.write_prompt.prompt_version_id,
         });
-        if (airtableBatchId) {
-          await queueItem("recording a missing-SELECT-prompt item", {
-              "Model Number": item.model_number,
-              Batch: [airtableBatchId],
-              Marketplace: marketplace,
-              "Created By": createdBy,
-              Status: "Error",
-              "Supabase Item ID": item.batch_item_id,
-              "Prompt Used": `${baseCode(item.write_prompt.prompt_code)} v${item.write_prompt.version}`,
-              Notes: `The active WRITE prompt (${item.write_prompt.prompt_code} v${item.write_prompt.version}) references {content_plan} but no SELECT prompt is published for this marketplace/category yet. Publish a matching SELECT prompt, or use a WRITE prompt that does not require a content plan.`,
-            });
-        }
         failed++;
         return;
       }
@@ -2179,17 +1844,6 @@ async function handleProcess(payload: ProcessPayload) {
           p_raw_text: "SKIPPED: required product facts are empty",
           p_parsed: null,
         });
-        if (airtableBatchId) {
-          await queueItem("recording a Missing Info item", {
-              "Model Number": item.model_number,
-              Batch: [airtableBatchId],
-              Marketplace: marketplace,
-              "Created By": createdBy,
-              Status: "Missing Info",
-              "Supabase Item ID": item.batch_item_id,
-              Notes: "No features and no long description on this product, so nothing was sent to the AI.",
-            });
-        }
         failed++;
         return;
       }
@@ -2227,34 +1881,6 @@ async function handleProcess(payload: ProcessPayload) {
         p_model_config: item.write_prompt.model_config ?? {},
       });
 
-      if (airtableBatchId) {
-        const bullets = parsed?.["feature_bullets"];
-        await queueItem("writing a generated result", {
-            "Model Number": item.model_number,
-            Batch: [airtableBatchId],
-            Marketplace: marketplace,
-            "Created By": createdBy,
-            Status: parsed ? "Needs Review" : "Error",
-            "Product Name": String(parsed?.["product_name"] ?? ""),
-            ...(parsed?.["item_highlight"] !== undefined ? { "Item Highlight": String(parsed["item_highlight"]) } : {}),
-            "Product Description": String(parsed?.["product_description"] ?? parsed?.["romance_copy"] ?? ""),
-            "Feature Bullets": Array.isArray(bullets) ? bullets.join("\n") : "",
-            "Raw AI Output": raw.slice(0, 100_000),
-            "Prompt Used": `${baseCode(item.write_prompt.prompt_code)} v${item.write_prompt.version}`,
-            "Supabase Item ID": item.batch_item_id,
-            // Just the link. An attachment field would make Airtable download
-            // and store each photo, and these run 2-5 MB apiece.
-            "Image URL": item.image_url ?? "",
-            // What the Selection Guide says about this product type. Shown
-            // next to the copy so a reviewer sees both at once.
-            ...(item.selection_result ? { "Selection Result": SELECTION_LABEL[item.selection_result] ?? item.selection_result } : {}),
-            // Empty on a normal success (Needs Review) — Notes is for the
-            // human reviewer. Only a real problem gets a reason written here.
-            ...(parsed
-              ? (validationNote(legacyValidation) ? { Notes: validationNote(legacyValidation)! } : {})
-              : { Notes: "The AI response could not be read as JSON, even after a retry." }),
-          });
-      }
       parsed ? generated++ : failed++;
     };
     await runPool(items, ITEM_CONCURRENCY, handleItem);
@@ -2266,53 +1892,22 @@ async function handleProcess(payload: ProcessPayload) {
   await rpc("wf2_log_missing_models", { p_batch_id: batchId });
   const failedItems = await rpc("wf2_claim_failed_items", { p_batch_id: batchId }) as FailedItem[];
   for (const fi of failedItems ?? []) {
-    if (airtableBatchId) {
-      await queueItem("recording a model that is not in the catalog", {
-          "Model Number": fi.model_number,
-          Batch: [airtableBatchId],
-          Marketplace: marketplace,
-          "Created By": createdBy,
-          Status: fi.reason === "MODEL_NOT_IN_CATALOG"
-            ? "Product Not Found"
-            : fi.reason === "NO_MAPPING_FOR_CATEGORY"
-              ? "Category Not Set Up"
-              : "Error",
-          "Supabase Item ID": fi.batch_item_id,
-          Notes: fi.message,
-          ...(fi.selection_result ? { "Selection Result": SELECTION_LABEL[fi.selection_result] ?? fi.selection_result } : {}),
-        });
-    }
     failed++;
   }
 
   const st = await rpc("wf2_batch_status", { p_batch_id: batchId });
   const done = Number(st.pending) === 0;
 
-  // The Batches row is written twice per batch: created when the batch starts
-  // (handleStart, already "Processing") and updated here once it is finished (or in
-  // handleCancel). Progress is not mirrored round by round; the web page reads it from
-  // Supabase.
-  if (done) {
-    const finished = {
-      Status: ST_DONE,
-      "Progress Log": `Finished. ${st.generated} generated, ${st.failed} could not be generated. Review and edit the results in Generation Items.`,
-    };
-    await mirrorBatch(batchId, finished);
-    if (airtableBatchId) await tryAirtable("updating the batch status", () => atPatch(T_BATCHES, airtableBatchId, finished));
-  }
+  // Progress is not written round by round; the web page reads it from Supabase (wf2_batch_status).
+  if (!done) spawnRound(batchId, marketplace, chain, createdBy, { lease: payload.lease });
 
-  if (!done) spawnRound(batchId, airtableBatchId, marketplace, chain, createdBy, { lease: payload.lease });
-
-  return json({
-    batch_id: batchId, chain, generated, failed, done,
-    airtable_warning: airtableWarning,
-  });
+  return json({ batch_id: batchId, chain, generated, failed, done });
 }
 
 // -------------------------------------------------------------
 // action: process — Extract Data branch
 //
-// No prompt, no OpenAI call, no Airtable. For each model the facts / attributes the admin picked on the
+// No prompt, no OpenAI call. For each model the facts / attributes the admin picked on the
 // "Extract Data" tab (extract_data_config, sql/134) and, if switched on, the model's R2 photo as the same
 // resized link the AI is shown, come back as ONE compact JSON text in Product Description:
 //   {"facts":{...},"attributes":{...},"image_link":"https://..."}
@@ -2352,14 +1947,8 @@ async function handleProcessExtract(payload: ProcessPayload) {
   const st = await rpc("wf2_batch_status", { p_batch_id: batchId });
   failed = Number(st.failed ?? 0);
   const done = Number(st.pending) === 0;
-  if (done) {
-    await mirrorBatch(batchId, {
-      Status: ST_DONE,
-      "Progress Log": `Finished. ${st.generated} extracted, ${st.failed} could not be extracted.`,
-    });
-  }
-  if (!done) spawnRound(batchId, "", EXTRACT_MARKETPLACE, Number(payload.chain ?? 0), String(payload.created_by ?? "").trim(), { lease: payload.lease });
-  return json({ batch_id: batchId, chain: Number(payload.chain ?? 0), generated, failed, done, airtable_warning: airtableWarning });
+  if (!done) spawnRound(batchId, EXTRACT_MARKETPLACE, Number(payload.chain ?? 0), String(payload.created_by ?? "").trim(), { lease: payload.lease });
+  return json({ batch_id: batchId, chain: Number(payload.chain ?? 0), generated, failed, done });
 }
 
 // -------------------------------------------------------------
@@ -2528,17 +2117,13 @@ function buildWebsiteProductDescription(item: WebsiteItemCtx): string {
 
 async function handleProcessWebsite(payload: ProcessPayload) {
   const batchId = String(payload.batch_id);
-  const airtableBatchId = String(payload.airtable_batch_id ?? "");
   const marketplace = "Website";
   const chain = Number(payload.chain ?? 0);
   const createdBy = String(payload.created_by ?? "").trim();
 
   let generated = 0, failed = 0;
-  // wf2_claim_failed_items (below) sweeps up *every* still-unsurfaced FAILED
-  // item in the batch, including the Missing Info ones this loop already
-  // wrote its own accurate Airtable row for a few lines up - without this,
-  // each of those got written twice: once here with the real reason, once
-  // more from that sweep with a generic "Generation failed" message.
+  // wf2_claim_failed_items (below) sweeps up every FAILED item of the batch, including the Missing Info
+  // ones this loop already counted - those are skipped there so each is counted once.
   const handledItemIds = new Set<string>();
 
   const items = await rpc("wf2_next_website_items", { p_batch_id: batchId }) as WebsiteItemCtx[];
@@ -2557,19 +2142,6 @@ async function handleProcessWebsite(payload: ProcessPayload) {
       p_model_config: { provider: "none", model: "website-passthrough" },
     });
 
-    if (airtableBatchId) {
-      await queueItem("writing a Website result", {
-          "Model Number": item.model_number,
-          Batch: [airtableBatchId],
-          Marketplace: marketplace,
-          "Created By": createdBy,
-          Status: hasContent ? "Needs Review" : "Missing Info",
-          "Product Description": productDescription,
-          "Prompt Used": "Website (no AI)",
-          "Supabase Item ID": item.batch_item_id,
-          ...(hasContent ? {} : { Notes: "No long_description or features on this product to copy from." }),
-        });
-    }
     hasContent ? generated++ : failed++;
   }
 
@@ -2580,45 +2152,18 @@ async function handleProcessWebsite(payload: ProcessPayload) {
   const failedItems = await rpc("wf2_claim_failed_items", { p_batch_id: batchId }) as FailedItem[];
   for (const fi of failedItems ?? []) {
     if (handledItemIds.has(fi.batch_item_id)) continue; // already reported above, don't duplicate
-    if (airtableBatchId) {
-      await queueItem("recording a model that is not in the catalog", {
-          "Model Number": fi.model_number,
-          Batch: [airtableBatchId],
-          Marketplace: marketplace,
-          "Created By": createdBy,
-          Status: fi.reason === "MODEL_NOT_IN_CATALOG" ? "Product Not Found" : "Error",
-          "Supabase Item ID": fi.batch_item_id,
-          Notes: fi.message,
-        });
-    }
     failed++;
   }
 
   const st = await rpc("wf2_batch_status", { p_batch_id: batchId });
   const done = Number(st.pending) === 0;
 
-  // The Batches row is written twice per batch: created when the batch starts
-  // (handleStart, already "Processing") and updated here once it is finished (or in
-  // handleCancel). Progress is not mirrored round by round; the web page reads it from
-  // Supabase.
-  if (done) {
-    const finished = {
-      Status: ST_DONE,
-      "Progress Log": `Finished. ${st.generated} generated, ${st.failed} could not be generated. Review and edit the results in Generation Items.`,
-    };
-    await mirrorBatch(batchId, finished);
-    if (airtableBatchId) await tryAirtable("updating the batch status", () => atPatch(T_BATCHES, airtableBatchId, finished));
-  }
-
   // Should not normally fire (one pass covers a whole batch), but kept as
   // a safety net rather than assuming wf2_next_website_items' default
   // limit always exceeds whatever MAX_MODELS_PER_BATCH is set to later.
-  if (!done) spawnRound(batchId, airtableBatchId, marketplace, chain, createdBy, { lease: payload.lease });
+  if (!done) spawnRound(batchId, marketplace, chain, createdBy, { lease: payload.lease });
 
-  return json({
-    batch_id: batchId, chain, generated, failed, done,
-    airtable_warning: airtableWarning,
-  });
+  return json({ batch_id: batchId, chain, generated, failed, done });
 }
 
 // -------------------------------------------------------------
@@ -2635,76 +2180,7 @@ async function handleCancel(payload: CancelPayload) {
   const batchId = String(payload.batch_id);
   const result = await rpc("wf2_cancel_batch", { p_batch_id: batchId }) as
     { cancelled: number; generated: number; total: number };
-
-  const airtableBatchId = String(payload.airtable_batch_id ?? "");
-  const cancelled = {
-    Status: ST_DONE,
-    "Progress Log":
-      `Cancelled by user. ${result.generated} generated before stopping, ` +
-      `${result.cancelled} not attempted (of ${result.total} total).`,
-  };
-  await mirrorBatch(batchId, cancelled);
-  if (airtableBatchId) await tryAirtable("marking the batch cancelled", () => atPatch(T_BATCHES, airtableBatchId, cancelled));
-
   return json({ batch_id: batchId, ...result });
-}
-
-// -------------------------------------------------------------
-// action: save_reviewed
-//
-// Export Template's one button. Airtable is the review surface, not
-// Supabase's own override machinery (system_value/override_value on
-// batch_field_values) - by the time a reviewer sets Status to Reviewed, the
-// Airtable cells already hold whatever they edited, so this just mirrors
-// those cells verbatim into reviewed_listings rather than re-deriving
-// anything from batch_items.
-// -------------------------------------------------------------
-async function handleSaveReviewed(payload: { marketplace?: string }) {
-  const marketplace = String(payload.marketplace ?? "").trim();
-  if (!marketplace) return json({ error: "Marketplace is required." }, 400);
-
-  const escaped = marketplace.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
-  const filter = `AND({Marketplace}='${escaped}',{Status}='Reviewed')`;
-  const data = await atFetch(`${encodeURIComponent(T_ITEMS)}?filterByFormula=${encodeURIComponent(filter)}`);
-  const records = (data.records ?? []) as { id: string; fields: Record<string, unknown> }[];
-
-  if (records.length === 0) {
-    return json({ saved: 0, message: `No Reviewed records found for "${marketplace}".` });
-  }
-
-  const rows = records.map((r) => ({
-    airtable_record_id: r.id,
-    batch_item_id: r.fields["Supabase Item ID"] || null,
-    model_number: r.fields["Model Number"] || "",
-    marketplace: r.fields["Marketplace"] || marketplace,
-    created_by: r.fields["Created By"] || null,
-    product_name: r.fields["Product Name"] || null,
-    item_highlight: r.fields["Item Highlight"] || null,
-    product_description: r.fields["Product Description"] || null,
-    feature_bullets: r.fields["Feature Bullets"] || null,
-    status: r.fields["Status"] || null,
-    selection_result: r.fields["Selection Result"] || null,
-    image_url: r.fields["Image URL"] || null,
-    raw_ai_output: r.fields["Raw AI Output"] || null,
-    notes: r.fields["Notes"] || null,
-    prompt_used: r.fields["Prompt Used"] || null,
-  }));
-
-  const result = await rpc("wf3_save_reviewed_listings", { p_rows: rows }) as { saved: number };
-
-  // Best-effort, same tryAirtable pattern as the rest of this file: a failed
-  // Status flip doesn't lose the Supabase write, it just means this
-  // marketplace's next Save click re-fetches (and harmlessly re-upserts,
-  // since wf3_save_reviewed_listings is keyed on airtable_record_id) the
-  // same rows.
-  const itemIds = records.map((r) => String(r.fields["Supabase Item ID"] ?? "")).filter((id) => /^[0-9a-f-]{36}$/i.test(id));
-  if (itemIds.length) {
-    await mirror("generation_items exported", () => sbTable(`generation_items?batch_item_id=in.(${itemIds.join(",")})`, { method: "PATCH", body: JSON.stringify({ status: "Exported" }) }));
-  }
-  await tryAirtable("marking records exported", () =>
-    Promise.all(records.map((r) => atPatch(T_ITEMS, r.id, { Status: "Exported" }))));
-
-  return json({ saved: result.saved ?? rows.length, airtable_warning: airtableWarning });
 }
 
 // -------------------------------------------------------------
@@ -2714,8 +2190,7 @@ async function handleSaveReviewed(payload: { marketplace?: string }) {
 // product_info_master (set by a Website Export catalog upload, see
 // sql/74/import-catalog) -> for each ticked marketplace, ask the AI what
 // that collection should be called there -> user reviews/edits -> confirm
-// writes the final value to collection_marketplace_names and pushes it to
-// the "Marketplace Collection Names" Airtable table.
+// writes the final value to collection_marketplace_names.
 //
 // One shared prompt for every marketplace (collection_name_prompt, a single
 // row) rather than a Prompt Manager row per marketplace — confirmed with
@@ -2733,7 +2208,6 @@ interface CollectionNameRow {
   marketplace_id: string;
   final_name: string | null;
   status: string;
-  airtable_record_id: string | null;
 }
 
 // Fixed, not configurable from the admin panel — asked for explicitly:
@@ -3249,41 +2723,9 @@ async function handleConfirmCollectionNames(
     confirmed++;
     (await namesFor(item.marketplace_id)).set(item.final_name.toLowerCase(), item.collection_name);
 
-    // Best-effort, same tryAirtable pattern as everywhere else in this
-    // file: a failed Airtable write does not lose the Supabase confirm,
-    // the row's Airtable Record ID just stays unset until a later confirm
-    // (of the same row, e.g. after an edit) tries again.
-    if (PUSH_COLLECTION_NAMES_TO_AIRTABLE) {
-      const [{ marketplace_name }] = await sbTable(
-        `marketplaces?id=eq.${row.marketplace_id}&select=marketplace_name`,
-      ) as { marketplace_name: string }[];
-      const airtableRecordId = row.airtable_record_id;
-      const fields = {
-        "Collection Name": row.collection_name,
-        "Marketplace": marketplace_name,
-        "Final Name": row.final_name ?? "",
-        "Status": "Confirmed",
-        "Confirmed By": confirmedBy ?? "",
-        "Supabase Row ID": row.id,
-      };
-      await tryAirtable("writing a confirmed collection name", async () => {
-        if (airtableRecordId) {
-          await atPatch(T_COLLECTIONS, airtableRecordId, fields);
-        } else {
-          const created = await atCreate(T_COLLECTIONS, [fields]);
-          const newId = created.records?.[0]?.id;
-          if (newId) {
-            await sbTable(`collection_marketplace_names?id=eq.${row.id}`, {
-              method: "PATCH",
-              body: JSON.stringify({ airtable_record_id: newId }),
-            });
-          }
-        }
-      });
-    }
   }
 
-  return json({ confirmed, rejected, airtable_warning: airtableWarning });
+  return json({ confirmed, rejected });
 }
 
 interface CollectionPromptRow {
@@ -3736,13 +3178,9 @@ Deno.serve(async (req) => {
         p_model_number: payload.model_number,
       }));
     }
-    // Export Template's "Save reviewed record" button. Pulls every Generation
-    // Items row for one marketplace whose Status is Reviewed into
-    // reviewed_listings, then flips Status to Exported so a repeat click
-    // doesn't re-fetch the same rows.
+    // Removed 2026-11: the old "Save reviewed record" button read reviewed rows from Airtable.
     if (action === "save_reviewed") {
-      await requireExportRole(req);
-      return await handleSaveReviewed(payload as { marketplace?: string });
+      return json({ error: "Save reviewed record has been removed: it read reviewed rows from Airtable, which is no longer used. Approve rows in Copy Table instead." }, 410);
     }
     // Upload Catalog tab's "Create a Set" box (sql/89) - same bar as the
     // rest of Upload Catalog: creates new product_info_master/
@@ -3878,9 +3316,9 @@ interface StartPayload {
   // false = generate every model on its own (default: color-only variants reuse one copy)
   color_followers?: boolean;
 }
-interface CancelPayload { batch_id?: string; airtable_batch_id?: string }
+interface CancelPayload { batch_id?: string }
 interface ProcessPayload {
-  batch_id: string; airtable_batch_id?: string; marketplace?: string; chain?: number; created_by?: string;
+  batch_id: string; marketplace?: string; chain?: number; created_by?: string;
   lease?: string | null; errs?: number;
 }
 interface FailedItem {
@@ -3897,9 +3335,8 @@ interface WebsiteItemCtx {
 interface PromptModelConfig {
   provider?: string; model?: string; max_completion_tokens?: number;
   temperature?: number; response_format?: string; schema_name?: string;
-  // SELECT-stage only — Airtable's "Call 1 Photo" field, read by
-  // callLLMWithRetries()'s imageAttempts param. Absent/undefined on rows
-  // published before this field existed.
+  // SELECT-stage only — how many attempts keep the photo, read by
+  // callLLMWithRetries()'s imageAttempts param.
   image_attempts?: number;
 }
 interface PromptCtx {
