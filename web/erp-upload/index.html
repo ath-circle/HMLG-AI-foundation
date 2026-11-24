@@ -26,18 +26,13 @@
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="/bg.css">
-<link rel="stylesheet" href="/hdr-icons.css?v=3">
+<link rel="stylesheet" href="/site-header.css?v=1">
 <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
 </head>
 <body data-title-key="pg.title">
 <div class="page">
-  <div class="topbar">
-    <a class="home-link" href="/" data-i18n="home">&larr; 首页</a>
-    <h1 data-i18n="pg.title">ERP 产品目录</h1>
-    <div class="spacer"></div>
-    <div class="prefs" id="prefs"></div>
-    <div class="auth" id="auth"></div>
-  </div>
+  <div data-site-header data-home-text="&larr; 首页" data-title="ERP 产品目录" data-title-i18n="pg.title" data-prefs data-auth="shared"></div>
+  <script src="/site-header.js?v=1"></script>
 
   <div class="main" style="max-width:900px;margin:0 auto">
     <ul class="rules hint" id="hint"></ul>
@@ -109,7 +104,7 @@ addStrings({
   },
   en: {
     'pg.title': 'ERP Catalog',
-    'pg.hint': '<li>Product data now comes from the <b>ERP export</b>; the website export is retired.</li><li>Only <code>editor</code> / <code>admin</code> accounts can use this page.</li><li>Repeated column names are renamed: the second <code>Master</code> becomes <code>Master (2)</code>, and so on.</li><li>An empty ERP cell <b>empties</b> the matching product field (the ERP is the only source); a set's empty fields are filled from its components only when the AI reads them, never stored.</li>',
+    'pg.hint': '<li>Product data now comes from the <b>ERP export</b>; the website export is retired.</li><li>Only <code>editor</code> / <code>admin</code> accounts can use this page.</li><li>Repeated column names are renamed: the second <code>Master</code> becomes <code>Master (2)</code>, and so on.</li><li>An empty ERP cell <b>empties</b> the matching product field (the ERP is the only source); the empty fields of a set are filled from its components only when the AI reads them, never stored.</li>',
     'pg.s1': 'Choose the ERP export file and store it',
     'pg.s1hint': 'Reads the first sheet. The file is parsed in this browser tab and every ERP column is stored as-is in the ERP raw table. This step does not change product data.',
     'pg.store': 'Store in the ERP raw table',
