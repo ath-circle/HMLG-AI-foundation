@@ -195,8 +195,8 @@
             <p data-i18n="home.et.desc">Save reviewed Airtable records into Supabase for reuse in a marketplace's official export template.</p>
           </span>
         </div>
-    </section>
       </div>
+    </section>
 
     <section class="group">
       <h3 data-i18n="home.g.ws">Wholesale website</h3>
@@ -244,8 +244,8 @@
           </span>
           <span class="arrow">&rarr;</span>
         </a>
-          <span class="body">
         <a class="app-card hidden" id="fpCard" href="/field-prompts/">
+          <span class="body">
             <h2><span data-i18n="home.fp.title">Field Prompt Manager</span><span class="badge" data-i18n="home.fp.badge">admin / editor</span></h2>
             <p data-i18n="home.fp.desc">Per-field prompts by marketplace and category, with selection rules, brand voice and category preferences.</p>
           </span>
@@ -403,8 +403,8 @@ const adminCards = [document.getElementById("paCard"), document.getElementById("
 function syncGroups() {
   document.querySelectorAll("#apps .group").forEach((g) => g.classList.toggle("hidden", !g.querySelector(".app-card:not(.hidden)")));
 }
-let adminFor = null; // id of the user the cards were last shown for
 let roleSeq = 0;
+let adminFor = null; // id of the user the cards were last shown for
 async function refreshAdminTools(session) {
   const seq = ++roleSeq;
   const uid = session ? session.user.id : null;
@@ -420,8 +420,8 @@ async function refreshAdminTools(session) {
   adminFor = admin ? uid : null;
   adminCards.forEach((c) => c.classList.toggle("hidden", !admin));
   syncGroups();
-
 }
+
 // A tool page sends signed-out visitors here as /?next=/that/page; once signed
 // in, go back. Same-origin paths only.
 function goNext() {
