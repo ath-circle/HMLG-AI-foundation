@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Copy Review · 文案审核</title>
+<title>Copy Table · 文案表</title>
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/tabulator/6.3.0/css/tabulator.min.css">
@@ -186,7 +186,7 @@ table.draft input.dup{color:var(--bad);text-decoration:line-through}
 <body>
 <header class="top">
   <a class="home" href="/" id="homeLink">← 首页</a>
-  <h1 id="title">文案审核</h1>
+  <h1 id="title">文案表</h1>
   <div class="spacer"></div>
   <button class="btn sm hidden ic-tour" id="tourbtn" type="button"></button>
   <a class="btn sm ic-guide" id="guidelink" href="/review/guide"></a>
@@ -247,7 +247,7 @@ table.draft input.dup{color:var(--bad);text-decoration:line-through}
 // ---------------------------------------------------------------- strings (中 / EN)
 const TXT = {
   zh: {
-    title:'文案审核', home:'← 首页', signout:'退出', reload:'刷新', search:'搜型号…', onlyNotes:'只看有未解决备注的行',
+    title:'文案表', home:'← 首页', signout:'退出', reload:'刷新', search:'搜型号…', onlyNotes:'只看有未解决备注的行',
     pickBatch:'选择批次', pickMp:'全部平台', empty:'先在上面选一个批次。', loading:'读取中…', noRows:'这个批次还没有结果。',
     model:'型号', status:'状态', rows:'{n} 行', bulk:'重新生成（{n}）', bulkNone:'重新生成',
     panelHint:'点一个格子，在这里看详情、写备注、重新生成。', edit:'修改内容', save:'保存', revert:'还原为 AI 原文',
@@ -260,7 +260,7 @@ const TXT = {
     flags:['待确认','事实不对','太长','太短','语气不对'], human:'人工', ai:'AI', regenSrc:'重新生成', you:'（你）',
     close:'关闭', cellOf:'{m} · {f}', sources:{ai:'AI 原文', human:'人工修改', regen:'重新生成'}, nothingSel:'没有选中格子。',
     dblclick:'双击格子可直接修改；拖选多个格子后可批量重新生成、批准或退回。',
-    exportCsv:'导出 CSV', expApproved:'只导出已批准', expAll:'导出全部', tipExport:'导出当前批次的 CSV（内容是在文案审核里修改后的文案）',
+    exportCsv:'导出 CSV', expApproved:'只导出已批准', expAll:'导出全部', tipExport:'导出当前批次的 CSV（内容是在文案表里修改后的文案）',
     exportEmpty:'没有已批准的行可导出。先批准一些行，或改成「导出全部」。', exported:'已导出 {n} 行', exporting:'导出中…',
     tipRegen:'重新生成选中的格子（每个格子调用一次 AI）', tipApprove:'批准选中格子所在的行', tipReturn:'退回选中格子所在的行', tipAll:'批准当前显示的全部待审行',
     fieldLabels:{product_name:'产品名称', item_highlight:'亮点', product_description:'产品描述', feature_bullets:'卖点', romance_copy:'产品描述'},
@@ -280,7 +280,7 @@ const TXT = {
     counts:'待审 {p} · 已批准 {a} · 退回 {r}', needEditor:'批准只有 editor / admin 能用。', reasonLabel:'退回原因：',
   },
   en: {
-    title:'Copy Review', home:'← Home', signout:'Sign out', reload:'Reload', search:'Search model…', onlyNotes:'Only rows with open notes',
+    title:'Copy Table', home:'← Home', signout:'Sign out', reload:'Reload', search:'Search model…', onlyNotes:'Only rows with open notes',
     pickBatch:'Pick a batch', pickMp:'All marketplaces', empty:'Pick a batch above first.', loading:'Loading…', noRows:'This batch has no results yet.',
     model:'Model', status:'Status', rows:'{n} rows', bulk:'Regenerate ({n})', bulkNone:'Regenerate',
     panelHint:'Click a cell to see details, add notes and regenerate it here.', edit:'Edit the text', save:'Save', revert:'Put back the AI original',
@@ -910,7 +910,7 @@ async function loadBatch(){
 
 function applyLang(){
   document.documentElement.lang = LANGV;
-  document.title = 'Copy Review · ' + t('title');
+  document.title = 'Copy Table · ' + t('title');
   $('#tourbtn').textContent = t('tourBtn'); $('#tourbtn').title = t('tourTip'); $('#guidelink').textContent = t('guideBtn'); $('#guidelink').title = t('guideTip');
   $('#title').textContent = t('title'); $('#homeLink').textContent = t('home'); $('#signout').textContent = t('signout');
   $('#reload').textContent = t('reload'); $('#q').placeholder = t('search'); $('#onlyNotesL').textContent = t('onlyNotes');

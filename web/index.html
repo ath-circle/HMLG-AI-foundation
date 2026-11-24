@@ -166,11 +166,18 @@
 
     <section class="group">
       <h3 data-i18n="home.g.mkt">Marketplace listings</h3>
-      <p class="group-sub" data-i18n="home.g.mkt.sub">Wayfair, Amazon, Home Depot, Overstock, Walmart: write, photo-link and send the listings.</p>
+      <p class="group-sub" data-i18n="home.g.mkt.sub">Wayfair, Amazon, Home Depot, Overstock, Walmart: write, review, photo-link and send the listings.</p>
       <div class="cards">
+        <a class="app-card" href="/review/">
+          <span class="body">
+            <h2 data-i18n="home.rv.title">Copy Table</h2>
+            <p data-i18n="home.rv.desc">Review what the AI wrote in a table: edit a cell, flag or comment on it, regenerate it.</p>
+          </span>
+          <span class="arrow">&rarr;</span>
+        </a>
         <a class="app-card" href="/listing-generator">
           <span class="body">
-            <h2 data-i18n="home.lg.title">Product Content Generation</h2>
+            <h2 data-i18n="home.lg.title">Marketplace Copy Generation</h2>
             <p data-i18n="home.lg.desc">Paste model numbers, pick a marketplace, and the AI writes the listing copy. Results land in Airtable for review.</p>
           </span>
           <span class="arrow">&rarr;</span>
@@ -182,19 +189,6 @@
           </span>
           <span class="arrow">&rarr;</span>
         </a>
-        <a class="app-card" href="/listing-requirements/">
-          <span class="body">
-            <h2 data-i18n="home.lr.title">Listing Requirements</h2>
-            <p data-i18n="home.lr.desc">For account managers: spell out what a marketplace's listings must look like, section by section, so the prompt can be built from it.</p>
-          </span>
-          <span class="arrow">&rarr;</span>
-        </a>
-        <div class="app-card disabled" aria-disabled="true">
-          <span class="body">
-            <h2><span data-i18n="home.et.title">Export Template</span><span class="badge" data-i18n="home.soon">Coming soon</span></h2>
-            <p data-i18n="home.et.desc">Save reviewed Airtable records into Supabase for reuse in a marketplace's official export template.</p>
-          </span>
-        </div>
       </div>
     </section>
 
@@ -204,7 +198,7 @@
       <div class="cards">
         <a class="app-card hidden" id="wgCard" href="/wholesale-generator">
           <span class="body">
-            <h2 data-i18n="home.wg.title">Wholesale Content Generation</h2>
+            <h2 data-i18n="home.wg.title">Wholesale Copy Generation</h2>
             <p data-i18n="home.wg.desc">Paste model numbers and the AI writes the website-wholesale listing copy. Results land in Airtable for review.</p>
           </span>
           <span class="arrow">&rarr;</span>
@@ -235,12 +229,12 @@
 
     <section class="group">
       <h3 data-i18n="home.g.qa">Content quality &amp; prompts</h3>
-      <p class="group-sub" data-i18n="home.g.qa.sub">Review what the AI wrote and control how it writes, for every business.</p>
+      <p class="group-sub" data-i18n="home.g.qa.sub">What each marketplace asks for, and the prompts that tell the AI how to write it.</p>
       <div class="cards">
-        <a class="app-card" href="/review/">
+        <a class="app-card" href="/listing-requirements/">
           <span class="body">
-            <h2 data-i18n="home.rv.title">Copy Review</h2>
-            <p data-i18n="home.rv.desc">Review what the AI wrote in a table: edit a cell, flag or comment on it, regenerate it.</p>
+            <h2 data-i18n="home.lr.title">Listing Requirements</h2>
+            <p data-i18n="home.lr.desc">For account managers: spell out what a marketplace's listings must look like, section by section, so the prompt can be built from it.</p>
           </span>
           <span class="arrow">&rarr;</span>
         </a>
@@ -248,13 +242,6 @@
           <span class="body">
             <h2><span data-i18n="home.fp.title">Field Prompt Manager</span><span class="badge" data-i18n="home.fp.badge">admin / editor</span></h2>
             <p data-i18n="home.fp.desc">Per-field prompts by marketplace and category, with selection rules, brand voice and category preferences.</p>
-          </span>
-          <span class="arrow">&rarr;</span>
-        </a>
-        <a class="app-card hidden" id="paCard" href="/prompt-assistant/">
-          <span class="body">
-            <h2><span data-i18n="home.pa.title">Prompt Assistant</span><span class="badge" data-i18n="home.pa.badge">admin</span></h2>
-            <p data-i18n="home.pa.desc">Build a prompt out of cells, shared blocks and variables, check it, and publish it.</p>
           </span>
           <span class="arrow">&rarr;</span>
         </a>
@@ -287,9 +274,9 @@ import { setRemember } from '/export-template/auth-storage.js';
 addStrings({
   zh: {
     'home.kicker': 'HMLG 内部工具', 'home.title': 'PIM 平台', 'home.sub': '选一个工具。',
-    'home.lg.title': '产品内容生成',
+    'home.lg.title': '平台文案生成',
     'home.lg.desc': '粘贴型号、选一个平台，AI 帮你写好 listing 文案，结果会写进 Airtable 等你审核。',
-    'home.wg.title': 'Wholesale 内容生成',
+    'home.wg.title': 'Wholesale 文案生成',
     'home.wg.desc': '粘贴型号，AI 帮你写 website-wholesale 的 listing 文案，结果会写进 Airtable 等你审核。',
     'home.r2.title': '照片上传到 Cloud',
     'home.r2.desc': '把整个产品照片文件夹拖进来，逐张检查路径里的内部型号，通过的直接传到 Cloud。',
@@ -302,13 +289,13 @@ addStrings({
     'home.pa.desc': '把 prompt 拆成格子、共享块和变量来编辑，检查没问题后直接发布。',
     'home.fp.title': '字段 Prompt 管理', 'home.fp.badge': 'admin / editor',
     'home.fp.desc': '按平台、类目、字段管理 prompt，以及选择规则、品牌语气和类目偏好。',
-    'home.rv.title': '文案审核', 'home.rv.desc': '用表格审核 AI 写的内容：直接改格子、打标记或写备注、重新生成。',
+    'home.rv.title': '文案表', 'home.rv.desc': '用表格审核 AI 写的内容：直接改格子、打标记或写备注、重新生成。',
     'home.erp.title': 'ERP 产品资料上传', 'home.erp.badge': 'editor / admin',
     'home.erp.desc': '上传 ERP 导出的 Excel。它是产品资料的唯一来源：新增和变化的型号会写入，套装和类目自动重建。',
-    'home.g.mkt': '平台 Listing', 'home.g.mkt.sub': 'Wayfair、Amazon、Home Depot、Overstock、Walmart：生成、拿照片链接、导出 listing。',
+    'home.g.mkt': '平台 Listing', 'home.g.mkt.sub': 'Wayfair、Amazon、Home Depot、Overstock、Walmart：生成、审核、拿照片链接、导出 listing。',
     'home.g.ws': 'Wholesale 批发网站', 'home.g.ws.sub': 'website-wholesale 的 listing 文案。',
     'home.g.data': '共用产品资料', 'home.g.data.sub': '各个业务共用：ERP 产品资料和产品照片。',
-    'home.g.qa': '内容质量与 Prompt', 'home.g.qa.sub': '审核 AI 写的内容，并控制它怎么写（各业务通用）。',
+    'home.g.qa': '内容质量与 Prompt', 'home.g.qa.sub': '各平台 listing 的要求，以及告诉 AI 怎么写的 prompt。',
     'home.g.other': '其他', 'home.g.other.sub': '其他系统入口。',
     'home.lr.title': 'Listing 需求单',
     'home.lr.desc': '给 account manager 用：按 section 写清楚平台 listing 要长什么样，做 prompt 的人直接照着做。',
@@ -327,9 +314,9 @@ addStrings({
   },
   en: {
     'home.kicker': 'HMLG Internal', 'home.title': 'PIM Platform', 'home.sub': 'Pick a tool.',
-    'home.lg.title': 'Product Content Generation',
+    'home.lg.title': 'Marketplace Copy Generation',
     'home.lg.desc': 'Paste model numbers, pick a marketplace, and the AI writes the listing copy. Results land in Airtable for review.',
-    'home.wg.title': 'Wholesale Content Generation',
+    'home.wg.title': 'Wholesale Copy Generation',
     'home.wg.desc': 'Paste model numbers and the AI writes the website-wholesale listing copy. Results land in Airtable for review.',
     'home.r2.title': 'Photo Upload to Cloud',
     'home.r2.desc': 'Drop a whole folder of product photos; each one is checked against the model numbers in the system, then uploaded straight to the cloud.',
@@ -342,13 +329,13 @@ addStrings({
     'home.pa.desc': "Build a prompt out of cells, shared blocks and variables, check it, and publish it.",
     'home.fp.title': 'Field Prompt Manager', 'home.fp.badge': 'admin / editor',
     'home.fp.desc': 'Per-field prompts by marketplace and category, with selection rules, brand voice and category preferences.',
-    'home.rv.title': 'Copy Review', 'home.rv.desc': 'Review what the AI wrote in a table: edit a cell, flag or comment on it, regenerate it.',
+    'home.rv.title': 'Copy Table', 'home.rv.desc': 'Review what the AI wrote in a table: edit a cell, flag or comment on it, regenerate it.',
     'home.erp.title': 'ERP Catalog Upload', 'home.erp.badge': 'editor / admin',
     'home.erp.desc': 'Upload the ERP catalog export (Excel). It is the only source of product data: new and changed models are applied, sets and categories are rebuilt.',
-    'home.g.mkt': 'Marketplace listings', 'home.g.mkt.sub': 'Wayfair, Amazon, Home Depot, Overstock, Walmart: write, photo-link and send the listings.',
+    'home.g.mkt': 'Marketplace listings', 'home.g.mkt.sub': 'Wayfair, Amazon, Home Depot, Overstock, Walmart: write, review, photo-link and send the listings.',
     'home.g.ws': 'Wholesale website', 'home.g.ws.sub': 'Listing copy for the website-wholesale store.',
     'home.g.data': 'Shared product data', 'home.g.data.sub': 'Used by every business: the ERP catalog and the product photos.',
-    'home.g.qa': 'Content quality & prompts', 'home.g.qa.sub': 'Review what the AI wrote and control how it writes, for every business.',
+    'home.g.qa': 'Content quality & prompts', 'home.g.qa.sub': 'What each marketplace asks for, and the prompts that tell the AI how to write it.',
     'home.g.other': 'Other', 'home.g.other.sub': 'Links to other systems.',
     'home.lr.title': "Listing Requirements",
     'home.lr.desc': "For account managers: spell out what a marketplace's listings must look like, section by section, so the prompt can be built from it.",
@@ -395,10 +382,10 @@ function applyGate(session) {
   setTimeout(() => refreshAdminTools(who), 0);
 }
 
-// Prompt Assistant, Wholesale Content Generation, Field Prompt Manager and ERP Catalog Upload are listed for active editors and admins; reviewers never see them. UI
+// Wholesale Copy Generation, Field Prompt Manager and ERP Catalog Upload are listed for active editors and admins; reviewers never see them. UI
 // only: the tool's page and its Edge Function check the role again. A signed-in
 // user may read their own app_users row (policy app_users_self_read), which is all this needs.
-const adminCards = [document.getElementById("paCard"), document.getElementById("wgCard"), document.getElementById("fpCard"), document.getElementById("erpCard")];
+const adminCards = [document.getElementById("wgCard"), document.getElementById("fpCard"), document.getElementById("erpCard")];
 // a group whose cards are all hidden (Wholesale, for a reviewer) is hidden too
 function syncGroups() {
   document.querySelectorAll("#apps .group").forEach((g) => g.classList.toggle("hidden", !g.querySelector(".app-card:not(.hidden)")));

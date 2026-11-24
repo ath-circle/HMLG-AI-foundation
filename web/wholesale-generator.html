@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Wholesale Content Generation</title>
+<title>Wholesale Copy Generation</title>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;600;700&family=Noto+Sans+SC:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
@@ -170,7 +170,7 @@
 
   <div id="wgHead">
     <p class="kicker" data-i18n="wg.kicker">Listing Automation</p>
-    <h1 data-i18n="wg.title">Wholesale Content Generation</h1>
+    <h1 data-i18n="wg.title">Wholesale Copy Generation</h1>
     <p class="sub" data-i18n="wg.sub">Paste model numbers and the AI writes the website-wholesale listing copy. Results land in Airtable for review.</p>
   </div>
 
@@ -325,7 +325,7 @@ addStrings({
   zh: {
     'wg.guide': '使用说明',
     'wg.kicker': '文案自动化',
-    'wg.title': 'Wholesale 内容生成',
+    'wg.title': 'Wholesale 文案生成',
     'wg.sub': '粘贴型号，AI 帮你写 website-wholesale 的 listing 文案，结果会写进 Airtable 等你审核。「内容导入」标签页把每月的 New Arrival 文案和 New Template 属性存进数据库，「导出生成内容」标签页再把它们导出成 Excel。',
     'wg.signIn.body': '右上角登录后才能使用 Wholesale Content Generation——只有 editor 和 admin 账号可以用；admin 还能看到 Payload 查看器。',
     'wg.noAccess': '你的账号不能使用 Wholesale Content Generation——只有 editor 和 admin 账号可以用。需要的话请找 admin 开通 editor 权限。',
@@ -438,7 +438,7 @@ addStrings({
   en: {
     'wg.guide': 'Guide',
     'wg.kicker': 'Listing Automation',
-    'wg.title': 'Wholesale Content Generation',
+    'wg.title': 'Wholesale Copy Generation',
     'wg.sub': 'Paste model numbers and the AI writes the website-wholesale listing copy. Results land in Airtable for review. The Content Import tab saves each month\'s New Arrival copy and New Template attributes into the database; the Export Generated Content tab exports them back to Excel.',
     'wg.signIn.body': 'Sign in at the top right to use the Wholesale Content Generation — it is for editor and admin accounts; admin also gets the Payload Viewer.',
     'wg.noAccess': "Your account can't use the Wholesale Content Generation — it is for editor and admin accounts. Ask an admin for editor access.",
@@ -641,7 +641,7 @@ var tour = initTour({
   onEnd: () => { contentImport?.demoOff(); selectTab("generate"); },
   steps: [
     { target: "#wgHead", enter: viewGenerate, section: TOUR_SEC_GENERATE,
-      title: { zh: "Wholesale 内容生成", en: "Wholesale Content Generation" },
+      title: { zh: "Wholesale 文案生成", en: "Wholesale Copy Generation" },
       body: { zh: "<p>贴型号，AI 按 <b>website-wholesale</b> 的提示词写标题、卖点、描述，结果落到 Airtable 供 review。</p>", en: "<p>Paste model numbers and the AI writes the title, bullets and description with the <b>website-wholesale</b> prompt. Results land in Airtable for review.</p>" } },
     { target: "#auth", enter: viewGenerate, section: TOUR_SEC_GENERATE,
       title: { zh: "先登录", en: "Sign in first" },
