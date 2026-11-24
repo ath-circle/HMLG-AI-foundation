@@ -454,14 +454,6 @@ ok(/prompt\.system_prompt \+ STAGE_COPY_BATCH_ADDENDUM/.test(api) && /a fact abo
   eq(new ItemQueue(async () => {}, 99, () => {}).size, 10, "never more than Airtable's 10 rows per call");
   ok(!/atCreate\(T_ITEMS, \[\{/.test(api) && (api.match(/await queueItem\(/g) || []).length >= 10, "every Generation Items write goes through the queue");
   ok(/await itemQueue\.flush\(airtableBatchId\);/.test(api) && /AT_ITEMS_PER_CALL = 6/.test(api), "the queue is flushed at the end of every round, six rows per call");
-  const { stripTypeScriptTypes } = await import("node:module");
-  const syncSrc = read("supabase/functions/sync-prompts/index.ts");
-  const fnSrc = syncSrc.slice(syncSrc.indexOf("function sameLive"), syncSrc.indexOf("async function rpc"));
-  const sameLive = new Function(stripTypeScriptTypes(fnSrc) + "\nreturn sameLive;")();
-  ok(sameLive({ "Live Status": "Active", "Live Info": "a\nb " }, { "Live Status": "Active", "Live Info": "a\r\nb" }), "a row that already shows the live text is left alone (line endings and edge spaces ignored)");
-  ok(!sameLive({ "Live Status": "Active", "Live Info": "v1" }, { "Live Status": "Active", "Live Info": "v2" }), "a row whose live text changed is written");
-  ok(!sameLive({}, { "Live Status": "Active" }), "an empty cell is written");
-  ok(/if \(!unchanged\) await atPatch\(rec\.id, live\)/.test(syncSrc) && /if \(!sameLive\(f, none\)\) await atPatch\(rec\.id, none\)/.test(syncSrc), "sync-prompts only writes the refresh of rows that changed");
 }
 
 // Models of a round run three at a time; OpenAI rate limits are waited out.
@@ -562,35 +554,6 @@ ok(/prompt\.system_prompt \+ STAGE_COPY_BATCH_ADDENDUM/.test(api) && /a fact abo
   ok(rulesJson.required.length > 10 && rulesJson.exclusive.length > 5, "the template's rules were extracted (scripts/extract_template_rules.mjs)");
   const builder = read("scripts/build_wholesale_attribute_prompts.py");
   ok(/def required_bullet/.test(builder) && !/def exclusive_bullet/.test(builder) && !/## Required attributes/.test(builder) && /RULES_HEAD\.format\(cat=cat\) \+ required_bullet\(cat, options\)/.test(builder), "the category prompts get the required attributes as one short bullet in General; the 'only one' boxes are enforced at export, not in the prompt");
-}
-
-// Phase 1 of moving prompt editing off Airtable: prompt_rows in Supabase, sync-prompts can publish from them
-{
-  const sql121 = read("sql/121_prompt_rows.sql");
-  // sql/121 is history: it made the table under its first name, prompt_ref_taxonomy (now pim_taxonomy)
-  for (const t of ["prompt_rows", "prompt_ref_taxonomy", "prompt_ref_fact_fields", "prompt_ref_attribute_fields"]) {
-    ok(new RegExp(`create table if not exists ${t}\\b`).test(sql121) && new RegExp(`alter table ${t}\\s+enable row level security`).test(sql121), `${t} exists and is closed to anon / authenticated`);
-  }
-  ok(/call1_fact_for_ai\s+text\[\]/.test(sql121) && /call2_validation_rules/.test(sql121) && /publish\s+boolean/.test(sql121), "a row holds every Prompt Manager field, linked records as names");
-  const syncSrc2 = read("supabase/functions/sync-prompts/index.ts");
-  ok(/source === "supabase"\) return await syncFromSupabase\(payload\)/.test(syncSrc2), "sync-prompts publishes from Supabase when asked ({\"source\": \"supabase\"})");
-  const fnBody = syncSrc2.slice(syncSrc2.indexOf("async function syncFromSupabase"), syncSrc2.indexOf("Deno.serve("));
-  ok(!/atFetch|atPatch/.test(fnBody), "the Supabase path makes no Airtable request");
-  ok(/prompt_publish_pair/.test(fnBody) && /prompt_retire_pair/.test(fnBody) && /dry_run/.test(fnBody), "it uses the same publish / retire functions and has a dry run");
-  ok(/if \(!dryRun && row\.publish !== true\) continue/.test(fnBody) && /publish: false/.test(fnBody), "only rows with the publish flag are published, and the flag is cleared");
-  const imp = read("scripts/import_prompt_rows.py");
-  ok(/on conflict \(prompt_code\) do update/.test(imp) && !/"publish"/.test(imp), "the import overwrites rows by Prompt Code and never ticks publish");
-}
-
-// Phase 3: everything follows the prompt_settings switch
-{
-  const syncSrc3 = read("supabase/functions/sync-prompts/index.ts");
-  ok(/async function promptSource\(\)/.test(syncSrc3) && /payload\.source === "airtable" \|\| payload\.source === "supabase" \? payload\.source : await promptSource\(\)/.test(syncSrc3), "sync-prompts follows the switch unless the caller names a source (the Generate tab, curl and the Assistant all end up in the right place)");
-  const builder3 = read("scripts/build_wholesale_attribute_prompts.py");
-  ok(/class SupabaseRows/.test(builder3) && /class AirtableRows/.test(builder3) && /def prompt_source\(\)/.test(builder3) && /store = row_store\(\)/.test(builder3) && !/at_all\(T_PROMPTS\)/.test(builder3.slice(builder3.indexOf("def main()"))), "the prompt builder reads and writes whichever store the switch names");
-  const exp = read("scripts/export_prompt_rows.py");
-  ok(/airtable-backup", "prompt-rows\.json"/.test(exp) && /--restore/.test(exp) && /publish=False/.test(exp), "the prompt rows have a backup and a restore that publishes nothing");
-  ok(/export_prompt_rows\.py/.test(read("scripts/export_airtable_config.ps1")), "'update backup' includes the prompt rows");
 }
 
 // Generation Items / Batches are also written to Supabase (generation_items / generation_batches)

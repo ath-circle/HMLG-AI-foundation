@@ -276,15 +276,6 @@
   <div class="card hidden" id="multiCard"></div>
 
   <div class="card hidden" id="adminCard">
-    <div id="syncBox" style="margin-bottom:22px;padding-bottom:20px;border-bottom:1px solid var(--line)">
-      <label data-i18n="lg.sync.label">Sync Prompts</label>
-      <div class="hint" style="margin-bottom:10px" data-i18n="lg.sync.hint">Publishes the prompt rows of the marketplaces below that are marked to publish but have not gone out yet. The Prompt Assistant's Publish button already publishes at once, so this is only a back-up.</div>
-      <div class="mp-list" id="syncMpList"></div>
-      <input type="text" id="syncOther" class="hidden" style="margin-top:8px;max-width:420px">
-      <div style="margin-top:12px"><button id="syncPrompts" type="button" data-i18n="lg.syncPrompts">Sync Prompts</button></div>
-      <div class="hint" id="syncPromptsLine" style="margin-top:8px"></div>
-    </div>
-
     <label for="batchPick"><span data-i18n="lg.batch">Batch</span> <span class="hint" data-i18n="lg.batchHint">— pick a recent one</span></label>
     <div class="row">
       <div style="flex:1"><select id="batchPick"></select></div>
@@ -975,7 +966,6 @@ function repaintLang() {
   $("resumeBatchCode").title = t("lg.resumeTitle");
   $("mpOther").placeholder = t("lg.otherPh");
   $("multiOther").placeholder = t("lg.otherMultiPh");
-  $("syncOther").placeholder = t("lg.otherMultiPh");
   $("go").textContent = t(ui.go);
   $("cancelBatch").textContent = t(ui.cancel);
   $("progressTitle").textContent = t(ui.title);
@@ -1931,13 +1921,6 @@ function applyMultiMode() {
 wireMpChecklist($("multiList"), $("multiOther"));
 $("multiToggle").addEventListener("change", applyMultiMode);
 
-// Sync Prompts checklist (Payload Viewer tab, admin-only) — built once up
-// front, unlike #multiList which only gets built the first time its toggle
-// is switched on. The tab itself stays hidden to non-admins either way
-// (see refreshRole()), so this is just static marketplace-name markup, not
-// anything sensitive.
-$("syncMpList").innerHTML = mpChecklistHtml();
-wireMpChecklist($("syncMpList"), $("syncOther"));
 
 function renderMulti() {
   if (!multi.length) return;
@@ -2635,80 +2618,6 @@ $("saveCollPrompt").addEventListener("click", async () => {
   }
 });
 
-// Nothing polls sync-prompts automatically today, so ticking Publish in
-// Airtable does not take effect until something calls it. This button calls
-// it for whichever marketplace is selected above, and reports right here
-// whether it actually published something (or why it didn't) — instead of
-// ticking Publish and having no way to tell.
-// One retry, no more: a real config error (bad Output Schema, a scope
-// clash) fails the same way every time and a second attempt would just
-// waste a round trip, but a dropped connection or an Airtable/Supabase
-// hiccup often doesn't repeat — worth one silent extra try before
-// bothering the user with it.
-async function syncOne(marketplace) {
-  let data, lastErr;
-  for (let attempt = 1; attempt <= 2 && !data; attempt++) {
-    $("syncPrompts").textContent = attempt === 1 ? t("lg.syncing") : t("lg.retrying");
-    try {
-      data = await call({ action: "sync_prompts", marketplace });
-    } catch (e) {
-      lastErr = e;
-    }
-  }
-  return data ? { data } : { err: lastErr };
-}
-
-function syncLine(data, marketplace) {
-  const rows = data.prompts ?? [];
-  // publish/refresh report a version per call (Call 1 · SELECT, Call 2 ·
-  // WRITE — see the guide's "Edit / add a prompt" section); retire/error
-  // rows have neither. single_call means Call 2 System Prompt was left
-  // blank — Call 1's fields published alone (as WRITE), so there is only
-  // one version to show, not a "Call 1 v? / Call 2 vN" pair.
-  const line = rows.length
-    ? rows.map((r) => {
-        const versions = r.single_call
-          ? (r.call2_version ? ` single call v${r.call2_version}` : "")
-          : (r.call1_version || r.call2_version)
-          ? ` Call 1 v${r.call1_version ?? "?"} / Call 2 v${r.call2_version ?? "?"}`
-          : "";
-        return `${r.promptCode}: ${r.action}${versions}${r.error ? " — " + r.error : ""}`;
-      }).join(" · ")
-    : t("lg.sync.noRow", { mp: marketplace });
-  // Still ACTIVE in Supabase under a Prompt Code no Airtable row has any
-  // more — a rename or deleted row leaves this behind, still live, still
-  // holding its scope, invisible until it silently blocks something else.
-  const orphans = data.orphans ?? [];
-  const orphanLine = orphans.length
-    ? t("lg.sync.orphans") +
-      orphans.map((o) => `${o.prompt_code} v${o.version} (${o.scope})`).join(", ")
-    : "";
-  return line + orphanLine;
-}
-
-// Admin-only (see #tabAdmin's hidden toggle in refreshRole()) — the checklist
-// always drives this, no single-vs-multi branch, since it lives on its own
-// in the Payload Viewer now instead of borrowing the Generate tab's marketplace picker.
-$("syncPrompts").addEventListener("click", async () => {
-  $("syncPromptsLine").textContent = "";
-  const pick = pickedFromChecklist($("syncMpList"), $("syncOther"));
-  if (pick.error) { $("syncPromptsLine").textContent = t(pick.error); if (pick.focus) $(pick.focus).focus(); return; }
-  const marketplaces = pick.list;
-  $("syncPrompts").disabled = true;
-
-  // One at a time, one result line per marketplace: a failure on one must
-  // not stop (or hide the result of) the others.
-  $("syncPromptsLine").style.whiteSpace = "pre-line";
-  const lines = [];
-  for (const mp of marketplaces) {
-    const { data, err } = await syncOne(mp);
-    lines.push(`${mp} — ` + (data ? syncLine(data, mp) : err.message + t("lg.retryHint")));
-    $("syncPromptsLine").textContent = lines.join("\n");
-  }
-
-  $("syncPrompts").disabled = false;
-  $("syncPrompts").textContent = t("lg.syncPrompts");
-});
 </script>
 <script src="/switch.js"></script>
 <script src="/hdr-icons.js?v=3"></script>

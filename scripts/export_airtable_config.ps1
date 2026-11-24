@@ -97,9 +97,4 @@ Dump-Table "tblGVQDlNrOY72evt" "taxonomy-fields.json"
 Dump-Table "tblDgRj7l4FfFh31G" "fact-fields.json"
 Dump-Table "tblA5TS4WcnDQZsi1" "attribute-fields.json"
 
-Write-Host ""
-# the prompt rows kept in Supabase (sql/121): prompt_rows and the reference lists
-Write-Host "=== Prompt rows in Supabase ===" -ForegroundColor Cyan
-python "$PSScriptRoot\export_prompt_rows.py"
-
 Write-Host "Done. Commit airtable-backup/ to git." -ForegroundColor Green

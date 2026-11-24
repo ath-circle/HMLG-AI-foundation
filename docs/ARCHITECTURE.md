@@ -1,5 +1,13 @@
 # Architecture & tech stack
 
+> **Removed 2026-11-24 (sql/178):** the Prompt Assistant (`web/prompt-assistant/`, `supabase/functions/prompt-assistant`,
+> `scripts/prompt-assistant/`), the `sync-prompts` Edge Function, listing-api's `sync_prompts` action, the tables
+> `prompt_assistant_docs`, `prompt_rows`, `prompt_settings` and the functions `assistant_save_docs` / `assistant_delete_doc`.
+> Every marketplace is written field by field (Field Prompt Manager) and `wf2_next_items` needs no Prompt Manager prompt (sql/177).
+> The parts of this document that describe the removed pieces are history. `prompt_versions` / `prompt_version_scopes` remain as
+> the record of what past items used.
+
+
 For a new engineer picking this up. `README.md` is the 2-minute pitch,
 `docs/SCHEMA.md` is the database reference; this is the "how is this thing
 actually built, and where do I go to change X" doc. Written 2026-09-03 by

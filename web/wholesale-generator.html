@@ -239,13 +239,6 @@
   <div class="card hidden" id="contentCard"></div>
 
   <div class="card hidden" id="adminCard">
-    <div id="syncBox" style="margin-bottom:22px;padding-bottom:20px;border-bottom:1px solid var(--line)">
-      <label data-i18n="wg.sync.label">Sync Prompts</label>
-      <div class="hint" style="margin-bottom:10px" data-i18n="wg.sync.hint">Publishes whatever is ticked "Publish" in Airtable's Prompt Manager for website-wholesale — nothing takes effect on its own.</div>
-      <div><button id="syncPrompts" type="button" data-i18n="wg.syncPrompts">Sync Prompts</button></div>
-      <div class="hint" id="syncPromptsLine" style="margin-top:8px;white-space:pre-line"></div>
-    </div>
-
     <details id="stageBox" style="margin-bottom:22px;padding-bottom:20px;border-bottom:1px solid var(--line)">
       <summary style="cursor:pointer"><span class="kicker" data-i18n="wg.stage.title">Call 0 prompt — collection name and copy</span></summary>
       <div class="hint" style="margin:6px 0 10px;line-height:1.5" data-i18n="wg.stage.hint">One shared prompt for every Wholesale batch. It runs once per collection before the models, and only the two texts are editable (the model and the output are fixed). Saved changes apply to the next batch.</div>
@@ -1268,60 +1261,6 @@ $("resumeBatch").addEventListener("click", async () => {
   }
 })();
 
-// ---------------------------------------------------------------
-// Sync Prompts (Payload Viewer tab, admin-only). Nothing polls sync-prompts
-// automatically, so ticking Publish in Airtable does not take effect until
-// something calls it. This reports right here whether it actually published
-// something (or why it didn't). Scoped to website-wholesale only.
-// One retry, no more: a real config error (bad Output Schema, a scope clash)
-// fails the same way every time, but a dropped connection or an Airtable /
-// Supabase hiccup often doesn't repeat.
-// ---------------------------------------------------------------
-async function syncOnce() {
-  let data, lastErr;
-  for (let attempt = 1; attempt <= 2 && !data; attempt++) {
-    $("syncPrompts").textContent = attempt === 1 ? t("wg.syncing") : t("wg.retrying");
-    try {
-      data = await call({ action: "sync_prompts", marketplace: MARKETPLACE });
-    } catch (e) {
-      lastErr = e;
-    }
-  }
-  return data ? { data } : { err: lastErr };
-}
-
-function syncLine(data) {
-  const rows = data.prompts ?? [];
-  // publish/refresh report a version per call (Call 1 · SELECT, Call 2 ·
-  // WRITE); retire/error rows have neither. single_call means Call 2 System
-  // Prompt was left blank — Call 1's fields published alone (as WRITE).
-  const line = rows.length
-    ? rows.map((r) => {
-        const versions = r.single_call
-          ? (r.call2_version ? ` single call v${r.call2_version}` : "")
-          : (r.call1_version || r.call2_version)
-          ? ` Call 1 v${r.call1_version ?? "?"} / Call 2 v${r.call2_version ?? "?"}`
-          : "";
-        return `${r.promptCode}: ${r.action}${versions}${r.error ? " — " + r.error : ""}`;
-      }).join(" · ")
-    : t("wg.sync.noRow");
-  // Still ACTIVE in Supabase under a Prompt Code no Airtable row has any
-  // more — a rename or deleted row leaves this behind, still live.
-  const orphans = data.orphans ?? [];
-  const orphanLine = orphans.length
-    ? t("wg.sync.orphans") + orphans.map((o) => `${o.prompt_code} v${o.version} (${o.scope})`).join(", ")
-    : "";
-  return line + orphanLine;
-}
-
-$("syncPrompts").addEventListener("click", async () => {
-  $("syncPromptsLine").textContent = "";
-  $("syncPrompts").disabled = true;
-  const { data, err } = await syncOnce();
-  $("syncPromptsLine").textContent = data ? syncLine(data) : err.message + t("wg.retryHint");
-  $("syncPrompts").disabled = false;
-  $("syncPrompts").textContent = t("wg.syncPrompts");
-});
 </script>
 <script src="/switch.js"></script>
 <script src="/hdr-icons.js?v=3"></script>

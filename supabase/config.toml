@@ -413,7 +413,3 @@ enabled = true
 # JSON string passed through to pg-delta SQL formatting.
 # format_options = "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":80,\"commaStyle\":\"trailing\"}"
 
-# Prompt Assistant (admin only). The handler checks the caller itself - it needs the signed-in user's own token to look
-# the account up in app_users, same as listing-api and admin-users - so the platform's JWT check is off.
-[functions.prompt-assistant]
-verify_jwt = false

@@ -1,5 +1,13 @@
 # Supabase schema context
 
+> **Removed 2026-11-24 (sql/178):** the Prompt Assistant (`web/prompt-assistant/`, `supabase/functions/prompt-assistant`,
+> `scripts/prompt-assistant/`), the `sync-prompts` Edge Function, listing-api's `sync_prompts` action, the tables
+> `prompt_assistant_docs`, `prompt_rows`, `prompt_settings` and the functions `assistant_save_docs` / `assistant_delete_doc`.
+> Every marketplace is written field by field (Field Prompt Manager) and `wf2_next_items` needs no Prompt Manager prompt (sql/177).
+> The parts of this document that describe the removed pieces are history. `prompt_versions` / `prompt_version_scopes` remain as
+> the record of what past items used.
+
+
 This is the current, verified state of the database — pulled from live
 introspection (`information_schema`, `pg_proc`, `pg_views`), not from the
 `sql/*.sql` files. Those files are the change history and are the right

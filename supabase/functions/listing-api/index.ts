@@ -347,8 +347,7 @@ async function requireExportRole(req: Request): Promise<void> {
 // The Collection Names tab's shared prompt editor. Everyone can generate and
 // confirm collection names; only admin can change the prompt every
 // marketplace's generation uses. Returns the resolved row (user_id,
-// display_name included) so a caller that needs the admin's own identity —
-// sync_prompts, to attribute a publish — doesn't have to look it up again.
+// display_name included) so a caller that needs the admin's own identity doesn't have to look it up again.
 async function requireAdminRole(req: Request): Promise<{ role: string; active: boolean; user_id: string; display_name: string }> {
   const row = await callerRole(req);
   if (!row?.active || row.role !== "admin") {
@@ -3787,35 +3786,6 @@ Deno.serve(async (req) => {
         p_batch_id: payload.batch_id,
         p_model_number: payload.model_number,
       }));
-    }
-    // Runs sync-prompts on demand instead of waiting for whatever polls it.
-    // sync-prompts has verify_jwt on and no passcode of its own — it was
-    // built to be called by something server-side, not a browser — so this
-    // calls it with the service role key (a valid JWT for this project) and
-    // relays the JSON straight back. Admin-only: publishing a prompt version
-    // affects every generation on that marketplace, not just the caller's own.
-    // An optional `marketplace` (e.g. "Wayfair") scopes it to that
-    // marketplace's rows only — the Payload Viewer tab's Sync button passes
-    // whichever one is selected there.
-    if (action === "sync_prompts") {
-      // Resolved here (from the caller's own token), never trusted from the
-      // request body — sync-prompts stamps this on every prompt_versions
-      // row it publishes this run (Supabase's own record of who published
-      // it) and writes the display name into Airtable's Live Info line.
-      const admin = await requireAdminRole(req);
-      const resp = await fetch(`${SB_URL}/functions/v1/sync-prompts`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${SB_KEY}`, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          marketplace: payload.marketplace ?? null,
-          published_by_user_id: admin.user_id,
-          published_by_name: admin.display_name,
-        }),
-      });
-      const text = await resp.text();
-      let data: unknown;
-      try { data = JSON.parse(text); } catch { data = { raw: text }; }
-      return json(data, resp.status);
     }
     // Export Template's "Save reviewed record" button. Pulls every Generation
     // Items row for one marketplace whose Status is Reviewed into
