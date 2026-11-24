@@ -1,4 +1,4 @@
-// Guided tour of the Review Table (engine: /export-template/tour.js).
+// Guided tour of Copy Review (engine: /export-template/tour.js).
 // A step whose target is not on screen is skipped (no batch loaded yet, no cell selected, a reviewer who cannot approve ...).
 // The page's helpers put it in the state a step needs: pick() selects a cell, panel() opens the side panel on it.
 const SEC = {

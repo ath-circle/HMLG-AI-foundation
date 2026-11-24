@@ -91,7 +91,7 @@
     font-size:16px; line-height:1.6;
   }
   html[lang="zh"] body{font-family:"Noto Sans SC","Source Sans 3",-apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
-  .wrap{max-width:640px;margin:0 auto;padding:56px 20px 72px}
+  .wrap{max-width:900px;margin:0 auto;padding:56px 20px 72px}
   .kicker{
     font-family:"JetBrains Mono",ui-monospace,monospace; font-size:12px;
     text-transform:uppercase; letter-spacing:.11em; color:var(--accent-text);
@@ -103,11 +103,18 @@
     margin:0 0 6px; text-wrap:balance;
   }
   .sub{color:var(--muted);font-size:15px;margin:0 0 36px;max-width:48ch}
-  .apps{display:flex;flex-direction:column;gap:14px}
+  .apps{display:flex;flex-direction:column;gap:30px}
+  .group h3{
+    font-family:"JetBrains Mono",ui-monospace,monospace; font-size:11.5px; font-weight:500;
+    text-transform:uppercase; letter-spacing:.11em; color:var(--muted); margin:0 0 4px;
+  }
+  .group .group-sub{color:var(--muted); font-size:13px; margin:0 0 12px}
+  .cards{display:grid; grid-template-columns:repeat(auto-fill,minmax(380px,1fr)); gap:12px}
+  @media (max-width:520px){ .cards{grid-template-columns:1fr} }
   .app-card{
     display:flex; align-items:center; gap:16px;
     background:var(--panel); border:1px solid var(--line);
-    border-radius:var(--radius); padding:20px 22px; text-decoration:none; color:inherit;
+    border-radius:var(--radius); padding:16px 20px; text-decoration:none; color:inherit;
     transition:border-color .15s ease, transform .15s ease;
   }
   .app-card:hover{border-color:var(--accent); transform:translateX(2px)}
@@ -156,85 +163,118 @@
   <div class="auth-pop sign-card hidden" id="signCard"></div>
 
   <div class="apps hidden" id="apps">
-    <a class="app-card" href="/listing-generator">
-      <span class="num">01</span>
-      <span class="body">
-        <h2 data-i18n="home.lg.title">Product Content Generation</h2>
-        <p data-i18n="home.lg.desc">Paste model numbers, pick a marketplace, and the AI writes the listing copy. Results land in Airtable for review.</p>
-      </span>
-      <span class="arrow">&rarr;</span>
-    </a>
-    <a class="app-card hidden" id="wgCard" href="/wholesale-generator">
-      <span class="num">02</span>
-      <span class="body">
-        <h2 data-i18n="home.wg.title">Wholesale Content Generation</h2>
-        <p data-i18n="home.wg.desc">Paste model numbers and the AI writes the website-wholesale listing copy. Results land in Airtable for review.</p>
-      </span>
-      <span class="arrow">&rarr;</span>
-    </a>
-    <a class="app-card" href="/dropbox-export/">
-      <span class="num">03</span>
-      <span class="body">
-        <h2 data-i18n="home.dx.title">Dropbox Photo Export</h2>
-        <p data-i18n="home.dx.desc">Look up a model number, get its Dropbox photo links in order, copy them straight into the marketplace's upload template.</p>
-      </span>
-      <span class="arrow">&rarr;</span>
-    </a>
-    <a class="app-card" href="/r2-upload/">
-      <span class="num">04</span>
-      <span class="body">
-        <h2 data-i18n="home.r2.title">Photo Upload to Cloud</h2>
-        <p data-i18n="home.r2.desc">Drop a whole folder of product photos; each one is checked against the model numbers in the system, then uploaded straight to the cloud.</p>
-      </span>
-      <span class="arrow">&rarr;</span>
-    </a>
-    <div class="app-card disabled" aria-disabled="true">
-      <span class="num">04</span>
-      <span class="body">
-        <h2><span data-i18n="home.et.title">Export Template</span><span class="badge" data-i18n="home.soon">Coming soon</span></h2>
-        <p data-i18n="home.et.desc">Save reviewed Airtable records into Supabase for reuse in a marketplace's official export template.</p>
-      </span>
-    </div>
-    <a class="app-card" href="/listing-requirements/">
-      <span class="num">05</span>
-      <span class="body">
-        <h2 data-i18n="home.lr.title">Listing Requirements</h2>
-        <p data-i18n="home.lr.desc">For account managers: spell out what a marketplace's listings must look like, section by section, so the prompt can be built from it.</p>
-      </span>
-      <span class="arrow">&rarr;</span>
-    </a>
-    <a class="app-card hidden" id="paCard" href="/prompt-assistant/">
-      <span class="num">06</span>
-      <span class="body">
-        <h2><span data-i18n="home.pa.title">Prompt Assistant</span><span class="badge" data-i18n="home.pa.badge">admin</span></h2>
-        <p data-i18n="home.pa.desc">Build a prompt out of cells, shared blocks and variables, check it, and publish it.</p>
-      </span>
-      <span class="arrow">&rarr;</span>
-    </a>
-    <a class="app-card hidden" id="fpCard" href="/field-prompts/">
-      <span class="num">07</span>
-      <span class="body">
-        <h2><span data-i18n="home.fp.title">Field Prompt Manager</span><span class="badge" data-i18n="home.fp.badge">admin</span></h2>
-        <p data-i18n="home.fp.desc">Per-field prompts by marketplace and category, with selection rules, brand voice and category preferences.</p>
-      </span>
-      <span class="arrow">&rarr;</span>
-    </a>
-    <a class="app-card" href="/review/">
-      <span class="num">08</span>
-      <span class="body">
-        <h2 data-i18n="home.rv.title">Review Table</h2>
-        <p data-i18n="home.rv.desc">Review what the AI wrote in a table: edit a cell, flag or comment on it, regenerate it.</p>
-      </span>
-      <span class="arrow">&rarr;</span>
-    </a>
-    <a class="app-card" href="https://po.homelegance.work/" target="_blank" rel="noopener noreferrer">
-      <span class="num">09</span>
-      <span class="body">
-        <h2 data-i18n="home.po.title">PO Dashboard</h2>
-        <p data-i18n="home.po.desc">Open the purchase-order (PO) dashboard.</p>
-      </span>
-      <span class="arrow">&rarr;</span>
-    </a>
+
+    <section class="group">
+      <h3 data-i18n="home.g.gen">Generate</h3>
+      <p class="group-sub" data-i18n="home.g.gen.sub">Write listing copy from model numbers.</p>
+      <div class="cards">
+        <a class="app-card" href="/listing-generator">
+          <span class="body">
+            <h2 data-i18n="home.lg.title">Product Content Generation</h2>
+            <p data-i18n="home.lg.desc">Paste model numbers, pick a marketplace, and the AI writes the listing copy. Results land in Airtable for review.</p>
+          </span>
+          <span class="arrow">&rarr;</span>
+        </a>
+        <a class="app-card hidden" id="wgCard" href="/wholesale-generator">
+          <span class="body">
+            <h2 data-i18n="home.wg.title">Wholesale Content Generation</h2>
+            <p data-i18n="home.wg.desc">Paste model numbers and the AI writes the website-wholesale listing copy. Results land in Airtable for review.</p>
+          </span>
+          <span class="arrow">&rarr;</span>
+        </a>
+      </div>
+    </section>
+
+    <section class="group">
+      <h3 data-i18n="home.g.review">Review</h3>
+      <p class="group-sub" data-i18n="home.g.review.sub">Check and fix what the AI wrote.</p>
+      <div class="cards">
+        <a class="app-card" href="/review/">
+          <span class="body">
+            <h2 data-i18n="home.rv.title">Copy Review</h2>
+            <p data-i18n="home.rv.desc">Review what the AI wrote in a table: edit a cell, flag or comment on it, regenerate it.</p>
+          </span>
+          <span class="arrow">&rarr;</span>
+        </a>
+      </div>
+    </section>
+
+    <section class="group">
+      <h3 data-i18n="home.g.data">Product data &amp; photos</h3>
+      <p class="group-sub" data-i18n="home.g.data.sub">What the AI reads: the ERP catalog and the product photos.</p>
+      <div class="cards">
+        <a class="app-card hidden" id="erpCard" href="/erp-upload/">
+          <span class="body">
+            <h2><span data-i18n="home.erp.title">ERP Catalog Upload</span><span class="badge" data-i18n="home.erp.badge">editor / admin</span></h2>
+            <p data-i18n="home.erp.desc">Upload the ERP catalog export (Excel). It is the only source of product data: new and changed models are applied, sets and categories are rebuilt.</p>
+          </span>
+          <span class="arrow">&rarr;</span>
+        </a>
+        <a class="app-card" href="/r2-upload/">
+          <span class="body">
+            <h2 data-i18n="home.r2.title">Photo Upload to Cloud</h2>
+            <p data-i18n="home.r2.desc">Drop a whole folder of product photos; each one is checked against the model numbers in the system, then uploaded straight to the cloud.</p>
+          </span>
+          <span class="arrow">&rarr;</span>
+        </a>
+      </div>
+    </section>
+
+    <section class="group">
+      <h3 data-i18n="home.g.rules">Prompts &amp; rules</h3>
+      <p class="group-sub" data-i18n="home.g.rules.sub">How the AI is told to write, by marketplace.</p>
+      <div class="cards">
+        <a class="app-card hidden" id="fpCard" href="/field-prompts/">
+          <span class="body">
+            <h2><span data-i18n="home.fp.title">Field Prompt Manager</span><span class="badge" data-i18n="home.fp.badge">admin</span></h2>
+            <p data-i18n="home.fp.desc">Per-field prompts by marketplace and category, with selection rules, brand voice and category preferences.</p>
+          </span>
+          <span class="arrow">&rarr;</span>
+        </a>
+        <a class="app-card hidden" id="paCard" href="/prompt-assistant/">
+          <span class="body">
+            <h2><span data-i18n="home.pa.title">Prompt Assistant</span><span class="badge" data-i18n="home.pa.badge">admin</span></h2>
+            <p data-i18n="home.pa.desc">Build a prompt out of cells, shared blocks and variables, check it, and publish it.</p>
+          </span>
+          <span class="arrow">&rarr;</span>
+        </a>
+        <a class="app-card" href="/listing-requirements/">
+          <span class="body">
+            <h2 data-i18n="home.lr.title">Listing Requirements</h2>
+            <p data-i18n="home.lr.desc">For account managers: spell out what a marketplace's listings must look like, section by section, so the prompt can be built from it.</p>
+          </span>
+          <span class="arrow">&rarr;</span>
+        </a>
+      </div>
+    </section>
+
+    <section class="group">
+      <h3 data-i18n="home.g.export">Export &amp; links</h3>
+      <p class="group-sub" data-i18n="home.g.export.sub">Take the results to the marketplaces.</p>
+      <div class="cards">
+        <a class="app-card" href="/dropbox-export/">
+          <span class="body">
+            <h2 data-i18n="home.dx.title">Dropbox Photo Export</h2>
+            <p data-i18n="home.dx.desc">Look up a model number, get its Dropbox photo links in order, copy them straight into the marketplace's upload template.</p>
+          </span>
+          <span class="arrow">&rarr;</span>
+        </a>
+        <div class="app-card disabled" aria-disabled="true">
+          <span class="body">
+            <h2><span data-i18n="home.et.title">Export Template</span><span class="badge" data-i18n="home.soon">Coming soon</span></h2>
+            <p data-i18n="home.et.desc">Save reviewed Airtable records into Supabase for reuse in a marketplace's official export template.</p>
+          </span>
+        </div>
+        <a class="app-card" href="https://po.homelegance.work/" target="_blank" rel="noopener noreferrer">
+          <span class="body">
+            <h2 data-i18n="home.po.title">PO Dashboard</h2>
+            <p data-i18n="home.po.desc">Open the purchase-order (PO) dashboard.</p>
+          </span>
+          <span class="arrow">&rarr;</span>
+        </a>
+      </div>
+    </section>
+
   </div>
 </div>
 
@@ -262,7 +302,14 @@ addStrings({
     'home.pa.desc': '把 prompt 拆成格子、共享块和变量来编辑，检查没问题后直接发布。',
     'home.fp.title': '字段 Prompt 管理', 'home.fp.badge': 'admin 编辑 · editor 查看',
     'home.fp.desc': '按平台、类目、字段管理 prompt，以及选择规则、品牌语气和类目偏好。',
-    'home.rv.title': '审核表', 'home.rv.desc': '用表格审核 AI 写的内容：直接改格子、打标记或写备注、重新生成。',
+    'home.rv.title': '文案审核', 'home.rv.desc': '用表格审核 AI 写的内容：直接改格子、打标记或写备注、重新生成。',
+    'home.erp.title': 'ERP 产品资料上传', 'home.erp.badge': 'editor / admin',
+    'home.erp.desc': '上传 ERP 导出的 Excel。它是产品资料的唯一来源：新增和变化的型号会写入，套装和类目自动重建。',
+    'home.g.gen': '内容生成', 'home.g.gen.sub': '从型号生成 listing 文案。',
+    'home.g.review': '审核', 'home.g.review.sub': '检查并修改 AI 写的内容。',
+    'home.g.data': '产品资料与照片', 'home.g.data.sub': 'AI 读取的内容：ERP 产品资料和产品照片。',
+    'home.g.rules': 'Prompt 与规则', 'home.g.rules.sub': '按平台告诉 AI 怎么写。',
+    'home.g.export': '导出与链接', 'home.g.export.sub': '把结果带到各个平台。',
     'home.lr.title': 'Listing 需求单',
     'home.lr.desc': '给 account manager 用：按 section 写清楚平台 listing 要长什么样，做 prompt 的人直接照着做。',
     'home.ac.title': '账号管理', 'home.ac.desc': '创建和管理谁能登录这些工具，以及他们的角色。',
@@ -295,7 +342,14 @@ addStrings({
     'home.pa.desc': "Build a prompt out of cells, shared blocks and variables, check it, and publish it.",
     'home.fp.title': 'Field Prompt Manager', 'home.fp.badge': 'admin edits · editor views',
     'home.fp.desc': 'Per-field prompts by marketplace and category, with selection rules, brand voice and category preferences.',
-    'home.rv.title': 'Review Table', 'home.rv.desc': 'Review what the AI wrote in a table: edit a cell, flag or comment on it, regenerate it.',
+    'home.rv.title': 'Copy Review', 'home.rv.desc': 'Review what the AI wrote in a table: edit a cell, flag or comment on it, regenerate it.',
+    'home.erp.title': 'ERP Catalog Upload', 'home.erp.badge': 'editor / admin',
+    'home.erp.desc': 'Upload the ERP catalog export (Excel). It is the only source of product data: new and changed models are applied, sets and categories are rebuilt.',
+    'home.g.gen': 'Generate', 'home.g.gen.sub': 'Write listing copy from model numbers.',
+    'home.g.review': 'Review', 'home.g.review.sub': 'Check and fix what the AI wrote.',
+    'home.g.data': 'Product data & photos', 'home.g.data.sub': 'What the AI reads: the ERP catalog and the product photos.',
+    'home.g.rules': 'Prompts & rules', 'home.g.rules.sub': 'How the AI is told to write, by marketplace.',
+    'home.g.export': 'Export & links', 'home.g.export.sub': 'Take the results to the marketplaces.',
     'home.lr.title': "Listing Requirements",
     'home.lr.desc': "For account managers: spell out what a marketplace's listings must look like, section by section, so the prompt can be built from it.",
     'home.ac.title': 'Accounts', 'home.ac.desc': 'Create and manage who can sign in to the tools, and what role they have.',
@@ -341,10 +395,10 @@ function applyGate(session) {
   setTimeout(() => refreshAdminTools(who), 0);
 }
 
-// Prompt Assistant and Wholesale Content Generation are listed for active editors and admins; reviewers never see them. UI
+// Prompt Assistant, Wholesale Content Generation, Field Prompt Manager and ERP Catalog Upload are listed for active editors and admins; reviewers never see them. UI
 // only: the tool's page and its Edge Function check the role again. A signed-in
 // user may read their own app_users row (policy app_users_self_read), which is all this needs.
-const adminCards = [document.getElementById("paCard"), document.getElementById("wgCard"), document.getElementById("fpCard")];
+const adminCards = [document.getElementById("paCard"), document.getElementById("wgCard"), document.getElementById("fpCard"), document.getElementById("erpCard")];
 let roleSeq = 0;
 let adminFor = null; // id of the user the cards were last shown for
 async function refreshAdminTools(session) {
