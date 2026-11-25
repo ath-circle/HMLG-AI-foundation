@@ -1218,10 +1218,21 @@ interface FieldCtx {
   rules_version?: Record<string, number>;                   // sql/145: published version per scope this round used
 }
 
-// The taxonomy preference JSON as a block at the end of a user message.
-function withTaxonomyPreference(msg: string, fc: FieldCtx): string {
-  if (!fc.taxonomy_preference) return msg;
-  return `${msg}\n\n## CATEGORY PREFERENCES\n\nPreferred points and shopper keywords for this kind of product. Use one only when the product info above confirms it.\n\n\`\`\`json\n${JSON.stringify(fc.taxonomy_preference, null, 2)}\n\`\`\``;
+// The category preference JSON as the last block of a call's system prompt (empty when there is none).
+function categoryPreferenceText(fc: FieldCtx): string {
+  if (!fc.taxonomy_preference) return "";
+  return `## Category preferences\n\nUse a point or keyword only when the product info confirms it.\n\n\`\`\`json\n${JSON.stringify(fc.taxonomy_preference, null, 2)}\n\`\`\``;
+}
+
+// Bullet count from the `items` setting: 5 = exactly 5, "4-6" = a range, empty = the model decides.
+function parseItemRange(v: unknown): { min?: number; max?: number } {
+  if (typeof v === "number" && v > 0) return { min: v, max: v };
+  const t = String(v ?? "").trim();
+  let m = t.match(/^(\d+)$/);
+  if (m && Number(m[1]) > 0) return { min: Number(m[1]), max: Number(m[1]) };
+  m = t.match(/^(\d*)\s*[-–~]\s*(\d*)$/);
+  if (m && (m[1] || m[2])) return { min: m[1] ? Number(m[1]) : undefined, max: m[2] ? Number(m[2]) : undefined };
+  return {};
 }
 
 async function loadFieldContext(batchId: string, items: ItemCtx[]): Promise<Map<string, FieldCtx>> {
@@ -1242,9 +1253,9 @@ const joinText = (...xs: unknown[]) => xs.map((x) => String(x ?? "").trim()).fil
 
 // Every enabled field after inheritance with the '*' defaults applied. The texts each call is built from
 // (see runField):
-//   Call 1        selection rules + '*'.plan_system_prompt (set rules) + the field's plan_system_prompt
-//   Call 2        brand voice + '*'.system_prompt (set copy rules) + the field's system_prompt
-//   direct call   selection rules + brand voice + '*'.system_prompt + the field's system_prompt
+//   Call 1        '*'.plan_system_prompt (set rules) + the field's plan_system_prompt + selection rules + category preference
+//   Call 2        '*'.system_prompt (set copy rules) + the field's system_prompt + brand voice + category preference
+//   direct call   same as Call 2 (no selection rules)
 // use_shared_rules = false leaves out the brand voice and the '*' texts (the selection rules stay).
 function fieldList(cfg: FieldCtx["config"]): [string, FieldSettings][] {
   const all = cfg.fields ?? {};
@@ -1326,10 +1337,10 @@ interface FieldResult {
 // The JSON schema of what a writing call returns: { <field>: text | list | object }.
 function fieldOutputSchema(name: string, s: FieldSettings): Record<string, unknown> {
   if (s.output === "object" && s.output_schema && typeof s.output_schema === "object") return s.output_schema;
-  const n = Number(s.items) || 0;
+  const r = parseItemRange(s.items);
   return {
     type: "object",
-    properties: { [name]: s.output === "list" ? { type: "array", items: { type: "string" }, ...(n ? { minItems: n, maxItems: n } : {}) } : { type: "string" } },
+    properties: { [name]: s.output === "list" ? { type: "array", items: { type: "string" }, ...(r.min ? { minItems: r.min } : {}), ...(r.max ? { maxItems: r.max } : {}) } : { type: "string" } },
     required: [name], additionalProperties: false,
   };
 }
@@ -1339,19 +1350,19 @@ function fieldOutputSchema(name: string, s: FieldSettings): Record<string, unkno
 async function runField(item: ItemCtx, fc: FieldCtx, name: string, s: FieldSettings, hint = ""): Promise<FieldResult> {
   const base = { name, s, raw: "", system: "", user: "", model: "" };
   const withHint = (msg: string) => hint.trim()
-    ? `${msg}\n\n## REVIEWER NOTES\n\nA person reviewed an earlier version of this part and asked for the changes below. Apply them, but keep every rule above and use only facts that the product info confirms.\n\n${hint.trim()}`
+    ? `${msg}\n\n## Reviewer notes\n\nApply these changes. Keep every rule above and use only facts the product info confirms.\n\n${hint.trim()}`
     : msg;
   const prefs = s.taxonomy_preference !== false;
   const shared = s.use_shared_rules !== false;
   const label = String(s.label ?? name.replace(/_/g, " "));
   const twoCalls = (s.mode ?? "plan") === "plan";
-  // Each call says which part it is for, since the other parts are planned and written in their own calls.
-  const planLine = `Plan only the ${label}. The other parts of the listing are planned and written separately.`;
-  const writeLine = s.plan_record === true ? "" : `Write only the ${label}. The other parts of the listing are written separately.`;
-  const planSystem = joinText(fc.selection_rules, shared ? s.star_plan_system_prompt : "", s.plan_system_prompt, planLine);
-  const system = twoCalls
-    ? joinText(shared ? fc.brand_voice : "", shared ? s.star_system_prompt : "", s.system_prompt, writeLine)
-    : joinText(fc.selection_rules, shared ? fc.brand_voice : "", shared ? s.star_system_prompt : "", s.system_prompt, writeLine);
+  // Order of every system prompt: this field's instruction, selection rules (Call 1 of a 2-call field only),
+  // brand voice (writing calls), category preference. Each call says which part it is for.
+  const planLine = `Plan only the ${label}.`;
+  const writeLine = s.plan_record === true ? "" : `Write only the ${label}.`;
+  const prefText = prefs ? categoryPreferenceText(fc) : "";
+  const planSystem = joinText(shared ? s.star_plan_system_prompt : "", s.plan_system_prompt, planLine, fc.selection_rules, prefText);
+  const system = joinText(shared ? s.star_system_prompt : "", s.system_prompt, writeLine, shared ? fc.brand_voice : "", prefText);
   let plan: Record<string, unknown> | null = null;
   let planInfo: Partial<FieldResult> = {};
 
@@ -1362,7 +1373,7 @@ async function runField(item: ItemCtx, fc: FieldCtx, name: string, s: FieldSetti
     const alwaysPhoto = PHOTO_REQUIRED && attempts >= 2;
     if (alwaysPhoto && (item.image_urls ?? []).length === 0) return { ...base, error: "no product photo in R2 and Call 1 photo is Always attach" };
     const planUserBase = renderTemplate(String(s.plan_user_template ?? ""), pickKeys(fc.facts, s.plan_facts), pickKeys(fc.attributes, s.plan_attributes));
-    const planUser = withHint(withPhotoLabels(prefs ? withTaxonomyPreference(planUserBase, fc) : planUserBase, item));
+    const planUser = withHint(withPhotoLabels(planUserBase, item));
     const mc = fieldModelConfig(s.plan_model || "gpt-6.1-terra", s.plan_max_completion_tokens, `${name}_plan`);
     const out = await callLLMWithRetries(planSystem, planUser, mc, s.plan_output_schema ?? {},
       attempts > 0 ? item.image_urls ?? [] : [], attempts, alwaysPhoto);
@@ -1378,11 +1389,11 @@ async function runField(item: ItemCtx, fc: FieldCtx, name: string, s: FieldSetti
     const keys = Array.isArray(s.plan_keys) && s.plan_keys.length ? s.plan_keys.map(String) : null;
     const slice = keys ? Object.fromEntries(keys.filter((k: string) => k in plan!).map((k: string) => [k, plan![k]])) : plan;
     const fromPlan = renderTemplate(tpl, {}, {}, slice);
-    user = withHint(prefs ? withTaxonomyPreference(fromPlan, fc) : fromPlan);
+    user = withHint(fromPlan);
   } else {
     if (!hasAnyRequired(fc, s.required_any_of)) return { ...base, error: "required facts are empty" };
     const own = renderTemplate(tpl, pickKeys(fc.facts, s.facts), pickKeys(fc.attributes, s.attributes));
-    user = withHint(withPhotoLabels(prefs ? withTaxonomyPreference(own, fc) : own, item));
+    user = withHint(withPhotoLabels(own, item));
     attempts = Number(s.image_attempts ?? 0);
     images = attempts > 0 ? item.image_urls ?? [] : [];
   }

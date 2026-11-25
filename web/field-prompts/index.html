@@ -457,7 +457,7 @@ body.ro textarea,body.ro input[type=text]{opacity:.85}
 
 <div class="toast" id="toast"></div>
 
-<script src="/field-prompts/i18n.js?v=4"></script>
+<script src="/field-prompts/i18n.js?v=5"></script>
 <script>
 /* ---------------------------------------------------------------
    Reference data (names taken from the live taxonomy / prompt rows)
@@ -487,15 +487,15 @@ const KEYS = {
   facts:{label:'读哪些产品资料', help:'1 次调用时直接读的 Fact 字段。', type:'list', opts:FACTS, call:'direct'},
   attributes:{label:'读哪些属性', help:'1 次调用时直接读的 Attribute 字段。', type:'list', opts:ATTRS, call:'direct'},
   image_attempts:{label:'看产品图', help:'', type:'seg', opts:[[0,'不看'],[1,'只第一次'],[2,'每次都看']], call:'direct'},
-  taxonomy_preference:{label:'附上类目偏好', help:'把类目偏好 JSON 附在读资料的那次调用里（2 次时是 Call 1）。', type:'bool'},
-  items:{label:'条数', help:'卖点要几条。', type:'num', platform:true},
+  taxonomy_preference:{label:'附上类目偏好', help:'把类目偏好 JSON 放在每次调用指令的最后（后台按产品的类目自动匹配）。', type:'bool'},
+  items:{label:'条数', help:'卖点要几条。写 5 = 正好 5 条；4-6 = 范围（也可以只写 4- 或 -6）；auto = 不限，由模型按资料决定。', type:'range', platform:true},
   validation:{label:'长度目标', help:'只写进指令给模型参考，不会自动检查。', type:'valid', platform:true},
 };
 // '#...' entries are group headings; mode decides which groups show.
 const CALL1 = ['#Call 1 · 规划', 'plan_system_prompt', 'plan_model', 'plan_facts', 'plan_attributes', 'plan_image_attempts'];
 const CALL2 = ['#Call 2 · 写作', 'system_prompt', 'model', 'facts', 'attributes', 'image_attempts'];
 const FIELDS = [
-  {id:'*', name:'这一格共用', desc:'总开关和各项默认值（模型、读哪些资料等）。选择规则和品牌语气在各自的页面按平台写；这里只放这一格特有、所有字段都要的规则，例如套装品类的「SET 规则」。', keys:['use_field_prompts','#所有字段的 Call 1 都加（选择规则之后）', 'plan_system_prompt','plan_model','plan_facts','plan_attributes','plan_image_attempts','#所有字段的 Call 2 都加（品牌语气之后）','system_prompt','model']},
+  {id:'*', name:'这一格共用', desc:'总开关和各项默认值（模型、读哪些资料等）。选择规则和品牌语气在各自的页面按平台写；这里只放这一格特有、所有字段都要的规则，例如套装品类的「SET 规则」。', keys:['use_field_prompts','#所有字段的 Call 1 都加（在字段规划指令之前）', 'plan_system_prompt','plan_model','plan_facts','plan_attributes','plan_image_attempts','#所有字段的 Call 2 都加（在字段写作指令之前）','system_prompt','model']},
   {id:'product_name', name:'标题', desc:'Product name / Title', keys:['enabled','mode','taxonomy_preference', ...CALL1, ...CALL2, 'validation']},
   {id:'item_highlight', name:'Item Highlight', desc:'Amazon 专用，其他平台关闭', keys:['enabled','mode','taxonomy_preference', ...CALL1, ...CALL2, 'validation']},
   {id:'product_description', name:'描述', desc:'Product description（Overstock 之后套 HTML 模板）', keys:['enabled','mode','taxonomy_preference', ...CALL1, ...CALL2, 'validation']},
@@ -789,6 +789,9 @@ function editor(fid, key, v, ed){
     case 'num':
       if (!ed) return v != null ? `<span class="readv" style="display:inline-block">${esc(v)}</span>` : '<span class="unset">未设置</span>';
       return `<input type="number" data-k="${esc(id)}" value="${esc(v ?? '')}">`;
+    case 'range':
+      if (!ed) return v != null && v !== '' ? `<span class="readv" style="display:inline-block">${esc(v)}</span>` : '<span class="unset">未设置</span>';
+      return `<input type="text" data-range="1" data-k="${esc(id)}" value="${esc(v ?? '')}" placeholder="5　或　4-6　或　auto" style="width:170px">`;
     case 'text':
       if (!ed) return v ? `<div class="readv mono">${esc(v)}</div>` : '<span class="unset">未设置</span>';
       return `<textarea data-k="${esc(id)}" placeholder="只写这一层要补充或改掉的要求…">${esc(v ?? '')}</textarea>`;
@@ -861,7 +864,10 @@ $('#fields').addEventListener('input', e => {
   }
   if (!t.dataset.k || t.type === 'checkbox' || t.tagName === 'SELECT') return;
   const [f,k] = t.dataset.k.split('|');
-  setKey(f, k, t.type === 'number' ? (t.value === '' ? null : Number(t.value)) : t.value);
+  const raw = t.value.trim();
+  setKey(f, k, t.type === 'number' ? (t.value === '' ? null : Number(t.value))
+    : t.dataset.range ? (raw === '' ? null : /^\d+$/.test(raw) ? Number(raw) : raw)
+    : t.value);
   renderPreview();
   const sum = document.querySelector(`.fcard[data-f="${CSS.escape(f)}"] .fsum`); if (sum) sum.textContent = summaryOf(FIELDS.find(x => x.id === f));
 });
@@ -977,7 +983,7 @@ function renderPreview(){
   const prefsBlock = () => {
     if (!prefsOn) return block('pref', '类目偏好', '这个字段关掉了类目偏好。');
     const pj = prefJSON(scope.cat, scope.it);
-    return pj ? `<div class="seg-block pref"><div class="lab">类目偏好 JSON · 附在输入末尾</div><pre class="json">${esc(JSON.stringify(pj, null, 2))}</pre></div>`
+    return pj ? `<div class="seg-block pref"><div class="lab">类目偏好 JSON · 放在指令最后</div><pre class="json">${esc(JSON.stringify(pj, null, 2))}</pre></div>`
               : block('pref', '类目偏好', '这个范围没有偏好。');
   };
   const kv = (keys) => {
@@ -988,18 +994,19 @@ function renderPreview(){
   const voice = block('bv', `品牌语气 · ${esc(scope.mk ? mkName(scope.mk) : 'Homelegance 通用')}（「品牌语气」页）`, voiceText(scope.mk));
   const sel = block('sel', `选择规则 · ${esc(scope.mk ? mkName(scope.mk) : '通用')}（「选择规则」页）`, selectionText(scope.mk) || '（还没写）');
   const label = ({product_name:'product title', item_highlight:'item highlight', product_description:'product description paragraph', feature_bullets:'feature bullets', attributes:'attributes and review flags'})[f] || f.replace(/_/g, ' ');
-  let h = `<div class="callhd">${mode === 'plan' ? '2 次调用：这个字段自己的 Call 1 → Call 2' : '1 次调用：直接从产品资料写'}</div>`;
+  let h = `<div class="callhd">${mode === 'plan' ? '2 次调用：这个字段自己的 Call 1 → Call 2' : '1 次调用：直接从产品资料写'}　<span class="muted" style="font-weight:400">顺序：字段指令 → 选择规则（仅 2 次）→ 品牌语气 → 类目偏好</span></div>`;
   if (mode === 'plan'){
     h += `<div class="callhd sub">Call 1 · 规划</div>`;
-    h += sel + textPart('*', 'plan_system_prompt', 'gen', '这一格共用（如套装规则）') + textPart(f, 'plan_system_prompt', 'fld', '这个字段的规划指令')
-       + block('note', '自动加的一句', `Plan only the ${label}. The other parts of the listing are planned and written separately.`) + prefsBlock();
+    h += textPart('*', 'plan_system_prompt', 'gen', '这一格共用（如套装规则）') + textPart(f, 'plan_system_prompt', 'fld', '这个字段的规划指令')
+       + block('note', '自动加的一句', `Plan only the ${label}.`) + sel + prefsBlock();
     h += kv([['plan_model','模型'],['plan_facts','资料'],['plan_attributes','属性'],['plan_image_attempts','看图']]);
     h += `<div class="callhd sub">Call 2 · 写作（读 Call 1 的结果）</div>`;
-    h += voice + textPart('*', 'system_prompt', 'gen', '这一格共用（如套装写法）') + textPart(f, 'system_prompt', 'fld', '这个字段的写作指令')
-       + block('note', '自动加的一句', `Write only the ${label}. The other parts of the listing are written separately.`) + prefsBlock();
+    h += textPart('*', 'system_prompt', 'gen', '这一格共用（如套装写法）') + textPart(f, 'system_prompt', 'fld', '这个字段的写作指令')
+       + block('note', '自动加的一句', `Write only the ${label}.`) + voice + prefsBlock();
     h += kv([['model','模型'],['items','条数'],['validation','长度目标']]);
   } else {
-    h += sel + voice + textPart('*', 'system_prompt', 'gen', '这一格共用') + textPart(f, 'system_prompt', 'fld', '这个字段的指令') + prefsBlock();
+    h += textPart('*', 'system_prompt', 'gen', '这一格共用') + textPart(f, 'system_prompt', 'fld', '这个字段的指令')
+       + block('note', '自动加的一句', `Write only the ${label}.`) + voice + prefsBlock();
     h += kv([['model','模型'],['facts','资料'],['attributes','属性'],['image_attempts','看图'],['items','条数'],['validation','长度目标']]);
   }
   $('#pv').innerHTML = h;
