@@ -180,6 +180,7 @@ table.draft input.dup{color:var(--bad);text-decoration:line-through}
 #fab button[data-a=return]:hover:not(:disabled){color:var(--bad);border-color:var(--bad)}
 #fab button[data-a=regen]:hover:not(:disabled){color:var(--accent-text);border-color:var(--accent)}
 #fab button[data-a=note]:hover:not(:disabled){color:var(--warn);border-color:var(--warn)}
+#fab button[data-a=note].has{color:var(--bad);border-color:var(--bad);background:color-mix(in srgb,var(--bad) 14%,transparent)}
 #fab button:disabled{opacity:.35;cursor:not-allowed}
 
 /* side panel */
@@ -573,7 +574,7 @@ async function addNote(kind, body){
   try {
     const out = await API({ action:'review_note_add', batch_item_id:id, field, kind, body });
     byId.get(id).notes.push({ id:out.id, field, kind, body:body.trim(), resolved:false, by:ME.name, at:new Date().toISOString() });
-    reformatRow(id); renderPanel();
+    reformatRow(id); renderPanel(); placeFab();
   } catch (e) { toast(t('fail', {m:e.message}), 5000); }
 }
 async function noteAct(nid, act){
@@ -581,7 +582,7 @@ async function noteAct(nid, act){
   try {
     if (act === 'del') { await API({ action:'review_note_delete', id:nid }); r.notes = r.notes.filter(x => x.id !== nid); }
     else { await API({ action:'review_note_resolve', id:nid, resolved: act === 'resolve' }); n.resolved = act === 'resolve'; n.resolved_by = act === 'resolve' ? ME.name : null; }
-    reformatRow(target.id); renderPanel();
+    reformatRow(target.id); renderPanel(); placeFab();
   } catch (e) { toast(t('fail', {m:e.message}), 5000); }
 }
 
@@ -640,7 +641,11 @@ function placeFab(){
   btn('approve').title = ME.can_regen ? t('approve') + (nr > 1 ? ` (${nr})` : '') : t('needEditor');
   btn('return').title = t('returnIt') + (nr > 1 ? ` (${nr})` : '');
   btn('regen').title = ME.can_regen ? (nc > 1 ? t('bulk', {n:nc}) : t('regen')) : t('regenNoRole');
-  btn('note').title = t('addComment');
+  // open notes on this cell: the pencil turns red, and Regenerate says it will apply them
+  const openN = anchor ? openNotes(anchor.id, anchor.field).length : 0;
+  btn('note').classList.toggle('has', openN > 0);
+  btn('note').title = t('addComment') + (openN ? (LANGV === 'zh' ? `（${openN} 条未解决）` : ` (${openN} open)`) : '');
+  if (openN && ME.can_regen && nc <= 1) btn('regen').title += LANGV === 'zh' ? `（按 ${openN} 条备注）` : ` (applies ${openN} note(s))`;
   btn('approve').disabled = !ME.can_regen; btn('regen').disabled = !ME.can_regen;
   // to the right of the cell, level with its top; when the cell runs to the edge of the grid the buttons sit just inside its right edge
   let left = rc.right + 6;
