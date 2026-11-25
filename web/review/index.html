@@ -165,6 +165,8 @@ table.draft input{width:100%;border:0;border-radius:0;background:transparent;pad
 table.draft input:focus{background:color-mix(in srgb,var(--accent) 12%,transparent);box-shadow:inset 0 0 0 2px var(--accent)}
 table.draft input.dup{color:var(--bad);text-decoration:line-through}
 /* a model still waiting to be generated */
+.tabulator-row .tabulator-cell.cell-na{background:color-mix(in srgb,var(--muted) 12%,transparent);cursor:default}
+.tabulator-row .tabulator-cell.cell-na .cv.na{color:var(--muted);opacity:.7;font-size:12px}
 .tabulator-row .tabulator-cell.cell-wait{position:relative;overflow:hidden}
 .tabulator-row .tabulator-cell.cell-wait::after{content:"";position:absolute;inset:0;pointer-events:none;
   background:linear-gradient(100deg,transparent 35%,color-mix(in srgb,var(--muted) 20%,transparent) 50%,transparent 65%);background-size:220% 100%;animation:rvsweep 1.9s linear infinite}
@@ -297,6 +299,7 @@ const TXT = {
     dCount:'{n} 个型号', dTooMany:'一次最多 {max} 个', dConfirm:'生成 {n} 个型号（{mp}）？每个型号会调用 AI。', dStarted:'已开始：{code}',
     progress:'生成中 {done}/{total}', progressColl:'先写合集名称 {done}/{total}，之后才生成各型号', progressDone:'生成完成：成功 {ok}，失败 {bad}',
     tourBtn:'导览', tourTip:'按步骤带你认识这个页面', guideBtn:'使用说明', guideTip:'完整的使用说明',
+    na:'不适用', naTip:'这个类目的已发布规则不生成这个字段',
     photo:'照片', noPhoto:'R2 里没有这个型号的照片', allBy:'全部创建人', noBy:'未记录',
     review:'审核', rs:{pending:'待审', approved:'已批准', returned:'退回'}, allStatus:'全部状态',
     approve:'批准', returnIt:'退回', reset:'改回待审', approveSel:'批准（{n}）', returnSel:'退回（{n}）',
@@ -337,6 +340,7 @@ const TXT = {
     dCount:'{n} model(s)', dTooMany:'At most {max} at a time', dConfirm:'Generate {n} model(s) for {mp}? Each one calls the AI.', dStarted:'Started: {code}',
     progress:'Generating {done}/{total}', progressColl:'Writing collection names {done}/{total}, then the models', progressDone:'Done: {ok} generated, {bad} failed',
     tourBtn:'Tour', tourTip:'A step-by-step tour of this page', guideBtn:'Guide', guideTip:'The full guide',
+    na:'N/A', naTip:'The published rules do not write this field for this category',
     photo:'Photo', noPhoto:'No photo in R2 for this model', allBy:'All creators', noBy:'Unknown',
     review:'Review', rs:{pending:'Pending', approved:'Approved', returned:'Returned'}, allStatus:'All statuses',
     approve:'Approve', returnIt:'Return', reset:'Back to pending', approveSel:'Approve ({n})', returnSel:'Return ({n})',
@@ -384,6 +388,8 @@ let promptsState = '';                                              // '' | 'loa
 const isBulletCol = (c) => /^bullet_\d+$/.test(c);
 const bulletNo = (c) => Number(c.slice(7));
 const hasField = (f) => fields.some(x => x.name === f);
+// the published rules do not write this field for this product's category (shown grey, nothing to regenerate)
+const isNA = (id, col) => { const rf = realField(col); if (!rf || !(byId.get(id)?.na || []).includes(rf)) return false; const v = cellInfo(id, rf).value; return v == null || v === '' || (Array.isArray(v) && !v.length); };
 // the real field a column stands for: a bullet column edits feature_bullets, the HTML column is built from the description and the bullets
 const realField = (c) => isBulletCol(c) ? (hasField('feature_bullets') ? 'feature_bullets' : null)
   : c === 'html' ? (hasField('product_description') ? 'product_description' : null) : (hasField(c) ? c : null);
@@ -425,6 +431,8 @@ function cellFormatter(cell){
   const f = cell.getField(), id = cell.getRow().getData().id, r = byId.get(id);
   if (!r) return '';
   const rf = realField(f) || f, el = cell.getElement(), code = f === 'html' || PROMPT_COLS.includes(f);
+  if (!code && isNA(id, f)) { el.classList.add('cell-na'); el.classList.remove('cell-note', 'cell-busy', 'cell-wait'); return `<div class="cv na" title="${esc(t('naTip'))}">${esc(t('na'))}</div>`; }
+  el.classList.remove('cell-na');
   const info = cellInfo(id, rf);
   let txt;
   if (isBulletCol(f)) txt = bulletsOf(id)[bulletNo(f) - 1] || '';
@@ -489,12 +497,12 @@ function drawGrid(rows){
     ...fields.map(f => col(f.name, {
       title:fieldLabel(f.name), width:f.name === 'product_name' || f.name === 'item_highlight' ? 250 : 400,
       formatter:cellFormatter, editor:'textarea', editorParams:{ shiftEnterSubmit:true }, headerSort:false,
-      cellEdited:onEdited,
+      editable:(c) => !isNA(c.getRow().getData().id, c.getField()), cellEdited:onEdited,
     })),
     ...(hasField('product_description') ? [col('html', { title:colLabel('html'), width:420, editable:false, headerSort:false, formatter:cellFormatter })] : []),
     ...Array.from({ length:bulletCols }, (_, i) => col('bullet_' + (i + 1), {
       title:colLabel('bullet', i + 1), width:300, formatter:cellFormatter, editor:'textarea', editorParams:{ shiftEnterSubmit:true }, headerSort:false,
-      cellEdited:onEdited,
+      editable:(c) => !isNA(c.getRow().getData().id, c.getField()), cellEdited:onEdited,
     })),
     ...(ME.can_regen ? PROMPT_COLS.map(k => col(k, { title:colLabel(k), width:380, editable:false, headerSort:false, formatter:cellFormatter })) : []),
   ];
@@ -507,6 +515,7 @@ function drawGrid(rows){
     const f = cell.getField();
     if (f === 'photo') { const r = byId.get(cell.getRow().getData().id); if (r?.photo_big) openPhoto(r); return; }
     const rf = realField(f); if (!rf) return;
+    if (isNA(cell.getRow().getData().id, f)) { anchor = null; hideFab(); return; }
     const id = cell.getRow().getData().id; anchor = { id, field:rf, col:f };
     if (target) openPanel(id, rf);
     updateBulk();
@@ -630,7 +639,7 @@ function selectedCells(){
   if (!table) return [];
   const out = new Map();
   for (const range of table.getRanges?.() || []) for (const c of range.getCells().flat()) {
-    const f = realField(c.getField()); if (f) out.set(c.getRow().getData().id + '|' + f, [c.getRow().getData().id, f]);
+    const f = realField(c.getField()); if (f && !isNA(c.getRow().getData().id, c.getField())) out.set(c.getRow().getData().id + '|' + f, [c.getRow().getData().id, f]);
   }
   if (!out.size && anchor) return [[anchor.id, anchor.field]];
   return [...out.values()];
