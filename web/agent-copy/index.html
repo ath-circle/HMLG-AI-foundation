@@ -1,0 +1,884 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Product Copy · 产品文案表</title>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/tabulator/6.3.0/css/tabulator.min.css">
+<style>
+:root{
+  --bg:#f5eee6; --panel:#fffbf6; --panel2:#f9f2ea; --ink:#2b1d12; --muted:#7a6553;
+  --line:#e3d3c2; --accent:#c57535; --accent-text:#9a531d; --accent-ink:#fff;
+  --ok:#3a5a40; --bad:#9b3232; --warn:#8a6d1f; --info:#3d5a80;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#120b06; --panel:#1c130c; --panel2:#24190f; --ink:#f0e6da; --muted:#b3a08e;
+    --line:#3b2e23; --accent:#e08f50; --accent-text:#e08f50; --accent-ink:#1f1108;
+    --ok:#7fa683; --bad:#d98080; --warn:#d3b268; --info:#8fb0d6; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#120b06; --panel:#1c130c; --panel2:#24190f; --ink:#f0e6da; --muted:#b3a08e;
+  --line:#3b2e23; --accent:#e08f50; --accent-text:#e08f50; --accent-ink:#1f1108;
+  --ok:#7fa683; --bad:#d98080; --warn:#d3b268; --info:#8fb0d6; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 ui-sans-serif,-apple-system,"Segoe UI","Microsoft YaHei",Roboto,sans-serif;display:flex;flex-direction:column}
+button,select,input,textarea{font:inherit;color:inherit}
+.hidden{display:none!important}
+.muted{color:var(--muted)}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 18px;background:var(--panel);border-bottom:1px solid var(--line)}
+.top h1{font-size:16px;margin:0}
+.top a.home{color:var(--accent-text);text-decoration:none;font-size:13px}
+.spacer{flex:1}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:5px 12px;cursor:pointer;font-size:13px}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.btn.sm{padding:3px 9px;font-size:12px}
+a.btn{color:var(--ink);text-decoration:none}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.primary:disabled{background:var(--panel2);border-color:var(--line);color:var(--muted);opacity:.7}
+select,input[type=search],input[type=text],textarea{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:5px 9px}
+.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 18px;border-bottom:1px solid var(--line)}
+.bar label{display:inline-flex;align-items:center;gap:5px;font-size:13px}
+.main{flex:1;min-height:0;display:flex}
+#gridwrap{flex:1;min-width:0;padding:10px 18px 14px}
+.bar.actions{background:var(--panel2);padding:6px 18px}
+.bar .hint{font-size:12px}
+.chips{display:inline-flex;gap:6px}
+.chip{border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:2px 11px;cursor:pointer;font-size:12.5px;color:var(--muted)}
+.chip b{color:var(--ink);margin-left:3px}
+.chip:hover{border-color:var(--muted)}
+.chip.on.pending{border-color:var(--muted);background:var(--panel2);color:var(--ink)}
+.chip.on.approved{border-color:var(--ok);color:var(--ok)}
+.chip.on.returned{border-color:var(--bad);color:var(--bad)}
+.chip.approved b{color:var(--ok)} .chip.returned b{color:var(--bad)}
+.btn.sm.act{min-width:0;white-space:nowrap}
+.sect{margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}
+.sect:first-of-type{border-top:0;margin-top:10px;padding-top:0}
+.rowbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+#panel .sticky{position:sticky;top:-14px;background:var(--panel);margin:-14px -16px 0;padding:12px 16px 8px;border-bottom:1px solid var(--line);z-index:2}
+#grid{height:100%}
+.empty{padding:60px 20px;text-align:center;color:var(--muted)}
+
+/* Tabulator, in the page's colours */
+.tabulator{background:var(--panel);border:1px solid var(--line);border-radius:10px;font-size:13px}
+.tabulator .tabulator-header{background:var(--panel2);border-bottom:1px solid var(--line);color:var(--ink)}
+.tabulator .tabulator-header .tabulator-col{background:var(--panel2);border-right:1px solid var(--line)}
+.tabulator .tabulator-header .tabulator-col .tabulator-col-content{padding:7px 9px}
+.tabulator-row{background:var(--panel);color:var(--ink);border-bottom:1px solid var(--line)}
+.tabulator-row.tabulator-row-even{background:var(--panel)}
+.tabulator-row:hover{background:var(--panel2)}
+.tabulator-row .tabulator-cell{border-right:1px solid var(--line);padding:6px 9px;vertical-align:top}
+.tabulator-row .tabulator-cell.tabulator-range-selected{background:color-mix(in srgb,var(--accent) 18%,transparent)}
+.tabulator-row .tabulator-cell.tabulator-range-only-cell-selected{outline:2px solid var(--accent);outline-offset:-2px}
+.tabulator .tabulator-footer{background:var(--panel2);border-top:1px solid var(--line);color:var(--muted)}
+.tabulator-cell textarea{background:var(--bg);color:var(--ink)}
+.cv{white-space:pre-wrap;word-break:break-word;max-height:86px;overflow:hidden;position:relative;line-height:1.45}
+.cv.long::after{content:"";position:absolute;left:0;right:0;bottom:0;height:22px;background:linear-gradient(transparent,var(--panel))}
+.tabulator-row:hover .cv.long::after{background:linear-gradient(transparent,var(--panel2))}
+.tags{display:flex;gap:5px;margin-bottom:3px;min-height:0}
+.tag{font-size:11px;border-radius:10px;padding:0 7px;border:1px solid var(--line);color:var(--muted);line-height:17px}
+.tag.human{color:var(--info);border-color:var(--info)}
+.tag.regen{color:var(--ok);border-color:var(--ok)}
+.tag.note{color:var(--warn);border-color:var(--warn)}
+.tag.busy{color:var(--accent-text);border-color:var(--accent)}
+.tag.busy::before{content:"";display:inline-block;width:8px;height:8px;margin-right:5px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;vertical-align:-1px;animation:rvspin .8s linear infinite}
+/* a cell being regenerated: a light sweeps across it, the old text dims, and the border breathes */
+.tabulator-row .tabulator-cell.cell-busy{position:relative;overflow:hidden;box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--accent) 55%,transparent);animation:rvpulse 1.6s ease-in-out infinite}
+.tabulator-row .tabulator-cell.cell-busy .cv{opacity:.45;filter:blur(.4px)}
+.tabulator-row .tabulator-cell.cell-busy::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(100deg,transparent 30%,color-mix(in srgb,var(--accent) 28%,transparent) 50%,transparent 70%);background-size:220% 100%;animation:rvsweep 1.3s linear infinite}
+@keyframes rvsweep{from{background-position:140% 0}to{background-position:-60% 0}}
+@keyframes rvpulse{50%{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--accent) 20%,transparent)}}
+@keyframes rvspin{to{transform:rotate(360deg)}}
+/* a cell that just finished: a short green flash */
+.tabulator-row .tabulator-cell.cell-done{animation:rvdone 1.2s ease-out}
+@keyframes rvdone{from{background:color-mix(in srgb,var(--ok) 35%,transparent)}to{background:transparent}}
+@media (prefers-reduced-motion:reduce){.tabulator-row .tabulator-cell.cell-busy,.tabulator-row .tabulator-cell.cell-busy::after,.tag.busy::before,.tabulator-row .tabulator-cell.cell-done{animation:none}}
+.cell-note{box-shadow:inset 3px 0 0 var(--warn)}
+.rs{font-size:11px;border-radius:10px;padding:1px 8px;border:1px solid var(--line);white-space:nowrap}
+.rs.approved{color:var(--ok);border-color:var(--ok)} .rs.returned{color:var(--bad);border-color:var(--bad)} .rs.pending{color:var(--muted)}
+.st-Generated{color:var(--ok)} .st-Failed{color:var(--bad)} .st-Waiting{color:var(--muted)}
+
+/* column menu, state column, read-only code cells, text viewer */
+.colswrap{position:relative;display:inline-block}
+.colsmenu{position:absolute;right:0;top:34px;z-index:40;min-width:260px;max-height:70vh;overflow:auto;padding:8px 12px 10px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 30px #0006}
+.colsmenu h4{margin:11px 0 4px;font-size:11.5px;color:var(--muted);letter-spacing:.04em;font-weight:600}
+.colsmenu h4:first-child{margin-top:2px}
+.colsmenu label{display:flex;align-items:center;gap:8px;padding:3px 2px;font-size:13px;cursor:pointer}
+.colsmenu label.fixed{opacity:.55;cursor:default}
+.colsmenu .reset{display:block;margin-top:10px;font-size:12px}
+.why{font-size:11px;line-height:1.3;color:var(--bad);margin-top:3px}
+.why2{font-size:11px;line-height:1.3;margin-top:3px}
+.cv.code{font:11.5px/1.45 ui-monospace,"Cascadia Code",Consolas,monospace}
+#tv{position:fixed;inset:0;z-index:62;display:grid;place-items:center;background:#000c}
+#tv .box{width:min(860px,94vw);max-height:86vh;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+#tv .head{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+#tv .head b{flex:1}
+#tv pre{margin:0;overflow:auto;white-space:pre-wrap;word-break:break-word;font:12.5px/1.5 ui-monospace,"Cascadia Code",Consolas,monospace;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+/* model photo from R2 */
+/* the photo fills its whole cell: no card, no border */
+.tabulator-row .tabulator-cell.photo-cell{padding:0;min-height:96px;position:relative;overflow:hidden}
+.thumb{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;cursor:zoom-in}
+.thumb.nothumb{display:grid;place-items:center;color:var(--muted);cursor:default;background:var(--panel2)}
+#lb{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:#000c;cursor:zoom-out}
+#lb figure{margin:0;text-align:center}
+#lb img{max-width:92vw;max-height:84vh;border-radius:10px;background:#fff}
+#lb figcaption{color:#fff;margin-top:8px;font-size:13px}
+/* the selected cell's column header and row model share one colour (--sel-bg / --sel-ink): the header is Tabulator's own
+   range highlight restyled here, the model cell is marked by markRows() */
+.tabulator{--sel-bg:color-mix(in srgb,var(--accent) 26%,var(--panel));--sel-ink:var(--accent-text)}
+.tabulator-row .tabulator-cell.row-sel{background:var(--sel-bg);box-shadow:inset 3px 0 0 var(--accent)}
+.tabulator-row .tabulator-cell.row-sel b{color:var(--sel-ink)}
+.tabulator .tabulator-header .tabulator-col.tabulator-range-highlight{background:var(--sel-bg)!important;box-shadow:inset 0 -3px 0 var(--accent)}
+.tabulator .tabulator-header .tabulator-col.tabulator-range-highlight .tabulator-col-content,
+.tabulator .tabulator-header .tabulator-col.tabulator-range-highlight .tabulator-col-title{color:var(--sel-ink)!important}
+/* a simple "working" spinner: on the Generate button, over the new-batch sheet, and while a batch loads */
+#grid{position:relative}
+.spinner{display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;vertical-align:-2px;animation:rvspin .8s linear infinite}
+.spinner.big{width:38px;height:38px;border-width:4px;color:var(--accent)}
+.btn.loading::before{content:"";display:inline-block;width:11px;height:11px;margin-right:7px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;vertical-align:-1px;animation:rvspin .8s linear infinite}
+.draft-busy{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;border-radius:10px;
+  background:color-mix(in srgb,var(--bg) 72%,transparent);backdrop-filter:blur(1.5px);color:var(--ink);font-weight:600}
+@media (prefers-reduced-motion:reduce){.spinner,.btn.loading::before{animation-duration:2.4s}}
+/* a new batch: what is still missing gets a red frame */
+#dMp.invalid,.draftwrap.invalid{outline:2px solid #e5484d;outline-offset:1px;animation:rvshake .35s}
+.draftwrap.invalid{outline-offset:-2px}
+@keyframes rvshake{20%{transform:translateX(-4px)}40%{transform:translateX(4px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
+@media (prefers-reduced-motion:reduce){#dMp.invalid,.draftwrap.invalid{animation:none}}
+/* a new batch: type or paste model numbers, one per row */
+.draftwrap{height:100%;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+table.draft{border-collapse:collapse;width:100%}
+table.draft th{position:sticky;top:0;z-index:1;background:var(--panel2);text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);font-size:13px}
+table.draft td{border-bottom:1px solid var(--line);padding:0}
+table.draft td.n{width:46px;text-align:right;padding:0 10px;color:var(--muted);font-size:12px}
+table.draft td.x{width:38px;text-align:center}
+table.draft td.x button{border:0;background:transparent;color:var(--muted);cursor:pointer;opacity:.5}
+table.draft td.x button:hover{opacity:1;color:var(--bad)}
+table.draft input{width:100%;border:0;border-radius:0;background:transparent;padding:8px 10px;font:inherit;outline:none}
+table.draft input:focus{background:color-mix(in srgb,var(--accent) 12%,transparent);box-shadow:inset 0 0 0 2px var(--accent)}
+table.draft input.dup{color:var(--bad);text-decoration:line-through}
+/* a model still waiting to be generated */
+.tabulator-row .tabulator-cell.cell-na{background:color-mix(in srgb,var(--muted) 12%,transparent);cursor:default}
+.tabulator-row .tabulator-cell.cell-na .cv.na{color:var(--muted);opacity:.7;font-size:12px}
+.tabulator-row .tabulator-cell.cell-wait{position:relative;overflow:hidden}
+.tabulator-row .tabulator-cell.cell-wait::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(100deg,transparent 35%,color-mix(in srgb,var(--muted) 20%,transparent) 50%,transparent 65%);background-size:220% 100%;animation:rvsweep 1.9s linear infinite}
+@media (prefers-reduced-motion:reduce){.tabulator-row .tabulator-cell.cell-wait::after{animation:none}}
+/* the little toolbar that follows the selected cell */
+#fab{position:fixed;z-index:25;display:flex;gap:3px;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 6px 18px #0005}
+#fab button{width:30px;height:30px;border-radius:8px;border:1px solid transparent;background:transparent;display:grid;place-items:center;cursor:pointer;color:var(--muted);padding:0}
+#fab button svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#fab button:hover:not(:disabled){background:var(--panel2)}
+#fab button[data-a=approve]:hover:not(:disabled){color:var(--ok);border-color:var(--ok)}
+#fab button[data-a=return]:hover:not(:disabled){color:var(--bad);border-color:var(--bad)}
+#fab button[data-a=regen]:hover:not(:disabled){color:var(--accent-text);border-color:var(--accent)}
+#fab button[data-a=note]:hover:not(:disabled){color:var(--warn);border-color:var(--warn)}
+#fab button:disabled{opacity:.35;cursor:not-allowed}
+
+/* side panel */
+#panel{width:380px;flex:none;border-left:1px solid var(--line);background:var(--panel);overflow:auto;padding:14px 16px 24px}
+#panel h2{font-size:14px;margin:0 0 2px}
+#panel h3{font-size:12px;margin:0 0 6px;color:var(--muted);letter-spacing:.04em}
+#panel textarea{width:100%;min-height:120px;max-height:55vh;resize:vertical;line-height:1.5}
+#panel .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px}
+.note{border:1px solid var(--line);border-radius:8px;padding:6px 9px;margin-bottom:6px;background:var(--bg)}
+.note.resolved{opacity:.6}
+.note .meta{font-size:11px;color:var(--muted);display:flex;gap:8px;align-items:center}
+.note .body{white-space:pre-wrap}
+.hist{border-left:2px solid var(--line);padding:2px 0 2px 9px;margin:0 0 8px}
+.hist .meta{font-size:11px;color:var(--muted)}
+.hist .val{white-space:pre-wrap;max-height:90px;overflow:auto;font-size:12.5px}
+.trace details{margin:0 0 6px;border:1px solid var(--line);border-radius:7px;background:var(--bg)}
+.trace summary{cursor:pointer;padding:5px 9px;font-size:12.5px;font-weight:600}
+.trace pre{margin:0;padding:8px 10px;border-top:1px solid var(--line);white-space:pre-wrap;word-break:break-word;max-height:340px;overflow:auto;font:12px/1.5 ui-monospace,Consolas,monospace}
+.trace .meta{font-size:11.5px;color:var(--muted);margin:0 0 6px}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;max-width:420px;background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50}
+#toast.on{opacity:.95}
+@media (max-width:900px){#panel{position:fixed;right:0;top:0;bottom:0;z-index:30;box-shadow:-8px 0 24px #0005}}
+</style>
+<link rel="stylesheet" href="/site-header.css?v=2">
+</head>
+<body>
+<header class="top">
+  <a class="home" href="/" id="homeLink">← 首页</a>
+  <h1 id="title">产品文案表</h1>
+  <div class="spacer"></div>
+  <div data-site-controls data-prefs data-auth="who" data-who-class="muted"></div>
+  <script src="/site-header.js?v=2"></script>
+</header>
+
+<div class="bar">
+  <select id="by"><option value="">—</option></select>
+  <select id="batch" style="min-width:230px"><option value="">—</option></select>
+  <button class="btn sm" id="reload"></button>
+  <input type="search" id="q" style="width:150px">
+  <span class="chips" id="chips"></span>
+  <label><input type="checkbox" id="onlyNotes"><span id="onlyNotesL"></span></label>
+  <span class="spacer"></span>
+  <span class="muted" id="count"></span>
+  <span class="colswrap"><button class="btn sm" id="colsBtn" type="button"></button><div class="colsmenu hidden" id="colsMenu"></div></span>
+  <select id="expScope" title=""></select>
+  <button class="btn sm" id="expBtn" disabled></button>
+</div>
+<div class="bar actions" id="actBar">
+  <span class="muted hint" id="hint"></span>
+  <span class="spacer"></span>
+  <button class="btn sm act" id="bReturn" disabled></button>
+  <button class="btn sm act" id="bApprove" disabled></button>
+  <button class="btn sm act primary" id="bAll" disabled></button>
+</div>
+<div class="main">
+  <div id="gridwrap"><div id="grid"><div class="empty" id="emptyMsg"></div></div></div>
+  <aside id="panel" class="hidden"></aside>
+</div>
+<div id="tv" class="hidden"><div class="box"><div class="head"><b></b><button class="btn sm" id="tvCopy" type="button"></button><button class="btn sm" id="tvClose" type="button"></button></div><pre></pre></div></div>
+<div id="lb" class="hidden"><figure><img alt=""><figcaption></figcaption></figure></div>
+<div id="fab" class="hidden">
+  <button type="button" data-a="approve"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+  <button type="button" data-a="return"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+  <button type="button" data-a="note"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button>
+</div>
+<div id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tabulator/6.3.0/js/tabulator.min.js"></script>
+<script>
+// ---------------------------------------------------------------- strings (中 / EN)
+const TXT = {
+  zh: {
+    title:'产品文案表', home:'← 首页', signout:'退出', reload:'刷新', search:'搜型号…', onlyNotes:'只看有未解决备注的行',
+    pickBatch:'选择批次', pickMp:'全部平台', empty:'先在上面选一个批次。', loading:'读取中…', noRows:'这个批次还没有结果。',
+    model:'型号', status:'状态', rows:'{n} 行', bulk:'重新生成（{n}）', bulkNone:'重新生成',
+    panelHint:'点一个格子，在这里看详情、写备注、重新生成。', edit:'修改内容', save:'保存', revert:'还原为 AI 原文',
+    aiOrig:'AI 原文', history:'历史', trace:'发给 API 的内容', traceNone:'这一格没有记录到发给 API 的内容（可能是旧批次，或人工改的格子）。', traceP1s:'Call 1 system prompt（规划）', traceP1u:'Call 1 user prompt（规划）', traceP2s:'Call 2 system prompt（写作）', traceP2u:'Call 2 user prompt（写作）', traceCfg:'模型和调用设置（整条记录）', traceModel:'模型', traceAt:'调用时间', traceFail:'读取失败：{m}', notes:'备注', noNotes:'还没有备注。', addFlag:'标记', addComment:'写备注',
+    commentPh:'比如：标题太长，要在 80 个字符内', add:'添加', resolve:'已解决', reopen:'重新打开', del:'删除',
+    regen:'重新生成这个格子', regenNote:'这次重新生成的额外要求（可留空）', regenOpenNotes:'未解决的备注会一并交给 AI。',
+    regenNoRole:'重新生成只有 editor / admin 能用。', busy:'生成中…', edited:'已改', regenerated:'重生成', openNotes:'{n} 条备注',
+    saved:'已保存', conflict:'这个格子刚被别人改过，已经刷新。', fail:'失败：{m}', regenDone:'已重新生成', regenFail:'重新生成失败：{m}',
+    confirmBulk:'要重新生成 {n} 个格子。每个格子会调用 AI，花一点费用，确定吗？', tooMany:'一次最多 {n} 个格子。',
+    flags:['待确认','事实不对','太长','太短','语气不对'], human:'人工', ai:'AI', regenSrc:'重新生成', you:'（你）',
+    close:'关闭', cellOf:'{m} · {f}', sources:{ai:'Agent 原文', human:'人工修改'}, nothingSel:'没有选中格子。',
+    dblclick:'双击格子可直接修改；拖选多个格子后可批量批准或退回。这张表只管 agent 写的文案，不会改动 PIM。',
+    exportCsv:'导出 CSV', expApproved:'只导出已批准', expAll:'导出全部', tipExport:'导出当前批次的 CSV（内容是在这张表里修改后的文案）',
+    exportEmpty:'没有已批准的行可导出。先批准一些行，或改成「导出全部」。', exported:'已导出 {n} 行', exporting:'导出中…',
+    tipRegen:'重新生成选中的格子（每个格子调用一次 AI）', tipApprove:'批准选中格子所在的行', tipReturn:'退回选中格子所在的行', tipAll:'批准当前显示的全部待审行',
+    fieldLabels:{product_name:'产品名称', item_highlight:'亮点', product_description:'产品描述', feature_bullets:'卖点', romance_copy:'产品描述'},
+    cols:'列', colsTip:'选择要显示的列', colsReset:'恢复默认', colFixed:'型号（一直显示）',
+    colGroups:{basic:'基本', copy:'文案字段', extra:'拆分 / 格式（默认隐藏）', prompt:'提示词（只有 editor / admin 看得到，默认隐藏）'},
+    colLabels:{photo:'照片', state:'状态', review:'审核', html:'HTML 格式', bullet:'要点 {n}', p_plan:'提示词 · Call 1（规划）', p_write:'提示词 · Call 2（写作）', p_raw:'AI 原始回答'},
+    st:{Generated:'已生成', Waiting:'等待中', Failed:'失败'},
+    failCodes:{no_product:'目录里没有这个型号', no_prompt:'这个类目还没有生成规则', no_facts:'缺少必要的产品资料', no_plan:'AI 没能规划出有效内容', no_photo:'R2 里没有这个型号的照片',
+      bad_answer:'AI 的回答读不出来，可以重试', ai_error:'AI 调用出错，可以重试', field_error:'有字段没写出来', skipped:'被跳过了', unknown:'没有记录原因（旧数据）', failed:'生成失败'},
+    viewCopy:'复制', viewClose:'关闭', copied:'已复制', htmlTip:'双击查看完整内容', promptsFail:'读不到提示词：{m}',
+    newBatch:'+ 新批次', dTitle:'新批次', dPickMp:'选择平台', dClear:'清空', dCancel:'取消', dGo:'生成',
+    dHint:'从 Excel 复制一列型号，点第一格粘贴；也可以一格一格输入。重复的型号会自动去掉。', dPaste:'在这里粘贴型号…',
+    dStarting:'正在创建批次…',
+    dNeedMp:'先选平台', dNeedModels:'先输入或粘贴型号',
+    dCount:'{n} 个型号', dTooMany:'一次最多 {max} 个', dConfirm:'生成 {n} 个型号（{mp}）？每个型号会调用 AI。', dStarted:'已开始：{code}',
+    progress:'生成中 {done}/{total}', progressColl:'先写合集名称 {done}/{total}，之后才生成各型号', progressDone:'生成完成：成功 {ok}，失败 {bad}',
+    tourBtn:'导览', tourTip:'按步骤带你认识这个页面', guideBtn:'使用说明', guideTip:'完整的使用说明',
+    na:'不适用', naTip:'这个类目的已发布规则不生成这个字段',
+    photo:'照片', noPhoto:'这一行没有照片链接', allBy:'全部写作者', noBy:'未记录',
+    review:'审核', rs:{pending:'待审', approved:'已批准', returned:'退回'}, allStatus:'全部状态',
+    approve:'批准', returnIt:'退回', reset:'改回待审', approveSel:'批准（{n}）', returnSel:'退回（{n}）',
+    approveShown:'批准全部待审（{n}）', reasonPrompt:'退回原因（可留空）：', confirmApprove:'批准 {n} 行？',
+    confirmApproveAll:'批准当前显示的 {n} 个待审行？', statusDone:'已更新 {n} 行', statusSkipped:'有 {n} 行没有文案，已跳过：{m}',
+    reopened:'这一行之前已批准，修改后退回「待审」，需要重新批准。', statusSec:'审核状态', pickRows:'先拖选一些格子，或点一个格子。',
+    counts:'待审 {p} · 已批准 {a} · 退回 {r}', needEditor:'批准只有 editor / admin 能用。', reasonLabel:'退回原因：',
+  },
+  en: {
+    title:'Product Copy', home:'← Home', signout:'Sign out', reload:'Reload', search:'Search model…', onlyNotes:'Only rows with open notes',
+    pickBatch:'Pick a batch', pickMp:'All marketplaces', empty:'Pick a batch above first.', loading:'Loading…', noRows:'This batch has no results yet.',
+    model:'Model', status:'Status', rows:'{n} rows', bulk:'Regenerate ({n})', bulkNone:'Regenerate',
+    panelHint:'Click a cell to see details, add notes and regenerate it here.', edit:'Edit the text', save:'Save', revert:'Put back the AI original',
+    aiOrig:'AI original', history:'History', trace:'Sent to the API', traceNone:'Nothing was recorded as sent for this cell (an older batch, or a hand-edited cell).', traceP1s:'Call 1 system prompt (plan)', traceP1u:'Call 1 user prompt (plan)', traceP2s:'Call 2 system prompt (write)', traceP2u:'Call 2 user prompt (write)', traceCfg:'Models and call settings (whole record)', traceModel:'Model', traceAt:'Called at', traceFail:'Could not read it: {m}', notes:'Notes', noNotes:'No notes yet.', addFlag:'Flag', addComment:'Comment',
+    commentPh:'e.g. the title is too long, keep it under 80 characters', add:'Add', resolve:'Resolve', reopen:'Reopen', del:'Delete',
+    regen:'Regenerate this cell', regenNote:'Extra request for this run (optional)', regenOpenNotes:'Open notes are sent to the AI too.',
+    regenNoRole:'Only editors and admins can regenerate.', busy:'Generating…', edited:'edited', regenerated:'regenerated', openNotes:'{n} note(s)',
+    saved:'Saved', conflict:'Someone just changed this cell — reloaded.', fail:'Failed: {m}', regenDone:'Regenerated', regenFail:'Regenerate failed: {m}',
+    confirmBulk:'Regenerate {n} cells? Each one calls the AI and costs a little. Continue?', tooMany:'At most {n} cells at a time.',
+    flags:['Needs checking','Facts wrong','Too long','Too short','Wrong tone'], human:'Person', ai:'AI', regenSrc:'Regenerate', you:'(you)',
+    close:'Close', cellOf:'{m} · {f}', sources:{ai:'Agent original', human:'Edited by a person'}, nothingSel:'No cells selected.',
+    dblclick:'Double-click a cell to edit it; drag over several cells to approve or return them together. This table only holds what agents wrote; it never changes the PIM.',
+    exportCsv:'Export CSV', expApproved:'Approved only', expAll:'Export all', tipExport:'Export this batch as CSV (the copy as edited in the review table)',
+    exportEmpty:'No approved rows to export. Approve some rows first, or switch to "Export all".', exported:'Exported {n} row(s)', exporting:'Exporting…',
+    tipRegen:'Regenerate the selected cells (one AI call per cell)', tipApprove:'Approve the rows of the selected cells', tipReturn:'Return the rows of the selected cells', tipAll:'Approve every pending row shown',
+    fieldLabels:{product_name:'Product Name', item_highlight:'Item Highlight', product_description:'Product Description', feature_bullets:'Feature Bullets', romance_copy:'Product Description'},
+    cols:'Columns', colsTip:'Choose which columns to show', colsReset:'Reset to default', colFixed:'Model (always shown)',
+    colGroups:{basic:'Basic', copy:'Copy fields', extra:'Split / format (hidden by default)', prompt:'Prompts (editors and admins only, hidden by default)'},
+    colLabels:{photo:'Photo', state:'State', review:'Review', html:'HTML format', bullet:'Bullet {n}', p_plan:'Prompt · Call 1 (plan)', p_write:'Prompt · Call 2 (write)', p_raw:'Raw AI answer'},
+    st:{Generated:'Generated', Waiting:'Waiting', Failed:'Failed'},
+    failCodes:{no_product:'Not in the product catalog', no_prompt:'No generation rules for this category yet', no_facts:'Required product facts are missing', no_plan:'The AI could not plan valid content', no_photo:'No photo in R2 for this model',
+      bad_answer:'The AI answer could not be read (can retry)', ai_error:'The AI call failed (can retry)', field_error:'A field could not be written', skipped:'Skipped', unknown:'No reason was recorded (older data)', failed:'Generation failed'},
+    viewCopy:'Copy', viewClose:'Close', copied:'Copied', htmlTip:'Double-click to see all of it', promptsFail:'Could not read the prompts: {m}',
+    newBatch:'+ New batch', dTitle:'New batch', dPickMp:'Pick a marketplace', dClear:'Clear', dCancel:'Cancel', dGo:'Generate',
+    dHint:'Copy a column of model numbers from Excel and paste into the first cell, or type them one by one. Duplicates are dropped.', dPaste:'Paste model numbers here…',
+    dStarting:'Creating the batch…',
+    dNeedMp:'Pick a marketplace first', dNeedModels:'Enter or paste model numbers first',
+    dCount:'{n} model(s)', dTooMany:'At most {max} at a time', dConfirm:'Generate {n} model(s) for {mp}? Each one calls the AI.', dStarted:'Started: {code}',
+    progress:'Generating {done}/{total}', progressColl:'Writing collection names {done}/{total}, then the models', progressDone:'Done: {ok} generated, {bad} failed',
+    tourBtn:'Tour', tourTip:'A step-by-step tour of this page', guideBtn:'Guide', guideTip:'The full guide',
+    na:'N/A', naTip:'The published rules do not write this field for this category',
+    photo:'Photo', noPhoto:'No photo link on this row', allBy:'All writers', noBy:'Unknown',
+    review:'Review', rs:{pending:'Pending', approved:'Approved', returned:'Returned'}, allStatus:'All statuses',
+    approve:'Approve', returnIt:'Return', reset:'Back to pending', approveSel:'Approve ({n})', returnSel:'Return ({n})',
+    approveShown:'Approve all pending ({n})', reasonPrompt:'Why is it returned? (optional):', confirmApprove:'Approve {n} row(s)?',
+    confirmApproveAll:'Approve the {n} pending rows shown?', statusDone:'Updated {n} row(s)', statusSkipped:'{n} row(s) have no copy and were skipped: {m}',
+    reopened:'This row was approved; after the change it is back to pending and needs approving again.', statusSec:'Review status', pickRows:'Drag over some cells or click one first.',
+    counts:'Pending {p} · Approved {a} · Returned {r}', needEditor:'Only editors and admins can approve.', reasonLabel:'Returned because:',
+  }
+};
+let LANGV = 'zh';
+const t = (k, v) => { let s = (TXT[LANGV][k] ?? TXT.zh[k] ?? k); if (typeof s !== 'string') return s; for (const [a,b] of Object.entries(v||{})) s = s.replaceAll('{'+a+'}', b); return s; };
+
+// ---------------------------------------------------------------- state
+const FIELD_ORDER = ['product_name','item_highlight','product_description','feature_bullets'];
+const MAX_BULK = 12, BULK_PARALLEL = 3;
+let API = null, ME = {name:'', can_regen:false};
+let table = null, fields = [], byId = new Map();
+let anchor = null;                       // the cell the floating buttons belong to
+let rsFilter = '';
+let target = null;                       // {id, field} of the cell shown in the side panel
+const busy = new Set();                  // (nothing is regenerated here; kept so the cell code stays the same)
+let hist = null;                         // history rows of the target cell
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function toast(msg, ms=2600){ const el=$('#toast'); el.textContent=msg; el.classList.add('on'); clearTimeout(toast.t); toast.t=setTimeout(()=>el.classList.remove('on'), ms); }
+
+// ---------------------------------------------------------------- cell helpers
+const fieldLabel = (f) => (t('fieldLabels') || {})[f] || f.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
+const isList = (f) => fields.find(x => x.name === f)?.list === true;
+const toText = (v) => v === null || v === undefined ? '' : Array.isArray(v) ? v.join('\n') : typeof v === 'object' ? JSON.stringify(v) : String(v);
+const fromText = (txt, f) => isList(f) ? txt.split('\n').map(s => s.trim()).filter(Boolean) : txt;
+function cellInfo(id, f){
+  const r = byId.get(id); const c = r.cells?.[f];
+  return { value: c ? c.value : r.ai?.[f], version: c?.version_id || 0, source: c?.source || 'ai', by: c?.by, at: c?.at };
+}
+const openNotes = (id, f) => (byId.get(id).notes || []).filter(n => n.field === f && !n.resolved);
+
+// ---------------------------------------------------------------- columns: which exist, which are shown (remembered in this browser)
+const PROMPT_COLS = [];                                              // no prompt columns on this page
+const COL_STORE = 'ac.cols.v1';
+let colPref = {}; try { colPref = JSON.parse(localStorage.getItem(COL_STORE) || '{}') || {}; } catch { colPref = {}; }
+let bulletCols = 5;                                                 // "Bullet n" columns: the most bullets any row has, at least 5
+let promptsState = '';                                              // '' | 'loading' | 'loaded'
+const isBulletCol = (c) => /^bullet_\d+$/.test(c);
+const bulletNo = (c) => Number(c.slice(7));
+const hasField = (f) => fields.some(x => x.name === f);
+// the published rules do not write this field for this product's category (shown grey, nothing to regenerate)
+const isNA = () => false;                                          // every field is shown for every row here
+// the real field a column stands for: a bullet column edits feature_bullets, the HTML column is built from the description and the bullets
+const realField = (c) => isBulletCol(c) ? (hasField('feature_bullets') ? 'feature_bullets' : null)
+  : c === 'html' ? (hasField('product_description') ? 'product_description' : null) : (hasField(c) ? c : null);
+const colShown = (k) => (k in colPref) ? !!colPref[k] : !(k === 'html' || isBulletCol(k) || PROMPT_COLS.includes(k));
+const colLabel = (k, n) => k === 'bullet' ? (t('colLabels').bullet || '').replace('{n}', n) : ((t('colLabels') || {})[k] ?? fieldLabel(k));
+const bulletsOf = (id) => { const v = cellInfo(id, 'feature_bullets').value; return Array.isArray(v) ? v : (typeof v === 'string' && v ? v.split('\n').map(x => x.trim()).filter(Boolean) : []); };
+const TAG_RE = /<\/?[a-z][^>]*>/i;
+// The listing's HTML: when the description already is HTML (a marketplace whose rules assemble it: fixed words + tags + description + bullets)
+// it is shown as it is; otherwise it is built the same way: the description paragraph and a Highlights list of the bullets.
+function htmlOf(id){
+  const txt = toText(cellInfo(id, 'product_description').value);
+  if (!txt) return '';
+  if (TAG_RE.test(txt)) return txt;
+  const b = bulletsOf(id);
+  const li = b.map(x => { const i = x.indexOf(':'); return `<li>${i > 0 ? `<strong>${esc(x.slice(0, i).trim())}</strong>: ${esc(x.slice(i + 1).trim())}` : esc(x)}</li>`; }).join('\n');
+  return `<p>${esc(txt)}</p>` + (b.length ? `\n<p><strong>Highlights</strong></p>\n<ul>\n${li}\n</ul>` : '');
+}
+const promptsText = (r, k) => r.prompts ? ({ p_plan:r.prompts.plan, p_write:r.prompts.write, p_raw:r.prompts.raw })[k] : null;
+function failText(fail){
+  const codes = t('failCodes') || {}, base = codes[fail?.code] || codes.failed;
+  return ['field_error', 'ai_error', 'skipped', 'failed'].includes(fail?.code) && fail.note ? `${base} (${fail.note})` : base;
+}
+
+// A cell shows readable text: HTML copy (the description) is shown without its tags. Editing still works on the raw value.
+function preview(txt){
+  if (!/<\/?[a-z][^>]*>/i.test(txt)) return txt;
+  const plain = txt.replace(/<\s*br\s*\/?>|<\/(p|div|li|h[1-6]|ul|ol)>/gi, '\n').replace(/<li[^>]*>/gi, '• ').replace(/<[^>]+>/g, '');
+  const ta = document.createElement('textarea'); ta.innerHTML = plain;        // every HTML entity (&amp; &ndash; &rsquo; &#8217; ...) back to its character
+  return ta.value.replace(/ /g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+}
+function cellFormatter(cell){
+  const f = cell.getField(), id = cell.getRow().getData().id, r = byId.get(id);
+  if (!r) return '';
+  const rf = realField(f) || f, el = cell.getElement(), code = f === 'html' || PROMPT_COLS.includes(f);
+  if (!code && isNA(id, f)) { el.classList.add('cell-na'); el.classList.remove('cell-note', 'cell-busy', 'cell-wait'); return `<div class="cv na" title="${esc(t('naTip'))}">${esc(t('na'))}</div>`; }
+  el.classList.remove('cell-na');
+  const info = cellInfo(id, rf);
+  let txt;
+  if (isBulletCol(f)) txt = bulletsOf(id)[bulletNo(f) - 1] || '';
+  else if (f === 'html') txt = htmlOf(id);
+  else txt = preview(toText(info.value));
+  const n = code ? 0 : openNotes(id, rf).length, b = !code && busy.has(id+'|'+rf);
+  const tags = [];
+  if (b) tags.push(`<span class="tag busy">${esc(t('busy'))}</span>`);
+  if (!code && info.source === 'human') tags.push(`<span class="tag human">${esc(t('edited'))}</span>`);
+  if (!code && info.source === 'regen') tags.push(`<span class="tag regen">${esc(t('regenerated'))}</span>`);
+  if (n) tags.push(`<span class="tag note">⚑ ${n}</span>`);
+  el.classList.toggle('cell-note', n > 0);
+  el.classList.toggle('cell-busy', b);
+  el.classList.toggle('cell-wait', r.status === 'Waiting' && !PROMPT_COLS.includes(f));
+  return `${tags.length ? `<div class="tags">${tags.join('')}</div>` : ''}<div class="cv ${code ? 'code ' : ''}${txt.length > (code ? 200 : 240) ? 'long' : ''}"${code && txt ? ` title="${esc(t('htmlTip'))}"` : ''}>${esc(txt)}</div>`;
+}
+
+// ---------------------------------------------------------------- the grid
+function buildFields(rows){
+  const seen = new Set(['product_name', 'product_description', 'feature_bullets']);
+  for (const r of rows) for (const k of Object.keys(r.ai || {})) seen.add(k);
+  for (const r of rows) for (const k of Object.keys(r.cells || {})) seen.add(k);
+  const names = [...seen].sort((a,b) => (FIELD_ORDER.indexOf(a)+1||99) - (FIELD_ORDER.indexOf(b)+1||99) || a.localeCompare(b));
+  fields = names.map(name => ({ name, list: rows.some(r => Array.isArray(r.ai?.[name])) || (name === 'feature_bullets' && !rows.some(r => typeof r.ai?.[name] === 'string')) }));
+}
+function rowData(r){
+  const id = r.batch_item_id, o = { id, model_number:r.model_number, status:r.status, state:r.status, category:r.written_by, review:r.review_status };
+  for (const f of fields) o[f.name] = toText(cellInfo(id, f.name).value);
+  if (hasField('feature_bullets')) { const b = bulletsOf(id); for (let k = 1; k <= bulletCols; k++) o['bullet_' + k] = b[k - 1] || ''; }
+  if (hasField('product_description')) o.html = htmlOf(id);
+  return o;
+}
+// refresh every cell of a row after one of its values changed (a bullet, the description, the HTML built from both)
+function syncRow(id){ const r = byId.get(id), row = table?.getRow(id); if (!r || !row) return; row.update(rowData(r)); row.reformat(); }
+
+function drawGrid(rows){
+  byId = new Map(rows.map(r => [r.batch_item_id, r]));
+  buildFields(rows); promptsState = '';
+  bulletCols = hasField('feature_bullets') ? Math.min(10, Math.max(5, ...rows.map(r => bulletsOf(r.batch_item_id).length))) : 0;
+  if (table) { table.destroy(); table = null; }
+  anchor = null; hideFab();
+  $('#grid').innerHTML = '';
+  if (!rows.length) { $('#grid').innerHTML = `<div class="empty">${esc(t('noRows'))}</div>`; return; }
+  const col = (key, def) => ({ field:key, visible:colShown(key), ...def });
+  const cols = [
+    col('photo', { title:colLabel('photo'), frozen:true, width:96, headerSort:false, editable:false, cssClass:'photo-cell', formatter:(c)=>{
+        const r = byId.get(c.getRow().getData().id);
+        return r?.photo_url
+          ? `<img class="thumb" loading="lazy" src="${esc(r.photo_url)}" alt="" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'thumb nothumb',textContent:'—'}))">`
+          : `<div class="thumb nothumb" title="${esc(t('noPhoto'))}">—</div>`; } }),
+    { title:t('model'), field:'model_number', frozen:true, width:150, headerSort:true, editable:false,
+      formatter:(c)=>{ const d = c.getRow().getData();
+        const st = d.status === 'Failed' ? ` <span class="rs returned">${esc((t('st') || {}).Failed)}</span>` : '';
+        return `<b>${esc(c.getValue())}</b>${st}<div class="muted" style="font-size:11px">${esc(d.category || '')}</div>`; } },
+    col('review', { title:colLabel('review'), frozen:true, width:84, editable:false, headerSort:false, formatter:(c)=>{
+        const r = byId.get(c.getRow().getData().id), st = r?.review_status || 'pending';
+        return `<span class="rs ${st}" ${r?.review_reason ? `title="${esc(t('reasonLabel') + ' ' + r.review_reason)}"` : ''}>${esc(t('rs')[st])}</span>`; } }),
+    ...fields.map(f => col(f.name, {
+      title:fieldLabel(f.name), width:f.name === 'product_name' || f.name === 'item_highlight' ? 250 : 400,
+      formatter:cellFormatter, editor:'textarea', editorParams:{ shiftEnterSubmit:true }, headerSort:false,
+      editable:(c) => !isNA(c.getRow().getData().id, c.getField()), cellEdited:onEdited,
+    })),
+    ...(hasField('product_description') ? [col('html', { title:colLabel('html'), width:420, editable:false, headerSort:false, formatter:cellFormatter })] : []),
+    ...Array.from({ length:bulletCols }, (_, i) => col('bullet_' + (i + 1), {
+      title:colLabel('bullet', i + 1), width:300, formatter:cellFormatter, editor:'textarea', editorParams:{ shiftEnterSubmit:true }, headerSort:false,
+      editable:(c) => !isNA(c.getRow().getData().id, c.getField()), cellEdited:onEdited,
+    })),
+  ];
+  table = new Tabulator('#grid', {
+    data: rows.map(rowData), index:'id', columns:cols, layout:'fitData', height:'100%',
+    selectableRange:true, selectableRangeColumns:false, selectableRangeRows:false, editTriggerEvent:'dblclick',
+    placeholder:t('noRows'),
+  });
+  table.on('cellClick', (_e, cell) => {
+    const f = cell.getField();
+    if (f === 'photo') { const r = byId.get(cell.getRow().getData().id); if (r?.photo_big) openPhoto(r); return; }
+    const rf = realField(f); if (!rf) return;
+    if (isNA(cell.getRow().getData().id, f)) { anchor = null; hideFab(); return; }
+    const id = cell.getRow().getData().id; anchor = { id, field:rf, col:f };
+    if (target) openPanel(id, rf);
+    updateBulk();
+  });
+  table.on('cellDblClick', (_e, cell) => {                       // the read-only long-text columns open in a viewer
+    const f = cell.getField(); if (f !== 'html' && !PROMPT_COLS.includes(f)) return;
+    const r = byId.get(cell.getRow().getData().id), txt = f === 'html' ? htmlOf(r.batch_item_id) : promptsText(r, f);
+    if (txt) openViewer(`${r.model_number} · ${colLabel(f)}`, txt);
+  });
+  table.on('rangeChanged', () => {
+    const last = (table.getRanges?.() || []).flatMap(r => r.getCells().flat()).filter(c => realField(c.getField())).at(-1);
+    if (last) anchor = { id: last.getRow().getData().id, field: realField(last.getField()), col: last.getField() };
+    updateBulk();
+  });
+  table.on('scrollVertical', placeFab); table.on('scrollHorizontal', placeFab);
+  table.on('cellEditing', hideFab); table.on('cellEditCancelled', placeFab); table.on('cellEdited', placeFab);
+  table.on('dataFiltered', (_f, rs) => { $('#count').textContent = t('rows', {n: rs.length}); updateStatusButtons(); });
+  $('#count').textContent = t('rows', {n: rows.length});
+  applyFilters();
+}
+function applyFilters(){
+  if (!table) return;
+  const q = $('#q').value.trim().toLowerCase(), only = $('#onlyNotes').checked, rsf = rsFilter;
+  table.setFilter(row => {
+    if (q && !String(row.model_number).toLowerCase().includes(q)) return false;
+    if (only && !(byId.get(row.id)?.notes || []).some(n => !n.resolved)) return false;
+    if (rsf && (byId.get(row.id)?.review_status || 'pending') !== rsf) return false;
+    return true;
+  });
+}
+function reformatRow(id){ const row = table?.getRow(id); if (row) row.reformat(); }
+
+// ---------------------------------------------------------------- editing
+async function onEdited(cell){
+  if (isBulletCol(cell.getField())) return onBulletEdited(cell);
+  const f = cell.getField(), id = cell.getRow().getData().id, old = toText(cellInfo(id, f).value), neu = String(cell.getValue() ?? '');
+  if (neu === old) return;
+  try {
+    const out = await API({ action:'review_save_cell', batch_item_id:id, field:f, value:fromText(neu, f), base:cellInfo(id, f).version });
+    const r = byId.get(id); r.cells = r.cells || {};
+    r.cells[f] = { value:fromText(neu, f), version_id:out.version_id, source:'human', by:ME.name, at:out.at };
+    syncRow(id); if (out.reopened) setLocalStatus([id], 'pending', null); if (target?.id === id && target.field === f) renderPanel(); toast(out.reopened ? t('reopened') : t('saved'), out.reopened ? 5000 : 2600);
+  } catch (e) {
+    cell.restoreOldValue?.();
+    if (/CONFLICT/.test(e.message)) { toast(t('conflict'), 4000); loadBatch(); } else toast(t('fail', {m:e.message}), 5000);
+  }
+}
+// one bullet edited: the whole feature_bullets list is saved (an emptied bullet drops out of the list)
+async function onBulletEdited(cell){
+  const f = cell.getField(), id = cell.getRow().getData().id, k = bulletNo(f), oldArr = bulletsOf(id), neu = String(cell.getValue() ?? '').trim();
+  if ((oldArr[k - 1] || '') === neu) return;
+  const arr = oldArr.slice(); while (arr.length < k) arr.push(''); arr[k - 1] = neu;
+  const value = arr.map(x => String(x).trim()).filter(Boolean);
+  try {
+    const out = await API({ action:'review_save_cell', batch_item_id:id, field:'feature_bullets', value, base:cellInfo(id, 'feature_bullets').version });
+    const r = byId.get(id); r.cells = r.cells || {};
+    r.cells.feature_bullets = { value, version_id:out.version_id, source:'human', by:ME.name, at:out.at };
+    syncRow(id); if (out.reopened) setLocalStatus([id], 'pending', null);
+    if (target?.id === id && target.field === 'feature_bullets') renderPanel();
+    toast(out.reopened ? t('reopened') : t('saved'), out.reopened ? 5000 : 2600);
+  } catch (e) {
+    cell.restoreOldValue?.();
+    if (/CONFLICT/.test(e.message)) { toast(t('conflict'), 4000); loadBatch(); } else toast(t('fail', {m:e.message}), 5000);
+  }
+}
+async function saveFromPanel(){
+  const {id, field} = target, neu = $('#pv').value, old = toText(cellInfo(id, field).value);
+  if (neu === old) return;
+  try {
+    const out = await API({ action:'review_save_cell', batch_item_id:id, field, value:fromText(neu, field), base:cellInfo(id, field).version });
+    const r = byId.get(id); r.cells = r.cells || {};
+    r.cells[field] = { value:fromText(neu, field), version_id:out.version_id, source:'human', by:ME.name, at:out.at };
+    syncRow(id); if (out.reopened) setLocalStatus([id], 'pending', null); hist = null; renderPanel(); loadHist(); toast(out.reopened ? t('reopened') : t('saved'), out.reopened ? 5000 : 2600);
+  } catch (e) { if (/CONFLICT/.test(e.message)) { toast(t('conflict'), 4000); loadBatch(); } else toast(t('fail', {m:e.message}), 5000); }
+}
+
+// ---------------------------------------------------------------- notes
+async function addNote(kind, body){
+  if (!body.trim()) return;
+  const {id, field} = target;
+  try {
+    const out = await API({ action:'review_note_add', batch_item_id:id, field, kind, body });
+    byId.get(id).notes.push({ id:out.id, field, kind, body:body.trim(), resolved:false, by:ME.name, at:new Date().toISOString() });
+    reformatRow(id); renderPanel();
+  } catch (e) { toast(t('fail', {m:e.message}), 5000); }
+}
+async function noteAct(nid, act){
+  const r = byId.get(target.id), n = r.notes.find(x => x.id === nid);
+  try {
+    if (act === 'del') { await API({ action:'review_note_delete', id:nid }); r.notes = r.notes.filter(x => x.id !== nid); }
+    else { await API({ action:'review_note_resolve', id:nid, resolved: act === 'resolve' }); n.resolved = act === 'resolve'; n.resolved_by = act === 'resolve' ? ME.name : null; }
+    reformatRow(target.id); renderPanel();
+  } catch (e) { toast(t('fail', {m:e.message}), 5000); }
+}
+
+function selectedCells(){
+  if (!table) return [];
+  const out = new Map();
+  for (const range of table.getRanges?.() || []) for (const c of range.getCells().flat()) {
+    const f = realField(c.getField()); if (f && !isNA(c.getRow().getData().id, c.getField())) out.set(c.getRow().getData().id + '|' + f, [c.getRow().getData().id, f]);
+  }
+  if (!out.size && anchor) return [[anchor.id, anchor.field]];
+  return [...out.values()];
+}
+
+// ---------------------------------------------------------------- floating buttons next to the selected cell
+function hideFab(){ $('#fab').classList.add('hidden'); }
+// the model cell of every row that has a selected cell gets the highlight (rows are rebuilt while scrolling, so this runs then too)
+function markRows(){
+  document.querySelectorAll('.row-sel').forEach(el => el.classList.remove('row-sel'));
+  if (!table) return;
+  for (const id of new Set(selectedCells().map(c => c[0]))) table.getRow(id)?.getCell('model_number')?.getElement()?.classList.add('row-sel');
+}
+function placeFab(){
+  markRows();
+  const fab = $('#fab');
+  if (!anchor || !table) return hideFab();
+  const el = table.getRow(anchor.id)?.getCell(anchor.col || anchor.field)?.getElement();
+  if (!el || !el.isConnected) return hideFab();
+  const rc = el.getBoundingClientRect(), gw = $('#grid').getBoundingClientRect();
+  if (rc.bottom < gw.top + 36 || rc.top > gw.bottom - 6 || rc.right < gw.left + 4 || rc.left > gw.right - 4) return hideFab();
+  fab.classList.remove('hidden');
+  const nr = selectedRowIds().length, w = fab.offsetWidth, h = fab.offsetHeight;
+  const btn = (a) => fab.querySelector(`[data-a="${a}"]`);
+  btn('approve').title = ME.can_regen ? t('approve') + (nr > 1 ? ` (${nr})` : '') : t('needEditor');
+  btn('return').title = t('returnIt') + (nr > 1 ? ` (${nr})` : '');
+  btn('note').title = t('addComment');
+  btn('approve').disabled = !ME.can_regen;
+  // to the right of the cell, level with its top; when the cell runs to the edge of the grid the buttons sit just inside its right edge
+  let left = rc.right + 6;
+  if (left + w > gw.right - 4) left = Math.min(rc.right, gw.right) - w - 10;
+  left = Math.max(gw.left + 4, left);
+  const top = Math.max(rc.top + 4, gw.top + 38, 4);
+  fab.style.top = Math.min(top, gw.bottom - h - 4) + 'px'; fab.style.left = left + 'px';
+}
+function fabAct(a){
+  if (!anchor) return;
+  if (a === 'approve') approveRows(selectedRowIds());
+  else if (a === 'return') returnRows(selectedRowIds());
+  else if (a === 'note') { openPanel(anchor.id, anchor.field); setTimeout(() => $('#ncomment')?.focus(), 60); }
+}
+function updateBulk(){
+  updateStatusButtons();
+  placeFab();
+}
+// ---------------------------------------------------------------- review status
+function setLocalStatus(ids, status, reason){
+  for (const id of ids) { const r = byId.get(id); if (!r) continue; r.review_status = status; r.review_reason = reason; table?.getRow(id)?.update({ review:status }); reformatRow(id); }
+  updateCounts(); applyFilters(); if (target) renderPanel();
+}
+function updateCounts(){
+  const c = { pending:0, approved:0, returned:0 }; for (const r of byId.values()) c[r.review_status || 'pending']++;
+  $('#chips').innerHTML = ['pending','approved','returned'].map(k =>
+    `<button class="chip ${k} ${rsFilter === k ? 'on' : ''}" data-rs="${k}">${esc(t('rs')[k])}<b>${c[k]}</b></button>`).join('');
+  $('#chips').querySelectorAll('[data-rs]').forEach(b => b.onclick = () => { rsFilter = rsFilter === b.dataset.rs ? '' : b.dataset.rs; updateCounts(); applyFilters(); updateStatusButtons(); });
+}
+function selectedRowIds(){
+  const s = new Set(selectedCells().map(([id]) => id)); if (!s.size && target) s.add(target.id); return [...s];
+}
+function shownPendingIds(){ return (table?.getData('active') || []).map(d => d.id).filter(id => (byId.get(id)?.review_status || 'pending') === 'pending' && byId.get(id)?.status === 'Generated'); }
+async function setStatus(ids, status, reason){
+  if (!ids.length) return toast(t('pickRows'));
+  try {
+    const out = await API({ action:'review_status', batch_item_ids:ids, status, reason: reason || '' });
+    const skipped = new Set(out.skipped || []);
+    setLocalStatus(ids.filter(id => !skipped.has(byId.get(id)?.model_number)), status, status === 'returned' ? (reason || null) : null);
+    toast(skipped.size ? t('statusSkipped', { n:skipped.size, m:[...skipped].slice(0,5).join(', ') }) : t('statusDone', { n:out.done }), skipped.size ? 6000 : 2600);
+  } catch (e) { toast(t('fail', {m:e.message}), 6000); }
+}
+function approveRows(ids){ if (!ids.length) return toast(t('pickRows')); if (confirm(t('confirmApprove', {n:ids.length}))) setStatus(ids, 'approved'); }
+function returnRows(ids){ if (!ids.length) return toast(t('pickRows')); const why = prompt(t('reasonPrompt'), ''); if (why !== null) setStatus(ids, 'returned', why); }
+function updateStatusButtons(){
+  const sel = selectedRowIds().length, shown = shownPendingIds().length;
+  $('#bApprove').textContent = t('approveSel', {n:sel}); $('#bReturn').textContent = t('returnSel', {n:sel}); $('#bAll').textContent = t('approveShown', {n:shown});
+  $('#bApprove').disabled = !sel || !ME.can_regen; $('#bAll').disabled = !shown || !ME.can_regen; $('#bReturn').disabled = !sel;
+  if (!ME.can_regen) $('#bApprove').title = $('#bAll').title = t('needEditor');
+}
+
+// ---------------------------------------------------------------- photo viewer
+function openPhoto(r){
+  const lb = $('#lb'); lb.querySelector('img').src = r.photo_big; lb.querySelector('figcaption').textContent = r.model_number; lb.classList.remove('hidden');
+}
+function closePhoto(){ const lb = $('#lb'); lb.classList.add('hidden'); lb.querySelector('img').removeAttribute('src'); }
+
+// ---------------------------------------------------------------- columns menu, prompts, viewer
+function renderColsMenu(){
+  const m = $('#colsMenu'); if (!table) { m.innerHTML = ''; return; }
+  const g = t('colGroups');
+  const item = (key, label) => `<label><input type="checkbox" data-col="${esc(key)}" ${colShown(key) ? 'checked' : ''}> ${esc(label)}</label>`;
+  const bullets = hasField('feature_bullets') ? Array.from({ length:bulletCols }, (_, i) => item('bullet_' + (i + 1), colLabel('bullet', i + 1))).join('') : '';
+  m.innerHTML =
+    `<h4>${esc(g.basic)}</h4><label class="fixed"><input type="checkbox" checked disabled> ${esc(t('colFixed'))}</label>` +
+    ['photo', 'review'].map(k => item(k, colLabel(k))).join('') +
+    `<h4>${esc(g.copy)}</h4>` + fields.map(f => item(f.name, fieldLabel(f.name))).join('') +
+    (hasField('product_description') || bullets ? `<h4>${esc(g.extra)}</h4>` + (hasField('product_description') ? item('html', colLabel('html')) : '') + bullets : '') +
+    `<a href="#" class="reset" id="colsReset">${esc(t('colsReset'))}</a>`;
+  m.querySelectorAll('[data-col]').forEach(cb => cb.onchange = () => setCol(cb.dataset.col, cb.checked));
+  m.querySelector('#colsReset').onclick = (e) => { e.preventDefault(); colPref = {}; saveColPref(); applyColPref(); renderColsMenu(); };
+}
+function saveColPref(){ try { localStorage.setItem(COL_STORE, JSON.stringify(colPref)); } catch { /* not remembered */ } }
+function setCol(key, on){
+  colPref[key] = on; saveColPref();
+  try { if (on) table.showColumn(key); else table.hideColumn(key); } catch { /* no such column in this batch */ }
+  placeFab();
+}
+function applyColPref(){
+  if (!table) return;
+  for (const c of table.getColumns()) { const k = c.getField(); if (k === 'model_number') continue; try { colShown(k) ? c.show() : c.hide(); } catch { /* */ } }
+  placeFab();
+}
+function toggleColsMenu(force){
+  const m = $('#colsMenu'), open = force === undefined ? m.classList.contains('hidden') : force;
+  if (open) renderColsMenu();
+  m.classList.toggle('hidden', !open);
+}
+// a long read-only text (the HTML, a prompt) in a window with a Copy button
+function openViewer(title, text){ const v = $('#tv'); v.querySelector('b').textContent = title; v.querySelector('pre').textContent = text || '—'; v.classList.remove('hidden'); }
+function closeViewer(){ $('#tv').classList.add('hidden'); }
+
+// ---------------------------------------------------------------- export CSV (the copy as edited here, built from the loaded rows)
+function csvCell(v){ const x = String(v ?? ''); return /[",\r\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; }
+function exportCsv(){
+  const batchId = $('#batch').value; if (!batchId || !byId.size) return;
+  const approvedOnly = $('#expScope').value === 'approved';
+  const list = [...byId.values()].filter(r => !approvedOnly || r.review_status === 'approved');
+  if (!list.length) { toast(t('exportEmpty'), 5000); return; }
+  const bullets = Math.max(5, ...list.map(r => bulletsOf(r.batch_item_id).length));
+  const head = ['Batch', 'Model Number', 'Written By', 'Review Status', 'Product Name', 'Product Description', ...Array.from({ length:bullets }, (_, i) => 'Feature Bullet ' + (i + 1)), 'Photo URL'];
+  const lines = [head, ...list.map(r => { const id = r.batch_item_id, b = bulletsOf(id);
+    return [$('#batch').selectedOptions[0]?.textContent.split(' · ')[0] || '', r.model_number, r.written_by || '', r.review_status || 'pending',
+      toText(cellInfo(id, 'product_name').value), toText(cellInfo(id, 'product_description').value), ...Array.from({ length:bullets }, (_, i) => b[i] || ''), r.photo_url || '']; })];
+  const blob = new Blob(['\ufeff' + lines.map(l => l.map(csvCell).join(',')).join('\r\n')], { type:'text/csv;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `${String(batchId).replace(/[^\w.-]+/g, '_')}_${approvedOnly ? 'approved' : 'all'}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast(t('exported', { n:list.length }));
+}
+
+// ---------------------------------------------------------------- side panel
+function openPanel(id, field){ target = { id, field }; hist = null; $('#panel').classList.remove('hidden'); renderPanel(); loadHist(); table?.redraw(); }
+function closePanel(){ target = null; panelKey = ''; $('#panel').classList.add('hidden'); table?.redraw(); }
+async function loadHist(){
+  if (!target) return; const {id, field} = target;
+  try { const h = await API({ action:'review_history', batch_item_id:id, field }); if (target?.id === id && target.field === field) { hist = h; renderHist(); } } catch { /* the panel works without it */ }
+}
+function renderHist(){
+  const el = $('#hist'); if (!el) return;
+  el.innerHTML = !hist || hist.length < 2 ? `<span class="muted">—</span>` : hist.map(h =>
+    `<div class="hist"><div class="meta">${esc(t('sources')[h.source] || h.source)} · ${esc(h.by || '')} · ${esc(new Date(h.at).toLocaleString())}${h.note ? ' · ' + esc(h.note.replace(/\n/g,' ')) : ''}</div>
+     <div class="val">${esc(toText(h.value))}</div><button class="btn sm" data-put="${h.id}">${esc(t('revert').replace(/.*/, LANGV==='zh'?'放回这一版':'Put this back'))}</button></div>`).join('');
+  el.querySelectorAll('[data-put]').forEach(b => b.onclick = () => { const h = hist.find(x => String(x.id) === b.dataset.put); $('#pv').value = toText(h.value); saveFromPanel(); });
+}
+let panelKey = '';
+function renderPanel(){
+  const p = $('#panel'); if (!target) return;
+  const {id, field} = target, r = byId.get(id), info = cellInfo(id, field), isBusy = false, key = id + '|' + field;
+  const keep = panelKey === key && $('#pv') ? { pv:$('#pv').value, ncomment:$('#ncomment')?.value || '', dirty:$('#pv').value !== $('#pv').defaultValue } : null;
+  panelKey = key;
+  const notes = (r.notes || []).filter(n => n.field === field);
+  const rs = r.review_status || 'pending';
+  p.innerHTML = `
+    <div class="sticky">
+      <div class="row" style="justify-content:space-between;margin:0"><h2>${esc(fieldLabel(field))}</h2><button class="btn sm" id="pclose">${esc(t('close'))}</button></div>
+      <div class="muted" style="font-size:12px">${esc(r.model_number)} · ${esc(t('sources')[info.source] || '')}${info.by ? ' · ' + esc(info.by) : ''}</div>
+    </div>
+    <div class="rowbar"><span class="rs ${rs}">${esc(t('rs')[rs])}</span>
+      ${r.review_reason ? `<span class="muted" style="font-size:12px">${esc(t('reasonLabel'))} ${esc(r.review_reason)}</span>` : ''}
+      <span style="flex:1"></span>
+      <button class="btn primary sm" id="pap" ${ME.can_regen ? '' : 'disabled'}>${esc(t('approve'))}</button><button class="btn sm" id="pre">${esc(t('returnIt'))}</button>${rs !== 'pending' ? `<button class="btn sm" id="ppe">${esc(t('reset'))}</button>` : ''}</div>
+    <div class="sect"><h3>${esc(t('edit'))}</h3>
+      <textarea id="pv" ${isBusy ? 'disabled' : ''}>${esc(toText(info.value))}</textarea>
+      <div class="row"><button class="btn primary sm" id="psave" ${isBusy ? 'disabled' : ''}>${esc(t('save'))}</button>
+        ${info.source !== 'ai' ? `<button class="btn sm" id="pai">${esc(t('revert'))}</button>` : ''}</div></div>
+    <div class="sect"><h3>${esc(t('notes'))}</h3>
+      <div id="notes">${notes.length ? notes.map(n => `<div class="note ${n.resolved ? 'resolved' : ''}">
+          <div class="meta"><span>${n.kind === 'flag' ? '⚑' : '✎'}</span><span>${esc(n.by || '')}</span>${n.resolved ? `<span>✓ ${esc(n.resolved_by || '')}</span>` : ''}<span style="flex:1"></span>
+            <a href="#" data-n="${n.id}" data-act="${n.resolved ? 'reopen' : 'resolve'}">${esc(t(n.resolved ? 'reopen' : 'resolve'))}</a>
+            <a href="#" data-n="${n.id}" data-act="del">${esc(t('del'))}</a></div>
+          <div class="body">${esc(n.body)}</div></div>`).join('') : `<div class="muted" style="margin-bottom:6px">${esc(t('noNotes'))}</div>`}</div>
+      <div class="row">${t('flags').map(f => `<button class="btn sm" data-flag="${esc(f)}">⚑ ${esc(f)}</button>`).join('')}</div>
+      <div class="row"><input type="text" id="ncomment" placeholder="${esc(t('commentPh'))}" style="flex:1;min-width:0"><button class="btn sm" id="nadd">${esc(t('add'))}</button></div></div>
+    <div class="sect"><h3>${esc(t('history'))}</h3><div id="hist"></div></div>`;
+  // what was being typed in this same cell survives a re-render (a note added, a status changed)
+  if (keep) { if (keep.dirty) $('#pv').value = keep.pv; $('#ncomment').value = keep.ncomment; }
+  const pv = $('#pv'); pv.style.height = 'auto'; pv.style.height = Math.min(pv.scrollHeight + 4, window.innerHeight * 0.55) + 'px';
+  $('#pclose').onclick = closePanel; $('#psave').onclick = saveFromPanel;
+  $('#pap').onclick = () => approveRows([id]); $('#pre').onclick = () => returnRows([id]); $('#ppe')?.addEventListener('click', () => setStatus([id], 'pending'));
+  $('#pai')?.addEventListener('click', () => { $('#pv').value = toText(r.ai?.[field]); saveFromPanel(); });
+  p.querySelectorAll('[data-flag]').forEach(b => b.onclick = () => addNote('flag', b.dataset.flag));
+  $('#nadd').onclick = () => { addNote('comment', $('#ncomment').value); };
+  $('#ncomment').onkeydown = (e) => { if (e.key === 'Enter') addNote('comment', e.target.value); };
+  p.querySelectorAll('[data-n]').forEach(a => a.onclick = (e) => { e.preventDefault(); noteAct(Number(a.dataset.n), a.dataset.act); });
+  renderHist();
+}
+
+// ---------------------------------------------------------------- loading
+let BATCHES = [];
+async function loadBatches(){
+  try { BATCHES = await API({ action:'list_batches' }); }
+  catch (e) { toast(t('fail', {m:e.message}), 5000); BATCHES = []; }
+  fillCreators();
+  fillBatches();
+}
+// "Written by": the agents (or people) that wrote the rows of the batches shown
+function fillCreators(){
+  const cur = $('#by').value;
+  const names = [...new Set(BATCHES.map(b => b.created_by).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  $('#by').innerHTML = `<option value="">${esc(t('allBy'))}</option>` + names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('')
+    + (BATCHES.some(b => !b.created_by) ? `<option value="__none__">${esc(t('noBy'))}</option>` : '');
+  $('#by').value = [...$('#by').options].some(o => o.value === cur) ? cur : '';
+}
+function fillBatches(){
+  const by = $('#by').value, cur = $('#batch').value;
+  const list = BATCHES.filter(b => !by || (by === '__none__' ? !b.created_by : b.created_by === by));
+  $('#batch').innerHTML = `<option value="">${esc(t('pickBatch'))}</option>` + list.map(b =>
+    `<option value="${esc(b.batch_id)}">${esc(b.batch_code)}${b.created_by ? ' · ' + esc(b.created_by) : ''} · ${esc(b.item_count)} · ${esc(new Date(b.created_at).toLocaleDateString())}</option>`).join('');
+  if (list.some(b => b.batch_id === cur)) $('#batch').value = cur;
+}
+async function loadBatch(){
+  const id = $('#batch').value;
+  $('#expBtn').disabled = !id;
+  anchor = null; hideFab();
+  if (!id) { if (table) { table.destroy(); table = null; } $('#grid').innerHTML = `<div class="empty">${esc(t('empty'))}</div>`; closePanel(); return; }
+  $('#grid').innerHTML = `<div class="empty"><span class="spinner"></span> ${esc(t('loading'))}</div>`;
+  try {
+    const d = await API({ action:'review_load', batch_id:id });
+    ME = d.me; $('#who').textContent = ME.name; closePanel(); drawGrid(d.rows); updateCounts(); updateBulk(); $('#expBtn').disabled = false;
+    try { history.replaceState(null, '', '?batch=' + encodeURIComponent(id)); } catch {}
+  } catch (e) { $('#grid').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+
+function applyLang(){
+  document.documentElement.lang = LANGV;
+  document.title = 'Product Copy · ' + t('title');
+  $('#title').textContent = t('title'); $('#homeLink').textContent = t('home'); $('#signout').textContent = t('signout');
+  $('#reload').textContent = t('reload'); $('#q').placeholder = t('search'); $('#onlyNotesL').textContent = t('onlyNotes');
+  $('#colsBtn').textContent = t('cols'); $('#colsBtn').title = t('colsTip'); $('#tvCopy').textContent = t('viewCopy'); $('#tvClose').textContent = t('viewClose');
+  { const keepScope = $('#expScope').value || 'approved'; $('#expScope').innerHTML = `<option value="approved">${esc(t('expApproved'))}</option><option value="all">${esc(t('expAll'))}</option>`; $('#expScope').value = keepScope; }
+  $('#expBtn').textContent = t('exportCsv'); $('#expBtn').title = t('tipExport');
+  $('#hint').textContent = t('dblclick'); $('#bApprove').title = t('tipApprove'); $('#bReturn').title = t('tipReturn'); $('#bAll').title = t('tipAll');
+  updateStatusButtons(); if (table) updateCounts();
+  if (!table) $('#grid').innerHTML = `<div class="empty">${esc(t('empty'))}</div>`;
+  fillCreators(); fillBatches();
+  if (table) { const keep = $('#batch').value; loadBatch(); $('#batch').value = keep; } else updateBulk();
+}
+
+// Called once the session is known: `api(body)` posts to the agent-copy function with the signed-in user's token.
+window.RV_start = async (api, lang) => {
+  API = api; LANGV = lang === 'en' ? 'en' : 'zh'; applyLang();
+  try { ME = (await API({ action:'review_me' })).me; $('#who').textContent = ME.name; updateBulk(); } catch { /* the first batch load reads it too */ }
+  $('#by').onchange = () => { fillBatches(); };
+  $('#batch').onchange = loadBatch; $('#reload').onclick = async () => { await loadBatches(); loadBatch(); };
+  $('#q').oninput = applyFilters; $('#onlyNotes').onchange = applyFilters;
+  $('#fab').querySelectorAll('[data-a]').forEach(b => b.onclick = () => fabAct(b.dataset.a));
+  document.addEventListener('mousedown', (e) => { if (anchor && !e.target.closest('#grid, #fab, #panel, .bar, .tabulator-edit-list')) { anchor = null; hideFab(); updateBulk(); } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#tv').classList.contains('hidden')) { closeViewer(); return; }
+    if (e.key === 'Escape') toggleColsMenu(false);
+    if (e.key === 'Escape' && !$('#lb').classList.contains('hidden')) { closePhoto(); return; }
+    if (e.key === 'Escape' && anchor && !e.target.closest('textarea, input')) { anchor = null; hideFab(); try { table?.clearRangeSelection?.(); } catch {} updateBulk(); } });
+  window.addEventListener('resize', placeFab);
+  $('#lb').onclick = closePhoto;
+  $('#colsBtn').onclick = (e) => { e.stopPropagation(); toggleColsMenu(); };
+  document.addEventListener('mousedown', (e) => { if (!e.target.closest('.colswrap')) toggleColsMenu(false); });
+  $('#tvClose').onclick = closeViewer; $('#tv').onclick = (e) => { if (e.target.id === 'tv') closeViewer(); };
+  $('#tvCopy').onclick = async () => { try { await navigator.clipboard.writeText($('#tv pre').textContent); toast(t('copied')); } catch { /* clipboard blocked */ } };
+  $('#expBtn').onclick = exportCsv;
+  $('#bApprove').onclick = () => approveRows(selectedRowIds()); $('#bReturn').onclick = () => returnRows(selectedRowIds());
+  $('#bAll').onclick = () => { const ids = shownPendingIds(); if (ids.length && confirm(t('confirmApproveAll', {n:ids.length}))) setStatus(ids, 'approved'); };
+  await loadBatches();
+  const want = new URLSearchParams(location.search).get('batch');
+  if (want && BATCHES.some(b => b.batch_id === want)) { fillBatches(); $('#batch').value = want; loadBatch(); }
+};
+window.RV_lang = (l) => { LANGV = l === 'en' ? 'en' : 'zh'; applyLang(); };
+</script>
+<script type="module">
+import { sb, initPrefs, lang } from '/export-template/shared.js';
+const toLogin = () => location.replace('/?next=' + encodeURIComponent(location.pathname + location.search));
+const { data } = await sb.auth.getSession();
+if (!data.session) { toLogin(); }
+else {
+  sb.auth.onAuthStateChange((_e, s) => { if (!s) toLogin(); });
+  document.getElementById('signout').onclick = () => sb.auth.signOut();
+  const api = async (body) => {
+    const { data, error } = await sb.functions.invoke('agent-copy', { body });
+    if (error) { let m = error.message; try { const j = await error.context.json(); m = j.error || m; } catch { /* not JSON */ } throw new Error(m); }
+    if (data?.error) throw new Error(data.error);
+    return data;
+  };
+  initPrefs(() => window.RV_lang(lang()));
+  await window.RV_start(api, lang());
+}
+</script>
+<script src="/switch.js"></script>
+</body>
+</html>
