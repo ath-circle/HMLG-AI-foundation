@@ -25,7 +25,7 @@ export const FIELD_GROUPS = [
 const GROUP_MEMBERS = {
   identity: ['model_number', 'collection_name', 'marketplace_collection_name', 'product_type', 'product_style',
     'internal_category_code', 'mbs_type', 'variant_group_key', 'sellable_standalone', 'set_pieces'],
-  copy: ['description', 'long_description', 'features', 'selling_features', 'collection_marketing_copy'],
+  copy: ['description', 'long_description', 'bullet_points', 'selling_features', 'collection_marketing_copy'],
   dims: ['setup_size_raw', 'carton_dimension_raw', 'cbf', 'seat_width', 'seat_height', 'seat_depth', 'arm_height', 'arm_width',
     'leg_height', 'headboard_height', 'headboard_width', 'footboard_height', 'footboard_width', 'pillow_dimension',
     'doorway_width', 'distance_between_legs', 'fully_reclined_height', 'fully_reclined_length', 'required_back_clearance',

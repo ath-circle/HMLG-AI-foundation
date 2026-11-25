@@ -67,7 +67,7 @@ async function rpc(fn: string, args: Record<string, unknown>): Promise<any> {
 }
 
 async function actionLoad(me: Caller) {
-  const [doc, status, compliance, marketplaces, taxonomy, facts, attrs] = await Promise.all([
+  const [doc, status, compliance, marketplaces, taxonomy, facts, attrs, sources] = await Promise.all([
     rpc("field_prompts_doc", { p_source: "draft" }),
     rpc("field_prompts_status", {}),
     get("compliance_rules?select=topic,rule,source,applies_to,active&order=topic"),
@@ -75,12 +75,14 @@ async function actionLoad(me: Caller) {
     get("pim_taxonomy?select=category,item_type&category=not.is.null"),
     get("prompt_ref_fact_fields?select=name&order=name"),
     get("prompt_ref_attribute_fields?select=name&order=name"),
+    // where each Fact / Attribute comes from (the ERP column, or why it is not one), shown next to it in the menus (sql/184)
+    rpc("field_menu_sources", {}),
   ]);
   return {
     me: { email: me.email, displayName: me.display_name, role: me.role, canEdit: me.role === "admin" },
     rules: doc.rules, selection: doc.selection, voices: doc.voices, preferences: doc.preferences, compliance, status,
     marketplaces: marketplaces.map((m) => ({ code: m.marketplace_code, name: m.marketplace_name, active: m.active })),
-    taxonomy, facts: facts.map((f) => f.name), attributes: attrs.map((a) => a.name),
+    taxonomy, facts: facts.map((f) => f.name), attributes: attrs.map((a) => a.name), sources,
   };
 }
 

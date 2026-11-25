@@ -460,12 +460,12 @@ function renderTemplate(
   const attrText = Object.entries(attributes)
     .map(([k, a]) => `${k}: ${a.v ?? a.n ?? ""}${a.u ? " " + a.u : ""}`)
     .join("; ");
-  // Mirrors {attributes} above: every whitelisted fact except features/
+  // Mirrors {attributes} above: every whitelisted fact except bullet_points/
   // long_description (those two keep their own named slot — prompts give
   // them field-specific instructions a packed line can't carry) packed
   // into one line, so a new Fact for AI never requires a template edit.
   const packedFacts = Object.entries(facts)
-    .filter(([k, v]) => k !== "features" && k !== "long_description" && v !== null && v !== undefined)
+    .filter(([k, v]) => k !== "bullet_points" && k !== "features" && k !== "long_description" && v !== null && v !== undefined)
     .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.map((x) => (isPlainObject(x) ? JSON.stringify(x) : x)).join("; ") : isPlainObject(v) ? JSON.stringify(v) : v}`)
     .join("; ");
   // System Prompts across all four marketplaces call these "Existing
@@ -473,8 +473,11 @@ function renderTemplate(
   // written by hand naturally reach for these names instead
   // of the real fact_whitelist keys — resolved the same way prompt_publish()
   // resolves them for the whitelist check (sql/50).
+  // The Fact for AI that holds the ERP bullet points is called bullet_points (it was "features" until sql/185). The old
+  // placeholder names and a rules document saved under the old name keep working.
   const FIELD_ALIASES: Record<string, string> = {
-    existing_features: "features",
+    existing_features: "bullet_points",
+    features: "bullet_points",
     existing_long_description: "long_description",
   };
   return tpl.replace(/\{(\w+)\}/g, (_m, rawKey: string) => {
@@ -492,7 +495,7 @@ function renderTemplate(
         : "(none)";
     }
     const key = FIELD_ALIASES[rawKey] ?? rawKey;
-    const v = facts[key];
+    const v = key === "bullet_points" ? (facts.bullet_points ?? facts.features) : facts[key];
     if (v === undefined || v === null) return "(not provided)";
     if (Array.isArray(v)) return "\n" + v.map((x) => `  - ${x}`).join("\n");
     // a set's per-piece facts and set_pieces (sql/174, 175) are {piece model number: value} objects
@@ -1278,13 +1281,24 @@ const isFilled = (v: unknown) =>
   v !== null && v !== undefined && v !== "" &&
   !(Array.isArray(v) && v.length === 0) &&
   !(typeof v === "object" && !Array.isArray(v) && Object.keys(v as object).length === 0);
+// "features" was renamed "bullet_points" (sql/185): a list that still says either name finds the value under either.
+const FACT_ALT: Record<string, string> = { features: "bullet_points", bullet_points: "features" };
+function factKey<T>(src: Record<string, T>, k: string): string | null {
+  if (isFilled(src[k])) return k;
+  return FACT_ALT[k] && isFilled(src[FACT_ALT[k]]) ? FACT_ALT[k] : null;
+}
 function pickKeys<T>(src: Record<string, T>, keys: unknown): Record<string, T> {
   const list = Array.isArray(keys) ? keys.map(String) : [];
-  return Object.fromEntries(list.filter((k) => isFilled(src[k])).map((k) => [k, src[k]]));
+  const out: Record<string, T> = {};
+  for (const k of list) {
+    const from = factKey(src, k);
+    if (from) out[k === "features" ? "bullet_points" : k] = src[from];
+  }
+  return out;
 }
 function hasAnyRequired(fc: FieldCtx, keys: unknown): boolean {
   const list = Array.isArray(keys) ? keys.map(String) : [];
-  return list.length === 0 || list.some((k) => isFilled(fc.facts[k]) || isFilled(fc.attributes[k]));
+  return list.length === 0 || list.some((k) => factKey(fc.facts, k) !== null || isFilled(fc.attributes[k]));
 }
 function fieldModelConfig(model: unknown, maxTokens: unknown, schemaName: string): PromptModelConfig {
   return {

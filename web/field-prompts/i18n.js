@@ -61,6 +61,11 @@
     '附上类目偏好': 'Attach category preferences', '把类目偏好 JSON 放在每次调用指令的最后（后台按产品的类目自动匹配）。': 'Put the category preference JSON last in each call’s instructions (matched to the product’s category automatically).',
     '条数': 'Count', '卖点要几条。写 5 = 正好 5 条；4-6 = 范围（也可以只写 4- 或 -6）；auto = 不限，由模型按资料决定。': 'How many bullets. 5 = exactly 5; 4-6 = a range (4- or -6 also work); auto = no limit, the model decides from the data.', '长度目标': 'Length target', '只写进指令给模型参考，不会自动检查。': 'Given to the model as a target; not checked automatically.',
     '不看': 'never', '只第一次': 'first try only', '每次都看': 'every time', '开': 'on', '关': 'off', '未设置': 'not set',
+    '直接取自 ERP 的这一列': 'Taken straight from this ERP column', '从 ERP 的文字里解析出来': 'Read out of ERP text',
+    '读取时根据 ERP 的套装结构算出来': 'Worked out when read, from the ERP set structure', '来自单独的表，不是 ERP 的列': 'Comes from its own table, not an ERP column',
+    '来自 New Arrival / New Template 导入，不是 ERP': 'From the New Arrival / New Template import, not ERP',
+    '旧数据，现在没有 ERP 列在更新它': 'Old data; no ERP column updates it now', '系统自己推导，ERP 没有对应的列': 'Worked out by the system; ERP has no matching column',
+    '目前没有任何来源在填，选了也是空的': 'Nothing fills it at the moment, so ticking it gives an empty value',
     '最少字符': 'min characters', '最多字符': 'max characters', '每条最多字符': 'max characters per bullet',
     // provenance
     '本层设置': 'set here', '覆盖了上一层的值': 'overrides the layer above', '恢复继承': 'inherit again', '清空': 'clear',

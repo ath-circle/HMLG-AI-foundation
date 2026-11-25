@@ -154,6 +154,7 @@ button{font:inherit;color:inherit}
 .tag button{border:0;background:none;color:var(--muted);cursor:pointer;padding:0 5px}
 .tag button:hover{color:var(--bad)}
 .tag.ro{padding-right:9px}
+.srcl{color:var(--muted);font-weight:400;font-size:11px;font-family:inherit}
 .tagin{border:1px dashed var(--line);background:transparent;border-radius:20px;padding:2px 10px;font:inherit;font-size:12px;color:var(--ink);width:150px}
 .vgrid{display:flex;gap:14px;flex-wrap:wrap}
 .vgrid label{display:flex;flex-direction:column;gap:3px;font-size:11.5px;color:var(--muted)}
@@ -466,6 +467,20 @@ const MARKETPLACES = [];   // [{code, name}], code null = Global; filled from th
 const TAXONOMY = {};       // category -> [item types]; filled from the server
 const FACTS = [];
 const ATTRS = [];
+// Where each Fact / Attribute comes from, shown next to its name (sql/184): the ERP column, or why it is not one.
+const SRC = {facts:{}, attributes:{}};
+const SRC_TXT = {
+  erp: e => 'ERP: ' + (e || '?'), erp_parsed: e => 'ERP: ' + (e || '?') + ' (parsed)', erp_computed: e => 'ERP: ' + (e || '?'),
+  table: () => 'own table', import: () => 'template import', legacy: () => 'legacy', derived: () => 'derived', empty: () => 'empty',
+};
+const SRC_TIP = {
+  erp: '直接取自 ERP 的这一列', erp_parsed: '从 ERP 的文字里解析出来', erp_computed: '读取时根据 ERP 的套装结构算出来',
+  table: '来自单独的表，不是 ERP 的列', import: '来自 New Arrival / New Template 导入，不是 ERP',
+  legacy: '旧数据，现在没有 ERP 列在更新它', derived: '系统自己推导，ERP 没有对应的列', empty: '目前没有任何来源在填，选了也是空的',
+};
+const srcOf = n => SRC.facts[n] || SRC.attributes[n] || null;
+const srcLabel = n => { const s = srcOf(n); return s && s.kind && SRC_TXT[s.kind] ? SRC_TXT[s.kind](s.erp) : ''; };
+const srcTag = n => { const l = srcLabel(n); return l ? ` <span class="srcl" title="${esc(SRC_TIP[srcOf(n).kind] || '')}">· ${esc(l)}</span>` : ''; };
 const PLAN_KEYS = ['identity','key_features','materials','dimensions','use_cases','care','set_contents'];
 const MODELS = ['gpt-6-sol','gpt-6-luna'];
 
@@ -797,10 +812,10 @@ function editor(fid, key, v, ed){
       return `<textarea data-k="${esc(id)}" placeholder="只写这一层要补充或改掉的要求…">${esc(v ?? '')}</textarea>`;
     case 'list': {
       const arr = Array.isArray(v) ? v : [];
-      if (!ed) return arr.length ? `<div class="tags">${arr.map(x => `<span class="tag ro mono">${esc(x)}</span>`).join('')}</div>` : '<span class="unset">未设置</span>';
+      if (!ed) return arr.length ? `<div class="tags">${arr.map(x => `<span class="tag ro mono">${esc(x)}${srcTag(x)}</span>`).join('')}</div>` : '<span class="unset">未设置</span>';
       const rest = def.opts.filter(o => !arr.includes(o));
-      return `<div class="tags">${arr.map(x => `<span class="tag mono">${esc(x)}<button data-rm="${esc(id)}" data-val="${esc(x)}" title="去掉">×</button></span>`).join('')}
-        ${rest.length ? `<select class="tagin" data-add="${esc(id)}"><option value="">+ 添加…</option>${rest.map(o => `<option>${esc(o)}</option>`).join('')}</select>` : ''}</div>`;
+      return `<div class="tags">${arr.map(x => `<span class="tag mono">${esc(x)}${srcTag(x)}<button data-rm="${esc(id)}" data-val="${esc(x)}" title="去掉">×</button></span>`).join('')}
+        ${rest.length ? `<select class="tagin" data-add="${esc(id)}"><option value="">+ 添加…</option>${rest.map(o => `<option value="${esc(o)}">${esc(o)}${srcLabel(o) ? '  ·  ' + esc(srcLabel(o)) : ''}</option>`).join('')}</select>` : ''}</div>`;
     }
     case 'valid': {
       const subs = VALID_FIELDS[fid] || ['max_chars'];
@@ -1373,6 +1388,7 @@ function applyData(d){
   for (const c of Object.keys(TAXONOMY)) TAXONOMY[c].sort();
   FACTS.length = 0; FACTS.push(...d.facts);
   ATTRS.length = 0; ATTRS.push(...d.attributes);
+  SRC.facts = (d.sources && d.sources.facts) || {}; SRC.attributes = (d.sources && d.sources.attributes) || {};
 
   rules = {};
   for (const r of d.rules) rules[cellKey(r.marketplace_code, r.category, r.item_type, r.field)] =

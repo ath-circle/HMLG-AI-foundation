@@ -72,7 +72,7 @@ export function makeSteps({ show }) {
       title: { zh: '套装怎么读', en: 'How a set is read' },
       body: {
         zh: '<p>单品和套装共用同一套设置，不用给套装另设一套。套装主型号会多读到 <code>set_pieces</code>（每个组件的型号、品类、数量和属性）：在「读哪些资料」里勾上它，指令里写「当提供了 set_pieces 时……」。</p><p>套装如果 ERP 里 Bullet Point 2 是空的，它的空字段（特点、面料、尺寸等）会变成按组件列的 JSON，例如 <code>{"5919S": "Textured", "5919-71B": ""}</code>，空字符串表示该组件没有。读取时现算，不存进数据库。</p>',
-        en: '<p>Singles and sets share one set of settings; there is no separate setup for sets. A set master also reads <code>set_pieces</code> (each component’s model, item type, quantity and attributes): tick it under “which data to read” and write “when set_pieces is supplied …” in the instructions.</p><p>If a set has an empty Bullet Point 2 in the ERP, its empty fields (features, fabric, size …) become a JSON with one entry per component, e.g. <code>{"5919S": "Textured", "5919-71B": ""}</code>; an empty string means that piece has none. Worked out when read, never stored.</p>',
+        en: '<p>Singles and sets share one set of settings; there is no separate setup for sets. A set master also reads <code>set_pieces</code> (each component’s model, item type, quantity and attributes): tick it under “which data to read” and write “when set_pieces is supplied …” in the instructions.</p><p>If a set has an empty Bullet Point 2 in the ERP, its empty fields (bullet points, fabric, size …) become a JSON with one entry per component, e.g. <code>{"5919S": "Textured", "5919-71B": ""}</code>; an empty string means that piece has none. Worked out when read, never stored.</p>',
       },
     },
     {
