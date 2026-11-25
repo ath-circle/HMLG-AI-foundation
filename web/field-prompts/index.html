@@ -250,6 +250,10 @@ a.btn{text-decoration:none;color:var(--ink);display:inline-flex;align-items:cent
 .prefs .seg{border:0}
 /* field picker beside the breadcrumb */
 .headrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.tree .dot{display:inline-block;width:8px;height:8px;min-width:8px;border-radius:50%;background:var(--ok);flex:none}
+.tree .dot.off{background:var(--line)}
+.pvcat{font-size:12px;color:var(--muted);margin:0 0 8px;display:flex;gap:6px;align-items:center}
+.pvcat select{width:auto;max-width:220px}
 .fpick{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .fpick .lab{font-size:11.5px;font-weight:700;color:var(--muted);letter-spacing:.04em}
 .fpick button{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:18px;padding:4px 11px;cursor:pointer;font:inherit;font-size:12.5px;font-weight:600}
@@ -378,9 +382,8 @@ body.ro textarea,body.ro input[type=text]{opacity:.85}
   <aside class="side"><div class="card">
     <p class="h3">平台 Marketplace</p>
     <div class="mk-list" id="mkList"></div>
-    <p class="h3">类目 Category › 品类 Item type</p>
-    <input class="search" id="treeSearch" placeholder="搜索类目 / 品类…">
-    <div class="tree" id="tree"></div>
+    <p class="h3">字段 Fields</p>
+    <div class="tree" id="fieldList"></div>
   </div></aside>
 
   <main>
@@ -388,7 +391,6 @@ body.ro textarea,body.ro input[type=text]{opacity:.85}
       <div class="scope-top">
         <div class="headrow"><div class="crumb" id="crumb"></div></div>
       </div>
-      <div class="fpick" id="fpick"></div>
     </div>
     <div id="banner"></div>
     <div id="editView">
@@ -413,6 +415,7 @@ body.ro textarea,body.ro input[type=text]{opacity:.85}
       <div class="seg" id="testSrc"><button data-s="draft" class="on" title="草稿，加上你还没保存的改动（只临时用，不会保存）">草稿</button><button data-s="live" title="现在已发布的规则">已发布</button></div>
       <button class="btn primary sm" id="saveTest">测试</button>
     </div>
+    <div id="pvCatBar" class="pvcat">类目偏好预览：<select id="pvCat"></select></div>
     <div id="pv"></div>
   </div></aside>
 </div>
@@ -458,7 +461,7 @@ body.ro textarea,body.ro input[type=text]{opacity:.85}
 
 <div class="toast" id="toast"></div>
 
-<script src="/field-prompts/i18n.js?v=5"></script>
+<script src="/field-prompts/i18n.js?v=6"></script>
 <script>
 /* ---------------------------------------------------------------
    Reference data (names taken from the live taxonomy / prompt rows)
@@ -558,7 +561,7 @@ function resolve(sc, f, key){
 // A field is generated only when some cell in reach has a rule for it and it is not switched off (as listing-api does).
 const fieldOn = fid => candidates(scope, fid).length > 0 && resolve(scope, fid, 'enabled').value !== false;
 const isHere = (r, sc) => r.mk === sc.mk && r.cat === sc.cat && r.it === sc.it;
-const cellName = r => `${r.mk ? mkName(r.mk) : 'Global'} / ${r.cat || 'Default'} / ${r.it || 'Default'}`;
+const cellName = r => r.mk ? mkName(r.mk) : 'Global';
 const mkName = code => (MARKETPLACES.find(m => m.code === code) || {name:code}).name;
 
 function getCell(sc, f, create){
@@ -587,13 +590,12 @@ function ownCountUnder(mk, cat){
 /* ---------------------------------------------------------------
    State
 ---------------------------------------------------------------- */
-let scope = {mk:'WFAIR', cat:'Seating', it:null};
+let scope = {mk:'WFAIR', cat:null, it:null};      // field rules are per marketplace x field only (sql/188)
 let openFields = new Set(['product_name']);
 let openChain = null;               // "field|key"
 let onlyOwn = false;
 let view = 'edit';
-let treeOpen = new Set(['Seating']);
-let treeQ = '';
+let pvCat = '', pvIt = '';           // the category the preview shows the category preference for (preview only)
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -611,52 +613,18 @@ function renderSide(){
     const st = m.code === null ? '<span class="st">底稿</span>' : (liveState(m.code) ? '<span class="st live">已启用</span>' : '<span class="st">旧流程</span>');
     return `<button class="mk ${m.code === scope.mk ? 'on':''}" data-mk="${esc(m.code ?? '')}">${esc(m.name)}${st}</button>`;
   }).join('');
-  const q = treeQ.trim().toLowerCase();
-  let h = node(null, null, 'Default（所有类目）', ownCount(scope.mk, null, null), '');
-  for (const [cat, items] of Object.entries(TAXONOMY)){
-    const hitItems = q ? items.filter(i => i.toLowerCase().includes(q)) : items;
-    if (q && !cat.toLowerCase().includes(q) && !hitItems.length) continue;
-    const open = q ? true : treeOpen.has(cat);
-    h += node(cat, null, cat, ownCountUnder(scope.mk, cat), open ? '▾' : '▸');
-    if (open) for (const it of (q && !cat.toLowerCase().includes(q) ? hitItems : items)) h += node(cat, it, it, ownCount(scope.mk, cat, it), '', true);
-  }
-  $('#tree').innerHTML = h;
-}
-function node(cat, it, label, cnt, tw, isIt){
-  const on = scope.cat === cat && scope.it === (it || null);
-  return `<button class="node ${isIt?'it':''} ${on?'on':''}" data-cat="${esc(cat ?? '')}" data-it="${esc(it ?? '')}">
-    ${isIt ? '' : `<span class="tw" data-tw="${esc(cat ?? '')}">${tw}</span>`}<span>${esc(label)}</span>${cnt ? `<span class="cnt" title="这一层改了 ${cnt} 项">${cnt}</span>` : ''}</button>`;
+  renderPicker();
 }
 $('#mkList').addEventListener('click', e => {
   const b = e.target.closest('.mk'); if (!b) return;
   scope.mk = b.dataset.mk || null; openChain = null; renderAll();
 });
-$('#tree').addEventListener('click', e => {
-  const b = e.target.closest('.node'); if (!b) return;
-  const cat = b.dataset.cat || null, it = b.dataset.it || null;
-  if (e.target.dataset.tw !== undefined && cat){ treeOpen.has(cat) ? treeOpen.delete(cat) : treeOpen.add(cat); renderSide(); return; }
-  if (cat && !it) treeOpen.add(cat);
-  scope.cat = cat; scope.it = it; openChain = null; renderAll();
-});
-$('#treeSearch').addEventListener('input', e => { treeQ = e.target.value; renderSide(); });
-
 /* ---------------------------------------------------------------
    Main: header + banner
 ---------------------------------------------------------------- */
 function renderHead(){
-  const parts = [
-    scope.mk ? esc(mkName(scope.mk)) : 'Global',
-    scope.cat ? esc(scope.cat) : '<span class="def">Default</span>',
-    scope.it ? esc(scope.it) : '<span class="def">Default</span>'];
-  $('#crumb').innerHTML = parts.join('<span class="sep">›</span>');
-  const lower = [];
-  if (scope.mk) lower.push(`没改的项沿用 Global`);
-  if (scope.cat) lower.push(scope.it ? `${esc(scope.cat)}、Default` : 'Default');
-  const here = scope.mk === null && !scope.cat
-    ? '这是最底层：这里写的就是所有平台、所有类目的默认值。'
-    : `在这里改的只影响 ${parts.join(' › ').replace(/<[^>]+>/g,'')}${scope.it || scope.cat ? '' : ' 下面的所有类目'}；没改的项从上一层继承。`;
-  $('#crumb').innerHTML += tip(here);
-
+  $('#crumb').innerHTML = esc(scope.mk ? mkName(scope.mk) : 'Global') +
+    tip(scope.mk ? '这里写的是这个平台各字段的指令。没改的项沿用 Global。类目的差异不在这里写，放在「类目偏好」里，后台按产品的类目自动加在指令最后。' : '这是最底层：这里写的是所有平台的默认值。');
   const on = resolve(scope, '*', 'use_field_prompts');
   const where = on.from ? cellName(on.from) : '';
   if (on.value){
@@ -699,22 +667,15 @@ document.addEventListener('scroll', hideTip, true);
 // are folded away behind "+N"; "overview" is one more pill at the end of the row.
 let curField = 'product_name', unusedOpen = false;
 function renderPicker(){
-  const used = f => f.id === '*' || fieldOn(f.id) || f.id === curField;
-  const shown = FIELDS.filter(f => used(f) || unusedOpen);
-  const hidden = FIELDS.length - FIELDS.filter(used).length;
   const pill = f => {
-    const own = ownCount(scope.mk, scope.cat, scope.it, f.id);
+    const own = ownCount(scope.mk, null, null, f.id);
     const dot = f.id === '*' ? '' : `<i class="dot ${fieldOn(f.id) ? '' : 'off'}" title="${fieldOn(f.id) ? '生成' : '不生成'}"></i>`;
-    return `<button data-pick="${esc(f.id)}" class="${view === 'edit' && f.id === curField ? 'on' : ''}">${dot}${esc(f.name)}${own ? `<span class="n" title="本层改了 ${own} 项">${own}</span>` : ''}</button>`;
+    return `<button class="node ${f.id === curField ? 'on' : ''}" data-pick="${esc(f.id)}">${dot}<span>${esc(f.name)}</span>${own ? `<span class="cnt" title="这个平台改了 ${own} 项">${own}</span>` : ''}</button>`;
   };
-  $('#fpick').innerHTML = `<span class="lab">字段：</span>` + shown.map(pill).join('') +
-    (hidden ? `<button class="more" data-more="1" title="这个范围不生成的字段">${unusedOpen ? '收起' : '未使用 +' + hidden}</button>` : '') +
-    `<button class="ovp ${view === 'overview' ? 'on' : ''}" data-pick="__overview" title="按类目 × 字段看这个平台在哪些格子改过东西">总览</button>`;
+  $('#fieldList').innerHTML = FIELDS.map(pill).join('');
 }
-$('#fpick').addEventListener('click', e => {
-  if (e.target.closest('[data-more]')){ unusedOpen = !unusedOpen; renderPicker(); return; }
+$('#fieldList').addEventListener('click', e => {
   const b = e.target.closest('[data-pick]'); if (!b) return;
-  if (b.dataset.pick === '__overview'){ setView(view === 'overview' ? 'edit' : 'overview'); return; }
   curField = b.dataset.pick; openChain = null;
   if (view !== 'edit') { setView('edit'); return; }
   renderPicker(); renderFields(); renderPreview();
@@ -728,7 +689,7 @@ function renderFields(){
   const h = [];
   renderPicker();
   for (const f of FIELDS.filter(x => x.id === curField)){
-    const own = ownCount(scope.mk, scope.cat, scope.it, f.id);
+    const own = ownCount(scope.mk, null, null, f.id);
     const en = f.id === '*' ? true : fieldOn(f.id);
     const mode = f.id === '*' ? null : (resolve(scope, f.id, 'mode').value || 'plan');
     // the first settings (on/off, calls, preferences) go side by side; then one block per call
@@ -772,7 +733,7 @@ function renderRow(f, key, cell){
   if (mode && def.call === 'direct' && mode !== 'direct') return '';
   const r = resolve(scope, f.id, key);
   if (onlyOwn && !r.own) return '';
-  const isRoot = scope.mk === null && !scope.cat;
+  const isRoot = scope.mk === null;
   const editable = CAN_EDIT && (r.own || (isRoot && r.value === undefined));
   const chainOpen = openChain === `${f.id}|${key}`;
   let src = '';
@@ -912,7 +873,7 @@ function renderOverview(){
 $('#overView').addEventListener('click', e => {
   const td = e.target.closest('[data-go]'); if (!td) return;
   const [cat, it, f] = td.dataset.go.split('|');
-  scope.cat = cat || null; scope.it = it || null; if (cat) treeOpen.add(cat);
+  scope.cat = null; scope.it = null;
   curField = f; setView('edit');
 });
 function setView(v){
@@ -984,7 +945,18 @@ $('#pvMode').addEventListener('click', e => {
   $('#testBar').classList.toggle('hidden', pvMode !== 'test');
   renderPreview();
 });
+function fillPvCat(){
+  const sel = $('#pvCat'); if (!sel || sel.dataset.filled) return;
+  let h = '<option value="">（不选）</option>';
+  for (const [cat, items] of Object.entries(TAXONOMY)){
+    h += `<option value="${esc(cat)}|">${esc(cat)}</option>`;
+    for (const it of items) h += `<option value="${esc(cat)}|${esc(it)}">　${esc(it)}</option>`;
+  }
+  sel.innerHTML = h; sel.dataset.filled = Object.keys(TAXONOMY).length ? '1' : '';
+}
+$('#pvCat').addEventListener('change', e => { const [c, i] = e.target.value.split('|'); pvCat = c || ''; pvIt = i || ''; renderPreview(); });
 function renderPreview(){
+  fillPvCat(); $('#pvCatBar').classList.toggle('hidden', pvMode === 'test');
   if (pvMode === 'test'){ $('#pv').innerHTML = renderTest(); return; }
   const f = curField === '*' ? 'product_name' : curField;
   if (!fieldOn(f)){ $('#pv').innerHTML = '<div class="seg-block"><div class="txt">这个范围不生成这个字段。</div></div>'; return; }
@@ -997,9 +969,9 @@ function renderPreview(){
   };
   const prefsBlock = () => {
     if (!prefsOn) return block('pref', '类目偏好', '这个字段关掉了类目偏好。');
-    const pj = prefJSON(scope.cat, scope.it);
+    const pj = prefJSON(pvCat || null, pvIt || null);
     return pj ? `<div class="seg-block pref"><div class="lab">类目偏好 JSON · 放在指令最后</div><pre class="json">${esc(JSON.stringify(pj, null, 2))}</pre></div>`
-              : block('pref', '类目偏好', '这个范围没有偏好。');
+              : block('pref', '类目偏好', pvCat ? '这个类目没有偏好。' : '生成时按产品的类目自动加在这里；在右上角选一个类目可以预览。');
   };
   const kv = (keys) => {
     const out = [];

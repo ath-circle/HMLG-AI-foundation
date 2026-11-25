@@ -15,7 +15,7 @@ export function makeSteps({ show }) {
       section: SEC.nav, target: '#tabs .main', enter: () => show('fields'),
       title: { zh: '字段 Prompt 是主页面', en: 'Field Prompts is the main page' },
       body: {
-        zh: '<p>每个平台、每个类目、每个字段的 prompt 都在这里管。字段可以单独选「1 次调用」或「2 次调用（先规划再写）」。</p>',
+        zh: '<p>每个平台、每个字段的 prompt 都在这里管。字段可以单独选「1 次调用」或「2 次调用（先规划再写）」。</p>',
         en: '<p>The prompt of every field, per marketplace and category, is managed here. Each field picks 1 call or 2 calls (plan, then write).</p>',
       },
     },
@@ -23,7 +23,7 @@ export function makeSteps({ show }) {
       section: SEC.nav, target: '#tabs .mods',
       title: { zh: '三个共用模块', en: 'Three shared modules' },
       body: {
-        zh: '<p><b>选择规则</b>放在每个 Call 1（规划）最前面，<b>品牌语气</b>放在每个 Call 2（写作）最前面，按平台写。<b>类目偏好</b>按类目写，附在调用的输入里。</p><p>这三样改一次，所有字段都用上。</p>',
+        zh: '<p><b>选择规则</b>放在每个 Call 1（规划）最前面，<b>品牌语气</b>放在每个 Call 2（写作）最前面，按平台写。<b>类目偏好</b>按类目写，后台按产品的类目自动放在指令最后。</p><p>这三样改一次，所有字段都用上。</p>',
         en: '<p><b>Selection rules</b> lead every Call 1 (planning) and <b>brand voice</b> every Call 2 (writing), per marketplace. <b>Category preferences</b> are per category and attached to the input.</p><p>Change them once and every field uses them.</p>',
       },
     },
@@ -36,19 +36,11 @@ export function makeSteps({ show }) {
       },
     },
     {
-      section: SEC.scope, target: '#tree',
-      title: { zh: '再选类目和品类', en: 'Then a category and item type' },
+      section: SEC.field, target: '#fieldList',
+      title: { zh: '再选字段', en: 'Then a field' },
       body: {
-        zh: '<p>越具体越优先：品类 > 类目 > Default。没在这一层改的项，自动用上一层的。数字是这一层改了几项。</p>',
-        en: '<p>The more specific wins: item type > category > Default. Anything not changed at a level is inherited. The number is how many settings that level changes.</p>',
-      },
-    },
-    {
-      section: SEC.field, target: '#fpick',
-      title: { zh: '选字段', en: 'Pick a field' },
-      body: {
-        zh: '<p>一次看一个字段。绿点 = 这个范围会生成它。不生成的字段收在「未使用 +N」里。「这一格共用」放这一格所有字段都要的东西，比如「当产品是套装时」的写法和总开关。</p><p>最右边的「总览」按类目 × 字段列出这个平台在哪些格子改过东西，点格子直接去编辑。</p>',
-        en: '<p>One field at a time. A green dot means it is written in this scope; fields that are not written are folded behind “Unused +N”. “Shared in this cell” holds what every field of the cell needs, such as the “when the product is a set” rules and the switch.</p><p>“Overview” at the far right lists, by category × field, where this marketplace changes something; click a cell to edit it.</p>',
+        zh: '<p>一次看一个字段。绿点 = 这个平台会生成它。「这一格共用」放所有字段都要的东西和总开关。</p><p>这里只按「平台 × 字段」写指令。类目的差异写在「类目偏好」里，后台按产品的类目自动加在指令最后。</p>',
+        en: '<p>One field at a time. A green dot means the marketplace writes it. “Shared” holds what every field needs and the switch.</p><p>Instructions are written per marketplace × field only. Category differences go in the category preference, which is added last automatically by the product’s category.</p>',
       },
     },
     {
@@ -79,7 +71,7 @@ export function makeSteps({ show }) {
       section: SEC.field, target: '.preview-in',
       title: { zh: '查看：模型实际收到什么', en: 'View: what the model actually gets' },
       body: {
-        zh: '<p>右边按调用顺序拼出完整的指令：选择规则、品牌语气、这一格共用、字段自己的指令、类目偏好，颜色表示来自哪里。</p>',
+        zh: '<p>右边按调用顺序拼出完整的指令：这一格共用、字段自己的指令、选择规则（仅 2 次调用的 Call 1）、品牌语气（写作）、类目偏好，颜色表示来自哪里。</p>',
         en: '<p>The panel assembles the full instructions in call order: selection rules, brand voice, shared cell rules, the field’s own instructions and category preferences; colours show where each part comes from.</p>',
       },
     },
