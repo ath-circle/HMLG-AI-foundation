@@ -2,7 +2,8 @@
 -- 182_review_na_fields.sql · the review table greys out cells the published rules do not write
 --
 -- review_na_fields(marketplace, category, item type) = the fields the published field rules switch off for that
--- product (enabled = false, or no rule for it at all). Only for a scope written field by field; other scopes get [].
+-- product (enabled = false, or no rule for it at all). Only for a scope written field by field; other scopes get null
+-- (the page then shows only the fields that exist in the data).
 -- review_rows returns it as `na`.
 -- =============================================================
 
@@ -17,7 +18,7 @@ as $$
       coalesce((select jsonb_agg(x.n order by x.n)
                 from (select n from unnest(array['product_name', 'item_highlight', 'product_description', 'feature_bullets']) n
                       where c.f -> n is null or coalesce((c.f -> n ->> 'enabled')::boolean, true) = false) x), '[]'::jsonb)
-    else '[]'::jsonb end
+    else null end
   from c
 $$;
 revoke all on function review_na_fields(text, text, text) from public, anon, authenticated;

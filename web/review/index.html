@@ -458,6 +458,8 @@ function buildFields(rows){
   for (const r of rows) for (const k of Object.keys(r.ai || {})) seen.add(k);
   for (const r of rows) for (const k of Object.keys(r.cells || {})) seen.add(k);
   if (rows.some(r => r.status === 'Waiting')) for (const k of ['product_name', 'product_description', 'feature_bullets']) seen.add(k);
+  // a scope written field by field says which fields it writes: those get a column even when no row has produced them (yet, or at all)
+  for (const r of rows) if (Array.isArray(r.na)) for (const k of FIELD_ORDER) if (!r.na.includes(k)) seen.add(k);
   const names = [...seen].sort((a,b) => (FIELD_ORDER.indexOf(a)+1||99) - (FIELD_ORDER.indexOf(b)+1||99) || a.localeCompare(b));
   fields = names.map(name => ({ name, list: rows.some(r => Array.isArray(r.ai?.[name])) || (name === 'feature_bullets' && !rows.some(r => typeof r.ai?.[name] === 'string')) }));
 }
