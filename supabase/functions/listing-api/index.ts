@@ -1359,6 +1359,23 @@ function fieldOutputSchema(name: string, s: FieldSettings): Record<string, unkno
   };
 }
 
+// The user message of a field's calls is not a template any more (the old plan_user_template / user_template settings are
+// ignored). Call 1 and a 1-call field are sent exactly the Facts and Attributes ticked under "which data to read", as
+// "name: value" lines and nothing else; Call 2 of a 2-call field is sent exactly its plan. null = nothing to send.
+function dataMessage(facts: Record<string, unknown>, attrs: Record<string, { v?: string; n?: number; u?: string }>): string | null {
+  const one = (k: string, v: unknown): string => {
+    if (Array.isArray(v)) return `${k}:\n` + v.map((x) => `- ${isPlainObject(x) ? JSON.stringify(x) : x}`).join("\n");
+    if (isPlainObject(v)) return `${k}:\n${JSON.stringify(v, null, 2)}`;
+    const str = String(v);
+    return str.includes("\n") ? `${k}:\n${str}` : `${k}: ${str}`;
+  };
+  const f = Object.entries(facts).filter(([, v]) => isFilled(v)).map(([k, v]) => one(k, v));
+  const a = Object.entries(attrs).map(([k, x]) => `${k}: ${x.v ?? x.n ?? ""}${x.u ? " " + x.u : ""}`);
+  if (!f.length && !a.length) return null;
+  return [f.join("\n"), a.join("\n")].filter(Boolean).join("\n\n");
+}
+const NO_DATA = "no Facts / Attributes ticked under \"which data to read\" (or this product has none of them), so nothing would be sent";
+
 // One field: its own Call 1 (mode 'plan'), then the call that writes it.
 // hint (review table, Regenerate): what a reviewer asked to change; goes at the end of every call's input.
 async function runField(item: ItemCtx, fc: FieldCtx, name: string, s: FieldSettings, hint = ""): Promise<FieldResult> {
@@ -1386,7 +1403,8 @@ async function runField(item: ItemCtx, fc: FieldCtx, name: string, s: FieldSetti
     const attempts = Number(s.plan_image_attempts ?? 1);
     const alwaysPhoto = PHOTO_REQUIRED && attempts >= 2;
     if (alwaysPhoto && (item.image_urls ?? []).length === 0) return { ...base, error: "no product photo in R2 and Call 1 photo is Always attach" };
-    const planUserBase = renderTemplate(String(s.plan_user_template ?? ""), pickKeys(fc.facts, s.plan_facts), pickKeys(fc.attributes, s.plan_attributes));
+    const planUserBase = dataMessage(pickKeys(fc.facts, s.plan_facts), pickKeys(fc.attributes, s.plan_attributes));
+    if (!planUserBase) return { ...base, error: `Call 1: ${NO_DATA}` };
     const planUser = withHint(withPhotoLabels(planUserBase, item));
     const mc = fieldModelConfig(s.plan_model || "gpt-6.1-terra", s.plan_max_completion_tokens, `${name}_plan`);
     const out = await callLLMWithRetries(planSystem, planUser, mc, s.plan_output_schema ?? {},
@@ -1396,17 +1414,16 @@ async function runField(item: ItemCtx, fc: FieldCtx, name: string, s: FieldSetti
     if (!plan) return { ...base, ...planInfo, error: "Call 1 response could not be read as JSON" };
   }
 
-  const tpl = String(s.user_template ?? "{content_plan}").replaceAll("{field_label}", label);
   const mc = fieldModelConfig(s.model, s.max_completion_tokens, name);
   let user: string, images: string[] = [], attempts = 0;
   if (plan) {
     const keys = Array.isArray(s.plan_keys) && s.plan_keys.length ? s.plan_keys.map(String) : null;
     const slice = keys ? Object.fromEntries(keys.filter((k: string) => k in plan!).map((k: string) => [k, plan![k]])) : plan;
-    const fromPlan = renderTemplate(tpl, {}, {}, slice);
-    user = withHint(fromPlan);
+    user = withHint(JSON.stringify(slice, null, 2));
   } else {
     if (!hasAnyRequired(fc, s.required_any_of)) return { ...base, error: "required facts are empty" };
-    const own = renderTemplate(tpl, pickKeys(fc.facts, s.facts), pickKeys(fc.attributes, s.attributes));
+    const own = dataMessage(pickKeys(fc.facts, s.facts), pickKeys(fc.attributes, s.attributes));
+    if (!own) return { ...base, error: `1-call field: ${NO_DATA}` };
     user = withHint(withPhotoLabels(own, item));
     attempts = Number(s.image_attempts ?? 0);
     images = attempts > 0 ? item.image_urls ?? [] : [];
@@ -1414,12 +1431,33 @@ async function runField(item: ItemCtx, fc: FieldCtx, name: string, s: FieldSetti
   const out = await callLLMWithRetries(system, user, mc, fieldOutputSchema(name, s), images, attempts);
   const info = { ...base, ...planInfo, raw: out.raw, system, user, model: mc.model! };
   if (!out.parsed) return { ...info, error: "response could not be read" };
-  if (s.output === "object") return { ...info, value: out.parsed };
+  if (s.output === "object") {
+    // "writes": one call that writes several cells (e.g. product_description and feature_bullets); `validation` is then
+    // {cell: rule}. The word / character rules and the one targeted retry apply to each of them.
+    if (Array.isArray(s.writes) && s.validation && typeof s.validation === "object") {
+      const pseudoObj = { system_prompt: system, model_config: mc, validation_config: s.validation } as unknown as PromptCtx;
+      const v = await runValidationWithRetries(pseudoObj, user, out.parsed);
+      return { ...info, value: v.parsed, trace: v.trace };
+    }
+    return { ...info, value: out.parsed };
+  }
   const value = out.parsed[name];
   if (value === undefined) return { ...info, error: "response could not be read" };
   const pseudo = { system_prompt: system, model_config: mc, validation_config: s.validation ? { [name]: s.validation } : {} } as unknown as PromptCtx;
   const v = await runValidationWithRetries(pseudo, user, { [name]: value });
   return { ...info, value: v.parsed[name], trace: v.trace };
+}
+
+// The cell values of the written fields. A field with "writes" returned one object; each key it lists is its own cell
+// (and the field's own name is not a cell then).
+function fieldValues(rs: FieldResult[]): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const r of rs) {
+    const w = Array.isArray(r.s.writes) ? r.s.writes.map(String) : null;
+    if (w && isPlainObject(r.value)) for (const k of w) out[k] = (r.value as Record<string, unknown>)[k];
+    else out[r.name] = r.value;
+  }
+  return out;
 }
 
 async function processFieldItem(
@@ -1431,7 +1469,7 @@ async function processFieldItem(
   const failed = results.filter((r) => r.error);
   const copy = results.filter((r) => !r.error && r.s.plan_record !== true);
   const records = results.filter((r) => !r.error && r.s.plan_record === true);
-  const values: Record<string, unknown> = Object.fromEntries(copy.map((r) => [r.name, r.value]));
+  const values: Record<string, unknown> = fieldValues(copy);
   const plans: Record<string, unknown> = Object.fromEntries(results.filter((r) => r.plan).map((r) => [r.name, r.plan]));
 
   let parsed: Record<string, unknown> | null = null;
@@ -1499,7 +1537,7 @@ async function handleFieldTest(payload: Record<string, unknown>) {
   if (!fields.length) return json({ error: `No field is written for ${mp} / ${ctx.category ?? "-"} / ${ctx.item_type ?? "-"} in the draft.` }, 400);
   const results = await Promise.all(fields.map(([name, s]) => runField(item, ctx, name, s)));
   const copy = results.filter((r) => !r.error && r.s.plan_record !== true);
-  const values: Record<string, unknown> = Object.fromEntries(copy.map((r) => [r.name, r.value]));
+  const values: Record<string, unknown> = fieldValues(copy);
   const plans: Record<string, unknown> = Object.fromEntries(results.filter((r) => r.plan).map((r) => [r.name, r.plan]));
   const final: Record<string, unknown> = { ...values };
   for (const r of copy) {
@@ -1512,7 +1550,7 @@ async function handleFieldTest(payload: Record<string, unknown>) {
     model_number: model, marketplace_code: mp, category: ctx.category, item_type: ctx.item_type, photo: !!item.image_url,
     fields: results.map((r) => ({
       name: r.name, error: r.error ?? null, record: r.s.plan_record === true,
-      value: r.error ? null : (r.s.plan_record === true ? r.value : final[r.name]),
+      value: r.error ? null : (r.s.plan_record === true || Array.isArray(r.s.writes) ? r.value : final[r.name]),
       plan: r.plan ?? null, model: r.model || null, plan_model: r.planModel ?? null,
       plan_system: r.planSystem ?? null, plan_user: r.planUser ?? null, system: r.system || null, user: r.user || null,
     })),
@@ -1643,9 +1681,11 @@ async function handleReview(req: Request, action: string, payload: Record<string
     const ctx = await rpc("field_test_context", { p_marketplace_code: info.marketplace_code, p_model_number: info.model_number }) as
       (FieldCtx & { photo_key?: string | null }) | null;
     if (!ctx) return json({ error: `There is no product ${info.model_number}.` }, 404);
-    const entry = fieldList(ctx.config).find(([n]) => n === field);
+    const fl = fieldList(ctx.config);
+    const entry = fl.find(([n]) => n === field)
+      ?? fl.find(([, st]) => Array.isArray(st.writes) && st.writes.map(String).includes(field));
     if (!entry) return json({ error: `The published rules do not write "${field}" for this product's category.` }, 400);
-    const [, s] = entry;
+    const [fname, s] = entry;
     if (s.plan_record === true) return json({ error: `"${field}" is not copy, it cannot be regenerated on its own.` }, 400);
 
     // what the reviewer asked for: the note typed in the box plus every open note on the cell
@@ -1654,16 +1694,25 @@ async function handleReview(req: Request, action: string, payload: Record<string
     const hint = [typed, ...open.map((n) => n.body)].filter(Boolean).map((t) => `- ${t}`).join("\n");
 
     const it = attachPhotos({ batch_item_id: item, model_number: info.model_number, photo_key: ctx.photo_key ?? null, component_photos: [], image_url: null } as unknown as ItemCtx);
-    const r = await runField(it, ctx, field, s, hint);
+    const r = await runField(it, ctx, fname, s, hint);
     if (r.error) return json({ error: `Could not regenerate: ${r.error}` }, 422);
-    const plans = { ...(info.plans ?? {}), ...(r.plan ? { [field]: r.plan } : {}) };
-    const value = s.assembly
+    const plans = { ...(info.plans ?? {}), ...(r.plan ? { [fname]: r.plan } : {}) };
+    const multi = Array.isArray(s.writes) && isPlainObject(r.value) ? r.value as Record<string, unknown> : null;
+    const value = multi ? multi[field] : s.assembly
       ? fieldAssemble(String(s.assembly), { value: r.value, plan: r.plan ?? null, plans, fields: { ...(info.parsed ?? {}), [field]: r.value }, facts: ctx.facts }, s.lookups ?? {})
       : r.value;
     const saved = await rpc("review_save_cell", {
       p_item: item, p_field: field, p_value: value ?? null, p_base: null, p_user: who, p_source: "regen",
       p_note: hint || null, p_meta: { model: r.model, plan: r.plan ?? null, retries: r.trace?.retries ?? 0 },
     }) as { version_id: number };
+    // the other cells the same call wrote are new versions too
+    if (multi) {
+      for (const k of (s.writes as unknown[]).map(String)) {
+        if (k === field || multi[k] === undefined) continue;
+        await rpc("review_save_cell", { p_item: item, p_field: k, p_value: multi[k] ?? null, p_base: null, p_user: who, p_source: "regen",
+          p_note: hint || null, p_meta: { model: r.model, retries: r.trace?.retries ?? 0, with: field } });
+      }
+    }
     for (const n of open) await rpc("review_note_resolve", { p_id: n.id, p_resolved: true, p_user: "regenerate" });
     return json({ value, version_id: saved.version_id, model: r.model, resolved_notes: open.map((n) => n.id) });
   }

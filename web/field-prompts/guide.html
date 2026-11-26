@@ -140,6 +140,14 @@
     margin:0 0 26px;
   }
   .callout b{color:var(--warn)}
+  .chapter h3{font-size:16px; margin:26px 0 10px; letter-spacing:-.01em}
+  table.ref{width:100%; border-collapse:collapse; font-size:13.5px; margin:0 0 22px}
+  table.ref th, table.ref td{text-align:left; vertical-align:top; padding:8px 10px; border-top:1px solid var(--line)}
+  table.ref thead th{border-top:none; border-bottom:1px solid var(--line-strong); font-size:12px; color:var(--muted); font-weight:600}
+  table.ref td:nth-child(3){white-space:nowrap}
+  table.ref code{font-family:"JetBrains Mono",monospace; font-size:.86em; background:var(--code-bg); padding:.1em .42em; border-radius:5px; display:inline-block; margin:1px 0}
+  pre{background:var(--code-bg); border:1px solid var(--line); border-radius:10px; padding:14px 16px; overflow-x:auto; margin:0 0 20px; font-size:12.5px; line-height:1.55}
+  pre code{font-family:"JetBrains Mono",monospace; background:none; padding:0}
 
   .screen-frame{
     border-radius:var(--radius); overflow:hidden;
@@ -218,6 +226,7 @@
       <a href="#fields"><span class="n">04</span><span data-zh="字段设置">Field settings</span></a>
       <a href="#modules"><span class="n">05</span><span data-zh="三个共用模块">The three shared modules</span></a>
       <a href="#switch"><span class="n">06</span><span data-zh="草稿、测试、发布、回滚">Draft, test, publish, roll back</span></a>
+      <a href="#data"><span class="n">07</span><span data-zh="Fact 和 Attribute 对照表">Facts and attributes: where each comes from</span></a>
     </nav>
     <p class="rail-foot" data-zh="内容按 2026-11-20 的页面整理。如果页面有变动，以实际界面为准。">Reflects the page as of 2026-11-20. If the page looks different, trust what is on screen over this guide.</p>
   </aside>
@@ -227,15 +236,15 @@
 
   <p class="kicker" data-zh="给 admin 和 editor">For admins and editors</p>
   <h1 data-zh="每个字段一套 prompt">One prompt per field</h1>
-  <p class="lede" data-zh="标题、描述、卖点各自生成，各有各的指令。指令按 <b>平台 › 类目 › 品类 › 字段</b> 分层管理，共用的部分（选择规则、品牌语气、类目偏好）只写一次。">Title, description and bullets are each written on their own, with their own instructions. The instructions are layered by <b>marketplace › category › item type › field</b>, and the shared parts (selection rules, brand voice, category preferences) are written once.</p>
+  <p class="lede" data-zh="标题、描述、卖点各自生成，各有各的指令。指令按 <b>平台 › 字段</b> 管理，共用的部分（选择规则、品牌语气、类目偏好）只写一次；类目的差异写在类目偏好里。">Title, description and bullets are each written on their own, with their own instructions. The instructions are set per <b>marketplace › field</b>, and the shared parts (selection rules, brand voice, category preferences) are written once; category differences go in the category preferences.</p>
 
   <section class="chapter" id="overview">
     <div class="chapter-head"><span class="chapter-num">01</span><h2 data-zh="先看这一页">The short version</h2></div>
     <p class="chapter-sub" data-zh="打开页面、选范围、选字段、改、保存。">Open the page, pick a scope, pick a field, change it, save.</p>
 <ol class="steps">
   <li><span class="n">1</span><span class="t" data-zh="在首页打开 <b>字段 Prompt 管理</b>。admin 能改，editor 只能看。">Open the <b>Field Prompt Manager</b> from the home page. Admins can edit; editors can only view.</span></li>
-  <li><span class="n">2</span><span class="t" data-zh="左边先选<b>平台</b>，再选<b>类目</b>和<b>品类</b>。选 <code>Global</code> 和 <code>Default</code> 就是所有平台、所有类目的默认值。">On the left, pick a <b>marketplace</b>, then a <b>category</b> and <b>item type</b>. <code>Global</code> and <code>Default</code> are the defaults for every marketplace and category.</span></li>
-  <li><span class="n">3</span><span class="t" data-zh="在路径下面点一个<b>字段</b>：这一格共用、标题、描述、卖点等。绿点表示这个范围会生成它，不生成的收在「未使用 +N」里；最右边的「总览」看哪里改过。">Under the breadcrumb, pick a <b>field</b>: Shared in this cell, Title, Description, Bullets… A green dot means it is written in this scope; fields that are not written are folded behind “Unused +N”, and “Overview” at the right shows what changed where.</span></li>
+  <li><span class="n">2</span><span class="t" data-zh="左边先选<b>平台</b>，再选<b>字段</b>。选 <code>Global</code> 就是所有平台的默认值。">On the left, pick a <b>marketplace</b>, then a <b>field</b>. <code>Global</code> is the default for every marketplace.</span></li>
+  <li><span class="n">3</span><span class="t" data-zh="字段列表里：这一格共用、标题、描述、卖点等。绿点表示这个平台会生成它。">In the field list: Shared, Title, Description, Bullets… A green dot means the marketplace writes it.</span></li>
   <li><span class="n">4</span><span class="t" data-zh="改设置。右边的预览会马上显示模型实际收到的完整指令。">Change the settings. The panel on the right immediately shows the full instructions the model will receive.</span></li>
   <li><span class="n">5</span><span class="t" data-zh="点 <code>保存</code> 存进草稿，在右边「测试」里跑一个型号看看，满意了再点 <code>发布</code>。没保存前随时可以 <code>撤销全部</code>，发布错了可以 <code>回滚</code>。">Press <code>Save</code> to store it in the draft, try a model in “Test” on the right, and press <code>Publish</code> when you are happy. <code>Undo all</code> drops unsaved changes, and <code>Rollback</code> undoes a publish.</span></li>
 </ol>
@@ -246,22 +255,21 @@
     <div class="chapter-head"><span class="chapter-num">02</span><h2 data-zh="一次调用是怎么拼出来的">How a call is put together</h2></div>
     <p class="chapter-sub" data-zh="每个字段可以选 1 次或 2 次调用。2 次时先规划、再写。">Each field uses 1 call or 2 calls. With 2 calls it plans first, then writes.</p>
 <ol class="steps">
-  <li><span class="n">1</span><span class="t" data-zh="<b>Call 1（规划）</b> = 选择规则（按平台）+ 这一格共用（比如「当产品是套装时」的写法）+ 这个字段的规划指令 + 类目偏好 JSON。它读产品资料和图片，只为这个字段挑内容。"><b>Call 1 (plan)</b> = selection rules (per marketplace) + shared in this cell (e.g. the “when the product is a set” rules) + this field's planning instructions + the category preference JSON. It reads the product data and photo and picks content for this field only.</span></li>
-  <li><span class="n">2</span><span class="t" data-zh="<b>Call 2（写作）</b> = 品牌语气（按平台）+ 这一格共用（比如「当产品是套装时」的写法）+ 这个字段的写作指令 + 类目偏好 JSON。它只读 Call 1 的结果。"><b>Call 2 (write)</b> = brand voice (per marketplace) + shared in this cell (e.g. the “when the product is a set” rules) + this field's writing instructions + the category preference JSON. It reads only Call 1's result.</span></li>
-  <li><span class="n">3</span><span class="t" data-zh="<b>1 次调用</b>的字段直接读产品资料写，指令是 选择规则 + 品牌语气 + 这一格共用 + 字段指令 + 类目偏好。">A <b>1-call</b> field writes straight from the product data, with selection rules + brand voice + shared in this cell + its own instructions + category preferences.</span></li>
+  <li><span class="n">1</span><span class="t" data-zh="<b>Call 1（规划）</b> = 这一格共用 + 这个字段的规划指令 + 选择规则（按平台）+ 类目偏好 JSON。它读产品资料和图片，只为这个字段挑内容。"><b>Call 1 (plan)</b> = shared + this field's planning instructions + selection rules (per marketplace) + the category preference JSON. It reads the product data and photo and picks content for this field only.</span></li>
+  <li><span class="n">2</span><span class="t" data-zh="<b>Call 2（写作）</b> = 这一格共用 + 这个字段的写作指令 + 品牌语气（按平台）+ 类目偏好 JSON。它只读 Call 1 的结果。"><b>Call 2 (write)</b> = shared + this field's writing instructions + brand voice (per marketplace) + the category preference JSON. It reads only Call 1's result.</span></li>
+  <li><span class="n">3</span><span class="t" data-zh="<b>1 次调用</b>的字段直接读产品资料写，指令是 这一格共用 + 字段指令 + 品牌语气 + 类目偏好（1 次调用不带选择规则）。">A <b>1-call</b> field writes straight from the product data, with shared + its own instructions + brand voice + category preferences (no selection rules with 1 call).</span></li>
 </ol>
 <div class="callout" data-zh="<b>调用次数和成本</b>：3 个字段都选 2 次，一个产品就是 6 次调用。简单的字段（比如标题）可以考虑改成 1 次。"><b>Calls and cost</b>: with three fields on 2 calls, one product takes 6 calls. Simple fields such as the title can be switched to 1 call.</div>
   </section>
 
   <section class="chapter" id="layers">
     <div class="chapter-head"><span class="chapter-num">03</span><h2 data-zh="范围和继承">Scopes and inheritance</h2></div>
-    <p class="chapter-sub" data-zh="越具体越优先；没改的项沿用上一层。">The more specific wins; anything not changed is inherited.</p>
+    <p class="chapter-sub" data-zh="平台的值优先于 Global；没改的项沿用 Global。">A marketplace's value beats Global; anything not changed is inherited.</p>
 <ol class="steps">
-  <li><span class="n">1</span><span class="t" data-zh="内容类的设置（指令、模型、读哪些资料）：<b>品类 > 类目 > Default</b>，同一层里平台的值优先于 Global。">Content settings (instructions, models, which data to read): <b>item type > category > Default</b>; at the same level a marketplace's value beats Global.</span></li>
-  <li><span class="n">2</span><span class="t" data-zh="平台硬规则（长度目标、条数、HTML 模板）：<b>先看平台，再看 Global</b>，所以类目设的长度不会压过平台自己的限制。这类设置旁边有「平台规则」标签。">Hard marketplace rules (length targets, counts, HTML templates): <b>the marketplace first, then Global</b>, so a category's length never overrides the marketplace's own limit. These carry a “marketplace rule” tag.</span></li>
+  <li><span class="n">1</span><span class="t" data-zh="每一项设置：<b>平台的值优先于 Global</b>，平台没改的沿用 Global。">Every setting: <b>the marketplace's value beats Global</b>; anything the marketplace does not change comes from Global.</span></li>
+  <li><span class="n">2</span><span class="t" data-zh="长度目标、条数（可写 5、4-6 或 auto）、HTML 模板这类平台硬规则旁边有「平台规则」标签。">Hard marketplace rules (length targets, counts — write 5, 4-6 or auto — and HTML templates) carry a “marketplace rule” tag.</span></li>
   <li><span class="n">3</span><span class="t" data-zh="每项设置下面写着来源。「继承自 …」可以点开看每一层的值；点 <code>在这一层改</code> 才会在当前范围覆盖；<code>恢复继承</code> 删掉这一层的值。">Each setting shows where it comes from. Click “inherited from …” to see every layer's value; <code>change at this level</code> overrides it in the current scope; <code>inherit again</code> removes this level's value.</span></li>
-  <li><span class="n">4</span><span class="t" data-zh="指令按「最具体的那一层」整段生效，不会把几层的文字拼起来。所以在类目层改指令时，要写完整的一段。">Instructions come whole from the most specific layer; layers are not joined. When you change instructions for a category, write the complete text.</span></li>
-  <li><span class="n">5</span><span class="t" data-zh="<code>总览：哪里改过</code> 把这个平台的类目 × 字段列成表，数字是改了几项，点格子直接跳去编辑。"><code>Overview: what changed where</code> lists this marketplace's categories × fields; the number is how many settings changed, and a click takes you to that cell.</span></li>
+  <li><span class="n">4</span><span class="t" data-zh="指令按整段生效，不会把平台和 Global 的文字拼起来。类目的差异不在这里写，放在「类目偏好」里，后台按产品类目自动加在指令最后。">Instructions come whole from one layer; marketplace and Global text are not joined. Category differences are not written here: put them in the category preference, which is added last automatically by the product's category.</span></li>
 </ol>
   </section>
 
@@ -271,12 +279,13 @@
 <ol class="steps">
   <li><span class="n">1</span><span class="t" data-zh="<b>生成这个字段</b>：关掉后这一层和下面都不生成它。Item Highlight 只在 Amazon 开，属性和审核标记只在 Wholesale 开。"><b>Write this field</b>: off means it is not written at this level or below. Item Highlight is on for Amazon only, attributes &amp; review flags for Wholesale only.</span></li>
   <li><span class="n">2</span><span class="t" data-zh="<b>调用次数</b>：2 次时显示 Call 1 和 Call 2 两组设置，1 次时只有一组。"><b>Calls</b>: with 2 calls you see a Call 1 and a Call 2 group; with 1 call there is one group.</span></li>
-  <li><span class="n">3</span><span class="t" data-zh="<b>规划 / 写作指令</b>、<b>模型</b>、<b>读哪些资料和属性</b>、<b>看不看产品图</b>、<b>条数</b>、<b>长度目标</b>。长度目标只写进指令给模型参考，不会自动检查。"><b>Planning / writing instructions</b>, <b>models</b>, <b>which facts and attributes to read</b>, <b>product photo</b>, <b>count</b> and <b>length target</b>. Length targets are given to the model as targets and are not checked automatically.</span></li>
-  <li><span class="n">4</span><span class="t" data-zh="<b>这一格共用</b>：这一格所有字段都要的东西，比如「当产品是套装时」的写法、总开关、默认模型和默认读哪些资料。"><b>Shared in this cell</b>: what every field of the cell needs, such as the “when the product is a set” rules, the switch, default models and default data.</span></li>
-  <li><span class="n">5</span><span class="t" data-zh="<b>属性和审核标记</b>（Wholesale）：1 次调用，出筛选属性和 status / review_flags，不出文案。导出时 review_required 的判断读的就是它。"><b>Attributes &amp; review flags</b> (Wholesale): one call that returns filter attributes and status / review_flags, no copy. The export's review_required check reads it.</span></li>
-  <li><span class="n">6</span><span class="t" data-zh="<b>套装不用单独设一套</b>：单品和套装共用同一套字段设置。套装主型号（ERP 里 <code>Single (2)</code> 为 False）会多读到一项 <code>set_pieces</code>：每个组件的型号、品类、数量和它自己的属性。想让模型用上，就在「读哪些资料」里勾上 <code>set_pieces</code>，并在指令里写「当提供了 set_pieces 时……」（件数 = 数量相加）。没有 set_pieces 的单品会自动忽略这一段。"><b>No separate set setup</b>: singles and sets share the same field settings. A set master (<code>Single (2)</code> = False in the ERP) also reads <code>set_pieces</code>: each component's model, item type, quantity and own attributes. To use it, tick <code>set_pieces</code> under “which data to read” and write “when set_pieces is supplied …” in the instructions (the piece count is the sum of the quantities). A single has no set_pieces, so that part is simply ignored.</span></li>
-  <li><span class="n">7</span><span class="t" data-zh="<b>套装的空字段会按组件给</b>：套装主型号如果 ERP 里 <code>Bullet Point 2</code> 是空的，发给模型前，它每个空字段（特点、面料、尺寸、描述、产地等）都会变成一个按组件列的 JSON，例如面料类型 <code>{&quot;5919S&quot;: &quot;Textured&quot;, &quot;5919-71B&quot;: &quot;&quot;, &quot;5919-71T&quot;: &quot;&quot;}</code>，没有值的组件是空字符串。套装自己 ERP 里有 Bullet Point 2 的，按原样读，不补。指令里要告诉模型：「这类事实可能按组件给，空表示该组件没有」，并要求把只属于某几件的特点说明是哪一件。这些都只在读取时现算，不会写进数据库。"><b>A set's empty fields are given per component</b>: if a set master has an empty <code>Bullet Point 2</code> in the ERP, each of its empty fields (bullet points, fabric, size, description, origin …) is turned into a JSON with one entry per component before the model reads it, e.g. fabric type <code>{&quot;5919S&quot;: &quot;Textured&quot;, &quot;5919-71B&quot;: &quot;&quot;, &quot;5919-71T&quot;: &quot;&quot;}</code>; a component with no value is an empty string. A set that has its own Bullet Point 2 is read as it is. The instructions should say “these facts may be given per component; empty means that piece has none” and ask that a feature only some pieces have is tied to those pieces. All of this is worked out when the data is read; nothing is stored.</span></li>
-  <li><span class="n">8</span><span class="t" data-zh="<b>仍然分开的套装设置</b>：只有写法本来就因套装类型而不同的地方，才在套装品类下单独设（例如 Overstock 餐桌套装的标题格式、Home Depot / Overstock / Wayfair 的套装标题）。其余都写在通用设置里，不要为套装再复制一整套。"><b>What stays separate for sets</b>: only what truly differs by set type is set under the set item type (for example Overstock's dining-set title format, or the set titles of Home Depot, Overstock and Wayfair). Everything else belongs in the common settings; do not copy a whole set of settings for sets.</span></li>
+  <li><span class="n">3</span><span class="t" data-zh="<b>用户消息是自动的，不用写、也没有模板</b>：<b>Call 1 和 1 次调用</b>收到的就是你勾选的「读哪些资料 / 读哪些属性」，一行一项「名称: 值」（列表一行一条，套装的组件是 JSON），没有任何别的固定文字；这个产品没有的项不会出现。<b>Call 2</b> 收到的就是这个字段的规划（JSON，可用 <code>plan_keys</code> 只取其中几块），原样发送。想让模型多看什么，就在「读哪些资料」里勾上；一项都没勾（或这个产品一项都没有）时这个字段会报错，不会发一条空消息。右边预览里蓝色的「用户消息」就是这个格式；生成后的实际内容在 Copy Table 的「Sent to the API」。"><b>The user message is automatic: nothing to write, no template.</b> <b>Call 1 and a 1-call field</b> receive exactly the facts and attributes ticked under “which data to read”, one “name: value” line each (a list gets one line per item, a set’s components are JSON), with no other fixed text; items the product does not have are left out. <b>Call 2</b> receives exactly this field’s plan (JSON; <code>plan_keys</code> can pick some blocks), as it is. To show the model more, tick it under “which data to read”. With nothing ticked (or none of it on the product) the field reports an error instead of sending an empty message. The blue “User message” block in the preview shows this format; what was actually sent is under “Sent to the API” in the Copy Table.</span></li>
+  <li><span class="n">4</span><span class="t" data-zh="<b>规划 / 写作指令</b>、<b>模型</b>、<b>读哪些资料和属性</b>、<b>看不看产品图</b>、<b>条数</b>、<b>长度目标</b>。长度目标只写进指令给模型参考，不会自动检查。"><b>Planning / writing instructions</b>, <b>models</b>, <b>which facts and attributes to read</b>, <b>product photo</b>, <b>count</b> and <b>length target</b>. Length targets are given to the model as targets and are not checked automatically.</span></li>
+  <li><span class="n">5</span><span class="t" data-zh="<b>这一格共用</b>：这一格所有字段都要的东西，比如「当产品是套装时」的写法、总开关、默认模型和默认读哪些资料。"><b>Shared in this cell</b>: what every field of the cell needs, such as the “when the product is a set” rules, the switch, default models and default data.</span></li>
+  <li><span class="n">6</span><span class="t" data-zh="<b>属性和审核标记</b>（Wholesale）：1 次调用，出筛选属性和 status / review_flags，不出文案。导出时 review_required 的判断读的就是它。"><b>Attributes &amp; review flags</b> (Wholesale): one call that returns filter attributes and status / review_flags, no copy. The export's review_required check reads it.</span></li>
+  <li><span class="n">7</span><span class="t" data-zh="<b>套装不用单独设一套</b>：单品和套装共用同一套字段设置。套装主型号（ERP 里 <code>Single (2)</code> 为 False）会多读到一项 <code>set_pieces</code>：每个组件的型号、品类、数量和它自己的属性。想让模型用上，就在「读哪些资料」里勾上 <code>set_pieces</code>，并在指令里写「当提供了 set_pieces 时……」（件数 = 数量相加）。没有 set_pieces 的单品会自动忽略这一段。"><b>No separate set setup</b>: singles and sets share the same field settings. A set master (<code>Single (2)</code> = False in the ERP) also reads <code>set_pieces</code>: each component's model, item type, quantity and own attributes. To use it, tick <code>set_pieces</code> under “which data to read” and write “when set_pieces is supplied …” in the instructions (the piece count is the sum of the quantities). A single has no set_pieces, so that part is simply ignored.</span></li>
+  <li><span class="n">8</span><span class="t" data-zh="<b>套装的空字段会按组件给</b>：套装主型号如果 ERP 里 <code>Bullet Point 2</code> 是空的，发给模型前，它每个空字段（特点、面料、尺寸、描述、产地等）都会变成一个按组件列的 JSON，例如面料类型 <code>{&quot;5919S&quot;: &quot;Textured&quot;, &quot;5919-71B&quot;: &quot;&quot;, &quot;5919-71T&quot;: &quot;&quot;}</code>，没有值的组件是空字符串。套装自己 ERP 里有 Bullet Point 2 的，按原样读，不补。指令里要告诉模型：「这类事实可能按组件给，空表示该组件没有」，并要求把只属于某几件的特点说明是哪一件。这些都只在读取时现算，不会写进数据库。"><b>A set's empty fields are given per component</b>: if a set master has an empty <code>Bullet Point 2</code> in the ERP, each of its empty fields (bullet points, fabric, size, description, origin …) is turned into a JSON with one entry per component before the model reads it, e.g. fabric type <code>{&quot;5919S&quot;: &quot;Textured&quot;, &quot;5919-71B&quot;: &quot;&quot;, &quot;5919-71T&quot;: &quot;&quot;}</code>; a component with no value is an empty string. A set that has its own Bullet Point 2 is read as it is. The instructions should say “these facts may be given per component; empty means that piece has none” and ask that a feature only some pieces have is tied to those pieces. All of this is worked out when the data is read; nothing is stored.</span></li>
+  <li><span class="n">9</span><span class="t" data-zh="<b>仍然分开的套装设置</b>：只有写法本来就因套装类型而不同的地方，才在套装品类下单独设（例如 Overstock 餐桌套装的标题格式、Home Depot / Overstock / Wayfair 的套装标题）。其余都写在通用设置里，不要为套装再复制一整套。"><b>What stays separate for sets</b>: only what truly differs by set type is set under the set item type (for example Overstock's dining-set title format, or the set titles of Home Depot, Overstock and Wayfair). Everything else belongs in the common settings; do not copy a whole set of settings for sets.</span></li>
 </ol>
   </section>
 
@@ -304,6 +313,77 @@
 </ol>
 <div class="callout" data-zh="两个人同时改草稿，后保存的会覆盖先保存的；草稿只有一份，所有人共用。改别人负责的平台前最好先说一声。">The draft is one shared copy, and if two people save at the same time the later save wins. Tell the owner before changing a marketplace someone else looks after.</div>
 <div class="callout" data-zh="<b>一个批次中途发布</b>：正在跑的批次每一轮都会重新读正式规则，所以批次进行到一半时发布，同一个批次的前后几个产品可能用的是不同版本。尽量等批次跑完再发布。"><b>Publishing in the middle of a batch</b>: a running batch re-reads the published rules every round, so products of the same batch may use different versions. Wait for the batch to finish when you can.</div>
+  </section>
+
+  <section class="chapter" id="data">
+    <div class="chapter-head"><span class="chapter-num">07</span><h2 data-zh="Fact 和 Attribute 对照表">Facts and attributes: where each comes from</h2></div>
+    <p class="chapter-sub" data-zh="名字是 PIM 自己的，不是 ERP 的列名；ERP 的列在导入时翻译成这些名字。菜单里每项旁边的灰字就是下表的「来源」。">The names are the PIM's own, not ERP column names; the ERP columns are translated into them on import. The grey text next to each menu item is the Source column below.</p>
+
+    <h3 data-zh="Fact（27 个）">Facts (27)</h3>
+    <table class="ref">
+      <thead><tr><th>Fact</th><th data-zh="来源">Source</th><th data-zh="有值的产品">Products with a value</th><th data-zh="说明">Note</th></tr></thead>
+      <tbody>
+        <tr><td><code>model_number</code></td><td>ERP: Master / Single</td><td>5,697</td><td></td></tr>
+        <tr><td><code>description</code></td><td>ERP: Description</td><td>5,693</td><td></td></tr>
+        <tr><td><code>long_description</code></td><td>ERP: Product Romance</td><td>3,135</td><td></td></tr>
+        <tr><td><code>bullet_points</code></td><td>ERP: Bullet Point 1–15</td><td>3,172</td><td data-zh="一个列表。2026-11-25 之前叫 <code>features</code>，旧名字仍然认。">A list. Called <code>features</code> before 2026-11-25; the old name still works.</td></tr>
+        <tr><td><code>collection_name</code></td><td>ERP: Collection Name</td><td>3,530</td><td data-zh="ERP 的系列名，不是各平台自己的系列名。">The ERP's collection name, not a marketplace's own.</td></tr>
+        <tr><td><code>country_of_origin</code></td><td>ERP: Country_Of_Origin</td><td>5,568</td><td></td></tr>
+        <tr><td><code>setup_size_raw</code></td><td>ERP: Setup Size</td><td>4,606</td><td></td></tr>
+        <tr><td><code>carton_dimension_raw</code></td><td>ERP: OVERALL CARTON DIMENSION</td><td>3,623</td><td></td></tr>
+        <tr><td><code>cbf</code></td><td>ERP: CBF</td><td>5,693</td><td></td></tr>
+        <tr><td><code>gross_weight</code></td><td>ERP: Gross Weight</td><td>5,594</td><td></td></tr>
+        <tr><td><code>net_weight</code></td><td>ERP: Net Weight</td><td>5,569</td><td></td></tr>
+        <tr><td><code>fabric_type</code></td><td>ERP: Fabric Type</td><td>1,155</td><td></td></tr>
+        <tr><td><code>fabric_color</code></td><td>ERP: Fabric Color</td><td>1,460</td><td></td></tr>
+        <tr><td><code>fabric_content</code></td><td>ERP: Fabric Content</td><td>1,466</td><td></td></tr>
+        <tr><td><code>fabric_cleaning_code</code></td><td>ERP: Fabric Cleaning Code</td><td>1,506</td><td></td></tr>
+        <tr><td><code>set_pieces</code></td><td data-zh="读取时算出来（ERP 的 Single (2) 加组件）">Worked out when read (ERP Single (2) + components)</td><td data-zh="只有套装有">Sets only</td><td data-zh="每个组件的型号、品类、数量和属性。">Each component's model, item type, quantity and attributes.</td></tr>
+        <tr><td><code>marketplace_collection_name</code></td><td data-zh="单独的表 collection_marketplace_names">Own table: collection_marketplace_names</td><td data-zh="按平台">Per marketplace</td><td data-zh="该平台自己确认的系列名；没有时给占位符。">The marketplace's own confirmed name; a placeholder when there is none.</td></tr>
+        <tr><td><code>collection_marketing_copy</code></td><td data-zh="单独的表 collection_copy">Own table: collection_copy</td><td>398</td><td></td></tr>
+        <tr><td><code>selling_features</code></td><td data-zh="旧数据，没有 ERP 列">Legacy; no ERP column</td><td>367</td><td></td></tr>
+        <tr><td><code>internal_category_code</code></td><td data-zh="旧数据，没有 ERP 列">Legacy; no ERP column</td><td>254</td><td data-zh="只剩床和床垫类。">Beds and mattresses only.</td></tr>
+        <tr><td><code>variant_group_key</code></td><td data-zh="系统推导">Derived by the PIM</td><td>832</td><td></td></tr>
+        <tr><td><code>sellable_standalone</code></td><td data-zh="系统推导">Derived by the PIM</td><td>5,697</td><td></td></tr>
+        <tr><td><code>mbs_type</code>, <code>product_style</code>, <code>product_type</code>, <code>pieces_per_carton</code>, <code>case_pack</code></td><td data-zh="目前为空">Empty</td><td>0</td><td data-zh="选了也是空的；菜单里仍然列着。">Ticking them gives nothing; they are still listed in the menus.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 data-zh="Attribute（38 个）">Attributes (38)</h3>
+    <table class="ref">
+      <thead><tr><th>Attribute</th><th data-zh="来源">Source</th></tr></thead>
+      <tbody>
+        <tr><td><code>assembly_required</code></td><td>ERP: Need Assembled</td></tr>
+        <tr><td><code>weight_capacity</code></td><td data-zh="ERP: Additional Dimension 1–10 的文字，没有时取 Bullet Point 1–15 里的写法">ERP: Additional Dimension 1–10 text; the Bullet Point 1–15 wording where that has none</td></tr>
+        <tr><td><code>swivel</code></td><td data-zh="从 ERP Bullet Point 1–15 的文字里解析">Read out of the ERP Bullet Point 1–15 text</td></tr>
+        <tr><td><code>seat_width</code>, <code>seat_depth</code>, <code>seat_height</code>, <code>arm_width</code>, <code>arm_height</code>, <code>leg_height</code>, <code>headboard_width</code>, <code>headboard_height</code>, <code>footboard_width</code>, <code>footboard_height</code>, <code>pillow_dimension</code>, <code>doorway_width</code>, <code>distance_between_legs</code>, <code>fully_reclined_height</code>, <code>fully_reclined_length</code>, <code>required_back_clearance</code>, <code>rail_to_floor</code>, <code>length_of_leaf</code>, <code>shelf_interior</code>, <code>drawer_interior</code> (20)</td><td data-zh="从 ERP Additional Dimension 1–10 解析：每格写成「标签: 数值」，按别名表对应到这些名字">Read out of ERP Additional Dimension 1–10: each cell is “Label: value”, matched to these names through the alias table</td></tr>
+        <tr><td><code>filter_bed_size</code>, <code>filter_bed_type</code>, <code>filter_color</code>, <code>filter_desk_shape</code>, <code>filter_height</code>, <code>filter_mandatory_attributes</code>, <code>filter_mirror_shape</code>, <code>filter_number_of_drawers</code>, <code>filter_orientation</code>, <code>filter_other_features</code>, <code>filter_seating_capacity</code>, <code>filter_style</code>, <code>filter_table_type</code>, <code>filter_type</code>, <code>filter_upholstery_material</code> (15)</td><td data-zh="New Arrival / New Template 导入，不是 ERP。ERP-only 之后新产品不会自动有这些值。">From the New Arrival / New Template imports, not ERP. New products do not get these on their own now that the data comes from ERP only.</td></tr>
+      </tbody>
+    </table>
+    <div class="callout" data-zh="<b>数字是 2026-11-25 的快照</b>，共 5,697 个产品。想看现在的，用下面的第 1 条查询。"><b>Counts are a snapshot from 2026-11-25</b> (5,697 products). Use query 1 below for the current picture.</div>
+
+    <h3 data-zh="用 Supabase MCP 的 agent 怎么读">Reading these through a Supabase MCP agent</h3>
+    <p data-zh="Fact 在视图 <code>v_product_for_ai</code>，Attribute 在视图 <code>v_product_facts</code>，产品照片链接是 <code>v_product_for_ai.photo_url</code>。agent 用 MCP 的 SQL 工具直接查就行，不需要经过 Edge Function。">Facts are in the view <code>v_product_for_ai</code>, attributes in <code>v_product_facts</code>, and the product photo link is <code>v_product_for_ai.photo_url</code>. An agent just queries them with the MCP's SQL tool; no Edge Function is involved.</p>
+<pre><code>-- 1. every Fact / Attribute, its source and how to read it
+select * from ai_field_reference order by kind, name;
+
+-- 2. one model's facts and photo link
+select model_number, description, long_description, bullet_points,
+       setup_size_raw, fabric_type, photo_url
+from v_product_for_ai where model_number = '1198BP-1';
+
+-- 3. the same model's attributes  ({name: {v, n, u}})
+select attributes from v_product_facts where model_number = '1198BP-1';
+
+-- 4. what the AI gets for a set (adds set_pieces and fills empty fields per component)
+select ai_facts_fill(v.id, to_jsonb(v))
+from v_product_for_ai v where model_number = '5599N-71*7';
+
+-- 5. exactly what was sent for a generated model
+select ai_responses -&gt;&gt; 'sent_system_prompt', ai_responses -&gt;&gt; 'sent_user_message',
+       ai_responses -&gt;&gt; 'last_selection_sent_user'
+from batch_items where model_number = '1198BP-1' order by created_at desc limit 1;</code></pre>
+    <div class="callout" data-zh="<b>注意</b>：<code>photo_url</code> 只是一个链接，agent 要有能打开网址的工具才看得到图（目前 5,697 个产品里 472 个有照片）。套装的空字段只有在读取时才按组件补齐，直接查视图看到的是空的，用第 4 条查询才是 AI 看到的样子。"><b>Note:</b> <code>photo_url</code> is only a link, so the agent needs a tool that can open URLs to see the picture (472 of 5,697 products have one). A set's empty fields are filled per component only when read for generation; the plain view shows them empty, and query 4 is what the AI sees.</div>
   </section>
 
   <hr class="div">

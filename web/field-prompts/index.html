@@ -231,6 +231,8 @@ pre.json{margin:0;white-space:pre-wrap;word-break:break-word;font-family:ui-mono
 .seg-block.pref{border-color:var(--ok)}
 .seg-block.sel{border-color:#2f8f9d}
 .seg-block.note{border-color:var(--line);opacity:.8}
+.seg-block.usr{border-color:var(--info)}
+.unote{color:var(--muted);font-size:12px;padding:8px 16px;border-bottom:1px dashed var(--line)}
 /* top navigation: field prompts is the main view, the three modules are secondary */
 .nav{display:flex;align-items:center;gap:14px;flex-wrap:nowrap}
 .nav button{border:1px solid var(--line);background:var(--panel);color:var(--muted);cursor:pointer;font:inherit}
@@ -707,7 +709,10 @@ function renderFields(){
       if (!rows.length) continue;
       const label = mode === 'direct' && g.head.startsWith('Call 2') ? '唯一一次调用 · 直接从资料写' : g.head;
       const fold = folded.has(foldKey(f.id, part));
-      blocks.push(`<div class="grp ${fold ? 'collapsed' : ''}" data-fold="${esc(foldKey(f.id, part))}"><span class="chev">▶</span>${esc(label)}</div>${fold ? '' : rows.join('')}`);
+      const unote = f.id === '*' ? '' : part === 'call2' && mode === 'plan'
+        ? '用户消息 = 这个字段的规划（JSON），原样发送，没有别的固定文字。'
+        : '用户消息 = 下面勾选的资料和属性，一行一项「名称: 值」，没有别的固定文字。';
+      blocks.push(`<div class="grp ${fold ? 'collapsed' : ''}" data-fold="${esc(foldKey(f.id, part))}"><span class="chev">▶</span>${esc(label)}</div>${fold ? '' : (unote ? `<div class="unote">${unote}</div>` : '') + rows.join('')}`);
     }
     const body = (cells.length ? `<div class="cells3">${cells.join('')}</div>` : '') + blocks.join('');
     const cardFold = folded.has(foldKey(f.id, 'card'));
@@ -981,19 +986,30 @@ function renderPreview(){
   const voice = block('bv', `品牌语气 · ${esc(scope.mk ? mkName(scope.mk) : 'Homelegance 通用')}（「品牌语气」页）`, voiceText(scope.mk));
   const sel = block('sel', `选择规则 · ${esc(scope.mk ? mkName(scope.mk) : '通用')}（「选择规则」页）`, selectionText(scope.mk) || '（还没写）');
   const label = ({product_name:'product title', item_highlight:'item highlight', product_description:'product description paragraph', feature_bullets:'feature bullets', attributes:'attributes and review flags'})[f] || f.replace(/_/g, ' ');
+  // The user message is not written anywhere: Call 1 / a 1-call field get the ticked facts and attributes, Call 2 gets the plan.
+  const userBlock = (which) => {
+    if (which === 'plan2'){
+      const pk = resolve(scope, f, 'plan_keys').value;
+      return block('usr', '用户消息 · 自动生成（这个字段的规划，原样）', pk && pk.length ? '{ ' + pk.map(k => '"' + k + '": …').join(', ') + ' }' : '{ the whole plan }');
+    }
+    const [kf, ka] = which === 'plan' ? ['plan_facts', 'plan_attributes'] : ['facts', 'attributes'];
+    const fl = resolve(scope, f, kf).value || [], al = resolve(scope, f, ka).value || [];
+    const lines = [...fl.map(n => n + ': …'), ...(fl.length && al.length ? [''] : []), ...al.map(n => n + ': … (unit)')];
+    return block('usr', '用户消息 · 自动生成（勾选的资料和属性，一行一项，没有别的文字）', lines.length ? lines.join('\n') : '(none ticked → error, nothing is sent)');
+  };
   let h = `<div class="callhd">${mode === 'plan' ? '2 次调用：这个字段自己的 Call 1 → Call 2' : '1 次调用：直接从产品资料写'}　<span class="muted" style="font-weight:400">顺序：字段指令 → 选择规则（仅 2 次）→ 品牌语气 → 类目偏好</span></div>`;
   if (mode === 'plan'){
     h += `<div class="callhd sub">Call 1 · 规划</div>`;
     h += textPart('*', 'plan_system_prompt', 'gen', '这一格共用（如套装规则）') + textPart(f, 'plan_system_prompt', 'fld', '这个字段的规划指令')
-       + block('note', '自动加的一句', `Plan only the ${label}.`) + sel + prefsBlock();
+       + block('note', '自动加的一句', `Plan only the ${label}.`) + sel + prefsBlock() + userBlock('plan');
     h += kv([['plan_model','模型'],['plan_facts','资料'],['plan_attributes','属性'],['plan_image_attempts','看图']]);
     h += `<div class="callhd sub">Call 2 · 写作（读 Call 1 的结果）</div>`;
     h += textPart('*', 'system_prompt', 'gen', '这一格共用（如套装写法）') + textPart(f, 'system_prompt', 'fld', '这个字段的写作指令')
-       + block('note', '自动加的一句', `Write only the ${label}.`) + voice + prefsBlock();
+       + block('note', '自动加的一句', `Write only the ${label}.`) + voice + prefsBlock() + userBlock('plan2');
     h += kv([['model','模型'],['items','条数'],['validation','长度目标']]);
   } else {
     h += textPart('*', 'system_prompt', 'gen', '这一格共用') + textPart(f, 'system_prompt', 'fld', '这个字段的指令')
-       + block('note', '自动加的一句', `Write only the ${label}.`) + voice + prefsBlock();
+       + block('note', '自动加的一句', `Write only the ${label}.`) + voice + prefsBlock() + userBlock('direct');
     h += kv([['model','模型'],['facts','资料'],['attributes','属性'],['image_attempts','看图'],['items','条数'],['validation','长度目标']]);
   }
   $('#pv').innerHTML = h;
