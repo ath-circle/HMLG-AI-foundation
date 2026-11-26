@@ -1682,8 +1682,8 @@ async function handleReview(req: Request, action: string, payload: Record<string
       (FieldCtx & { photo_key?: string | null }) | null;
     if (!ctx) return json({ error: `There is no product ${info.model_number}.` }, 404);
     const fl = fieldList(ctx.config);
-    const entry = fl.find(([n]) => n === field)
-      ?? fl.find(([, st]) => Array.isArray(st.writes) && st.writes.map(String).includes(field));
+    // a field with "writes" owns exactly those cells (its own name is not one of them); any other field owns the cell of its name
+    const entry = fl.find(([n, st]) => Array.isArray(st.writes) ? st.writes.map(String).includes(field) : n === field);
     if (!entry) return json({ error: `The published rules do not write "${field}" for this product's category.` }, 400);
     const [fname, s] = entry;
     if (s.plan_record === true) return json({ error: `"${field}" is not copy, it cannot be regenerated on its own.` }, 400);
