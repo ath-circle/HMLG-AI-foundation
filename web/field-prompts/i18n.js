@@ -170,6 +170,8 @@
     '取消': 'Cancel', '确认并保存': 'Confirm and save', '已保存': 'Saved', '处': 'changes', '没能保存：': 'Could not save: ',
     '已撤销所有未保存的改动': 'All unsaved changes undone', '正在读取…': 'Loading…', '没能打开': 'Could not open',
     '，': ', ', '：': ': ', '、': ', ', '）': ')', '（': ' (', '。': '. ',
+    '导出 CSV': 'Export CSV', '把全部 prompt 和设置导出成一个 CSV（字段规则、选择规则、品牌语气、类目偏好；是页面上现在的草稿，包括还没保存的改动）': 'Export every prompt and setting to one CSV (field rules, selection rules, brand voice, category preferences; the draft as shown on the page, unsaved edits included)',
+    '已导出 ': 'Exported ', ' 行': ' rows',
     // sql/145: publish / roll back per marketplace and for the shared part; test without saving
     '共用部分': 'Shared part', '共用 v': 'Shared v', '处未发布': 'unpublished', '其他平台 ': 'Other marketplaces ',
     '把一个范围（某个平台或共用部分）回到它以前发布过的版本': 'Put one scope (a marketplace or the shared part) back to a version it published earlier',

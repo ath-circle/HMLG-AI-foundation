@@ -371,6 +371,7 @@ body.ro textarea,body.ro input[type=text]{opacity:.85}
     <span class="stat" id="dirty"></span>
     <span class="stat pub" id="pubstat"></span>
     <button class="btn ghost sm" id="undoAll">撤销全部</button>
+    <button class="btn ghost sm" id="exportAll" title="把全部 prompt 和设置导出成一个 CSV（字段规则、选择规则、品牌语气、类目偏好；是页面上现在的草稿，包括还没保存的改动）">导出 CSV</button>
     <button class="btn sm" id="rollbackBtn" title="把一个范围（某个平台或共用部分）回到它以前发布过的版本">回滚</button>
     <button class="btn sm" id="save" disabled title="只存到草稿，不影响正在生成的批次">保存</button>
     <button class="btn primary sm" id="publish" disabled title="把草稿发布到正式；可以只发布某一个平台或共用部分">发布</button>
@@ -463,7 +464,7 @@ body.ro textarea,body.ro input[type=text]{opacity:.85}
 
 <div class="toast" id="toast"></div>
 
-<script src="/field-prompts/i18n.js?v=6"></script>
+<script src="/field-prompts/i18n.js?v=7"></script>
 <script>
 /* ---------------------------------------------------------------
    Reference data (names taken from the live taxonomy / prompt rows)
@@ -1554,6 +1555,32 @@ async function doRollback(){
     } catch (err){ toast('没能回滚：' + err.message); }
   });
 }
+// One CSV with every prompt and setting on the page (the draft as shown, unsaved edits included):
+// Section, Marketplace, Category, Item type, Field, Setting, Value — one row per non-empty setting.
+function exportAllCsv(){
+  const rows = [['Section', 'Marketplace', 'Category', 'Item type', 'Field', 'Setting', 'Value']];
+  const mkLabel = c => c ? `${mkName(c)} (${c})` : 'Global';
+  const val = v => v == null ? '' : typeof v === 'string' ? v : Array.isArray(v) ? v.join('; ') : typeof v === 'object' ? JSON.stringify(v) : String(v);
+  const add = (...r) => { const v = r[r.length - 1]; if (v !== '' && v != null) rows.push(r.map(x => x == null ? '' : String(x))); };
+  const fieldRows = Object.values(rules).sort((a, b) => [a.mk, a.cat, a.it, a.f].map(x => x || '').join('|').localeCompare([b.mk, b.cat, b.it, b.f].map(x => x || '').join('|')));
+  for (const r of fieldRows) for (const [k, v] of Object.entries(r.s || {})) add('Field rule', mkLabel(r.mk), r.cat, r.it, r.f, k, val(v));
+  for (const [k, text] of Object.entries(sels).sort()) add('Selection rules', k ? mkLabel(k) : 'General (all marketplaces)', '', '', '', 'rules', text);
+  for (const [k, vo] of Object.entries(voices).sort()) for (const c of VOICE_COLS) add('Brand voice', k ? mkLabel(k) : 'General (all marketplaces)', '', '', '', c, val(vo?.[c]));
+  for (const p of Object.values(prefs)){
+    add('Category preference', '', p.cat, p.it, '', 'features', Object.keys(p.features || {}).length ? val(p.features) : '');
+    add('Category preference', '', p.cat, p.it, '', 'keywords', val(p.keywords));
+    add('Category preference', '', p.cat, p.it, '', 'guidance', p.guidance);
+    if (p.inherit === false) add('Category preference', '', p.cat, p.it, '', 'inherit', 'false');
+  }
+  const csv = '﻿' + rows.map(r => r.map(c => '"' + c.replace(/"/g, '""') + '"').join(',')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], {type: 'text/csv;charset=utf-8'}));
+  a.download = `field-prompts-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast(`已导出 ${rows.length - 1} 行`);
+}
+$('#exportAll').onclick = exportAllCsv;
 $('#publish').onclick = doPublish;
 $('#rollbackBtn').onclick = doRollback;
 $('#save').onclick = doSave;
