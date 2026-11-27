@@ -464,7 +464,7 @@ body.ro textarea,body.ro input[type=text]{opacity:.85}
 
 <div class="toast" id="toast"></div>
 
-<script src="/field-prompts/i18n.js?v=7"></script>
+<script src="/field-prompts/i18n.js?v=8"></script>
 <script>
 /* ---------------------------------------------------------------
    Reference data (names taken from the live taxonomy / prompt rows)
@@ -1147,7 +1147,7 @@ function prefTax(){
 }
 function prefRow(cat, it, create){
   const k = pKey(cat, it);
-  if (!prefs[k] && create) prefs[k] = {cat, it, features:{}, keywords:[], inherit:true};
+  if (!prefs[k] && create) prefs[k] = {cat, it, features:{}, keywords:[], inherit:true, guidance:'', not_selling_points:''};
   return prefs[k];
 }
 function prefChain(cat, it){
@@ -1168,19 +1168,28 @@ function prefMerged(cat, it){
   return {feat, kw};
 }
 function prefGuidance(cat, it){ return prefChain(cat, it).reverse().map(r => (r.guidance || '').trim()).filter(Boolean); }
+// "Not selling points": one per line, general level first, duplicates once (the same merge as the database function)
+const nspLines = r => String(r?.not_selling_points || '').split('\n').map(x => x.trim()).filter(Boolean);
+function prefNsp(cat, it){
+  const seen = new Set(), out = [];
+  for (const r of prefChain(cat, it).reverse()) for (const x of nspLines(r)){ if (seen.has(x.toLowerCase())) continue; seen.add(x.toLowerCase()); out.push(x); }
+  return out;
+}
 function prefJSON(cat, it){
   const {feat, kw} = prefMerged(cat, it);
-  const guide = prefGuidance(cat, it);
-  if (!Object.keys(feat).length && !kw.length && !guide.length) return null;
+  const guide = prefGuidance(cat, it), nsp = prefNsp(cat, it);
+  if (!Object.keys(feat).length && !kw.length && !guide.length && !nsp.length) return null;
   const pf = {}; for (const p of PRIOS) if (feat[p]) pf[p] = feat[p].map(o => o.x);
   const o = {category: cat || 'ALL', item_type: it || 'ALL',
-    how_to_use: 'Only use a point when the product info confirms it. Write P1 points first. "A ≠ B" means keep A and B apart; "(meaning: ...)" explains a term.'};
+    how_to_use: 'Only use a point when the product info confirms it. Write P1 points first. "A ≠ B" means keep A and B apart; "(meaning: ...)" explains a term.'
+      + (nsp.length ? ' Never present anything in not_selling_points as a selling point or highlight; mention it only when needed to describe the product accurately.' : '')};
   if (guide.length) o.category_guidance = guide;
   if (Object.keys(pf).length) o.preferred_features = pf;
   if (kw.length) o.preferred_keywords = kw.map(o => o.x);
+  if (nsp.length) o.not_selling_points = nsp;
   return {taxonomy_preference: o};
 }
-const prefCount = r => r ? PRIOS.reduce((n, p) => n + (r.features[p] || []).length, 0) + r.keywords.length + ((r.guidance || '').trim() ? 1 : 0) : 0;
+const prefCount = r => r ? PRIOS.reduce((n, p) => n + (r.features[p] || []).length, 0) + r.keywords.length + ((r.guidance || '').trim() ? 1 : 0) + nspLines(r).length : 0;
 
 function renderPrefTree(){
   const q = prefQ.trim().toLowerCase(), t = prefTax();
@@ -1238,6 +1247,10 @@ ${tip((isRoot ? '对所有类目都生效。' : '这里写的会加在上层（'
   h.push(`<div class="fld"><div class="fl"><span>类目写作重点 Category guidance${tip('自由文字：这类产品该先讲什么；上层的也会一起带上')}</span></div>
     ${upGuide.map(r => `<div class="inhnote">来自 <b>${esc(prefName(r))}</b>：${esc(r.guidance.slice(0, 120))}${r.guidance.length > 120 ? '…' : ''}</div>`).join('')}
     <textarea id="prefGuide" placeholder="例如：Functional seating: lead with the mechanism (power recline, sleeper, storage) when supported.">${esc(own.guidance || '')}</textarea></div>`);
+  const upNsp = own.inherit !== false ? prefChain(cat, it).filter(r => !(r.cat === cat && r.it === it) && nspLines(r).length) : [];
+  h.push(`<div class="fld"><div class="fl"><span>不当卖点 Not selling points${tip('每行一条。告诉模型：这些太普通或太差，不要当作卖点来写（产品资料里有也不要拿来当亮点）。上层的也会一起带上')}</span></div>
+    ${upNsp.map(r => `<div class="inhnote">来自 <b>${esc(prefName(r))}</b>：${esc(nspLines(r).join('；').slice(0, 120))}</div>`).join('')}
+    <textarea id="prefNsp" placeholder="例如：LVL、MDF、No Veneer 不应自动作为销售卖点">${esc(own.not_selling_points || '')}</textarea></div>`);
   $('#prefForm').innerHTML = h.join('');
 }
 function renderPrefPv(){
@@ -1271,8 +1284,9 @@ $('#prefForm').addEventListener('keydown', e => {
   if (e.target.id === 'prefFeatIn'){ e.preventDefault(); prefAdd('f', e.target.value, $('#prefPrio').value); $('#prefFeatIn')?.focus(); }
 });
 $('#prefForm').addEventListener('input', e => {
-  if (e.target.id !== 'prefGuide') return;
-  prefRow(prefScope.cat, prefScope.it, true).guidance = e.target.value; renderPrefTree(); renderPrefPv(); renderDirty();
+  if (e.target.id !== 'prefGuide' && e.target.id !== 'prefNsp') return;
+  prefRow(prefScope.cat, prefScope.it, true)[e.target.id === 'prefNsp' ? 'not_selling_points' : 'guidance'] = e.target.value;
+  renderPrefTree(); renderPrefPv(); renderDirty();
 });
 $('#prefForm').addEventListener('change', e => {
   if (e.target.id !== 'prefInherit') return;
@@ -1394,7 +1408,7 @@ function applyData(d){
 
   prefs = {};
   for (const p of d.preferences) prefs[pKey(p.category, p.item_type)] =
-    {cat: p.category, it: p.item_type, features: p.features || {}, keywords: p.keywords || [], inherit: p.inherit !== false, guidance: p.guidance || ''};
+    {cat: p.category, it: p.item_type, features: p.features || {}, keywords: p.keywords || [], inherit: p.inherit !== false, guidance: p.guidance || '', not_selling_points: p.not_selling_points || ''};
   prefsSaved = JSON.stringify(prefs);
 }
 
@@ -1424,7 +1438,7 @@ function collectChanges(){
     if (JSON.stringify(pa[k] || null) === JSON.stringify(prefs[k] || null)) continue;
     const p = prefs[k];
     if (!p){ const o = pa[k]; ch.preferences.push({category: o.cat, item_type: o.it, delete: true}); continue; }
-    ch.preferences.push({category: p.cat, item_type: p.it, features: p.features, keywords: p.keywords, inherit: p.inherit !== false, guidance: p.guidance || ''});
+    ch.preferences.push({category: p.cat, item_type: p.it, features: p.features, keywords: p.keywords, inherit: p.inherit !== false, guidance: p.guidance || '', not_selling_points: p.not_selling_points || ''});
   }
   return ch;
 }
@@ -1570,6 +1584,7 @@ function exportAllCsv(){
     add('Category preference', '', p.cat, p.it, '', 'features', Object.keys(p.features || {}).length ? val(p.features) : '');
     add('Category preference', '', p.cat, p.it, '', 'keywords', val(p.keywords));
     add('Category preference', '', p.cat, p.it, '', 'guidance', p.guidance);
+    add('Category preference', '', p.cat, p.it, '', 'not_selling_points', p.not_selling_points);
     if (p.inherit === false) add('Category preference', '', p.cat, p.it, '', 'inherit', 'false');
   }
   const csv = '﻿' + rows.map(r => r.map(c => '"' + c.replace(/"/g, '""') + '"').join(',')).join('\r\n');

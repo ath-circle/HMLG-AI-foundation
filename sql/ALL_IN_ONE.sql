@@ -29857,3 +29857,7117 @@ revoke all on function review_rows(uuid) from public, anon, authenticated;
 grant execute on function review_rows(uuid) to service_role;
 
 
+-- =============================================================
+-- FILE: 150_erp_catalog.sql
+-- =============================================================
+-- =============================================================
+-- 150_erp_catalog.sql · ERP catalog export as the source of product data
+--
+-- Layers:
+--   1. erp_catalog_raw        the ERP export, one row per (Master, Single) line, every column kept as-is
+--                             (JSONB, keyed by the ERP header). Nothing is translated here.
+--      erp_catalog_changes    the cells that changed (old and new value) whenever an upload changes a line.
+--   2. erp_field_map          which ERP column feeds which product field (edit rows, no code change).
+--      erp_value_map          value replacements applied before a value reaches the product table.
+--   3. erp_apply_catalog()    raw -> product_info_master / product_identifiers / attributes
+--      erp_apply_relations()  raw -> product_relations (set components, with quantities)
+--
+-- A line is "pending" when its apply_hash (only the cells the apply step reads) differs from the one last applied,
+-- so a stock count or a last-sale date changing in the ERP does not queue work.
+--
+-- Ways in: erp_ingest(rows) is the only writer of erp_catalog_raw. The Upload page calls it today; an ERP API
+-- sync calls the same function later. Applying to the product tables is a separate, explicit step
+-- (erp_diff() shows what would change first).
+--
+-- erp_apply_catalog() does not re-implement the product write: it turns the pending ERP lines into the row
+-- shape wf0_import_website_export already takes and calls it, so UPC handling, Additional Dimension parsing,
+-- taxonomy, variant groups, bundle snapshots and "a blank cell never erases a value" stay exactly as they were.
+-- The website export is no longer an input; wf0_import_website_export is now only the writer behind this.
+--
+-- The ERP header names are used verbatim. A header that appears more than once gets " (2)", " (3)" on its later
+-- occurrences ("Master (2)" is the Master flag, "Single (2)" the Single flag, "CBF (2)" the second CBF).
+--
+-- Cost, vendor and factory columns live in the raw rows: service_role only, never in a view the AI or the
+-- browser reads.
+-- =============================================================
+
+alter table source_files drop constraint ck_source_files_type;
+alter table source_files add constraint ck_source_files_type check (source_type = any (array[
+  'WEBSITE_EXPORT','CATALOG_MODEL','CATALOG_MASTER','PRODUCT_INFO','NEW_ARRIVAL','MARKETPLACE_TEMPLATE','MANUAL_INPUT','ERP_EXPORT']));
+
+
+-- -------------------------------------------------------------
+-- 1 · raw
+-- -------------------------------------------------------------
+create table erp_catalog_raw (
+  id               uuid primary key default gen_random_uuid(),
+
+  master_model     text not null default '',   -- ERP "Master": the set this line belongs to ('' for a plain single)
+  single_model     text not null default '',   -- ERP "Single": the piece ('' on the set's own line)
+  row_kind         text generated always as (
+                     case when master_model = '' then 'SINGLE'
+                          when single_model = '' then 'MASTER'
+                          else 'COMPONENT' end) stored,
+  model_number     text generated always as (
+                     case when single_model <> '' then single_model else master_model end) stored,
+
+  raw              jsonb not null,             -- every non-empty ERP cell, keyed by header
+  row_hash         text  not null,             -- md5 of the whole raw row: what the change log compares
+  apply_hash       text  not null,             -- md5 of only the cells the apply step reads (erp_apply_hash): stock counts and sale dates do not make a line pending
+  erp_modify_time  timestamp,                  -- ERP "Modify Time", no time zone given by the ERP
+
+  source_file_id   uuid references source_files(id) on delete set null,
+  first_seen_at    timestamptz not null default now(),
+  last_seen_at     timestamptz not null default now(),
+  last_changed_at  timestamptz not null default now(),
+
+  applied_hash     text,                       -- apply_hash last written to the product tables
+  rel_applied_hash text,                       -- apply_hash last written to product_relations
+
+  constraint uk_erp_raw unique (master_model, single_model)
+);
+
+create index ix_erp_raw_model     on erp_catalog_raw(model_number);
+create index ix_erp_raw_master    on erp_catalog_raw(master_model) where master_model <> '';
+create index ix_erp_raw_pending   on erp_catalog_raw(model_number) where applied_hash is distinct from apply_hash;
+
+comment on table erp_catalog_raw is
+  'The ERP catalog export, one row per (Master, Single) line, every cell kept as the ERP wrote it. Only erp_ingest writes it. Contains cost/vendor/factory: service_role only.';
+
+create table erp_catalog_changes (
+  id              uuid primary key default gen_random_uuid(),
+  raw_id          uuid not null references erp_catalog_raw(id) on delete cascade,
+  source_file_id  uuid references source_files(id) on delete set null,
+  changed_at      timestamptz not null default now(),
+  changed_keys    text[] not null,
+  old_values      jsonb not null default '{}'::jsonb,   -- only the cells that changed
+  new_values      jsonb not null default '{}'::jsonb
+);
+create index ix_erp_changes_raw on erp_catalog_changes(raw_id, changed_at desc);
+
+alter table erp_catalog_raw     enable row level security;
+alter table erp_catalog_changes enable row level security;
+revoke all on erp_catalog_raw, erp_catalog_changes from public, anon, authenticated;
+grant all on erp_catalog_raw, erp_catalog_changes to service_role;
+
+
+-- -------------------------------------------------------------
+-- 2 · translation config
+-- -------------------------------------------------------------
+create table erp_field_map (
+  erp_column   text primary key,               -- ERP header, exactly as in erp_catalog_raw.raw
+  target_key   text not null,                  -- key of the row shape wf0_import_website_export takes
+  slot         int,                            -- null = one value; n = n-th entry of a list (features, additional_dimensions)
+  active       boolean not null default true,
+  note         text,
+  constraint ck_efm_slot check ((slot is null) = (target_key not in ('features', 'additional_dimensions')))
+);
+
+comment on table erp_field_map is
+  'Which ERP column feeds which product field. An ERP column not listed here stays in erp_catalog_raw only. target_key = model-row key of wf0_import_website_export (description, long_description, categories, collection, setup_size, carton_dimension, cbf, gross_weight, net_weight, pcs, freight, fabric_*, country, unit_price, promo_price, features, additional_dimensions). UPC is built in erp_catalog_payload (the value paired with UPC Code Type HMLG).';
+
+insert into erp_field_map (erp_column, target_key, slot, note) values
+  ('Description',              'description',          null, null),
+  ('Product Romance',          'long_description',     null, 'Chosen over "Features & Benefits" by the user, 2026-11-20'),
+  ('Categories',               'categories',           null, 'Same "Dept;Item type" text the website export had'),
+  ('Collection Name',          'collection',           null, null),
+  ('Setup Size',               'setup_size',           null, null),
+  ('OVERALL CARTON DIMENSION', 'carton_dimension',     null, null),
+  ('CBF',                      'cbf',                  null, 'First CBF column; the others are "Master CBF" and "CBF (2)"'),
+  ('Gross Weight',             'gross_weight',         null, null),
+  ('Net Weight',               'net_weight',           null, null),
+  ('PCS',                      'pcs',                  null, null),
+  ('Freight Type',             'freight',              null, null),
+  ('Fabric Color',             'fabric_color',         null, null),
+  ('Fabric Content',           'fabric_content',       null, null),
+  ('Fabric Cleaning Code',     'fabric_cleaning_code', null, null),
+  ('Fabric Type',              'fabric_type',          null, null),
+  ('Country_Of_Origin',        'country',              null, null),
+  ('Unit Price',               'unit_price',           null, null),
+  ('Promotional Price',        'promo_price',          null, null);
+
+insert into erp_field_map (erp_column, target_key, slot, note)
+select 'Bullet Point ' || n, 'features', n, case when n = 1 then 'Replaces the website export''s Feature 1-10' end from generate_series(1, 15) n;
+
+insert into erp_field_map (erp_column, target_key, slot)
+select 'Additional Dimension ' || n, 'additional_dimensions', n from generate_series(1, 10) n;
+
+create table erp_value_map (
+  erp_column  text not null,
+  from_value  text not null,
+  to_value    text not null,
+  note        text,
+  primary key (erp_column, from_value)
+);
+comment on table erp_value_map is
+  'Exact-match value replacement for an ERP column, applied before the value reaches the product table (e.g. a country written another way). Empty on purpose: the first ERP sample needed none.';
+
+alter table erp_field_map enable row level security;
+alter table erp_value_map enable row level security;
+revoke all on erp_field_map, erp_value_map from public, anon, authenticated;
+grant all on erp_field_map, erp_value_map to service_role;
+
+
+-- -------------------------------------------------------------
+-- The cells the apply step reads: every mapped column (erp_field_map) plus the ones the apply code uses directly.
+-- After editing erp_field_map, run erp_rehash() so existing lines pick up the new column set.
+-- -------------------------------------------------------------
+create or replace function erp_apply_hash(p_raw jsonb) returns text
+language sql
+stable
+as $$
+  select md5(coalesce(jsonb_object_agg(c, p_raw -> c)::text, '{}'))
+  from (
+    select erp_column as c from erp_field_map where active
+    union
+    select unnest(array['Master', 'Single', 'QTY', 'UPC_Code', 'UPC Code Type', 'Need Assembled'])
+  ) cols
+  where p_raw ? c;
+$$;
+
+create or replace function erp_rehash() returns int
+language sql
+as $$
+  with u as (
+    update erp_catalog_raw set apply_hash = erp_apply_hash(raw)
+     where apply_hash is distinct from erp_apply_hash(raw)
+    returning 1)
+  select count(*)::int from u;
+$$;
+
+
+-- -------------------------------------------------------------
+-- 3 · ingest
+-- -------------------------------------------------------------
+create or replace function erp_ingest(
+  p_rows      jsonb,
+  p_file_name text default null,
+  p_file_hash text default null
+) returns jsonb
+language plpgsql
+as $$
+declare
+  v_file_id uuid;
+  v_total   int;
+  v_new     int := 0;
+  v_changed int := 0;
+  v_same    int := 0;
+begin
+  v_total := jsonb_array_length(coalesce(p_rows, '[]'::jsonb));
+  if v_total = 0 then raise exception 'No rows to import.'; end if;
+
+  if p_file_hash is not null then
+    insert into source_files (source_type, file_name, file_hash, structure_type, parse_profile, status, uploaded_at)
+    values ('ERP_EXPORT', coalesce(p_file_name, 'erp.xlsx'), p_file_hash, 'KNOWN', 'ERP_CATALOG', 'PARSED', now())
+    on conflict (file_hash) do update set status = 'PARSED'
+    returning id into v_file_id;
+  end if;
+
+  create temporary table tmp_erp_in on commit drop as
+  select distinct on (master, single) master, single, raw, md5(raw::text) as row_hash, erp_apply_hash(raw) as apply_hash,
+         case when raw->>'Modify Time' ~ '^\d{4}-\d{2}-\d{2}' then (raw->>'Modify Time')::timestamp end as modify_time
+  from (
+    select btrim(coalesce(r.elem->>'Master', '')) as master,
+           btrim(coalesce(r.elem->>'Single', '')) as single,
+           r.elem as raw, r.ord
+    from jsonb_array_elements(p_rows) with ordinality as r(elem, ord)
+  ) x
+  where master <> '' or single <> ''
+  order by master, single, ord desc;
+
+  select count(*) filter (where e.id is null),
+         count(*) filter (where e.id is not null and e.row_hash <> i.row_hash),
+         count(*) filter (where e.id is not null and e.row_hash = i.row_hash)
+    into v_new, v_changed, v_same
+  from tmp_erp_in i
+  left join erp_catalog_raw e on e.master_model = i.master and e.single_model = i.single;
+
+  insert into erp_catalog_changes (raw_id, source_file_id, changed_keys, old_values, new_values)
+  select e.id, v_file_id, d.keys, coalesce(d.old_v, '{}'::jsonb), coalesce(d.new_v, '{}'::jsonb)
+  from tmp_erp_in i
+  join erp_catalog_raw e on e.master_model = i.master and e.single_model = i.single
+  cross join lateral (
+    select array_agg(k order by k) as keys,
+           jsonb_object_agg(k, e.raw -> k) filter (where e.raw ? k) as old_v,
+           jsonb_object_agg(k, i.raw -> k) filter (where i.raw ? k) as new_v
+    from (select jsonb_object_keys(e.raw) as k union select jsonb_object_keys(i.raw)) ks
+    where e.raw -> k is distinct from i.raw -> k
+  ) d
+  where e.row_hash <> i.row_hash;
+
+  insert into erp_catalog_raw (master_model, single_model, raw, row_hash, apply_hash, erp_modify_time, source_file_id)
+  select master, single, raw, row_hash, apply_hash, modify_time, v_file_id from tmp_erp_in
+  on conflict (master_model, single_model) do update set
+    raw             = excluded.raw,
+    last_changed_at = case when erp_catalog_raw.row_hash <> excluded.row_hash then now() else erp_catalog_raw.last_changed_at end,
+    row_hash        = excluded.row_hash,
+    apply_hash      = excluded.apply_hash,
+    erp_modify_time = excluded.erp_modify_time,
+    source_file_id  = excluded.source_file_id,
+    last_seen_at    = now();
+
+  return jsonb_build_object(
+    'source_file_id', v_file_id,
+    'rows_in_file',   v_total,
+    'lines_new',      v_new,
+    'lines_changed',  v_changed,
+    'lines_unchanged', v_same
+  );
+end;
+$$;
+
+
+-- -------------------------------------------------------------
+-- 4 · translate raw -> the row shape wf0_import_website_export takes
+-- -------------------------------------------------------------
+create or replace function erp_catalog_payload(p_ids uuid[]) returns jsonb
+language sql
+stable
+as $$
+  with pick as (
+    -- the same model can have several lines (standalone, and under each set it belongs to); one carries the product facts
+    select distinct on (r.model_number) r.model_number, r.raw
+    from erp_catalog_raw r
+    where r.id = any (p_ids)
+    order by r.model_number, (r.row_kind = 'SINGLE') desc, r.last_changed_at desc
+  ), vals as (
+    select p.model_number, m.target_key, m.slot,
+           coalesce(vm.to_value, p.raw->>m.erp_column) as v
+    from pick p
+    join erp_field_map m on m.active
+    left join erp_value_map vm on vm.erp_column = m.erp_column and vm.from_value = p.raw->>m.erp_column
+    where nullif(btrim(coalesce(vm.to_value, p.raw->>m.erp_column)), '') is not null
+  )
+  select coalesce(jsonb_agg(
+      jsonb_build_object('model', p.model_number)
+      || coalesce((select jsonb_object_agg(v.target_key, btrim(v.v)) from vals v
+                    where v.model_number = p.model_number and v.slot is null), '{}'::jsonb)
+      || jsonb_build_object(
+           'features', coalesce((select jsonb_agg(btrim(v.v) order by v.slot) from vals v
+                                  where v.model_number = p.model_number and v.target_key = 'features'), '[]'::jsonb),
+           'additional_dimensions', coalesce((select jsonb_agg(btrim(v.v) order by v.slot) from vals v
+                                  where v.model_number = p.model_number and v.target_key = 'additional_dimensions'), '[]'::jsonb))
+      || coalesce((
+           -- UPC_Code and UPC Code Type are parallel " / " lists; the HMLG entry is the product's own barcode.
+           -- The marketplace-specific entries stay in the raw row.
+           select jsonb_build_object('upc', btrim(u.val))
+           from unnest(string_to_array(p.raw->>'UPC_Code', '/')) with ordinality as u(val, i)
+           join unnest(string_to_array(p.raw->>'UPC Code Type', '/')) with ordinality as t(typ, j) on t.j = u.i
+           where btrim(t.typ) = 'HMLG' and btrim(u.val) <> ''
+           limit 1), '{}'::jsonb)
+    ), '[]'::jsonb)
+  from pick p;
+$$;
+
+
+-- -------------------------------------------------------------
+-- 5 · preview: what applying the pending lines would change
+-- -------------------------------------------------------------
+create or replace function erp_diff()
+returns table (field text, same int, differ int, db_empty int, erp_empty int)
+language plpgsql
+stable
+as $$
+#variable_conflict use_column
+begin
+  return query
+  with pending as (
+    select array_agg(id) as ids from erp_catalog_raw where applied_hash is distinct from apply_hash
+  ), items as (
+    select e as elem from pending, jsonb_array_elements(erp_catalog_payload(pending.ids)) e
+  ), joined as (
+    select i.elem, to_jsonb(p) as prod
+    from items i
+    join product_info_master p on p.model_number = i.elem->>'model'
+  ), pairs as (
+    select m.k as field,
+           nullif(btrim(j.elem->>m.k), '') as a,
+           nullif(btrim(j.prod->>m.col), '') as b
+    from joined j
+    cross join (values
+      ('description', 'description'), ('long_description', 'long_description'), ('categories', 'internal_category_raw'),
+      ('collection', 'collection_name'), ('setup_size', 'setup_size_raw'), ('carton_dimension', 'carton_dimension_raw'),
+      ('cbf', 'cbf'), ('gross_weight', 'gross_weight'), ('net_weight', 'net_weight'), ('pcs', 'pcs_raw'), ('freight', 'freight_type_raw'),
+      ('fabric_color', 'fabric_color'), ('fabric_content', 'fabric_content'), ('fabric_cleaning_code', 'fabric_cleaning_code'),
+      ('fabric_type', 'fabric_type'), ('country', 'country_of_origin'), ('unit_price', 'unit_price'), ('promo_price', 'promo_price'),
+      ('upc', 'upc')
+    ) as m(k, col)
+    union all
+    select 'features',
+           nullif(array_to_string(array(select jsonb_array_elements_text(j.elem->'features')), ' | '), ''),
+           nullif(array_to_string(array(select jsonb_array_elements_text(j.prod->'features')), ' | '), '')
+    from joined j
+  ), normed as (
+    select field,
+           case when a ~ '^-?[0-9]+(\.[0-9]+)?$' then trim_scale(a::numeric)::text else regexp_replace(a, '\s+', ' ', 'g') end as a,
+           case when b ~ '^-?[0-9]+(\.[0-9]+)?$' then trim_scale(b::numeric)::text else regexp_replace(b, '\s+', ' ', 'g') end as b
+    from pairs
+  )
+  select n.field,
+         (count(*) filter (where n.a is not distinct from n.b))::int,
+         (count(*) filter (where n.a is not null and n.b is not null and n.a <> n.b))::int,
+         (count(*) filter (where n.a is not null and n.b is null))::int,
+         (count(*) filter (where n.a is null and n.b is not null))::int
+  from normed n
+  group by n.field
+  union all
+  select '(models pending)', 0, (select count(distinct model_number) from erp_catalog_raw where applied_hash is distinct from apply_hash)::int, 0, 0
+  union all
+  select '(models new to the database)', 0,
+         (select count(distinct r.model_number) from erp_catalog_raw r
+           where r.applied_hash is distinct from r.apply_hash
+             and not exists (select 1 from product_info_master p where p.model_number = r.model_number))::int, 0, 0
+  order by 1;
+end;
+$$;
+
+
+-- -------------------------------------------------------------
+-- 6 · apply: products
+-- Does not return until a chunk is fully written; the caller repeats while "remaining" > 0.
+-- -------------------------------------------------------------
+create or replace function erp_apply_catalog(p_limit int default 250) returns jsonb
+language plpgsql
+as $$
+declare
+  v_models    text[];
+  v_ids       uuid[];
+  v_res       jsonb;
+  v_assembly  int := 0;
+  v_remaining int;
+begin
+  select array_agg(m) into v_models
+  from (select distinct model_number as m from erp_catalog_raw
+         where applied_hash is distinct from apply_hash order by 1 limit greatest(p_limit, 1)) x;
+
+  if v_models is not null then
+    select array_agg(id) into v_ids from erp_catalog_raw where model_number = any (v_models);
+    v_res := wf0_import_website_export(erp_catalog_payload(v_ids), null, null);
+    update erp_catalog_raw set applied_hash = apply_hash where id = any (v_ids);
+  end if;
+
+  -- Assembly: the ERP's Need Assembled flag is the answer. Set for every ERP model on each call, because
+  -- wf0_import_website_export re-reads Features for all products and could otherwise flip an earlier chunk back.
+  insert into product_attributes (product_id, canonical_field_id, value_boolean, source_method, source_field, source_raw_value, review_status)
+  select p.id, cf.id, lower(n.v) = 'true', 'DIRECT', 'ERP: Need Assembled', n.v, 'AUTO_APPROVED'
+  from (select distinct on (model_number) model_number, raw->>'Need Assembled' as v
+          from erp_catalog_raw
+         where lower(raw->>'Need Assembled') in ('true', 'false')
+         order by model_number, (row_kind = 'SINGLE') desc, last_changed_at desc) n
+  join product_info_master p on p.model_number = n.model_number
+  join canonical_fields cf on cf.field_code = 'assembly_required'
+  on conflict (product_id, canonical_field_id) do update set
+    value_boolean = excluded.value_boolean, source_method = 'DIRECT', source_field = excluded.source_field,
+    source_raw_value = excluded.source_raw_value, review_status = 'AUTO_APPROVED', updated_at = now()
+  where product_attributes.value_boolean is distinct from excluded.value_boolean
+     or product_attributes.source_method is distinct from 'DIRECT';
+  get diagnostics v_assembly = row_count;
+
+  select count(distinct model_number) into v_remaining from erp_catalog_raw where applied_hash is distinct from apply_hash;
+
+  return jsonb_build_object(
+    'models_applied', coalesce(cardinality(v_models), 0),
+    'remaining',      v_remaining,
+    'assembly_rows_changed', v_assembly,
+    'writer',         coalesce(v_res, '{}'::jsonb)
+  );
+end;
+$$;
+
+
+-- -------------------------------------------------------------
+-- 7 · apply: set components
+-- For each set (Master) whose ERP lines changed: the ERP's component list replaces the stored one
+-- (a component the ERP no longer lists is removed), then the usual bundle refresh runs.
+-- A set with no component lines in the ERP file is left alone.
+-- -------------------------------------------------------------
+create or replace function erp_apply_relations(p_limit int default 60) returns jsonb
+language plpgsql
+as $$
+declare
+  v_masters text[];
+  v_rows    jsonb;
+  v_deleted int := 0;
+  v_res     jsonb := '{}'::jsonb;
+  v_remaining int;
+begin
+  select array_agg(m) into v_masters
+  from (select distinct master_model as m from erp_catalog_raw
+         where master_model <> '' and rel_applied_hash is distinct from apply_hash order by 1 limit greatest(p_limit, 1)) x;
+
+  if v_masters is not null then
+    select coalesce(jsonb_agg(jsonb_build_object(
+             'master', r.master_model, 'single', r.single_model, 'qty', coalesce(nullif(r.raw->>'QTY', ''), '1'))), '[]'::jsonb)
+      into v_rows
+    from erp_catalog_raw r
+    where r.master_model = any (v_masters) and r.single_model <> '';
+
+    -- same trailing-"*" name matching as wf0_import_bundle
+    with want as (
+      select pp.id as parent_id, cp.id as child_id
+      from erp_catalog_raw r
+      join product_info_master pp on pp.model_number = r.master_model
+      join lateral (
+        select p.id from product_info_master p
+        where p.model_number in (r.single_model, r.single_model || '*',
+                                 case when r.single_model like '%*' then left(r.single_model, length(r.single_model) - 1) end)
+        order by case when p.model_number = r.single_model then 0 when p.model_number = r.single_model || '*' then 1 else 2 end
+        limit 1
+      ) cp on true
+      where r.master_model = any (v_masters) and r.single_model <> ''
+    ), parents as (select distinct parent_id from want)
+    delete from product_relations pr
+    using parents
+    where pr.parent_product_id = parents.parent_id
+      and pr.relation_type = 'COMPONENT'
+      and not exists (select 1 from want w where w.parent_id = pr.parent_product_id and w.child_id = pr.child_product_id);
+    get diagnostics v_deleted = row_count;
+
+    if jsonb_array_length(v_rows) > 0 then
+      v_res := wf0_import_bundle(v_rows, null, null);
+    end if;
+
+    update erp_catalog_raw set rel_applied_hash = apply_hash where master_model = any (v_masters);
+  end if;
+
+  select count(distinct master_model) into v_remaining
+  from erp_catalog_raw where master_model <> '' and rel_applied_hash is distinct from apply_hash;
+
+  return jsonb_build_object(
+    'masters_applied',    coalesce(cardinality(v_masters), 0),
+    'remaining',          v_remaining,
+    'relations_removed',  v_deleted,
+    'writer',             v_res
+  );
+end;
+$$;
+
+
+-- -------------------------------------------------------------
+-- 8 · status for the Upload page
+-- -------------------------------------------------------------
+create or replace function erp_status() returns jsonb
+language sql
+stable
+as $$
+  select jsonb_build_object(
+    'lines',                   (select count(*) from erp_catalog_raw),
+    'models',                  (select count(distinct model_number) from erp_catalog_raw),
+    'pending_models',          (select count(distinct model_number) from erp_catalog_raw where applied_hash is distinct from apply_hash),
+    'pending_relation_masters',(select count(distinct master_model) from erp_catalog_raw where master_model <> '' and rel_applied_hash is distinct from apply_hash),
+    'last_file',               (select jsonb_build_object('file_name', file_name, 'uploaded_at', uploaded_at)
+                                  from source_files where source_type = 'ERP_EXPORT' order by uploaded_at desc limit 1)
+  );
+$$;
+
+
+revoke execute on function erp_ingest(jsonb, text, text), erp_catalog_payload(uuid[]), erp_diff(),
+                           erp_apply_catalog(int), erp_apply_relations(int), erp_status(), erp_apply_hash(jsonb), erp_rehash()
+  from public, anon, authenticated;
+grant execute on function erp_ingest(jsonb, text, text), erp_catalog_payload(uuid[]), erp_diff(),
+                          erp_apply_catalog(int), erp_apply_relations(int), erp_status(), erp_apply_hash(jsonb), erp_rehash()
+  to service_role;
+
+
+-- =============================================================
+-- FILE: 151_assembly_required_ignores_negation.sql
+-- =============================================================
+-- =============================================================
+-- 151_assembly_required_ignores_negation.sql
+--
+-- wf0_import_website_export set assembly_required = true for any product whose Features text contains
+-- "assembly required" - which "No assembly required" also does (found on 1198BP-1; 416 products carried the
+-- wrong value). The match now skips a Features line that negates it, and the rows already written wrong
+-- (parser-written true, no un-negated "assembly required" line left) are set to false.
+-- For products that come from the ERP export the ERP's Need Assembled flag is applied afterwards anyway
+-- (sql/150, erp_apply_catalog); this keeps the parser right for everything else.
+-- Same function as before otherwise (copied from the database, one condition changed).
+-- =============================================================
+
+CREATE OR REPLACE FUNCTION public.wf0_import_website_export(p_rows jsonb, p_file_name text DEFAULT NULL::text, p_file_hash text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+AS $function$
+declare
+  v_source_file_id uuid;
+  v_pim_written     int := 0;
+  v_upc_written     int := 0;
+  v_upc_skipped     int := 0;
+  v_attr_written    int := 0;
+  v_extra_written   int := 0;
+  v_total_rows      int;
+  v_variant_groups   jsonb;
+begin
+  v_total_rows := jsonb_array_length(coalesce(p_rows, '[]'::jsonb));
+  if v_total_rows = 0 then
+    raise exception 'No rows to import.';
+  end if;
+
+  if p_file_hash is not null then
+    insert into source_files (source_type, file_name, file_hash, structure_type, parse_profile, status, uploaded_at)
+    values ('WEBSITE_EXPORT', coalesce(p_file_name, 'upload.xlsx'), p_file_hash, 'KNOWN', 'WEBSITE_EXPORT_CATALOG', 'PARSED', now())
+    on conflict (file_hash) do update set status = 'PARSED'
+    returning id into v_source_file_id;
+  end if;
+
+  -- One row per model, keeping the last occurrence if the file somehow
+  -- repeats a model number (ON CONFLICT ... DO UPDATE cannot touch the same
+  -- row twice in one statement).
+  create temporary table tmp_import_rows on commit drop as
+  select distinct on (model_number) *
+  from (
+    select
+      r.elem->>'model'               as model_number,
+      r.elem->>'description'          as description,
+      r.elem->>'long_description'     as long_description,
+      r.elem->>'categories'           as internal_category_raw,
+      btrim(r.elem->>'collection', '; ') as collection_name,
+      r.elem->>'setup_size'           as setup_size_raw,
+      r.elem->>'carton_dimension'     as carton_dimension_raw,
+      nullif(r.elem->>'cbf', '')::numeric                as cbf,
+      nullif(r.elem->>'gross_weight', '')::numeric        as gross_weight,
+      nullif(r.elem->>'net_weight', '')::numeric          as net_weight,
+      r.elem->>'pcs'                  as pcs_raw,
+      r.elem->>'freight'              as freight_type_raw,
+      coalesce((
+        select array_agg(x) from jsonb_array_elements_text(coalesce(r.elem->'features', '[]'::jsonb)) x
+      ), '{}') as features,
+      r.elem->>'fabric_color'         as fabric_color,
+      r.elem->>'fabric_content'       as fabric_content,
+      r.elem->>'fabric_cleaning_code' as fabric_cleaning_code,
+      r.elem->>'fabric_type'          as fabric_type,
+      r.elem->>'country'              as country_of_origin,
+      nullif(r.elem->>'unit_price', '')::numeric          as unit_price,
+      nullif(r.elem->>'promo_price', '')::numeric         as promo_price,
+      nullif(r.elem->>'promo_expire_on', '')::date        as promo_expire_on,
+      nullif(r.elem->>'oversea_direct_price', '')::numeric as oversea_direct_price,
+      r.elem->>'availability'         as availability_raw,
+      r.elem->>'confirmed'            as confirmed_raw,
+      r.elem->>'estimated'            as estimated_raw,
+      r.elem->>'url'                  as product_url,
+      nullif(r.elem->>'upc', '')      as upc,
+      coalesce(r.elem->'additional_dimensions', '[]'::jsonb) as additional_dimensions,
+      r.ord                           as ord
+    from jsonb_array_elements(p_rows) with ordinality as r(elem, ord)
+    where nullif(r.elem->>'model', '') is not null
+  ) x
+  order by model_number, ord desc;
+
+  -- ---- product_info_master, NEVER_OVERWRITE_WITH_NULL ----
+  insert into product_info_master (
+    model_number, description, long_description, internal_category_raw, collection_name,
+    setup_size_raw, carton_dimension_raw, cbf, gross_weight, net_weight, pcs_raw, freight_type_raw,
+    features, fabric_color, fabric_content, fabric_cleaning_code, fabric_type, country_of_origin,
+    unit_price, promo_price, promo_expire_on, oversea_direct_price, availability_raw, confirmed_raw,
+    estimated_raw, product_url
+  )
+  select
+    model_number, description, long_description, internal_category_raw, collection_name,
+    setup_size_raw, carton_dimension_raw, cbf, gross_weight, net_weight, pcs_raw, freight_type_raw,
+    features, fabric_color, fabric_content, fabric_cleaning_code, fabric_type, country_of_origin,
+    unit_price, promo_price, promo_expire_on, oversea_direct_price, availability_raw, confirmed_raw,
+    estimated_raw, product_url
+  from tmp_import_rows
+  on conflict (model_number) do update set
+    description            = coalesce(excluded.description, product_info_master.description),
+    long_description        = case when product_info_master.long_description_imported then product_info_master.long_description
+                                   else coalesce(excluded.long_description, product_info_master.long_description) end,
+    internal_category_raw   = coalesce(excluded.internal_category_raw, product_info_master.internal_category_raw),
+    collection_name          = coalesce(excluded.collection_name, product_info_master.collection_name),
+    setup_size_raw           = coalesce(excluded.setup_size_raw, product_info_master.setup_size_raw),
+    carton_dimension_raw     = coalesce(excluded.carton_dimension_raw, product_info_master.carton_dimension_raw),
+    cbf                      = coalesce(excluded.cbf, product_info_master.cbf),
+    gross_weight             = coalesce(excluded.gross_weight, product_info_master.gross_weight),
+    net_weight               = coalesce(excluded.net_weight, product_info_master.net_weight),
+    pcs_raw                  = coalesce(excluded.pcs_raw, product_info_master.pcs_raw),
+    freight_type_raw         = coalesce(excluded.freight_type_raw, product_info_master.freight_type_raw),
+    features                 = case when array_length(excluded.features, 1) > 0
+                                     then excluded.features else product_info_master.features end,
+    fabric_color             = coalesce(excluded.fabric_color, product_info_master.fabric_color),
+    fabric_content           = coalesce(excluded.fabric_content, product_info_master.fabric_content),
+    fabric_cleaning_code     = coalesce(excluded.fabric_cleaning_code, product_info_master.fabric_cleaning_code),
+    fabric_type              = coalesce(excluded.fabric_type, product_info_master.fabric_type),
+    country_of_origin        = coalesce(excluded.country_of_origin, product_info_master.country_of_origin),
+    unit_price                = coalesce(excluded.unit_price, product_info_master.unit_price),
+    promo_price                = coalesce(excluded.promo_price, product_info_master.promo_price),
+    promo_expire_on             = coalesce(excluded.promo_expire_on, product_info_master.promo_expire_on),
+    oversea_direct_price        = coalesce(excluded.oversea_direct_price, product_info_master.oversea_direct_price),
+    availability_raw            = coalesce(excluded.availability_raw, product_info_master.availability_raw),
+    confirmed_raw                = coalesce(excluded.confirmed_raw, product_info_master.confirmed_raw),
+    estimated_raw                 = coalesce(excluded.estimated_raw, product_info_master.estimated_raw),
+    product_url                    = coalesce(excluded.product_url, product_info_master.product_url),
+    data_version                    = product_info_master.data_version + 1,
+    updated_at                       = now();
+  get diagnostics v_pim_written = row_count;
+
+  -- ---- UPC: exclude any code shared by two different models in this call,
+  -- AND any code already claimed (active) by a different, already-committed
+  -- product - the check that keeps one shared carton UPC from crashing a
+  -- later chunk against an earlier one's write. ----
+  create temporary table tmp_upc_candidates on commit drop as
+  select model_number, upc from tmp_import_rows
+  where upc is not null and upc !~ ';';
+
+  create temporary table tmp_upc_safe on commit drop as
+  select distinct model_number, upc from tmp_upc_candidates c
+  where not exists (
+      select 1 from tmp_upc_candidates c2
+      where c2.upc = c.upc and c2.model_number <> c.model_number
+    )
+    and not exists (
+      select 1 from product_identifiers pi
+      join product_info_master p2 on p2.id = pi.product_id
+      where pi.identifier_value = c.upc and pi.identifier_type = 'UPC' and pi.active
+        and p2.model_number <> c.model_number
+    );
+
+  insert into product_identifiers (product_id, marketplace_id, identifier_type, identifier_value)
+  select p.id, null, 'UPC', s.upc
+  from tmp_upc_safe s
+  join product_info_master p on p.model_number = s.model_number
+  on conflict (product_id, coalesce(marketplace_id, '00000000-0000-0000-0000-000000000000'::uuid), identifier_type)
+  do update set identifier_value = excluded.identifier_value;
+  get diagnostics v_upc_written = row_count;
+
+  select
+    (select count(distinct upc) from tmp_upc_candidates) - (select count(distinct upc) from tmp_upc_safe)
+  into v_upc_skipped;
+
+  -- ---- Additional Dimension 1-10: split "Label: value", match against the
+  -- shared alias table. Recognised + numeric -> product_attributes.
+  -- Everything else (unknown label, or known label with no number found) is
+  -- handled by the two blocks below. ----
+  create temporary table tmp_dims on commit drop as
+  select
+    t.model_number,
+    lower(btrim(split_part(d.raw, ':', 1)))              as label,
+    btrim(substring(d.raw from position(':' in d.raw) + 1)) as val,
+    d.raw
+  from tmp_import_rows t
+  cross join lateral jsonb_array_elements_text(t.additional_dimensions) as d(raw)
+  where d.raw ~ ':';
+
+  with matched as (
+    select
+      td.model_number, cf.field_code, cf.id as canonical_field_id,
+      (regexp_match(td.val, '-?[\d.]+'))[1]::numeric as num,
+      ala.default_unit as unit, td.raw
+    from tmp_dims td
+    join attribute_label_aliases ala on ala.raw_label = td.label
+    join canonical_fields cf on cf.id = ala.canonical_field_id
+    where regexp_match(td.val, '-?[\d.]+') is not null
+  ),
+  dedup as (
+    select distinct on (model_number, field_code) *
+    from matched
+    order by model_number, field_code
+  )
+  insert into product_attributes (product_id, canonical_field_id, value_number, unit, source_method, source_raw_value)
+  select p.id, d.canonical_field_id, d.num, d.unit, 'PARSER', d.raw
+  from dedup d
+  join product_info_master p on p.model_number = d.model_number
+  on conflict (product_id, canonical_field_id) do update set
+    value_number = excluded.value_number, unit = excluded.unit,
+    source_raw_value = excluded.source_raw_value, updated_at = now();
+  get diagnostics v_attr_written = row_count;
+
+  -- ---- Weight capacity from the Features text, only where the Additional
+  -- Dimension parse above (or an earlier import) did not already provide one ----
+  with wc as (
+    select t.model_number,
+      (regexp_match(array_to_string(t.features, ' | '), 'Weight capacity:\s*([\d.]+)\s*lbs?', 'i'))[1]::numeric as val
+    from tmp_import_rows t
+  )
+  insert into product_attributes (product_id, canonical_field_id, value_number, unit, source_method, source_raw_value)
+  select p.id, cf.id, wc.val, 'lb', 'PARSER', 'Weight capacity (from Features)'
+  from wc
+  join product_info_master p on p.model_number = wc.model_number
+  join canonical_fields cf on cf.field_code = 'weight_capacity'
+  where wc.val is not null
+    and not exists (select 1 from product_attributes pa where pa.product_id = p.id and pa.canonical_field_id = cf.id)
+  on conflict (product_id, canonical_field_id) do nothing;
+
+  -- ---- assembly_required / swivel: re-derived for every product whose
+  -- Features text currently mentions them, not just this batch, mirroring
+  -- the script's own unrestricted scan (cheap, idempotent). ----
+  insert into product_attributes (product_id, canonical_field_id, value_boolean, source_method)
+  select p.id, cf.id, true, 'PARSER'
+  from product_info_master p
+  join canonical_fields cf on cf.field_code = 'assembly_required'
+  where exists (select 1 from unnest(p.features) f where f ilike '%assembly required%'
+                 and f !~* '\m(no|not|without)\M[^|]*assembly required')
+  on conflict (product_id, canonical_field_id) do update set value_boolean = true, updated_at = now();
+
+  insert into product_attributes (product_id, canonical_field_id, value_boolean, source_method)
+  select p.id, cf.id, true, 'PARSER'
+  from product_info_master p
+  join canonical_fields cf on cf.field_code = 'swivel'
+  where exists (select 1 from unnest(p.features) f where f ilike '%swivel%')
+  on conflict (product_id, canonical_field_id) do update set value_boolean = true, updated_at = now();
+
+  -- ---- Unrecognised Additional Dimension labels: zero data loss into
+  -- additional_product_info.component_dimensions, merged rather than
+  -- replaced so an earlier import's labels are not wiped by this one. ----
+  with unrecognized as (
+    select
+      td.model_number,
+      lower(regexp_replace(regexp_replace(split_part(td.raw, ':', 1), '[^\w\s/-]', '', 'g'), '\s+', '_', 'g')) as safe_label,
+      td.val
+    from tmp_dims td
+    where not exists (select 1 from attribute_label_aliases a where a.raw_label = td.label)
+  ),
+  agg as (
+    select model_number, jsonb_object_agg(safe_label, val) as extra
+    from unrecognized
+    where safe_label <> ''
+    group by model_number
+  )
+  update product_info_master pim
+  set additional_product_info = jsonb_set(
+        coalesce(pim.additional_product_info, '{}'::jsonb),
+        '{component_dimensions}',
+        coalesce(pim.additional_product_info->'component_dimensions', '{}'::jsonb) || agg.extra
+      ),
+      updated_at = now()
+  from agg
+  where agg.model_number = pim.model_number;
+  get diagnostics v_extra_written = row_count;
+
+  -- ---- Category alignment + re-split, same as the script's own final step ----
+  update product_info_master p
+  set internal_category_code = cw.internal_category_code
+  from category_crosswalk cw
+  where cw.alias_source = 'WEBSITE_CATEGORY'
+    and cw.alias_value = p.internal_category_raw
+    and p.internal_category_code is null;
+
+  perform derive_product_taxonomy();
+  v_variant_groups := wf0_derive_variant_groups();
+
+  -- What this file just wrote to a component (features, fabric, size, copy) is not in its sets' snapshots yet (sql/88).
+  perform wf0_refresh_bundle_components(array(
+    select distinct pr.parent_product_id
+    from product_relations pr
+    join product_info_master c on c.id = pr.child_product_id
+    join tmp_import_rows t on t.model_number = c.model_number
+    where pr.relation_type = 'COMPONENT'));
+
+  return jsonb_build_object(
+    'source_file_id',        v_source_file_id,
+    'rows_in_file',          v_total_rows,
+    'products_written',      v_pim_written,
+    'upc_written',           v_upc_written,
+    'upc_skipped',           v_upc_skipped,
+    'attributes_written',    v_attr_written,
+    'products_with_extra_dims', v_extra_written,
+    'variant_groups',        v_variant_groups
+  );
+end;
+$function$;
+
+update product_attributes pa
+   set value_boolean = false, updated_at = now()
+  from product_info_master p, canonical_fields cf
+ where cf.field_code = 'assembly_required'
+   and pa.canonical_field_id = cf.id and pa.product_id = p.id
+   and pa.source_method = 'PARSER' and pa.value_boolean
+   and not exists (select 1 from unnest(p.features) f
+                    where f ilike '%assembly required%' and f !~* '\m(no|not|without)\M[^|]*assembly required');
+
+
+-- =============================================================
+-- FILE: 153_erp_native_writers.sql
+-- =============================================================
+-- =============================================================
+-- 153_erp_native_writers.sql · The ERP apply steps write the product tables themselves
+--
+-- erp_write_products and erp_write_relations are the bodies of wf0_import_website_export and wf0_import_bundle
+-- (copied from the database), with what the ERP path does not use removed:
+--   - the source_files registration and the file parameters
+--   - the website-only columns (promo_expire_on, oversea_direct_price, availability_raw, confirmed_raw,
+--     estimated_raw, product_url): the ERP carries none of them, so they are no longer written
+--   - the internal_category_code alignment (retired)
+--   - the assembly_required scan over every product's Features: the ERP's Need Assembled flag is the answer
+--     (erp_apply_catalog); swivel is now read from the batch's own Features instead of every product's
+-- and with one addition: the product's own barcode (ERP UPC entry typed HMLG) is also written to
+-- product_info_master.upc, which wf_lookup_model_numbers_by_upc, wf_lookup_model_upcs and dropbox-export read
+-- (only where master_upc is empty, they are mutually exclusive). The live wf0_import_website_export had
+-- stopped writing that column.
+--
+-- erp_apply_catalog / erp_apply_relations now call these instead of the wf0_ functions, which sql/154 drops.
+-- =============================================================
+
+CREATE OR REPLACE FUNCTION public.erp_write_products(p_rows jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+AS $function$
+declare
+  v_pim_written     int := 0;
+  v_upc_written     int := 0;
+  v_upc_skipped     int := 0;
+  v_attr_written    int := 0;
+  v_extra_written   int := 0;
+  v_total_rows      int;
+  v_variant_groups   jsonb;
+begin
+  v_total_rows := jsonb_array_length(coalesce(p_rows, '[]'::jsonb));
+  if v_total_rows = 0 then
+    raise exception 'No rows to import.';
+  end if;
+
+  -- One row per model, keeping the last occurrence if the file somehow
+  -- repeats a model number (ON CONFLICT ... DO UPDATE cannot touch the same
+  -- row twice in one statement).
+  create temporary table tmp_import_rows on commit drop as
+  select distinct on (model_number) *
+  from (
+    select
+      r.elem->>'model'               as model_number,
+      r.elem->>'description'          as description,
+      r.elem->>'long_description'     as long_description,
+      r.elem->>'categories'           as internal_category_raw,
+      btrim(r.elem->>'collection', '; ') as collection_name,
+      r.elem->>'setup_size'           as setup_size_raw,
+      r.elem->>'carton_dimension'     as carton_dimension_raw,
+      nullif(r.elem->>'cbf', '')::numeric                as cbf,
+      nullif(r.elem->>'gross_weight', '')::numeric        as gross_weight,
+      nullif(r.elem->>'net_weight', '')::numeric          as net_weight,
+      r.elem->>'pcs'                  as pcs_raw,
+      r.elem->>'freight'              as freight_type_raw,
+      coalesce((
+        select array_agg(x) from jsonb_array_elements_text(coalesce(r.elem->'features', '[]'::jsonb)) x
+      ), '{}') as features,
+      r.elem->>'fabric_color'         as fabric_color,
+      r.elem->>'fabric_content'       as fabric_content,
+      r.elem->>'fabric_cleaning_code' as fabric_cleaning_code,
+      r.elem->>'fabric_type'          as fabric_type,
+      r.elem->>'country'              as country_of_origin,
+      nullif(r.elem->>'unit_price', '')::numeric          as unit_price,
+      nullif(r.elem->>'promo_price', '')::numeric         as promo_price,
+      nullif(r.elem->>'upc', '')      as upc,
+      coalesce(r.elem->'additional_dimensions', '[]'::jsonb) as additional_dimensions,
+      r.ord                           as ord
+    from jsonb_array_elements(p_rows) with ordinality as r(elem, ord)
+    where nullif(r.elem->>'model', '') is not null
+  ) x
+  order by model_number, ord desc;
+
+  -- ---- product_info_master, NEVER_OVERWRITE_WITH_NULL ----
+  insert into product_info_master (
+    model_number, description, long_description, internal_category_raw, collection_name,
+    setup_size_raw, carton_dimension_raw, cbf, gross_weight, net_weight, pcs_raw, freight_type_raw,
+    features, fabric_color, fabric_content, fabric_cleaning_code, fabric_type, country_of_origin,
+    unit_price, promo_price
+  )
+  select
+    model_number, description, long_description, internal_category_raw, collection_name,
+    setup_size_raw, carton_dimension_raw, cbf, gross_weight, net_weight, pcs_raw, freight_type_raw,
+    features, fabric_color, fabric_content, fabric_cleaning_code, fabric_type, country_of_origin,
+    unit_price, promo_price
+  from tmp_import_rows
+  on conflict (model_number) do update set
+    description            = coalesce(excluded.description, product_info_master.description),
+    long_description        = case when product_info_master.long_description_imported then product_info_master.long_description
+                                   else coalesce(excluded.long_description, product_info_master.long_description) end,
+    internal_category_raw   = coalesce(excluded.internal_category_raw, product_info_master.internal_category_raw),
+    collection_name          = coalesce(excluded.collection_name, product_info_master.collection_name),
+    setup_size_raw           = coalesce(excluded.setup_size_raw, product_info_master.setup_size_raw),
+    carton_dimension_raw     = coalesce(excluded.carton_dimension_raw, product_info_master.carton_dimension_raw),
+    cbf                      = coalesce(excluded.cbf, product_info_master.cbf),
+    gross_weight             = coalesce(excluded.gross_weight, product_info_master.gross_weight),
+    net_weight               = coalesce(excluded.net_weight, product_info_master.net_weight),
+    pcs_raw                  = coalesce(excluded.pcs_raw, product_info_master.pcs_raw),
+    freight_type_raw         = coalesce(excluded.freight_type_raw, product_info_master.freight_type_raw),
+    features                 = case when array_length(excluded.features, 1) > 0
+                                     then excluded.features else product_info_master.features end,
+    fabric_color             = coalesce(excluded.fabric_color, product_info_master.fabric_color),
+    fabric_content           = coalesce(excluded.fabric_content, product_info_master.fabric_content),
+    fabric_cleaning_code     = coalesce(excluded.fabric_cleaning_code, product_info_master.fabric_cleaning_code),
+    fabric_type              = coalesce(excluded.fabric_type, product_info_master.fabric_type),
+    country_of_origin        = coalesce(excluded.country_of_origin, product_info_master.country_of_origin),
+    unit_price                = coalesce(excluded.unit_price, product_info_master.unit_price),
+    promo_price                = coalesce(excluded.promo_price, product_info_master.promo_price),
+    data_version                    = product_info_master.data_version + 1,
+    updated_at                       = now();
+  get diagnostics v_pim_written = row_count;
+
+  -- ---- UPC: exclude any code shared by two different models in this call,
+  -- AND any code already claimed (active) by a different, already-committed
+  -- product - the check that keeps one shared carton UPC from crashing a
+  -- later chunk against an earlier one's write. ----
+  create temporary table tmp_upc_candidates on commit drop as
+  select model_number, upc from tmp_import_rows
+  where upc is not null and upc !~ ';';
+
+  create temporary table tmp_upc_safe on commit drop as
+  select distinct model_number, upc from tmp_upc_candidates c
+  where not exists (
+      select 1 from tmp_upc_candidates c2
+      where c2.upc = c.upc and c2.model_number <> c.model_number
+    )
+    and not exists (
+      select 1 from product_identifiers pi
+      join product_info_master p2 on p2.id = pi.product_id
+      where pi.identifier_value = c.upc and pi.identifier_type = 'UPC' and pi.active
+        and p2.model_number <> c.model_number
+    );
+
+  insert into product_identifiers (product_id, marketplace_id, identifier_type, identifier_value)
+  select p.id, null, 'UPC', s.upc
+  from tmp_upc_safe s
+  join product_info_master p on p.model_number = s.model_number
+  on conflict (product_id, coalesce(marketplace_id, '00000000-0000-0000-0000-000000000000'::uuid), identifier_type)
+  do update set identifier_value = excluded.identifier_value;
+  get diagnostics v_upc_written = row_count;
+
+  -- upc / master_upc are mutually exclusive (sql/42): a set that lists its carton codes in master_upc keeps no upc.
+  -- No uniqueness on upc (sql/41): two products can share a physical carton code, so this uses every code, not only the safe ones.
+  update product_info_master p
+     set upc = s.upc, updated_at = now()
+    from tmp_upc_candidates s
+   where s.model_number = p.model_number and p.master_upc is null and p.upc is distinct from s.upc;
+
+  select
+    (select count(distinct upc) from tmp_upc_candidates) - (select count(distinct upc) from tmp_upc_safe)
+  into v_upc_skipped;
+
+  -- ---- Additional Dimension 1-10: split "Label: value", match against the
+  -- shared alias table. Recognised + numeric -> product_attributes.
+  -- Everything else (unknown label, or known label with no number found) is
+  -- handled by the two blocks below. ----
+  create temporary table tmp_dims on commit drop as
+  select
+    t.model_number,
+    lower(btrim(split_part(d.raw, ':', 1)))              as label,
+    btrim(substring(d.raw from position(':' in d.raw) + 1)) as val,
+    d.raw
+  from tmp_import_rows t
+  cross join lateral jsonb_array_elements_text(t.additional_dimensions) as d(raw)
+  where d.raw ~ ':';
+
+  with matched as (
+    select
+      td.model_number, cf.field_code, cf.id as canonical_field_id,
+      (regexp_match(td.val, '-?[\d.]+'))[1]::numeric as num,
+      ala.default_unit as unit, td.raw
+    from tmp_dims td
+    join attribute_label_aliases ala on ala.raw_label = td.label
+    join canonical_fields cf on cf.id = ala.canonical_field_id
+    where regexp_match(td.val, '-?[\d.]+') is not null
+  ),
+  dedup as (
+    select distinct on (model_number, field_code) *
+    from matched
+    order by model_number, field_code
+  )
+  insert into product_attributes (product_id, canonical_field_id, value_number, unit, source_method, source_raw_value)
+  select p.id, d.canonical_field_id, d.num, d.unit, 'PARSER', d.raw
+  from dedup d
+  join product_info_master p on p.model_number = d.model_number
+  on conflict (product_id, canonical_field_id) do update set
+    value_number = excluded.value_number, unit = excluded.unit,
+    source_raw_value = excluded.source_raw_value, updated_at = now();
+  get diagnostics v_attr_written = row_count;
+
+  -- ---- Weight capacity from the Features text, only where the Additional
+  -- Dimension parse above (or an earlier import) did not already provide one ----
+  with wc as (
+    select t.model_number,
+      (regexp_match(array_to_string(t.features, ' | '), 'Weight capacity:\s*([\d.]+)\s*lbs?', 'i'))[1]::numeric as val
+    from tmp_import_rows t
+  )
+  insert into product_attributes (product_id, canonical_field_id, value_number, unit, source_method, source_raw_value)
+  select p.id, cf.id, wc.val, 'lb', 'PARSER', 'Weight capacity (from Features)'
+  from wc
+  join product_info_master p on p.model_number = wc.model_number
+  join canonical_fields cf on cf.field_code = 'weight_capacity'
+  where wc.val is not null
+    and not exists (select 1 from product_attributes pa where pa.product_id = p.id and pa.canonical_field_id = cf.id)
+  on conflict (product_id, canonical_field_id) do nothing;
+
+  -- ---- swivel, from this batch's Features text. (assembly_required is the ERP's Need Assembled flag,
+  -- set in erp_apply_catalog.) ----
+  insert into product_attributes (product_id, canonical_field_id, value_boolean, source_method)
+  select p.id, cf.id, true, 'PARSER'
+  from tmp_import_rows t
+  join product_info_master p on p.model_number = t.model_number
+  join canonical_fields cf on cf.field_code = 'swivel'
+  where exists (select 1 from unnest(t.features) f where f ilike '%swivel%')
+  on conflict (product_id, canonical_field_id) do update set value_boolean = true, updated_at = now();
+
+  -- ---- Unrecognised Additional Dimension labels: zero data loss into
+  -- additional_product_info.component_dimensions, merged rather than
+  -- replaced so an earlier import's labels are not wiped by this one. ----
+  with unrecognized as (
+    select
+      td.model_number,
+      lower(regexp_replace(regexp_replace(split_part(td.raw, ':', 1), '[^\w\s/-]', '', 'g'), '\s+', '_', 'g')) as safe_label,
+      td.val
+    from tmp_dims td
+    where not exists (select 1 from attribute_label_aliases a where a.raw_label = td.label)
+  ),
+  agg as (
+    select model_number, jsonb_object_agg(safe_label, val) as extra
+    from unrecognized
+    where safe_label <> ''
+    group by model_number
+  )
+  update product_info_master pim
+  set additional_product_info = jsonb_set(
+        coalesce(pim.additional_product_info, '{}'::jsonb),
+        '{component_dimensions}',
+        coalesce(pim.additional_product_info->'component_dimensions', '{}'::jsonb) || agg.extra
+      ),
+      updated_at = now()
+  from agg
+  where agg.model_number = pim.model_number;
+  get diagnostics v_extra_written = row_count;
+
+  -- ---- taxonomy, variant groups, set snapshots ----
+  perform derive_product_taxonomy();
+  v_variant_groups := wf0_derive_variant_groups();
+
+  -- What this file just wrote to a component (features, fabric, size, copy) is not in its sets' snapshots yet (sql/88).
+  perform wf0_refresh_bundle_components(array(
+    select distinct pr.parent_product_id
+    from product_relations pr
+    join product_info_master c on c.id = pr.child_product_id
+    join tmp_import_rows t on t.model_number = c.model_number
+    where pr.relation_type = 'COMPONENT'));
+
+  return jsonb_build_object(
+    'rows_in_file',          v_total_rows,
+    'products_written',      v_pim_written,
+    'upc_written',           v_upc_written,
+    'upc_skipped',           v_upc_skipped,
+    'attributes_written',    v_attr_written,
+    'products_with_extra_dims', v_extra_written,
+    'variant_groups',        v_variant_groups
+  );
+end;
+$function$;
+
+
+CREATE OR REPLACE FUNCTION public.erp_write_relations(p_rows jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+AS $function$
+declare
+  v_written         int := 0;
+  v_missing_master  int := 0;
+  v_missing_single  int := 0;
+  v_total_rows      int;
+  v_refresh         jsonb;
+  v_affected        uuid[];
+  v_base_linked     int := 0;
+  v_labels_changed  int := 0;
+begin
+  v_total_rows := jsonb_array_length(coalesce(p_rows, '[]'::jsonb));
+  if v_total_rows = 0 then
+    raise exception 'No rows to import.';
+  end if;
+
+  create temporary table tmp_bundle_rows on commit drop as
+  select
+    nullif(r.elem->>'master', '') as master,
+    nullif(r.elem->>'single', '') as single,
+    coalesce(nullif(r.elem->>'qty', '')::numeric, 1) as qty
+  from jsonb_array_elements(p_rows) as r(elem)
+  where nullif(r.elem->>'master', '') is not null
+    and nullif(r.elem->>'single', '') is not null;
+
+  insert into product_relations (parent_product_id, child_product_id, relation_type, quantity)
+  select pp.id, cp.id, 'COMPONENT', t.qty
+  from tmp_bundle_rows t
+  join product_info_master pp on pp.model_number = t.master
+  -- a trailing "*" is only a multi-carton mark, the same single: exact name first, then with "*", then without
+  join lateral (
+    select p.id
+    from product_info_master p
+    where p.model_number in (t.single, t.single || '*', case when t.single like '%*' then left(t.single, length(t.single) - 1) end)
+    order by case when p.model_number = t.single then 0 when p.model_number = t.single || '*' then 1 else 2 end
+    limit 1
+  ) cp on true
+  where pp.id <> cp.id
+  on conflict (parent_product_id, child_product_id, relation_type) do update set
+    quantity = excluded.quantity, updated_at = now();
+  get diagnostics v_written = row_count;
+
+  select count(*) into v_missing_master
+  from tmp_bundle_rows t
+  where not exists (select 1 from product_info_master p where p.model_number = t.master);
+
+  select count(*) into v_missing_single
+  from tmp_bundle_rows t
+  where not exists (
+    select 1 from product_info_master p
+    where p.model_number in (t.single, t.single || '*', case when t.single like '%*' then left(t.single, length(t.single) - 1) end));
+
+  select array_agg(distinct pp.id) into v_affected
+  from tmp_bundle_rows t
+  join product_info_master pp on pp.model_number = t.master;
+
+  v_refresh := wf0_refresh_bundle_components(v_affected);
+  v_base_linked := link_bundle_base_pieces(v_affected);
+  v_labels_changed := apply_bundle_set_labels(v_affected);
+
+  return jsonb_build_object(
+    'rows_in_file',      v_total_rows,
+    'relations_written', v_written,
+    'masters_not_found',  v_missing_master,
+    'singles_not_found',  v_missing_single,
+    'bundle_components_refresh', v_refresh,
+    'base_pieces_linked', v_base_linked,
+    'set_labels_changed', v_labels_changed
+  );
+end;
+$function$;
+
+
+CREATE OR REPLACE FUNCTION public.erp_apply_catalog(p_limit integer DEFAULT 250)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+AS $function$
+declare
+  v_models    text[];
+  v_ids       uuid[];
+  v_res       jsonb;
+  v_assembly  int := 0;
+  v_remaining int;
+begin
+  select array_agg(m) into v_models
+  from (select distinct model_number as m from erp_catalog_raw
+         where applied_hash is distinct from apply_hash order by 1 limit greatest(p_limit, 1)) x;
+
+  if v_models is not null then
+    select array_agg(id) into v_ids from erp_catalog_raw where model_number = any (v_models);
+    v_res := erp_write_products(erp_catalog_payload(v_ids));
+    update erp_catalog_raw set applied_hash = apply_hash where id = any (v_ids);
+  end if;
+
+  -- Assembly: the ERP's Need Assembled flag is the answer. Set for every ERP model on each call, because
+  -- wf0_import_website_export re-reads Features for all products and could otherwise flip an earlier chunk back.
+  insert into product_attributes (product_id, canonical_field_id, value_boolean, source_method, source_field, source_raw_value, review_status)
+  select p.id, cf.id, lower(n.v) = 'true', 'DIRECT', 'ERP: Need Assembled', n.v, 'AUTO_APPROVED'
+  from (select distinct on (model_number) model_number, raw->>'Need Assembled' as v
+          from erp_catalog_raw
+         where lower(raw->>'Need Assembled') in ('true', 'false')
+         order by model_number, (row_kind = 'SINGLE') desc, last_changed_at desc) n
+  join product_info_master p on p.model_number = n.model_number
+  join canonical_fields cf on cf.field_code = 'assembly_required'
+  on conflict (product_id, canonical_field_id) do update set
+    value_boolean = excluded.value_boolean, source_method = 'DIRECT', source_field = excluded.source_field,
+    source_raw_value = excluded.source_raw_value, review_status = 'AUTO_APPROVED', updated_at = now()
+  where product_attributes.value_boolean is distinct from excluded.value_boolean
+     or product_attributes.source_method is distinct from 'DIRECT';
+  get diagnostics v_assembly = row_count;
+
+  select count(distinct model_number) into v_remaining from erp_catalog_raw where applied_hash is distinct from apply_hash;
+
+  return jsonb_build_object(
+    'models_applied', coalesce(cardinality(v_models), 0),
+    'remaining',      v_remaining,
+    'assembly_rows_changed', v_assembly,
+    'writer',         coalesce(v_res, '{}'::jsonb)
+  );
+end;
+$function$;
+
+
+CREATE OR REPLACE FUNCTION public.erp_apply_relations(p_limit integer DEFAULT 60)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+AS $function$
+declare
+  v_masters text[];
+  v_rows    jsonb;
+  v_deleted int := 0;
+  v_res     jsonb := '{}'::jsonb;
+  v_remaining int;
+begin
+  select array_agg(m) into v_masters
+  from (select distinct master_model as m from erp_catalog_raw
+         where master_model <> '' and rel_applied_hash is distinct from apply_hash order by 1 limit greatest(p_limit, 1)) x;
+
+  if v_masters is not null then
+    select coalesce(jsonb_agg(jsonb_build_object(
+             'master', r.master_model, 'single', r.single_model, 'qty', coalesce(nullif(r.raw->>'QTY', ''), '1'))), '[]'::jsonb)
+      into v_rows
+    from erp_catalog_raw r
+    where r.master_model = any (v_masters) and r.single_model <> '';
+
+    -- same trailing-"*" name matching as wf0_import_bundle
+    with want as (
+      select pp.id as parent_id, cp.id as child_id
+      from erp_catalog_raw r
+      join product_info_master pp on pp.model_number = r.master_model
+      join lateral (
+        select p.id from product_info_master p
+        where p.model_number in (r.single_model, r.single_model || '*',
+                                 case when r.single_model like '%*' then left(r.single_model, length(r.single_model) - 1) end)
+        order by case when p.model_number = r.single_model then 0 when p.model_number = r.single_model || '*' then 1 else 2 end
+        limit 1
+      ) cp on true
+      where r.master_model = any (v_masters) and r.single_model <> ''
+    ), parents as (select distinct parent_id from want)
+    delete from product_relations pr
+    using parents
+    where pr.parent_product_id = parents.parent_id
+      and pr.relation_type = 'COMPONENT'
+      and not exists (select 1 from want w where w.parent_id = pr.parent_product_id and w.child_id = pr.child_product_id);
+    get diagnostics v_deleted = row_count;
+
+    if jsonb_array_length(v_rows) > 0 then
+      v_res := erp_write_relations(v_rows);
+    end if;
+
+    update erp_catalog_raw set rel_applied_hash = apply_hash where master_model = any (v_masters);
+  end if;
+
+  select count(distinct master_model) into v_remaining
+  from erp_catalog_raw where master_model <> '' and rel_applied_hash is distinct from apply_hash;
+
+  return jsonb_build_object(
+    'masters_applied',    coalesce(cardinality(v_masters), 0),
+    'remaining',          v_remaining,
+    'relations_removed',  v_deleted,
+    'writer',             v_res
+  );
+end;
+$function$;
+
+revoke execute on function erp_write_products(jsonb), erp_write_relations(jsonb) from public, anon, authenticated;
+grant execute on function erp_write_products(jsonb), erp_write_relations(jsonb) to service_role;
+
+
+-- =============================================================
+-- FILE: 154_drop_website_export_writers.sql
+-- =============================================================
+-- =============================================================
+-- 154_drop_website_export_writers.sql · The website export is no longer an input
+--
+-- wf0_import_website_export and wf0_import_bundle were folded into erp_write_products / erp_write_relations
+-- (sql/153; the two were compared on 150 products and 40 sets restored from the pre-ERP snapshot and wrote
+-- identical rows, apart from the intended `upc` column write). Nothing else in the database calls them.
+-- wf0_import_images read the website export's "Image Link" sheet; photos come from the R2 upload now, and no
+-- function or script uses it.
+-- =============================================================
+
+drop function if exists wf0_import_website_export(jsonb, text, text);
+drop function if exists wf0_import_bundle(jsonb, text, text);
+drop function if exists wf0_import_images(jsonb, text, text);
+
+
+-- =============================================================
+-- FILE: 155_drop_retired_product_columns.sql
+-- =============================================================
+-- =============================================================
+-- 155_drop_retired_product_columns.sql · Columns nothing writes or reads any more
+--
+-- Website-only columns (the ERP export carries none of them, sql/153 stopped writing them, and only the old
+-- website upload read them): product_url, promo_expire_on, oversea_direct_price, confirmed_raw, estimated_raw,
+-- availability_raw. v_product_public exposed product_url, so the view is rebuilt without it.
+--
+-- Never-filled and unreferenced anywhere (no function, view, prompt or page): factory_item_no, field_provenance,
+-- primary_source_record_id (its foreign key to source_records goes with it).
+--
+-- Deliberately NOT dropped:
+--   internal_category_code  wf2_prepare_batch still joins marketplace_categories on it (live batch routing)
+--   product_style, product_type, pieces_per_carton, case_pack   live prompts' fact whitelists and the Prompt
+--                           Assistant's fact menu list them
+-- =============================================================
+
+drop view if exists v_product_public;
+
+alter table product_info_master
+  drop column if exists product_url,
+  drop column if exists promo_expire_on,
+  drop column if exists oversea_direct_price,
+  drop column if exists confirmed_raw,
+  drop column if exists estimated_raw,
+  drop column if exists availability_raw,
+  drop column if exists factory_item_no,
+  drop column if exists field_provenance,
+  drop column if exists primary_source_record_id;
+
+create view v_product_public as
+select
+  id, model_number, description, long_description,
+  internal_category_code, mbs_type, sellable_standalone, variant_group_key,
+  collection_name, setup_size_raw, carton_dimension_raw,
+  cbf, gross_weight, net_weight, pieces_per_carton, case_pack,
+  packing_standard, carton_burst_strength,
+  features, fabric_color, fabric_content, fabric_cleaning_code, fabric_type,
+  country_of_origin, data_version, updated_at
+from product_info_master;
+
+grant select on v_product_public to anon, authenticated;
+
+
+-- =============================================================
+-- FILE: 156_prompt_code_remap_rls.sql
+-- =============================================================
+-- =============================================================
+-- 156_prompt_code_remap_rls.sql · The last public table without row level security
+--
+-- prompt_code_remap (6 rows, a one-off mapping from the prompt-code renumbering) had RLS off, which Supabase's
+-- advisor reports as "Table publicly accessible". Nothing in the database, the Edge Functions or the pages reads
+-- it, so it is closed the same way as the other service-role-only tables.
+-- =============================================================
+
+alter table prompt_code_remap enable row level security;
+revoke all on prompt_code_remap from public, anon, authenticated;
+grant all on prompt_code_remap to service_role;
+
+
+-- =============================================================
+-- FILE: 157_images_from_r2.sql
+-- =============================================================
+-- =============================================================
+-- 157_images_from_r2.sql · Image columns read the R2 photos, not the website's image links
+--
+-- product_assets held the website export's "Image Link" URLs (70k rows). The ERP has no images, and the
+-- Photo Upload page already puts the photos in R2 (r2_media_files), which is also what the LLM photo uses
+-- (sql/119). The three places that read product_assets now read R2 instead, through product_image_urls():
+--   _mapping_eval_rule          image columns of the marketplace templates (ASSET rules)
+--   wf2_generate_field_values   the same, when a batch writes its field values
+--   mapping_ai_context          the "how many products have images" count shown to the mapping assistant
+--
+-- A model's images = its R2 photos in the "walmart" folder (jpg/png, ordered by the _N suffix of the file
+-- name); a model with none there falls back to its "wholesale" photo. Links are the public R2 address
+-- (app_settings.r2_image_base) with the key's path segments percent-encoded, the same shape the Photo Upload
+-- page exports. A model without an uploaded photo has no image (NO_IMAGE), as before for a model without assets.
+-- The product_assets rows themselves are cleared in sql/158.
+-- =============================================================
+
+create table if not exists app_settings (
+  key         text primary key,
+  value       text not null,
+  updated_at  timestamptz not null default now()
+);
+alter table app_settings enable row level security;
+revoke all on app_settings from public, anon, authenticated;
+grant all on app_settings to service_role;
+
+insert into app_settings (key, value) values ('r2_image_base', 'https://images.homelegance.work')
+on conflict (key) do nothing;
+
+create or replace function r2_url_encode(p_text text) returns text
+language plpgsql
+immutable
+as $$
+declare
+  v_out text := '';
+  v_ch  text;
+  v_b   bytea;
+  i     int;
+begin
+  -- like encodeURIComponent: letters, digits and - _ . ! ~ * ' ( ) stay, everything else becomes %XX per UTF-8 byte
+  for v_ch in select regexp_split_to_table(p_text, '') loop
+    if v_ch ~ '^[A-Za-z0-9_.!~*''()-]$' then
+      v_out := v_out || v_ch;
+    else
+      v_b := convert_to(v_ch, 'UTF8');
+      for i in 0 .. length(v_b) - 1 loop
+        v_out := v_out || '%' || upper(lpad(to_hex(get_byte(v_b, i)), 2, '0'));
+      end loop;
+    end if;
+  end loop;
+  return v_out;
+end;
+$$;
+
+create or replace function r2_public_url(p_key text) returns text
+language sql
+stable
+as $$
+  select rtrim((select value from app_settings where key = 'r2_image_base'), '/') || '/' ||
+         (select string_agg(r2_url_encode(seg), '/' order by ord)
+            from regexp_split_to_table(p_key, '/') with ordinality as t(seg, ord))
+$$;
+
+create or replace function product_image_urls(p_product_id uuid)
+returns table (seq int, url text)
+language sql
+stable
+as $$
+  with files as (
+    -- the same photo can sit in two folders of one marketplace (e.g. walmart/1198-1/... and walmart/1198/...):
+    -- one per file name, the newest upload
+    select distinct on (r.marketplace, r.file_name) r.marketplace, r.r2_key, r.file_name,
+           coalesce((regexp_match(r.file_name, '_(\d+)\.[A-Za-z0-9]+$'))[1]::int, 0) as n
+    from product_info_master p
+    join r2_media_files r on r.model_number = p.model_number
+    where p.id = p_product_id
+      and r.marketplace in ('walmart', 'wholesale')
+      and lower(r.r2_key) ~ '\.(jpe?g|png)$'
+    order by r.marketplace, r.file_name, r.uploaded_at desc
+  ), pick as (
+    select * from files where marketplace = 'walmart'
+    union all
+    select * from files where marketplace = 'wholesale' and not exists (select 1 from files where marketplace = 'walmart')
+  )
+  select (row_number() over (order by n, file_name))::int, r2_public_url(r2_key) from pick
+$$;
+
+revoke execute on function r2_url_encode(text), r2_public_url(text), product_image_urls(uuid) from public, anon, authenticated;
+grant execute on function r2_url_encode(text), r2_public_url(text), product_image_urls(uuid) to service_role;
+
+
+CREATE OR REPLACE FUNCTION public._mapping_eval_rule(p_product_id uuid, p_mapping_set_id uuid, p_rule jsonb, p_batch_item_id uuid DEFAULT NULL::uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+AS $function$
+declare
+  v_src_type text  := p_rule->>'source_type';
+  v_tr       text  := coalesce(nullif(p_rule->>'transform_code', ''), 'PASSTHROUGH');
+  v_cfg      jsonb := coalesce(p_rule->'transform_config', '{}'::jsonb);
+  v_scfg     jsonb := coalesce(p_rule->'source_config', '{}'::jsonb);
+  v_refs     jsonb := coalesce(p_rule->'source_refs', '[]'::jsonb);
+  v_facts    jsonb := '{}'::jsonb;
+  v_ref      text;
+  v_src      text;
+  v_val      text;
+  v_num      numeric;
+  v_operand  numeric;
+  v_n        int;
+  v_dec      int;
+  v_from     record;
+  v_to       record;
+  v_chain    uuid[];
+  v_mp       uuid;
+  v_listing  jsonb;
+  v_path     text;
+  v_col      text;
+  v_vals     jsonb;
+  v_skip     int;
+  v_max      int;
+begin
+  -- ===== å›ºå®šå€¼ =====
+  if v_src_type = 'STATIC' then
+    if nullif(p_rule->>'static_value', '') is null then
+      return jsonb_build_object('error', 'MISSING_PARAM', 'detail', 'static_value');
+    end if;
+    return jsonb_build_object('value', p_rule->>'static_value', 'facts', v_facts);
+  end if;
+
+  -- ===== äº§å“å›¾ç‰‡ =====
+  if v_src_type = 'ASSET' then
+    if p_rule->'expand_config' is not null and jsonb_typeof(p_rule->'expand_config') = 'object' then
+      -- å­ sheet é€è¡Œå±•å¼€ï¼šä»Žç¬¬ skip+1 å¼ å¼€å§‹ï¼Œæœ€å¤š max å¼ 
+      v_skip := coalesce((p_rule->'expand_config'->>'skip')::int, 0);
+      v_max  := coalesce((p_rule->'expand_config'->>'max')::int, 20);
+      select coalesce(jsonb_agg(x.source_url order by x.sequence_no), '[]'::jsonb) into v_vals
+        from (select i.url as source_url, i.seq as sequence_no from product_image_urls(p_product_id) i
+               where coalesce(v_scfg->>'asset_type', 'PRODUCT') = 'PRODUCT'
+               order by i.seq offset v_skip limit v_max) x;
+      if jsonb_array_length(v_vals) = 0 then
+        return jsonb_build_object('error', 'NO_IMAGE', 'facts', jsonb_build_object('start', v_skip + 1));
+      end if;
+      return jsonb_build_object('value', v_vals->>0, 'values', v_vals,
+                                'facts', jsonb_build_object('start', v_skip + 1, 'rows', jsonb_array_length(v_vals)));
+    end if;
+
+    v_n := greatest(coalesce((v_scfg->>'nth')::int, 1), 1);
+    select i.url into v_val
+      from product_image_urls(p_product_id) i
+     where coalesce(v_scfg->>'asset_type', 'PRODUCT') = 'PRODUCT'
+     order by i.seq
+     offset v_n - 1 limit 1;
+    v_facts := jsonb_build_object('nth', v_n);
+    if v_val is null then
+      return jsonb_build_object('error', 'NO_IMAGE', 'facts', v_facts);
+    end if;
+    return jsonb_build_object('value', v_val, 'facts', v_facts);
+  end if;
+
+  -- ===== å¥—è£…ç»„ä»¶ =====
+  if v_src_type = 'RELATION' then
+    if coalesce(v_cfg->>'mode', 'count') = 'count' then
+      select sum(r.quantity) into v_num
+        from product_relations r
+       where r.parent_product_id = p_product_id and r.active;
+      if v_num is null then
+        -- ä¸æ˜¯å¥—è£…ï¼šå®ƒè‡ªå·±å°±æ˜¯ 1 ä»¶
+        return jsonb_build_object('value', '1', 'facts', jsonb_build_object('single', true));
+      end if;
+      return jsonb_build_object('value', _fmt_num(v_num, null),
+                                'facts', jsonb_build_object('components', (
+                                  select count(*) from product_relations r
+                                   where r.parent_product_id = p_product_id and r.active)));
+    else
+      select string_agg(c.model_number
+                        || case when r.quantity is not null and r.quantity <> 1
+                                then ' x' || _fmt_num(r.quantity, null) else '' end,
+                        ', ' order by r.sequence_no nulls last, c.model_number)
+        into v_val
+        from product_relations r
+        join product_info_master c on c.id = r.child_product_id
+       where r.parent_product_id = p_product_id and r.active;
+      if v_val is null then
+        return jsonb_build_object('error', 'NO_COMPONENTS');
+      end if;
+      return jsonb_build_object('value', v_val, 'facts', v_facts);
+    end if;
+  end if;
+
+  -- ===== å·²å®¡æ ¸çš„ AI æ–‡æ¡ˆ =====
+  if v_src_type = 'GENERATED' then
+    if p_batch_item_id is not null then
+      select to_jsonb(rl) into v_listing
+        from reviewed_listings rl
+       where rl.batch_item_id = p_batch_item_id
+       order by rl.reviewed_at desc nulls last
+       limit 1;
+    else
+      -- é¢„è§ˆæ²¡æœ‰æ‰¹æ¬¡ï¼šå–è¿™ä¸ªäº§å“åœ¨è¯¥å¹³å°æœ€è¿‘ä¸€æ¬¡å®¡æ ¸è¿‡çš„æ–‡æ¡ˆ
+      -- ï¼ˆå­å¹³å°ç”¨æ¯å¹³å°çš„æ–‡æ¡ˆï¼Œæ¯”å¦‚ HD_ITEM_CREATE ç”¨ HD çš„ï¼‰
+      select _listing_marketplace(ms.marketplace_id) into v_mp from mapping_sets ms where ms.id = p_mapping_set_id;
+      select to_jsonb(rl) into v_listing
+        from reviewed_listings rl
+        join batch_items bi on bi.id = rl.batch_item_id
+        join batches b on b.id = bi.batch_id
+       where bi.product_id = p_product_id and b.marketplace_id = v_mp
+       order by rl.reviewed_at desc nulls last
+       limit 1;
+    end if;
+    if v_listing is null then
+      return jsonb_build_object('error', 'NO_LISTING');
+    end if;
+    v_path := ltrim(coalesce(p_rule->>'output_path', ''), '$.');
+    if v_path = 'romance_copy' then v_path := 'product_description'; end if;
+    if v_path = '' then
+      return jsonb_build_object('error', 'MISSING_PARAM', 'detail', 'output_path');
+    end if;
+    if v_path ~ '\[\d+\]$' then
+      v_col := split_part(v_path, '[', 1);
+      v_n   := (regexp_match(v_path, '\[(\d+)\]'))[1]::int;
+      -- feature_bullets æ˜¯æ¢è¡Œåˆ†éš”çš„æ•´å—æ–‡æœ¬ï¼ŒæŒ‰æ§½ä½æ‹†
+      v_val := (string_to_array(v_listing->>v_col, chr(10)))[v_n + 1];
+    else
+      v_val := v_listing->>v_path;
+    end if;
+    v_val := nullif(btrim(coalesce(v_val, '')), '');
+    v_facts := jsonb_build_object('listing_field', v_path, 'listing_id', v_listing->>'id');
+    if v_val is null then
+      return jsonb_build_object('error', 'NO_SOURCE_VALUE', 'facts', v_facts);
+    end if;
+    return jsonb_build_object('value', v_val, 'facts', v_facts);
+  end if;
+
+  if v_src_type <> 'CANONICAL' then
+    return jsonb_build_object('error', 'UNSUPPORTED', 'detail', v_src_type);
+  end if;
+
+  -- ===== å˜ä½“ä¸»ä»Žï¼ˆç»„å†…æŒ‰åž‹å·å­—ç¬¦ä¸²æŽ’åºå–åï¼Œè·¨æ‰¹æ¬¡æŒä¹…åŒ–ï¼‰=====
+  -- æ‹¦åœ¨é€šç”¨ CANONICAL å–å€¼æµç¨‹ä¹‹å‰ï¼švariant_group_key ä¸ºç©ºæ˜¯ã€Œä¸æ˜¯å˜ä½“ã€
+  -- è¿™ä¸ªæœ‰æ•ˆç»“æžœï¼Œä¸è¯¥èµ°ä¸‹é¢ã€Œæºå€¼ä¸ºç©ºå°±æŠ¥ NO_SOURCE_VALUEã€é‚£æ¡è·¯ã€‚
+  if v_tr = 'RANK_IN_GROUP' then
+    declare
+      v_mkt_id      uuid;
+      v_group_key   text;
+      v_role        text;
+      v_batch_id    uuid;
+      v_min_model   text;
+      v_this_model  text;
+      v_first_label text := coalesce(v_cfg->>'first', 'Primary Variant');
+      v_rest_label  text := coalesce(v_cfg->>'rest',  'Non-Primary Variant');
+      v_empty_label text := coalesce(v_cfg->>'empty', 'Not Variant');
+    begin
+      select ms.marketplace_id into v_mkt_id from mapping_sets ms where ms.id = p_mapping_set_id;
+      select p.variant_group_key, p.model_number into v_group_key, v_this_model
+        from product_info_master p where p.id = p_product_id;
+
+      if v_group_key is null then
+        return jsonb_build_object('value', v_empty_label, 'facts', jsonb_build_object('variant_group_key', null));
+      end if;
+
+      select pm.variant_role into v_role
+        from product_marketplaces pm
+       where pm.product_id = p_product_id and pm.marketplace_id = v_mkt_id;
+
+      if v_role is null then
+        if exists (
+          select 1 from product_marketplaces pm
+          join product_info_master p on p.id = pm.product_id
+         where p.variant_group_key = v_group_key
+           and pm.marketplace_id = v_mkt_id
+           and pm.variant_role = 'PRIMARY'
+        ) then
+          -- è¿™ä¸€ç»„åœ¨è¿™ä¸ªå¹³å°å·²ç»æœ‰äººæ˜¯ Product äº†ï¼Œä¸ç®¡æ˜¯ä¸æ˜¯å­—æ¯åºæ›´é å‰
+          v_role := 'NON_PRIMARY';
+        elsif p_batch_item_id is not null then
+          -- è¿˜æ²¡äººæ˜¯ Productï¼šåªåœ¨æ­£å¼å¯¼å‡ºæ—¶å†³å®šï¼Œæ¯”è¾ƒèŒƒå›´æ˜¯åŒä¸€æ‰¹æ¬¡é‡Œ
+          -- åŒç»„çš„åž‹å·ï¼ˆä¸æ˜¯æ•´ä¸ª catalog â€”â€” å­—æ¯åºæ›´é å‰ä½†ä»Žæ²¡ä¸Šè¿‡è¿™ä¸ª
+          -- å¹³å°çš„å…„å¼Ÿåž‹å·ï¼Œä¸è¯¥æ°¸è¿œå¡ä½è¿™ä¸€ç»„é€‰ä¸å‡º Productï¼‰ã€‚
+          select b.id into v_batch_id
+            from batch_items bi join batches b on b.id = bi.batch_id
+           where bi.id = p_batch_item_id;
+          select min(p.model_number) into v_min_model
+            from batch_items bi2
+            join product_info_master p on p.id = bi2.product_id
+           where bi2.batch_id = v_batch_id and p.variant_group_key = v_group_key;
+          v_role := case when v_min_model = v_this_model then 'PRIMARY' else 'NON_PRIMARY' end;
+        end if;
+
+        -- è½åº“ï¼šåªæœ‰æ­£å¼å¯¼å‡ºï¼ˆæœ‰ batch_item_idï¼‰æ‰å†™ï¼Œé¢„è§ˆåªç®—ä¸å­˜ â€”â€” å¦åˆ™
+        -- å…‰æ˜¯ç‚¹å¼€å­—æ®µå¯¹ç…§é¡µçš„ä¾‹å­çœ‹çœ‹ï¼Œå°±ä¼šæŠŠæŸä¸ªåž‹å·æ°¸ä¹…å®šæˆ Productã€‚
+        -- WHERE å«è¯­å¥é˜²ä¸€æ‰‹åŒä¸€äº‹åŠ¡é‡Œè¢«åˆ«çš„è°ƒç”¨æŠ¢å…ˆå†™è¿‡ã€‚
+        if v_role is not null and p_batch_item_id is not null then
+          insert into product_marketplaces (product_id, marketplace_id, variant_role)
+          values (p_product_id, v_mkt_id, v_role)
+          on conflict (product_id, marketplace_id) do update
+            set variant_role = excluded.variant_role
+          where product_marketplaces.variant_role is null;
+        end if;
+      end if;
+
+      return jsonb_build_object(
+        'value', case v_role
+                   when 'PRIMARY'     then v_first_label
+                   when 'NON_PRIMARY' then v_rest_label
+                   -- é¢„è§ˆã€è¿˜æ²¡äººæ˜¯ Productï¼šä¹è§‚å±•ç¤ºã€Œå¦‚æžœçŽ°åœ¨å®šæ¡ˆä¼šæ˜¯ä»€ä¹ˆæ ·ã€ï¼Œä¸è½åº“
+                   else v_first_label
+                 end,
+        'facts', jsonb_build_object(
+          'variant_group_key', v_group_key,
+          'variant_role', v_role,
+          'finalized', p_batch_item_id is not null
+        )
+      );
+    end;
+  end if;
+
+  -- ===== ä»Žäº§å“èµ„æ–™å–å€¼ =====
+
+  -- æ‹¼æŽ¥ï¼šæ¨¡æ¿é‡Œ {å­—æ®µç } é€ä¸ªæ›¿æ¢
+  if v_tr = 'TEXT_TEMPLATE' then
+    v_val := v_cfg->>'template';
+    if nullif(btrim(coalesce(v_val, '')), '') is null then
+      return jsonb_build_object('error', 'MISSING_PARAM', 'detail', 'template');
+    end if;
+    for v_ref in
+      select distinct m[1] from regexp_matches(v_val, '\{([a-z0-9_]+)\}', 'g') as m
+    loop
+      v_src := _product_fact(p_product_id, v_ref);
+      v_facts := v_facts || jsonb_build_object(v_ref, v_src);
+      v_val := replace(v_val, '{' || v_ref || '}', coalesce(v_src, ''));
+    end loop;
+    v_val := nullif(btrim(regexp_replace(v_val, '\s+', ' ', 'g')), '');
+    if v_val is null then
+      return jsonb_build_object('error', 'NO_SOURCE_VALUE', 'facts', v_facts);
+    end if;
+    return jsonb_build_object('value', v_val, 'facts', v_facts);
+  end if;
+
+  v_ref := v_refs->>0;
+  if nullif(v_ref, '') is null then
+    return jsonb_build_object('error', 'MISSING_PARAM', 'detail', 'source_field');
+  end if;
+  v_src := _product_fact(p_product_id, v_ref);
+  v_facts := jsonb_build_object(v_ref, v_src);
+  if nullif(btrim(coalesce(v_src, '')), '') is null then
+    return jsonb_build_object('error', 'NO_SOURCE_VALUE', 'facts', v_facts);
+  end if;
+
+  case v_tr
+    when 'PASSTHROUGH' then
+      v_val := v_src;
+
+    when 'REGEX_EXTRACT' then
+      v_num := _nth_number(v_src, (v_cfg->>'nth')::int);
+      if v_num is null then
+        return jsonb_build_object('error', 'NTH_NUMBER_MISSING', 'facts', v_facts,
+                                  'detail', coalesce(v_cfg->>'nth', '1'));
+      end if;
+      v_val := _fmt_num(v_num, null);
+
+    when 'ARITHMETIC' then
+      v_num := _nth_number(v_src, (v_cfg->>'nth')::int);
+      if v_num is null then
+        return jsonb_build_object('error', 'NOT_A_NUMBER', 'facts', v_facts);
+      end if;
+      v_operand := nullif(v_cfg->>'operand', '')::numeric;
+      if v_operand is null or coalesce(v_cfg->>'op', '') not in ('*', '/', '+', '-') then
+        return jsonb_build_object('error', 'MISSING_PARAM', 'detail', 'op/operand', 'facts', v_facts);
+      end if;
+      if v_cfg->>'op' = '/' and v_operand = 0 then
+        return jsonb_build_object('error', 'MISSING_PARAM', 'detail', 'divide_by_zero', 'facts', v_facts);
+      end if;
+      v_num := case v_cfg->>'op'
+                 when '*' then v_num * v_operand
+                 when '/' then v_num / v_operand
+                 when '+' then v_num + v_operand
+                 when '-' then v_num - v_operand
+               end;
+      v_dec := nullif(v_cfg->>'decimals', '')::int;
+      v_val := _fmt_num(v_num, v_dec);
+
+    when 'UNIT_CONVERT' then
+      v_num := _nth_number(v_src, (v_cfg->>'nth')::int);
+      if v_num is null then
+        return jsonb_build_object('error', 'NOT_A_NUMBER', 'facts', v_facts);
+      end if;
+      select * into v_from from _unit_to_base(v_cfg->>'from');
+      select * into v_to   from _unit_to_base(v_cfg->>'to');
+      if v_from.dim is null or v_to.dim is null then
+        return jsonb_build_object('error', 'MISSING_PARAM', 'detail', 'unit', 'facts', v_facts);
+      end if;
+      if v_from.dim <> v_to.dim then
+        return jsonb_build_object('error', 'UNIT_MISMATCH', 'facts', v_facts);
+      end if;
+      v_dec := nullif(v_cfg->>'decimals', '')::int;
+      v_val := _fmt_num(v_num * v_from.factor / v_to.factor, v_dec);
+
+    when 'LOOKUP' then
+      with recursive chain as (
+        select id, parent_mapping_set_id from mapping_sets where id = p_mapping_set_id
+        union all
+        select ms.id, ms.parent_mapping_set_id from mapping_sets ms join chain c on ms.id = c.parent_mapping_set_id
+      )
+      select array_agg(id) into v_chain from chain;
+
+      select vm.target_value into v_val
+        from value_mappings vm
+       where vm.mapping_set_id = any(v_chain)
+         and vm.target_field_key = p_rule->>'target_field_key'
+         and vm.active
+         and (   (vm.match_type = 'EXACT'      and vm.source_value = v_src)
+              or (vm.match_type = 'NORMALIZED' and upper(btrim(vm.source_value)) = upper(btrim(v_src))))
+       order by vm.priority
+       limit 1;
+      if v_val is null then
+        return jsonb_build_object('error', 'VALUE_UNMAPPED', 'detail', v_src, 'facts', v_facts);
+      end if;
+
+    else
+      return jsonb_build_object('error', 'UNSUPPORTED', 'detail', v_tr, 'facts', v_facts);
+  end case;
+
+  return jsonb_build_object('value', v_val, 'facts', v_facts);
+end;
+$function$;
+
+
+CREATE OR REPLACE FUNCTION public.wf2_generate_field_values(p_batch_item_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+AS $function$
+declare
+  v_item          record;
+  v_primary_sheet text;
+  v_rule          record;
+  v_sheet         text;
+  v_mf            record;
+  v_asset         record;
+  v_res           jsonb;
+  v_err           text;
+  v_val           text;
+  v_bad           text;
+  v_row_idx       int;
+  v_skip          int;
+  v_max           int;
+  v_value_type    text;
+  v_written       int := 0;
+  v_skipped       int := 0;
+  v_issues        int := 0;
+begin
+  select bi.id, bi.batch_id, bi.product_id, bi.template_version_id, bi.mapping_set_id,
+         b.marketplace_id
+    into v_item
+    from batch_items bi
+    join batches b on b.id = bi.batch_id
+   where bi.id = p_batch_item_id;
+
+  if not found then
+    raise exception 'batch_item 不存在: %', p_batch_item_id;
+  end if;
+  if v_item.product_id is null then
+    return jsonb_build_object('error', 'batch_item 没有关联产品，先跑 Workflow 1');
+  end if;
+
+  -- 总是按分类重新解析：类目专属的模板/映射优先于平台级的
+  -- （类目映射集的 parent 就是平台级映射集，用前者是严格超集）
+  declare
+    v_cat_id uuid;
+    v_tv_id  uuid;
+    v_ms_id  uuid;
+  begin
+    v_cat_id := resolve_marketplace_category(v_item.product_id, v_item.marketplace_id);
+
+    -- 分类路由不到就必须停下，预设的 template_version_id 不可信
+    -- （实测出现过沙发沿用 Accent Chair 模板，值本身没错但落在错误的模板上）
+    if v_cat_id is null then
+      insert into batch_issues (batch_id, batch_item_id, stage, issue_type, severity, message)
+      values (v_item.batch_id, p_batch_item_id, 'WF2', 'CATEGORY_UNMAPPED', 'BLOCKING',
+              format('产品分类 (%s / %s) 在该平台没有对应的模板分类，无法决定用哪套模板',
+                     coalesce((select internal_category  from product_info_master where id = v_item.product_id), '?'),
+                     coalesce((select internal_item_type from product_info_master where id = v_item.product_id), '?')));
+      update batch_items set workflow2_status = 'FAILED' where id = p_batch_item_id;
+      return jsonb_build_object('error', 'CATEGORY_UNMAPPED');
+    end if;
+
+    select tv.id into v_tv_id from template_versions tv
+     where tv.marketplace_category_id = v_cat_id and tv.status = 'ACTIVE'
+     order by tv.version desc limit 1;
+    select ms.id into v_ms_id from mapping_sets ms
+     where ms.marketplace_category_id = v_cat_id and ms.status = 'ACTIVE'
+     order by ms.version desc limit 1;
+
+    update batch_items bi
+       set marketplace_category_id = v_cat_id,
+           template_version_id = coalesce(v_tv_id, bi.template_version_id),
+           mapping_set_id      = coalesce(v_ms_id, bi.mapping_set_id)
+     where bi.id = p_batch_item_id;
+
+    select bi.id, bi.batch_id, bi.product_id, bi.template_version_id, bi.mapping_set_id,
+           b.marketplace_id
+      into v_item
+      from batch_items bi join batches b on b.id = bi.batch_id
+     where bi.id = p_batch_item_id;
+  end;
+
+  if v_item.template_version_id is null or v_item.mapping_set_id is null then
+    insert into batch_issues (batch_id, batch_item_id, stage, issue_type, severity, message)
+    values (v_item.batch_id, p_batch_item_id, 'WF2', 'TEMPLATE_MAPPING_MISSING', 'BLOCKING',
+            '该分类还没有启用的模板版本或映射集');
+    return jsonb_build_object('error', 'TEMPLATE_MAPPING_MISSING');
+  end if;
+
+  select s->>'name' into v_primary_sheet
+    from template_versions tv, jsonb_array_elements(tv.sheets) s
+   where tv.id = v_item.template_version_id and s->>'role' = 'PRIMARY'
+   limit 1;
+
+  for v_rule in select * from effective_mapping_rules(v_item.mapping_set_id)
+  loop
+    v_sheet := case when v_rule.target_sheet = 'PRIMARY' then v_primary_sheet else v_rule.target_sheet end;
+
+    select mf.id, mf.allowed_values, mf.is_multi_value, mf.value_delimiter into v_mf
+      from marketplace_fields mf
+     where mf.template_version_id = v_item.template_version_id
+       and mf.sheet_name = v_sheet
+       and mf.field_key = v_rule.target_field_key
+       and mf.field_instance = v_rule.target_field_instance
+       and mf.active
+     limit 1;
+    if v_mf.id is null then
+      v_skipped := v_skipped + 1;
+      continue;
+    end if;
+
+    -- ===== 子 sheet 逐行展开（图片 / 每行都要带的联结字段）=====
+    if v_rule.expand_config is not null then
+      v_skip := coalesce((v_rule.expand_config->>'skip')::int, 0);
+      v_max  := coalesce((v_rule.expand_config->>'max')::int, 999);
+      v_row_idx := 0;
+      for v_asset in
+        select i.url as source_url, i.seq as sequence_no
+          from product_image_urls(v_item.product_id) i
+         where coalesce(v_rule.expand_config->'filter'->>'asset_type',
+                        v_rule.source_config->>'asset_type', 'PRODUCT') = 'PRODUCT'
+         order by i.seq offset v_skip limit v_max
+      loop
+        if v_rule.source_type = 'ASSET' then
+          v_val := v_asset.source_url;
+          v_value_type := 'ASSET';
+        else
+          v_val := _product_fact(v_item.product_id, v_rule.source_refs->>0);
+          v_value_type := 'CANONICAL';
+        end if;
+        insert into batch_field_values
+          (batch_item_id, marketplace_field_id, mapping_rule_id, sheet_key, row_index,
+           field_instance, value_type, source_facts, system_value, final_value, export_text)
+        values
+          (p_batch_item_id, v_mf.id, v_rule.rule_id, v_sheet, v_row_idx,
+           v_rule.target_field_instance, v_value_type,
+           jsonb_build_object('asset_seq', v_asset.sequence_no),
+           to_jsonb(v_val), to_jsonb(v_val), v_val)
+        on conflict (batch_item_id, sheet_key, row_index, marketplace_field_id) do update set
+          mapping_rule_id = excluded.mapping_rule_id, value_type = excluded.value_type,
+          source_facts = excluded.source_facts, system_value = excluded.system_value,
+          final_value = excluded.final_value, export_text = excluded.export_text;
+        v_written := v_written + 1;
+        v_row_idx := v_row_idx + 1;
+      end loop;
+      continue;
+    end if;
+
+    -- ===== 单值字段：统一求值 =====
+    v_res := _mapping_eval_rule(v_item.product_id, v_item.mapping_set_id, to_jsonb(v_rule), p_batch_item_id);
+    v_err := v_res->>'error';
+
+    if v_err is not null then
+      if v_err in ('NO_SOURCE_VALUE', 'NO_IMAGE', 'NO_COMPONENTS') then
+        v_skipped := v_skipped + 1;          -- 源头没有数据：这一格留空
+        continue;
+      end if;
+      insert into batch_issues (batch_id, batch_item_id, stage, issue_type, severity,
+                                field_key, message, current_value)
+      values (v_item.batch_id, p_batch_item_id, 'WF2',
+              case v_err
+                when 'VALUE_UNMAPPED'     then 'VALUE_UNMAPPED'
+                when 'NO_LISTING'         then 'LISTING_CONTENT_MISSING'
+                when 'NOT_A_NUMBER'       then 'SOURCE_FORMAT_UNEXPECTED'
+                when 'NTH_NUMBER_MISSING' then 'SOURCE_FORMAT_UNEXPECTED'
+                else 'RULE_CONFIG_INVALID'
+              end,
+              case when v_err in ('NOT_A_NUMBER', 'NTH_NUMBER_MISSING') then 'WARNING' else 'BLOCKING' end,
+              v_rule.target_field_key,
+              case v_err
+                when 'VALUE_UNMAPPED' then format('值 "%s" 在对照表里还没有翻译成平台允许的值', v_res->>'detail')
+                when 'NO_LISTING'     then '这个 item 在 reviewed_listings 里没有已审核的文案'
+                else format('规则求值失败：%s %s', v_err, coalesce(v_res->>'detail', ''))
+              end,
+              v_res->'facts');
+      v_issues := v_issues + 1;
+      v_skipped := v_skipped + 1;
+      continue;
+    end if;
+
+    v_val := v_res->>'value';
+    v_value_type := case
+      when v_rule.source_type = 'STATIC'    then 'STATIC'
+      when v_rule.source_type = 'GENERATED' then 'GENERATED'
+      when v_rule.source_type = 'ASSET'     then 'ASSET'
+      when v_rule.source_type = 'RELATION'  then 'RELATION'
+      when v_rule.transform_code = 'PASSTHROUGH' then 'CANONICAL'
+      else 'COMPUTED'
+    end;
+
+    -- 平台只接受固定选项的字段：结果不在选项里就警告（值仍写入，交人工判断）
+    if v_mf.allowed_values is not null and jsonb_array_length(v_mf.allowed_values) > 0 then
+      select string_agg(part, ', ') into v_bad
+        from (select btrim(p) as part
+                from unnest(case when v_mf.is_multi_value
+                                 then string_to_array(v_val, coalesce(v_mf.value_delimiter, ';'))
+                                 else array[v_val] end) p) x
+       where part <> '' and not jsonb_exists(v_mf.allowed_values, part);
+      if v_bad is not null then
+        insert into batch_issues (batch_id, batch_item_id, stage, issue_type, severity, field_key, message, current_value)
+        values (v_item.batch_id, p_batch_item_id, 'WF2', 'INVALID_ALLOWED_VALUE', 'WARNING',
+                v_rule.target_field_key,
+                format('"%s" 不在平台允许的选项里，平台可能退回', v_bad), to_jsonb(v_val));
+        v_issues := v_issues + 1;
+      end if;
+    end if;
+
+    insert into batch_field_values
+      (batch_item_id, marketplace_field_id, mapping_rule_id, sheet_key, row_index,
+       field_instance, value_type, source_facts, system_value, final_value, export_text)
+    values
+      (p_batch_item_id, v_mf.id, v_rule.rule_id, v_sheet, 0,
+       v_rule.target_field_instance, v_value_type, coalesce(v_res->'facts', '{}'::jsonb),
+       to_jsonb(v_val), to_jsonb(v_val), v_val)
+    on conflict (batch_item_id, sheet_key, row_index, marketplace_field_id) do update set
+      mapping_rule_id = excluded.mapping_rule_id, value_type = excluded.value_type,
+      source_facts = excluded.source_facts, system_value = excluded.system_value,
+      final_value = excluded.final_value, export_text = excluded.export_text;
+    v_written := v_written + 1;
+  end loop;
+
+  update batch_items
+     set workflow2_status = case when v_issues > 0 then 'NEEDS_REVIEW' else 'GENERATED' end
+   where id = p_batch_item_id;
+
+  return jsonb_build_object('written', v_written, 'skipped', v_skipped, 'issues', v_issues);
+end;
+$function$;
+
+
+CREATE OR REPLACE FUNCTION public.mapping_ai_context(p_mapping_set_id uuid, p_limit integer DEFAULT 12)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_set      record;
+  v_tv       uuid;
+  v_primary  text;
+  v_chain    uuid[];
+  v_prods    uuid[];
+  v_fields   jsonb;
+  v_remain   int;
+  v_catalog  jsonb;
+  v_examples jsonb;
+  v_listings int;
+  v_imgs     int;
+  v_setsn    int;
+begin
+  if not current_role_is(array['editor','admin']) then
+    raise exception '需要编辑权限' using errcode = '42501';
+  end if;
+
+  select ms.id, ms.mapping_code, ms.marketplace_id, ms.marketplace_category_id, ms.parent_mapping_set_id,
+         m.marketplace_code, m.marketplace_name, mc.category_name
+    into v_set
+    from mapping_sets ms
+    join marketplaces m on m.id = ms.marketplace_id
+    left join marketplace_categories mc on mc.id = ms.marketplace_category_id
+   where ms.id = p_mapping_set_id;
+  if v_set.marketplace_category_id is null then
+    raise exception '只能在类目的映射集上起草' using errcode = '22023';
+  end if;
+
+  select tv.id into v_tv from template_versions tv
+   where tv.marketplace_category_id = v_set.marketplace_category_id and tv.status = 'ACTIVE'
+   order by tv.version desc limit 1;
+  v_primary := _mapping_primary_sheet(v_tv);
+  v_chain   := _mapping_chain(p_mapping_set_id);
+  v_prods   := array(select _mapping_set_products(p_mapping_set_id, 300));
+
+  -- 待起草的格子：没有生效规则、链上也没有建议过（采用/拒绝过的都不再提）
+  -- 子表只处理图片表：其余子表（纸箱、文件、视频）目前没有对应的数据来源
+  with er as (select * from effective_mapping_rules(p_mapping_set_id)),
+  f as (
+    select mf.*, case when mf.sheet_name = v_primary then 'PRIMARY' else mf.sheet_name end as lsheet
+      from marketplace_fields mf
+     where mf.template_version_id = v_tv and mf.active
+  ),
+  stats as (
+    select mf2.field_key,
+           count(distinct mf2.template_version_id) as n_tpl,
+           count(distinct coalesce(mf2.allowed_values, '[]'::jsonb)) as n_av
+      from marketplace_fields mf2
+      join template_versions tv2 on tv2.id = mf2.template_version_id and tv2.status = 'ACTIVE'
+     where tv2.marketplace_id = v_set.marketplace_id and mf2.active
+     group by 1
+  ),
+  todo as (
+    select f.*, st.n_tpl, st.n_av
+      from f
+      left join stats st on st.field_key = f.field_key
+     where (f.lsheet = 'PRIMARY' or f.sheet_name ilike '%image%')
+       and not exists (select 1 from er
+                        where er.target_sheet = f.lsheet and er.target_field_key = f.field_key
+                          and er.target_field_instance = f.field_instance)
+       and not exists (select 1 from mapping_rule_proposals pr
+                        where pr.mapping_set_id = any(v_chain) and pr.kind <> 'VALUES'
+                          and pr.target_sheet = f.lsheet and pr.target_field_key = f.field_key
+                          and pr.target_field_instance = f.field_instance)
+  )
+  select (select count(*) from todo),
+         (select coalesce(jsonb_agg(x.j order by x.ord1, x.ord2, x.ord3), '[]'::jsonb)
+            from (select jsonb_build_object(
+                           'sheet', t.lsheet, 'sheet_name', t.sheet_name,
+                           'key', t.field_key, 'inst', t.field_instance,
+                           'name', t.display_name, 'group', t.field_group,
+                           'help', left(t.help_text, 400),
+                           'type', t.data_type, 'type_raw', left(t.data_type_raw, 120), 'unit', t.unit,
+                           'req', t.requirement_level, 'multi', t.is_multi_value, 'delim', t.value_delimiter,
+                           'allowed', coalesce(t.allowed_values, '[]'::jsonb),
+                           'default', t.default_value,
+                           'n_tpl', coalesce(t.n_tpl, 1), 'av_same', coalesce(t.n_av, 1) = 1) as j,
+                         case t.requirement_level when 'MANDATORY' then 0 when 'CONDITIONAL' then 1
+                                                  when 'RECOMMENDED' then 2 else 3 end as ord1,
+                         (t.lsheet <> 'PRIMARY')::int as ord2,
+                         t.column_index as ord3
+                    from todo t
+                   order by 2, 3, 4
+                   limit greatest(p_limit, 0)) x)
+    into v_remain, v_fields;
+
+  -- 产品资料目录：这个类目的产品在每个字段上有多少有值、最常见的几个写法
+  with vals as (
+    select cf.field_code, nullif(btrim(_product_fact(pid, cf.field_code)), '') as v
+      from unnest(v_prods) pid
+      cross join canonical_fields cf
+     where cf.active
+  ),
+  -- distinct：有几种不同写法。写法很多的是长文本（简述、卖点），不能用查对照表
+  cnt as (select field_code, count(v) as filled, count(distinct upper(v)) as n_distinct from vals group by 1),
+  top as (
+    select field_code, jsonb_agg(left(v, 120) order by c desc) as samples
+      from (select field_code, v, count(*) as c,
+                   row_number() over (partition by field_code order by count(*) desc) as rn
+              from vals where v is not null group by 1, 2) t
+     where rn <= 4
+     group by 1
+  )
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'code', cf.field_code, 'name', cf.display_name, 'type', cf.data_type,
+           'unit', nullif(cf.default_unit, ''), 'filled', coalesce(cnt.filled, 0),
+           'distinct', coalesce(cnt.n_distinct, 0),
+           'samples', coalesce(top.samples, '[]'::jsonb)) order by cf.field_code), '[]'::jsonb)
+    into v_catalog
+    from canonical_fields cf
+    left join cnt on cnt.field_code = cf.field_code
+    left join top on top.field_code = cf.field_code
+   where cf.active;
+
+  select count(distinct bi.product_id) into v_listings
+    from reviewed_listings rl
+    join batch_items bi on bi.id = rl.batch_item_id
+    join batches b on b.id = bi.batch_id
+   where b.marketplace_id = _listing_marketplace(v_set.marketplace_id) and bi.product_id = any(v_prods);
+  select count(*) into v_imgs
+    from unnest(v_prods) as pid
+   where exists (select 1 from product_image_urls(pid));
+  select count(distinct r.parent_product_id) into v_setsn
+    from product_relations r
+   where r.parent_product_id = any(v_prods) and r.active;
+
+  -- 已采用的规则当范例：同平台优先
+  select coalesce(jsonb_agg(x), '[]'::jsonb) into v_examples
+    from (select m.marketplace_code as mp, r.target_sheet as sheet, r.target_field_key as key,
+                 (select mf.display_name from marketplace_fields mf
+                   where mf.marketplace_id = ms.marketplace_id and mf.field_key = r.target_field_key
+                   limit 1) as name,
+                 r.source_type, r.transform_code, r.source_refs, r.source_config, r.transform_config,
+                 r.static_value, r.output_path
+            from mapping_rules r
+            join mapping_sets ms on ms.id = r.mapping_set_id
+            join marketplaces m on m.id = ms.marketplace_id
+           where r.active
+           order by (ms.marketplace_id = v_set.marketplace_id) desc, r.updated_at desc
+           limit 60) x;
+
+  return jsonb_build_object(
+    'set', jsonb_build_object('id', v_set.id, 'code', v_set.mapping_code,
+                              'marketplace', v_set.marketplace_code, 'marketplace_name', v_set.marketplace_name,
+                              'category', v_set.category_name, 'common_id', v_set.parent_mapping_set_id),
+    'fields', v_fields,
+    'remaining', v_remain,
+    'products', coalesce(array_length(v_prods, 1), 0),
+    'listings', v_listings,
+    'with_images', v_imgs,
+    'sets', v_setsn,
+    'catalog', v_catalog,
+    'examples', v_examples);
+end;
+$function$;
+
+
+-- =============================================================
+-- FILE: 158_clear_website_image_links.sql
+-- =============================================================
+-- =============================================================
+-- 158_clear_website_image_links.sql · The website's image links are gone
+--
+-- product_assets held 70,448 image links from the website export's "Image Link" sheet (www.homelegance.com /
+-- nj.homelegance.com URLs). Image columns read R2 now (sql/157) and no function, view or page reads this table
+-- any more, so the rows are removed. The table stays (empty) for assets the system itself generates.
+--
+-- truncate, not delete: parent_asset_id is a self-referencing foreign key without an index, so a row-by-row
+-- delete scans the table for every row and runs into the 8s statement limit.
+-- =============================================================
+
+truncate table product_assets;
+
+
+-- =============================================================
+-- FILE: 159_all_erp_upcs.sql
+-- =============================================================
+-- =============================================================
+-- 159_all_erp_upcs.sql · Every barcode the ERP lists is searchable, not only the HMLG one
+--
+-- The ERP's UPC_Code / UPC Code Type are parallel " / " lists: the product's own barcode (HMLG) and the
+-- ones each marketplace uses (WFAIR, AMZLEX, OVSTK, WMDV, HOMDP, CYMAX, CLICK, LEXICON, ...). A set's own line has
+-- only the marketplace ones (no HMLG, and no multi-carton master_upc: the ERP has none), so a lookup by UPC could
+-- not find a new set, nor a product asked for by its Amazon or Wayfair code.
+--
+-- product_upc_codes keeps every (type, code) pair of an ERP line, replaced as a whole each time the product is
+-- applied. wf_lookup_model_numbers_by_upc and wf_lookup_model_upcs (what dropbox-export reads) search it in
+-- addition to upc / master_upc; their old results come first and unchanged.
+-- =============================================================
+
+create table product_upc_codes (
+  product_id  uuid not null references product_info_master(id) on delete cascade,
+  code_type   text not null,
+  upc         text not null,
+  primary key (product_id, code_type, upc)
+);
+create index ix_puc_upc on product_upc_codes(upc);
+
+comment on table product_upc_codes is
+  'Every barcode of an ERP line with the ERP''s own code type (HMLG, WFAIR, AMZLEX, ...). Written by erp_write_products; replaced per product. Searched by the UPC lookups next to product_info_master.upc / master_upc.';
+
+alter table product_upc_codes enable row level security;
+revoke all on product_upc_codes from public, anon, authenticated;
+grant all on product_upc_codes to service_role;
+
+
+CREATE OR REPLACE FUNCTION public.erp_catalog_payload(p_ids uuid[])
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE
+AS $function$
+  with pick as (
+    -- the same model can have several lines (standalone, and under each set it belongs to); one carries the product facts
+    select distinct on (r.model_number) r.model_number, r.raw
+    from erp_catalog_raw r
+    where r.id = any (p_ids)
+    order by r.model_number, (r.row_kind = 'SINGLE') desc, r.last_changed_at desc
+  ), vals as (
+    select p.model_number, m.target_key, m.slot,
+           coalesce(vm.to_value, p.raw->>m.erp_column) as v
+    from pick p
+    join erp_field_map m on m.active
+    left join erp_value_map vm on vm.erp_column = m.erp_column and vm.from_value = p.raw->>m.erp_column
+    where nullif(btrim(coalesce(vm.to_value, p.raw->>m.erp_column)), '') is not null
+  )
+  select coalesce(jsonb_agg(
+      jsonb_build_object('model', p.model_number)
+      || coalesce((select jsonb_object_agg(v.target_key, btrim(v.v)) from vals v
+                    where v.model_number = p.model_number and v.slot is null), '{}'::jsonb)
+      || jsonb_build_object(
+           'features', coalesce((select jsonb_agg(btrim(v.v) order by v.slot) from vals v
+                                  where v.model_number = p.model_number and v.target_key = 'features'), '[]'::jsonb),
+           'additional_dimensions', coalesce((select jsonb_agg(btrim(v.v) order by v.slot) from vals v
+                                  where v.model_number = p.model_number and v.target_key = 'additional_dimensions'), '[]'::jsonb))
+      || coalesce((
+           -- UPC_Code and UPC Code Type are parallel " / " lists; the HMLG entry is the product's own barcode.
+           -- The marketplace-specific entries stay in the raw row.
+           select jsonb_build_object('upc', btrim(u.val))
+           from unnest(string_to_array(p.raw->>'UPC_Code', '/')) with ordinality as u(val, i)
+           join unnest(string_to_array(p.raw->>'UPC Code Type', '/')) with ordinality as t(typ, j) on t.j = u.i
+           where btrim(t.typ) = 'HMLG' and btrim(u.val) <> ''
+           limit 1), '{}'::jsonb)
+      || jsonb_build_object('upcs', coalesce((
+           -- every (type, code) pair, for product_upc_codes
+           select jsonb_agg(distinct jsonb_build_object('type', btrim(t.typ), 'upc', btrim(u.val)))
+           from unnest(string_to_array(p.raw->>'UPC_Code', '/')) with ordinality as u(val, i)
+           join unnest(string_to_array(p.raw->>'UPC Code Type', '/')) with ordinality as t(typ, j) on t.j = u.i
+           where btrim(u.val) <> '' and btrim(t.typ) <> ''), '[]'::jsonb))
+    ), '[]'::jsonb)
+  from pick p;
+$function$;
+
+
+CREATE OR REPLACE FUNCTION public.erp_write_products(p_rows jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+AS $function$
+declare
+  v_pim_written     int := 0;
+  v_upc_written     int := 0;
+  v_upc_skipped     int := 0;
+  v_attr_written    int := 0;
+  v_extra_written   int := 0;
+  v_total_rows      int;
+  v_variant_groups   jsonb;
+begin
+  v_total_rows := jsonb_array_length(coalesce(p_rows, '[]'::jsonb));
+  if v_total_rows = 0 then
+    raise exception 'No rows to import.';
+  end if;
+
+  -- One row per model, keeping the last occurrence if the file somehow
+  -- repeats a model number (ON CONFLICT ... DO UPDATE cannot touch the same
+  -- row twice in one statement).
+  create temporary table tmp_import_rows on commit drop as
+  select distinct on (model_number) *
+  from (
+    select
+      r.elem->>'model'               as model_number,
+      r.elem->>'description'          as description,
+      r.elem->>'long_description'     as long_description,
+      r.elem->>'categories'           as internal_category_raw,
+      btrim(r.elem->>'collection', '; ') as collection_name,
+      r.elem->>'setup_size'           as setup_size_raw,
+      r.elem->>'carton_dimension'     as carton_dimension_raw,
+      nullif(r.elem->>'cbf', '')::numeric                as cbf,
+      nullif(r.elem->>'gross_weight', '')::numeric        as gross_weight,
+      nullif(r.elem->>'net_weight', '')::numeric          as net_weight,
+      r.elem->>'pcs'                  as pcs_raw,
+      r.elem->>'freight'              as freight_type_raw,
+      coalesce((
+        select array_agg(x) from jsonb_array_elements_text(coalesce(r.elem->'features', '[]'::jsonb)) x
+      ), '{}') as features,
+      r.elem->>'fabric_color'         as fabric_color,
+      r.elem->>'fabric_content'       as fabric_content,
+      r.elem->>'fabric_cleaning_code' as fabric_cleaning_code,
+      r.elem->>'fabric_type'          as fabric_type,
+      r.elem->>'country'              as country_of_origin,
+      nullif(r.elem->>'unit_price', '')::numeric          as unit_price,
+      nullif(r.elem->>'promo_price', '')::numeric         as promo_price,
+      nullif(r.elem->>'upc', '')      as upc,
+      coalesce(r.elem->'upcs', '[]'::jsonb) as upcs,
+      coalesce(r.elem->'additional_dimensions', '[]'::jsonb) as additional_dimensions,
+      r.ord                           as ord
+    from jsonb_array_elements(p_rows) with ordinality as r(elem, ord)
+    where nullif(r.elem->>'model', '') is not null
+  ) x
+  order by model_number, ord desc;
+
+  -- ---- product_info_master, NEVER_OVERWRITE_WITH_NULL ----
+  insert into product_info_master (
+    model_number, description, long_description, internal_category_raw, collection_name,
+    setup_size_raw, carton_dimension_raw, cbf, gross_weight, net_weight, pcs_raw, freight_type_raw,
+    features, fabric_color, fabric_content, fabric_cleaning_code, fabric_type, country_of_origin,
+    unit_price, promo_price
+  )
+  select
+    model_number, description, long_description, internal_category_raw, collection_name,
+    setup_size_raw, carton_dimension_raw, cbf, gross_weight, net_weight, pcs_raw, freight_type_raw,
+    features, fabric_color, fabric_content, fabric_cleaning_code, fabric_type, country_of_origin,
+    unit_price, promo_price
+  from tmp_import_rows
+  on conflict (model_number) do update set
+    description            = coalesce(excluded.description, product_info_master.description),
+    long_description        = case when product_info_master.long_description_imported then product_info_master.long_description
+                                   else coalesce(excluded.long_description, product_info_master.long_description) end,
+    internal_category_raw   = coalesce(excluded.internal_category_raw, product_info_master.internal_category_raw),
+    collection_name          = coalesce(excluded.collection_name, product_info_master.collection_name),
+    setup_size_raw           = coalesce(excluded.setup_size_raw, product_info_master.setup_size_raw),
+    carton_dimension_raw     = coalesce(excluded.carton_dimension_raw, product_info_master.carton_dimension_raw),
+    cbf                      = coalesce(excluded.cbf, product_info_master.cbf),
+    gross_weight             = coalesce(excluded.gross_weight, product_info_master.gross_weight),
+    net_weight               = coalesce(excluded.net_weight, product_info_master.net_weight),
+    pcs_raw                  = coalesce(excluded.pcs_raw, product_info_master.pcs_raw),
+    freight_type_raw         = coalesce(excluded.freight_type_raw, product_info_master.freight_type_raw),
+    features                 = case when array_length(excluded.features, 1) > 0
+                                     then excluded.features else product_info_master.features end,
+    fabric_color             = coalesce(excluded.fabric_color, product_info_master.fabric_color),
+    fabric_content           = coalesce(excluded.fabric_content, product_info_master.fabric_content),
+    fabric_cleaning_code     = coalesce(excluded.fabric_cleaning_code, product_info_master.fabric_cleaning_code),
+    fabric_type              = coalesce(excluded.fabric_type, product_info_master.fabric_type),
+    country_of_origin        = coalesce(excluded.country_of_origin, product_info_master.country_of_origin),
+    unit_price                = coalesce(excluded.unit_price, product_info_master.unit_price),
+    promo_price                = coalesce(excluded.promo_price, product_info_master.promo_price),
+    data_version                    = product_info_master.data_version + 1,
+    updated_at                       = now();
+  get diagnostics v_pim_written = row_count;
+
+  -- ---- UPC: exclude any code shared by two different models in this call,
+  -- AND any code already claimed (active) by a different, already-committed
+  -- product - the check that keeps one shared carton UPC from crashing a
+  -- later chunk against an earlier one's write. ----
+  create temporary table tmp_upc_candidates on commit drop as
+  select model_number, upc from tmp_import_rows
+  where upc is not null and upc !~ ';';
+
+  create temporary table tmp_upc_safe on commit drop as
+  select distinct model_number, upc from tmp_upc_candidates c
+  where not exists (
+      select 1 from tmp_upc_candidates c2
+      where c2.upc = c.upc and c2.model_number <> c.model_number
+    )
+    and not exists (
+      select 1 from product_identifiers pi
+      join product_info_master p2 on p2.id = pi.product_id
+      where pi.identifier_value = c.upc and pi.identifier_type = 'UPC' and pi.active
+        and p2.model_number <> c.model_number
+    );
+
+  insert into product_identifiers (product_id, marketplace_id, identifier_type, identifier_value)
+  select p.id, null, 'UPC', s.upc
+  from tmp_upc_safe s
+  join product_info_master p on p.model_number = s.model_number
+  on conflict (product_id, coalesce(marketplace_id, '00000000-0000-0000-0000-000000000000'::uuid), identifier_type)
+  do update set identifier_value = excluded.identifier_value;
+  get diagnostics v_upc_written = row_count;
+
+  -- upc / master_upc are mutually exclusive (sql/42): a set that lists its carton codes in master_upc keeps no upc.
+  -- No uniqueness on upc (sql/41): two products can share a physical carton code, so this uses every code, not only the safe ones.
+  update product_info_master p
+     set upc = s.upc, updated_at = now()
+    from tmp_upc_candidates s
+   where s.model_number = p.model_number and p.master_upc is null and p.upc is distinct from s.upc;
+
+  -- every ERP barcode with its type, replaced as a whole for the products of this batch
+  delete from product_upc_codes
+   where product_id in (select p.id from tmp_import_rows t join product_info_master p on p.model_number = t.model_number);
+  insert into product_upc_codes (product_id, code_type, upc)
+  select distinct p.id, u.elem->>'type', u.elem->>'upc'
+  from tmp_import_rows t
+  join product_info_master p on p.model_number = t.model_number
+  cross join lateral jsonb_array_elements(t.upcs) as u(elem)
+  where nullif(u.elem->>'upc', '') is not null and nullif(u.elem->>'type', '') is not null;
+
+  select
+    (select count(distinct upc) from tmp_upc_candidates) - (select count(distinct upc) from tmp_upc_safe)
+  into v_upc_skipped;
+
+  -- ---- Additional Dimension 1-10: split "Label: value", match against the
+  -- shared alias table. Recognised + numeric -> product_attributes.
+  -- Everything else (unknown label, or known label with no number found) is
+  -- handled by the two blocks below. ----
+  create temporary table tmp_dims on commit drop as
+  select
+    t.model_number,
+    lower(btrim(split_part(d.raw, ':', 1)))              as label,
+    btrim(substring(d.raw from position(':' in d.raw) + 1)) as val,
+    d.raw
+  from tmp_import_rows t
+  cross join lateral jsonb_array_elements_text(t.additional_dimensions) as d(raw)
+  where d.raw ~ ':';
+
+  with matched as (
+    select
+      td.model_number, cf.field_code, cf.id as canonical_field_id,
+      (regexp_match(td.val, '-?[\d.]+'))[1]::numeric as num,
+      ala.default_unit as unit, td.raw
+    from tmp_dims td
+    join attribute_label_aliases ala on ala.raw_label = td.label
+    join canonical_fields cf on cf.id = ala.canonical_field_id
+    where regexp_match(td.val, '-?[\d.]+') is not null
+  ),
+  dedup as (
+    select distinct on (model_number, field_code) *
+    from matched
+    order by model_number, field_code
+  )
+  insert into product_attributes (product_id, canonical_field_id, value_number, unit, source_method, source_raw_value)
+  select p.id, d.canonical_field_id, d.num, d.unit, 'PARSER', d.raw
+  from dedup d
+  join product_info_master p on p.model_number = d.model_number
+  on conflict (product_id, canonical_field_id) do update set
+    value_number = excluded.value_number, unit = excluded.unit,
+    source_raw_value = excluded.source_raw_value, updated_at = now();
+  get diagnostics v_attr_written = row_count;
+
+  -- ---- Weight capacity from the Features text, only where the Additional
+  -- Dimension parse above (or an earlier import) did not already provide one ----
+  with wc as (
+    select t.model_number,
+      (regexp_match(array_to_string(t.features, ' | '), 'Weight capacity:\s*([\d.]+)\s*lbs?', 'i'))[1]::numeric as val
+    from tmp_import_rows t
+  )
+  insert into product_attributes (product_id, canonical_field_id, value_number, unit, source_method, source_raw_value)
+  select p.id, cf.id, wc.val, 'lb', 'PARSER', 'Weight capacity (from Features)'
+  from wc
+  join product_info_master p on p.model_number = wc.model_number
+  join canonical_fields cf on cf.field_code = 'weight_capacity'
+  where wc.val is not null
+    and not exists (select 1 from product_attributes pa where pa.product_id = p.id and pa.canonical_field_id = cf.id)
+  on conflict (product_id, canonical_field_id) do nothing;
+
+  -- ---- swivel, from this batch's Features text. (assembly_required is the ERP's Need Assembled flag,
+  -- set in erp_apply_catalog.) ----
+  insert into product_attributes (product_id, canonical_field_id, value_boolean, source_method)
+  select p.id, cf.id, true, 'PARSER'
+  from tmp_import_rows t
+  join product_info_master p on p.model_number = t.model_number
+  join canonical_fields cf on cf.field_code = 'swivel'
+  where exists (select 1 from unnest(t.features) f where f ilike '%swivel%')
+  on conflict (product_id, canonical_field_id) do update set value_boolean = true, updated_at = now();
+
+  -- ---- Unrecognised Additional Dimension labels: zero data loss into
+  -- additional_product_info.component_dimensions, merged rather than
+  -- replaced so an earlier import's labels are not wiped by this one. ----
+  with unrecognized as (
+    select
+      td.model_number,
+      lower(regexp_replace(regexp_replace(split_part(td.raw, ':', 1), '[^\w\s/-]', '', 'g'), '\s+', '_', 'g')) as safe_label,
+      td.val
+    from tmp_dims td
+    where not exists (select 1 from attribute_label_aliases a where a.raw_label = td.label)
+  ),
+  agg as (
+    select model_number, jsonb_object_agg(safe_label, val) as extra
+    from unrecognized
+    where safe_label <> ''
+    group by model_number
+  )
+  update product_info_master pim
+  set additional_product_info = jsonb_set(
+        coalesce(pim.additional_product_info, '{}'::jsonb),
+        '{component_dimensions}',
+        coalesce(pim.additional_product_info->'component_dimensions', '{}'::jsonb) || agg.extra
+      ),
+      updated_at = now()
+  from agg
+  where agg.model_number = pim.model_number;
+  get diagnostics v_extra_written = row_count;
+
+  -- ---- taxonomy, variant groups, set snapshots ----
+  perform derive_product_taxonomy();
+  v_variant_groups := wf0_derive_variant_groups();
+
+  -- What this file just wrote to a component (features, fabric, size, copy) is not in its sets' snapshots yet (sql/88).
+  perform wf0_refresh_bundle_components(array(
+    select distinct pr.parent_product_id
+    from product_relations pr
+    join product_info_master c on c.id = pr.child_product_id
+    join tmp_import_rows t on t.model_number = c.model_number
+    where pr.relation_type = 'COMPONENT'));
+
+  return jsonb_build_object(
+    'rows_in_file',          v_total_rows,
+    'products_written',      v_pim_written,
+    'upc_written',           v_upc_written,
+    'upc_skipped',           v_upc_skipped,
+    'attributes_written',    v_attr_written,
+    'products_with_extra_dims', v_extra_written,
+    'variant_groups',        v_variant_groups
+  );
+end;
+$function$;
+
+
+create or replace function wf_lookup_model_numbers_by_upc(p_upcs text[])
+returns table (upc text, model_number text)
+language sql
+stable
+as $$
+  select u, p.model_number
+  from unnest(p_upcs) as u
+  left join product_info_master p
+    on p.upc = u
+    or p.master_upc @> array[u]
+    or exists (select 1 from product_upc_codes pc where pc.product_id = p.id and pc.upc = u);
+$$;
+
+create or replace function wf_lookup_model_upcs(p_model_numbers text[])
+returns table (model_number text, upcs text[])
+language sql
+stable
+as $$
+  select p.model_number,
+         array(
+           select y.code from (
+             select a.code, min(a.ord) as ord from (
+               select x.code, x.ord
+               from unnest(coalesce(p.master_upc, case when p.upc is not null then array[p.upc] end, '{}'::text[])) with ordinality as x(code, ord)
+               union all
+               select pc.upc, 100000 + row_number() over (order by pc.code_type, pc.upc)
+               from product_upc_codes pc where pc.product_id = p.id
+             ) a
+             group by a.code
+           ) y
+           order by y.ord) as upcs
+  from product_info_master p
+  where p.model_number = any(p_model_numbers)
+    and (p.upc is not null or p.master_upc is not null
+         or exists (select 1 from product_upc_codes pc where pc.product_id = p.id));
+$$;
+
+
+-- =============================================================
+-- FILE: 160_erp_orphans.sql
+-- =============================================================
+-- =============================================================
+-- 160_erp_orphans.sql · Products the ERP does not list
+--
+-- erp_orphans() lists every product whose model number has no line in erp_catalog_raw (neither as a single, a set
+-- nor a set component), with what still points at it: generated batch items, set relations, reviewed listings,
+-- generation items and R2 photos. Read-only. It is the list to read before removing the products that came from
+-- the old website export once a full ERP export is in: a product with batch items or reviewed listings has
+-- history that would be lost with it.
+-- =============================================================
+
+create or replace function erp_orphans()
+returns table (
+  model_number    text,
+  batch_items     bigint,
+  relations       bigint,
+  reviewed        bigint,
+  generation_items bigint,
+  r2_files        bigint,
+  created_at      timestamptz
+)
+language sql
+stable
+as $$
+  select p.model_number,
+         (select count(*) from batch_items bi where bi.product_id = p.id),
+         (select count(*) from product_relations r where r.parent_product_id = p.id or r.child_product_id = p.id),
+         (select count(*) from reviewed_listings rl where rl.model_number = p.model_number),
+         (select count(*) from generation_items gi where gi.model_number = p.model_number),
+         (select count(*) from r2_media_files r2 where r2.model_number = p.model_number),
+         p.created_at
+  from product_info_master p
+  where not exists (select 1 from erp_catalog_raw r where r.model_number = p.model_number)
+  order by p.model_number;
+$$;
+
+revoke execute on function erp_orphans() from public, anon, authenticated;
+grant execute on function erp_orphans() to service_role;
+
+
+-- =============================================================
+-- FILE: 161_erp_payload_set_based.sql
+-- =============================================================
+-- =============================================================
+-- 161_erp_payload_set_based.sql · erp_catalog_payload grows linearly with the number of models
+--
+-- The previous body looked up each model's values with correlated subqueries over one shared list, so the time
+-- grew with the square of the number of models: 1600 lines took 6s and a 4400-model upload made erp_diff() (which
+-- builds the payload of every pending model in one call) run into the 8s statement limit. The values are now
+-- aggregated per model once and joined. Same output as before.
+-- =============================================================
+
+create or replace function erp_catalog_payload(p_ids uuid[]) returns jsonb
+language sql
+stable
+as $$
+  with pick as (
+    -- the same model can have several lines (standalone, and under each set it belongs to); one carries the product facts
+    select distinct on (r.model_number) r.model_number, r.raw
+    from erp_catalog_raw r
+    where r.id = any (p_ids)
+    order by r.model_number, (r.row_kind = 'SINGLE') desc, r.last_changed_at desc
+  ), vals as (
+    select p.model_number, m.target_key, m.slot,
+           coalesce(vm.to_value, p.raw->>m.erp_column) as v
+    from pick p
+    join erp_field_map m on m.active
+    left join erp_value_map vm on vm.erp_column = m.erp_column and vm.from_value = p.raw->>m.erp_column
+    where nullif(btrim(coalesce(vm.to_value, p.raw->>m.erp_column)), '') is not null
+  ), scalars as (
+    select model_number, jsonb_object_agg(target_key, btrim(v)) as j from vals where slot is null group by model_number
+  ), feats as (
+    select model_number, jsonb_agg(btrim(v) order by slot) as j from vals where target_key = 'features' group by model_number
+  ), dims as (
+    select model_number, jsonb_agg(btrim(v) order by slot) as j from vals where target_key = 'additional_dimensions' group by model_number
+  )
+  select coalesce(jsonb_agg(
+      jsonb_build_object('model', p.model_number)
+      || coalesce(s.j, '{}'::jsonb)
+      || jsonb_build_object(
+           'features', coalesce(f.j, '[]'::jsonb),
+           'additional_dimensions', coalesce(d.j, '[]'::jsonb))
+      || coalesce((
+           -- UPC_Code and UPC Code Type are parallel " / " lists; the HMLG entry is the product's own barcode.
+           select jsonb_build_object('upc', btrim(u.val))
+           from unnest(string_to_array(p.raw->>'UPC_Code', '/')) with ordinality as u(val, i)
+           join unnest(string_to_array(p.raw->>'UPC Code Type', '/')) with ordinality as t(typ, j) on t.j = u.i
+           where btrim(t.typ) = 'HMLG' and btrim(u.val) <> ''
+           limit 1), '{}'::jsonb)
+      || jsonb_build_object('upcs', coalesce((
+           -- every (type, code) pair, for product_upc_codes
+           select jsonb_agg(distinct jsonb_build_object('type', btrim(t.typ), 'upc', btrim(u.val)))
+           from unnest(string_to_array(p.raw->>'UPC_Code', '/')) with ordinality as u(val, i)
+           join unnest(string_to_array(p.raw->>'UPC Code Type', '/')) with ordinality as t(typ, j) on t.j = u.i
+           where btrim(u.val) <> '' and btrim(t.typ) <> ''), '[]'::jsonb))
+    ), '[]'::jsonb)
+  from pick p
+  left join scalars s on s.model_number = p.model_number
+  left join feats f on f.model_number = p.model_number
+  left join dims d on d.model_number = p.model_number;
+$$;
+
+
+-- =============================================================
+-- FILE: 162_erp_diff_sample.sql
+-- =============================================================
+-- =============================================================
+-- 162_erp_diff_sample.sql · The change preview works on a sample of the pending lines
+--
+-- erp_diff() compared every pending line in one call: 4400 models took 10s, over the 8s limit the Upload page's
+-- call runs under. It now compares a sample of at most p_sample lines (default 1500, picked by a hash of the model
+-- so it is spread over the file), which is what the per-field counts are for; the two "(models ...)" rows still
+-- count all pending models.
+-- =============================================================
+
+drop function if exists erp_diff();
+
+CREATE OR REPLACE FUNCTION public.erp_diff(p_sample integer DEFAULT 1500)
+ RETURNS TABLE(field text, same integer, differ integer, db_empty integer, erp_empty integer)
+ LANGUAGE plpgsql
+ STABLE
+AS $function$
+#variable_conflict use_column
+begin
+  return query
+  with pending as (
+    select array_agg(id) as ids from (select id from erp_catalog_raw where applied_hash is distinct from apply_hash
+                                        order by md5(model_number) limit greatest(p_sample, 1)) s
+  ), items as (
+    select e as elem from pending, jsonb_array_elements(erp_catalog_payload(pending.ids)) e
+  ), joined as (
+    select i.elem, to_jsonb(p) as prod
+    from items i
+    join product_info_master p on p.model_number = i.elem->>'model'
+  ), pairs as (
+    select m.k as field,
+           nullif(btrim(j.elem->>m.k), '') as a,
+           nullif(btrim(j.prod->>m.col), '') as b
+    from joined j
+    cross join (values
+      ('description', 'description'), ('long_description', 'long_description'), ('categories', 'internal_category_raw'),
+      ('collection', 'collection_name'), ('setup_size', 'setup_size_raw'), ('carton_dimension', 'carton_dimension_raw'),
+      ('cbf', 'cbf'), ('gross_weight', 'gross_weight'), ('net_weight', 'net_weight'), ('pcs', 'pcs_raw'), ('freight', 'freight_type_raw'),
+      ('fabric_color', 'fabric_color'), ('fabric_content', 'fabric_content'), ('fabric_cleaning_code', 'fabric_cleaning_code'),
+      ('fabric_type', 'fabric_type'), ('country', 'country_of_origin'), ('unit_price', 'unit_price'), ('promo_price', 'promo_price'),
+      ('upc', 'upc')
+    ) as m(k, col)
+    union all
+    select 'features',
+           nullif(array_to_string(array(select jsonb_array_elements_text(j.elem->'features')), ' | '), ''),
+           nullif(array_to_string(array(select jsonb_array_elements_text(j.prod->'features')), ' | '), '')
+    from joined j
+  ), normed as (
+    select field,
+           case when a ~ '^-?[0-9]+(\.[0-9]+)?$' then trim_scale(a::numeric)::text else regexp_replace(a, '\s+', ' ', 'g') end as a,
+           case when b ~ '^-?[0-9]+(\.[0-9]+)?$' then trim_scale(b::numeric)::text else regexp_replace(b, '\s+', ' ', 'g') end as b
+    from pairs
+  )
+  select n.field,
+         (count(*) filter (where n.a is not distinct from n.b))::int,
+         (count(*) filter (where n.a is not null and n.b is not null and n.a <> n.b))::int,
+         (count(*) filter (where n.a is not null and n.b is null))::int,
+         (count(*) filter (where n.a is null and n.b is not null))::int
+  from normed n
+  group by n.field
+  union all
+  select '(models pending)', 0, (select count(distinct model_number) from erp_catalog_raw where applied_hash is distinct from apply_hash)::int, 0, 0
+  union all
+  select '(models new to the database)', 0,
+         (select count(distinct r.model_number) from erp_catalog_raw r
+           where r.applied_hash is distinct from r.apply_hash
+             and not exists (select 1 from product_info_master p where p.model_number = r.model_number))::int, 0, 0
+  order by 1;
+end;
+$function$;
+
+revoke execute on function erp_diff(integer) from public, anon, authenticated;
+grant execute on function erp_diff(integer) to service_role;
+
+
+-- =============================================================
+-- FILE: 163_erp_purge_orphans.sql
+-- =============================================================
+-- =============================================================
+-- 163_erp_purge_orphans.sql · Remove the products the ERP does not list
+--
+-- erp_purge_orphans(p_dry_run, p_limit) removes products that have no line in erp_catalog_raw and nothing that
+-- would be lost with them: no batch item (that foreign key is RESTRICT anyway), no generation item and no reviewed
+-- listing. Products with such history stay and are counted in "kept_with_history".
+--
+-- A product that is a component of a set that stays is kept as well (its set would lose a piece); that is
+-- worked out repeatedly until nothing changes. The set relations of the products that go are deleted first
+-- (product_relations.child_product_id is RESTRICT). Attributes, identifiers and UPC codes follow by cascade;
+-- template_filled_examples keep their row with product_id set to null.
+--
+-- p_dry_run (default true) only counts. A real run removes at most p_limit products; call it again while "remaining" > 0.
+-- Only meaningful after a full ERP export is in erp_catalog_raw.
+-- =============================================================
+
+create or replace function erp_purge_orphans(p_dry_run boolean default true, p_limit int default 300)
+returns jsonb
+language plpgsql
+as $$
+declare
+  v_ids       uuid[];
+  v_total     int;
+  v_rel       int := 0;
+  v_deleted   int := 0;
+  v_history   int;
+  v_n         int;
+begin
+  create temporary table tmp_purge on commit drop as
+  select p.id
+  from product_info_master p
+  where not exists (select 1 from erp_catalog_raw r where r.model_number = p.model_number)
+    and not exists (select 1 from batch_items bi where bi.product_id = p.id)
+    and not exists (select 1 from generation_items gi where gi.model_number = p.model_number)
+    and not exists (select 1 from reviewed_listings rl where rl.model_number = p.model_number);
+
+  -- a component of a set that stays has to stay
+  loop
+    delete from tmp_purge t
+    using product_relations r
+    where r.child_product_id = t.id and r.relation_type = 'COMPONENT'
+      and r.parent_product_id not in (select id from tmp_purge);
+    get diagnostics v_n = row_count;
+    exit when v_n = 0;
+  end loop;
+
+  select count(*) into v_total from tmp_purge;
+  -- the ones that stay: history, or a component of a set that stays
+  select count(*) into v_history
+  from product_info_master p
+  where not exists (select 1 from erp_catalog_raw r where r.model_number = p.model_number)
+    and p.id not in (select id from tmp_purge);
+
+  if not p_dry_run then
+    select array_agg(id) into v_ids from (select id from tmp_purge order by id limit greatest(p_limit, 1)) x;
+    if v_ids is not null then
+      delete from product_relations where parent_product_id = any (v_ids) or child_product_id = any (v_ids);
+      get diagnostics v_rel = row_count;
+      delete from product_info_master where id = any (v_ids);
+      get diagnostics v_deleted = row_count;
+    end if;
+  end if;
+
+  return jsonb_build_object(
+    'dry_run',            p_dry_run,
+    'can_remove',         v_total,
+    'removed',            v_deleted,
+    'relations_removed',  v_rel,
+    'remaining',          v_total - v_deleted,
+    'kept_with_history',  v_history
+  );
+end;
+$$;
+
+revoke execute on function erp_purge_orphans(boolean, int) from public, anon, authenticated;
+grant execute on function erp_purge_orphans(boolean, int) to service_role;
+
+
+-- =============================================================
+-- FILE: 164_taxonomy_other.sql
+-- =============================================================
+-- =============================================================
+-- 164_taxonomy_other.sql · A product with a category but no item type gets item type "Other"
+--
+-- ERP lines that carry only the department ("Bedroom", "Youth", ...) and are not recognised as a set had item type
+-- NULL. They now get "Other" (Bedroom / Other), so every product with a category has an item type and the prompts,
+-- field prompts and the review table can name that group. A prompt scoped to the category (or the catch-all) still
+-- matches it exactly as before; only a product with no category at all keeps a null item type.
+--
+-- prompt_ref_taxonomy (the list of scopes the Prompt Assistant offers) is topped up from the products by
+-- prompt_ref_taxonomy_sync(), called at the end of derive_product_taxonomy(): a new ERP category or item type becomes a
+-- selectable scope on its own instead of waiting for a row to be added by hand.
+-- =============================================================
+
+create or replace function prompt_ref_taxonomy_sync() returns int
+language plpgsql
+as $$
+declare
+  v_n int := 0;
+  v_c int;
+begin
+  -- a category level row for every category in use
+  insert into prompt_ref_taxonomy (scope, level, category, item_type)
+  select p.internal_category, 'Category', p.internal_category, null
+  from product_info_master p
+  where p.internal_category is not null
+  group by p.internal_category
+  on conflict (scope) do nothing;
+  get diagnostics v_c = row_count; v_n := v_n + v_c;
+
+  -- an item type level row for every (category, item type) in use
+  insert into prompt_ref_taxonomy (scope, level, category, item_type)
+  select p.internal_category || ' | ' || p.internal_item_type, 'Item Type', p.internal_category, p.internal_item_type
+  from product_info_master p
+  where p.internal_category is not null and p.internal_item_type is not null
+  group by p.internal_category, p.internal_item_type
+  on conflict (scope) do nothing;
+  get diagnostics v_c = row_count; v_n := v_n + v_c;
+  return v_n;
+end;
+$$;
+
+revoke execute on function prompt_ref_taxonomy_sync() from public, anon, authenticated;
+grant execute on function prompt_ref_taxonomy_sync() to service_role;
+
+
+CREATE OR REPLACE FUNCTION public.apply_bundle_set_labels(p_ids uuid[] DEFAULT NULL::uuid[])
+ RETURNS integer
+ LANGUAGE plpgsql
+AS $function$
+declare
+  v_changed int;
+begin
+  with base as (
+    select p.id,
+           p.internal_category as dept,
+           p.description,
+           exists (select 1 from product_relations r
+                    where r.parent_product_id = p.id and r.relation_type = 'COMPONENT') as has_comp,
+           -- what derive_product_taxonomy()'s first pass gives this row
+           coalesce(cw.internal_item_type,
+                    case when p.internal_category_raw like '%|%' then null
+                         else nullif(btrim(split_part(p.internal_category_raw, ';', 2)), '') end) as first_pass
+      from product_info_master p
+      left join category_crosswalk cw
+             on cw.alias_source = 'WEBSITE_CATEGORY'
+            and cw.active
+            and cw.alias_value = p.internal_category_raw
+     where p.internal_category in ('Bedroom', 'Dining', 'Seating', 'Youth', 'Office', 'Mattress', 'Occasional')
+       and (p_ids is null or p.id = any (p_ids))
+  ), decided as (
+    select b.id,
+           case
+             when b.has_comp and b.dept = 'Seating' and bundle_is_sectional(b.description)
+               then 'Sectional Set Packs'
+             when b.has_comp and bundle_is_real_set(b.description)
+                  and bundle_department_set_label(b.dept) is not null
+               then bundle_department_set_label(b.dept)
+             -- a website "...Set(s)" type with no components is a one-SKU pack: "<X> Set Packs"
+             when not b.has_comp
+                  and b.first_pass ~* '\mSets?$'
+                  and (b.first_pass = 'Dining Sets'
+                       or b.first_pass not in ('Bedroom Set', 'Living Room Set', 'Youth Bedroom Set',
+                                               'Office Set', 'Mattress Set'))
+                  and coalesce(b.description, '') ~* '\mset\M|\mpack\M|\d\s*-?\s*pc|piece'
+                  and coalesce(b.description, '') !~ '^\s*\(\d+\)'
+               then regexp_replace(b.first_pass, '\s*Sets?$', '', 'i') || ' Set Packs'
+             when b.first_pass is not null
+                  and b.first_pass not in ('Bedroom Set', 'Dining Sets', 'Living Room Set',
+                                           'Youth Bedroom Set', 'Office Set', 'Mattress Set')
+               then b.first_pass
+             else 'Other'
+           end as new_type
+      from base b
+  )
+  update product_info_master p
+     set internal_item_type = d.new_type,
+         updated_at = now()
+    from decided d
+   where d.id = p.id
+     and p.internal_item_type is distinct from d.new_type;
+  get diagnostics v_changed = row_count;
+  return v_changed;
+end;
+$function$;
+
+
+CREATE OR REPLACE FUNCTION public.derive_product_taxonomy()
+ RETURNS TABLE(classified integer, room_level_only integer, unclassified integer)
+ LANGUAGE plpgsql
+AS $function$
+begin
+  update product_info_master p
+  set internal_category = coalesce(
+        cw.internal_category,
+        case when p.internal_category_raw like '%|%' then null
+             else nullif(btrim(split_part(p.internal_category_raw, ';', 1)), '') end),
+      internal_item_type = coalesce(
+        cw.internal_item_type,
+        case when p.internal_category_raw like '%|%' then null
+             else nullif(btrim(split_part(p.internal_category_raw, ';', 2)), '') end),
+      updated_at = now()
+  from product_info_master src
+  left join category_crosswalk cw
+         on cw.alias_source = 'WEBSITE_CATEGORY'
+        and cw.active
+        and cw.alias_value = src.internal_category_raw
+  where src.id = p.id;
+
+  perform apply_bundle_set_labels(null);
+
+  -- a category without an item type (a department the set rules do not cover, or no subcategory)
+  update product_info_master
+     set internal_item_type = 'Other', updated_at = now()
+   where internal_category is not null and internal_item_type is null;
+
+  perform prompt_ref_taxonomy_sync();
+
+  return query
+  select
+    count(*) filter (where pim.internal_item_type is not null)::int,
+    count(*) filter (where pim.internal_category is not null
+                       and pim.internal_item_type is null)::int,
+    count(*) filter (where pim.internal_category is null)::int
+  from product_info_master pim;
+end;
+$function$;
+
+
+-- =============================================================
+-- FILE: 165_sectionals_not_set_packs.sql
+-- =============================================================
+-- =============================================================
+-- 165_sectionals_not_set_packs.sql · A sectional with components is "Sectionals" again
+--
+-- sql/104-106 relabelled every sectional that has components (module lines) "Sectional Set Packs" so it would not
+-- take a SET prompt. That is no longer needed to keep it out of the set prompts (the label "Sectionals" is not a
+-- set label either), and it split one product type in two (Sectionals 107, Sectional Set Packs 120). The ERP gives
+-- each sectional's modules as its components anyway, so its component facts (bundle_components) are unchanged.
+-- The "...Set Packs" label stays for Dining / Occasional / Office one-SKU packs.
+-- =============================================================
+
+CREATE OR REPLACE FUNCTION public.apply_bundle_set_labels(p_ids uuid[] DEFAULT NULL::uuid[])
+ RETURNS integer
+ LANGUAGE plpgsql
+AS $function$
+declare
+  v_changed int;
+begin
+  with base as (
+    select p.id,
+           p.internal_category as dept,
+           p.description,
+           exists (select 1 from product_relations r
+                    where r.parent_product_id = p.id and r.relation_type = 'COMPONENT') as has_comp,
+           -- what derive_product_taxonomy()'s first pass gives this row
+           coalesce(cw.internal_item_type,
+                    case when p.internal_category_raw like '%|%' then null
+                         else nullif(btrim(split_part(p.internal_category_raw, ';', 2)), '') end) as first_pass
+      from product_info_master p
+      left join category_crosswalk cw
+             on cw.alias_source = 'WEBSITE_CATEGORY'
+            and cw.active
+            and cw.alias_value = p.internal_category_raw
+     where p.internal_category in ('Bedroom', 'Dining', 'Seating', 'Youth', 'Office', 'Mattress', 'Occasional')
+       and (p_ids is null or p.id = any (p_ids))
+  ), decided as (
+    select b.id,
+           case
+             when b.has_comp and b.dept = 'Seating' and bundle_is_sectional(b.description)
+               then 'Sectionals'
+             when b.has_comp and bundle_is_real_set(b.description)
+                  and bundle_department_set_label(b.dept) is not null
+               then bundle_department_set_label(b.dept)
+             -- a website "...Set(s)" type with no components is a one-SKU pack: "<X> Set Packs"
+             when not b.has_comp
+                  and b.first_pass ~* '\mSets?$'
+                  and (b.first_pass = 'Dining Sets'
+                       or b.first_pass not in ('Bedroom Set', 'Living Room Set', 'Youth Bedroom Set',
+                                               'Office Set', 'Mattress Set'))
+                  and coalesce(b.description, '') ~* '\mset\M|\mpack\M|\d\s*-?\s*pc|piece'
+                  and coalesce(b.description, '') !~ '^\s*\(\d+\)'
+               then regexp_replace(b.first_pass, '\s*Sets?$', '', 'i') || ' Set Packs'
+             when b.first_pass is not null
+                  and b.first_pass not in ('Bedroom Set', 'Dining Sets', 'Living Room Set',
+                                           'Youth Bedroom Set', 'Office Set', 'Mattress Set')
+               then b.first_pass
+             else 'Other'
+           end as new_type
+      from base b
+  )
+  update product_info_master p
+     set internal_item_type = d.new_type,
+         updated_at = now()
+    from decided d
+   where d.id = p.id
+     and p.internal_item_type is distinct from d.new_type;
+  get diagnostics v_changed = row_count;
+  return v_changed;
+end;
+$function$;
+
+delete from prompt_ref_taxonomy where scope = 'Seating | Sectional Set Packs';
+
+
+-- =============================================================
+-- FILE: 166_erp_category_map.sql
+-- =============================================================
+-- =============================================================
+-- 166_erp_category_map.sql · The rules that turn an ERP category into a PIM category and item type, as rows
+--
+-- erp_category_map holds them (replacing category_crosswalk and the set rules written into
+-- apply_bundle_set_labels). Resolution for one product, by erp_taxonomy_resolve():
+--   phase 1  the ERP "Categories" text (internal_category_raw) -> category / item type. A row with the exact text wins;
+--            otherwise the text is split at ";" (left = category, right = item type; a text joined with "|" gives none).
+--   phase 2  refine the phase-1 result using the product's own facts, first matching row by priority:
+--            match_category_in (category in the list, null = any), match_item_type_regex (the phase-1 item type),
+--            requires_components (has / has no COMPONENT relations), description_regex / description_not_regex.
+--            result_item_type may use \1 for the part of the item type that match_item_type_regex captured.
+--   no phase-2 row matches  ->  item type "Other" (a product with a category), null when there is no category.
+--
+-- This migration only creates the table, the rows and the resolver, and a diff against the current taxonomy;
+-- nothing switches yet (sql/167 does, once the diff is empty).
+-- =============================================================
+
+create table erp_category_map (
+  id                   uuid primary key default gen_random_uuid(),
+  phase                int  not null check (phase in (1, 2)),
+  priority             int  not null default 100,
+  active               boolean not null default true,
+
+  match_erp_category   text,       -- phase 1: the exact ERP Categories text
+  match_category_in     text[],     -- phase 2: category must be one of these (null = any)
+  match_item_type_regex text,      -- phase 2: regex on the phase-1 item type
+  requires_components  boolean,    -- phase 2: true = has components, false = has none, null = either
+  description_regex    text,       -- phase 2: the description must match (case-insensitive)
+  description_not_regex text,      -- phase 2: the description must not match
+
+  result_category      text,       -- phase 1 only (null keeps the split result)
+  result_item_type     text not null,
+  note                 text,
+  created_at           timestamptz not null default now(),
+  updated_at           timestamptz not null default now(),
+  constraint ck_ecm_p1 check (phase <> 1 or match_erp_category is not null)
+);
+create unique index uk_ecm_p1 on erp_category_map(match_erp_category) where phase = 1 and active;
+create trigger trg_ecm_updated before update on erp_category_map for each row execute function set_updated_at();
+comment on table erp_category_map is 'ERP category -> PIM category / item type rules (phase 1: by the ERP text, phase 2: refine by components and description). See erp_taxonomy_resolve().';
+
+alter table erp_category_map enable row level security;
+revoke all on erp_category_map from public, anon, authenticated;
+grant all on erp_category_map to service_role;
+
+insert into erp_category_map (phase, priority, match_erp_category, result_category, result_item_type, note)
+select 1, 10, v.t, v.c, v.i, v.n from (values
+  ('Bedroom;Chests | Bedroom;Dresser Mirrors | Bedroom;Dressers | Bedroom;Full Beds | Bedroom;Headboards | Bedroom;King Beds | Bedroom;Media Chests | Bedroom;Night Stands | Bedroom;Queen Beds | Bedroom;Stools & Benches | Bedroom;Vanity Dressers & Mirrors', 'Bedroom', 'Bedroom Set', 'Bundle master whose raw category unions every component''s own category instead of naming the set itself'),
+  ('Bedroom;Full Beds', 'Bedroom', 'Beds', 'Size variant of the same product'),
+  ('Bedroom;King Beds', 'Bedroom', 'Beds', 'Size variant of the same product'),
+  ('Bedroom;Queen Beds', 'Bedroom', 'Beds', 'Size variant of the same product'),
+  ('Mattress;California King Mattresses', 'Mattress', 'Mattresses', 'Size variant of the same product'),
+  ('Mattress;Eastern King Mattresses', 'Mattress', 'Mattresses', 'Size variant of the same product'),
+  ('Mattress;Full Mattresses', 'Mattress', 'Mattresses', 'Size variant of the same product'),
+  ('Mattress;Queen Mattresses', 'Mattress', 'Mattresses', 'Size variant of the same product'),
+  ('Mattress;Twin Mattresses', 'Mattress', 'Mattresses', 'Size variant of the same product'),
+  ('Mattress;Twin XL Mattresses', 'Mattress', 'Mattresses', 'Size variant of the same product'),
+  ('Seating;Accent Chairs | Seating;Chairs | Seating;Chaises | Seating;Futons & Click-Clacks | Seating;Lift Chairs | Seating;Love Seats | Seating;Ottomans & Benches | Seating;Recliners | Seating;Sectionals | Seating;Settees | Seating;Sofas', 'Seating', 'Living Room Set', 'Bundle master (modular sectional) whose raw category unions every component''s own category instead of naming the set itself'),
+  ('Youth;Full Beds', 'Youth', 'Beds', 'Size variant of the same product'),
+  ('Youth;Twin Beds', 'Youth', 'Beds', 'Size variant of the same product')
+) as v(t, c, i, n);
+
+insert into erp_category_map (phase, priority, match_category_in, match_item_type_regex, requires_components, description_regex, description_not_regex, result_item_type, note)
+select 2, v.pri, v.cats, v.itre, v.comps, v.dre, v.dnre, v.res, v.note from (values
+  (100, '{Seating}'::text[], null, true, 'sectional', null, 'Sectionals', 'a sectional with components is Sectionals (not a set)'),
+  (201, '{Bedroom}'::text[], null, true, null, 'sectional|^\s*\(\d+\)', 'Bedroom Set', 'a set with components, description not starting with a carton count (N)'),
+  (212, '{Bedroom}'::text[], null, true, '\mset\M|\d\s*-?\s*pc', 'sectional', 'Bedroom Set', 'a set with components whose description says set / Npc, even after a carton count'),
+  (203, '{Dining}'::text[], null, true, null, 'sectional|^\s*\(\d+\)', 'Dining Sets', 'a set with components, description not starting with a carton count (N)'),
+  (214, '{Dining}'::text[], null, true, '\mset\M|\d\s*-?\s*pc', 'sectional', 'Dining Sets', 'a set with components whose description says set / Npc, even after a carton count'),
+  (205, '{Seating}'::text[], null, true, null, 'sectional|^\s*\(\d+\)', 'Living Room Set', 'a set with components, description not starting with a carton count (N)'),
+  (216, '{Seating}'::text[], null, true, '\mset\M|\d\s*-?\s*pc', 'sectional', 'Living Room Set', 'a set with components whose description says set / Npc, even after a carton count'),
+  (207, '{Youth}'::text[], null, true, null, 'sectional|^\s*\(\d+\)', 'Youth Bedroom Set', 'a set with components, description not starting with a carton count (N)'),
+  (218, '{Youth}'::text[], null, true, '\mset\M|\d\s*-?\s*pc', 'sectional', 'Youth Bedroom Set', 'a set with components whose description says set / Npc, even after a carton count'),
+  (209, '{Office}'::text[], null, true, null, 'sectional|^\s*\(\d+\)', 'Office Set', 'a set with components, description not starting with a carton count (N)'),
+  (220, '{Office}'::text[], null, true, '\mset\M|\d\s*-?\s*pc', 'sectional', 'Office Set', 'a set with components whose description says set / Npc, even after a carton count'),
+  (211, '{Mattress}'::text[], null, true, null, 'sectional|^\s*\(\d+\)', 'Mattress Set', 'a set with components, description not starting with a carton count (N)'),
+  (222, '{Mattress}'::text[], null, true, '\mset\M|\d\s*-?\s*pc', 'sectional', 'Mattress Set', 'a set with components whose description says set / Npc, even after a carton count'),
+  (313, '{Bedroom,Dining,Seating,Youth,Office,Mattress,Occasional}'::text[], '^(?!(?:Bedroom Set|Living Room Set|Youth Bedroom Set|Office Set|Mattress Set)$)(.*?)\s*[Ss][Ee][Tt][Ss]?$', false, '\mset\M|\mpack\M|\d\s*-?\s*pc|piece', '^\s*\(\d+\)', '\1 Set Packs', 'a one-SKU pack: the ERP type ends in Set(s), no components, description says set / pack / Npc'),
+  (414, null::text[], '^(?!(?:Bedroom Set|Dining Sets|Living Room Set|Youth Bedroom Set|Office Set|Mattress Set)$)(.+)$', null, null, null, '\1', 'any other item type stays as the ERP says it')
+) as v(pri, cats, itre, comps, dre, dnre, res, note);
+
+
+create or replace function erp_taxonomy_resolve(p_ids uuid[] default null)
+returns table (id uuid, category text, item_type text)
+language sql
+stable
+as $$
+  with base as (
+    select p.id, p.description, p.internal_category_raw as raw,
+           exists (select 1 from product_relations r where r.parent_product_id = p.id and r.relation_type = 'COMPONENT') as has_comp
+    from product_info_master p
+    where p_ids is null or p.id = any (p_ids)
+  ), p1 as (
+    select b.*,
+           coalesce(o.result_category, case when b.raw like '%|%' then null else nullif(btrim(split_part(b.raw, ';', 1)), '') end) as fp_cat,
+           coalesce(o.result_item_type, case when b.raw like '%|%' then null else nullif(btrim(split_part(b.raw, ';', 2)), '') end) as fp_item
+    from base b
+    left join lateral (select m.* from erp_category_map m
+                        where m.active and m.phase = 1 and m.match_erp_category = b.raw
+                        order by m.priority limit 1) o on true
+  ), p2 as (
+    select p1.id, p1.fp_cat, p1.fp_item, r.match_item_type_regex as re, r.result_item_type as res, (r.id is not null) as hit
+    from p1
+    left join lateral (
+      select m.* from erp_category_map m
+      where m.active and m.phase = 2
+        and (m.match_category_in is null or p1.fp_cat = any (m.match_category_in))
+        and (m.match_item_type_regex is null or (p1.fp_item is not null and p1.fp_item ~ m.match_item_type_regex))
+        and (m.requires_components is null or m.requires_components = p1.has_comp)
+        and (m.description_regex is null or coalesce(p1.description, '') ~* m.description_regex)
+        and (m.description_not_regex is null or coalesce(p1.description, '') !~* m.description_not_regex)
+      order by m.priority limit 1) r on true
+  )
+  select p2.id, p2.fp_cat,
+         case when p2.hit then (case when p2.re is not null then regexp_replace(p2.fp_item, p2.re, p2.res) else p2.res end)
+              when p2.fp_cat is not null then 'Other' end
+  from p2;
+$$;
+
+-- what the current taxonomy would become: every product whose result differs (empty = nothing changes)
+create or replace function erp_taxonomy_diff()
+returns table (model_number text, current_category text, current_item_type text, new_category text, new_item_type text)
+language sql
+stable
+as $$
+  select p.model_number, p.internal_category, p.internal_item_type, x.category, x.item_type
+  from product_info_master p
+  join erp_taxonomy_resolve(null) x on x.id = p.id
+  where p.internal_category is distinct from x.category or p.internal_item_type is distinct from x.item_type
+  order by p.model_number;
+$$;
+
+revoke execute on function erp_taxonomy_resolve(uuid[]), erp_taxonomy_diff() from public, anon, authenticated;
+grant execute on function erp_taxonomy_resolve(uuid[]), erp_taxonomy_diff() to service_role;
+
+
+-- =============================================================
+-- FILE: 167_switch_to_category_map.sql
+-- =============================================================
+-- =============================================================
+-- 167_switch_to_category_map.sql · The taxonomy is resolved from erp_category_map; the scope list is pim_taxonomy
+--
+-- erp_taxonomy_diff() was empty for all 5662 products (sql/166), so the rules reproduce today's taxonomy exactly. Now:
+--   - derive_product_taxonomy() and apply_bundle_set_labels() set category / item type from erp_taxonomy_resolve()
+--     (apply_bundle_set_labels keeps its name and arguments: erp_write_relations calls it for the sets it touches);
+--   - prompt_ref_taxonomy is renamed pim_taxonomy (the list of valid PIM categories and item types, which prompts,
+--     field prompts and the review table scope by), and its top-up function is pim_taxonomy_sync();
+--   - category_crosswalk and bundle_is_real_set (only the old rules used them) are dropped.
+-- =============================================================
+
+alter table prompt_ref_taxonomy rename to pim_taxonomy;
+comment on table pim_taxonomy is 'The valid PIM categories and item types (content). Topped up from the products by pim_taxonomy_sync(); prompts, field prompts and the review table scope by these.';
+
+create or replace function pim_taxonomy_sync() returns int
+language plpgsql
+as $$
+declare
+  v_n int := 0;
+  v_c int;
+begin
+  insert into pim_taxonomy (scope, level, category, item_type)
+  select p.internal_category, 'Category', p.internal_category, null
+  from product_info_master p
+  where p.internal_category is not null
+  group by p.internal_category
+  on conflict (scope) do nothing;
+  get diagnostics v_c = row_count; v_n := v_n + v_c;
+
+  insert into pim_taxonomy (scope, level, category, item_type)
+  select p.internal_category || ' | ' || p.internal_item_type, 'Item Type', p.internal_category, p.internal_item_type
+  from product_info_master p
+  where p.internal_category is not null and p.internal_item_type is not null
+  group by p.internal_category, p.internal_item_type
+  on conflict (scope) do nothing;
+  get diagnostics v_c = row_count; v_n := v_n + v_c;
+  return v_n;
+end;
+$$;
+revoke execute on function pim_taxonomy_sync() from public, anon, authenticated;
+grant execute on function pim_taxonomy_sync() to service_role;
+
+CREATE OR REPLACE FUNCTION public.prompt_taxonomy_products()
+ RETURNS TABLE(scope text, products bigint)
+ LANGUAGE sql
+ STABLE
+AS $function$
+  select t.scope,
+         case t.level
+           when 'All'       then (select count(*) from product_info_master)
+           when 'Category'  then (select count(*) from product_info_master p where p.internal_category = t.category)
+           when 'Item Type' then (select count(*) from product_info_master p where p.internal_category = t.category and p.internal_item_type = t.item_type)
+           else 0 end
+  from pim_taxonomy t;
+$function$;
+
+
+CREATE OR REPLACE FUNCTION public.listing_req_options()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if not current_user_active() then
+    raise exception 'NOT_SIGNED_IN' using errcode = '42501';
+  end if;
+
+  return jsonb_build_object(
+    'marketplaces', coalesce((
+      select jsonb_agg(m.marketplace_name order by m.marketplace_name)
+      from marketplaces m
+      where m.active
+    ), '[]'::jsonb),
+    -- the REMOVE row is Prompt Manager's retire marker, not a category
+    'taxonomies', coalesce((
+      select jsonb_agg(jsonb_build_object('scope', t.scope, 'level', t.level, 'category', t.category, 'item_type', t.item_type)
+                       order by t.scope)
+      from pim_taxonomy t
+      where t.scope not like 'REMOVE%'
+    ), '[]'::jsonb),
+    'facts', coalesce((
+      select jsonb_agg(f.name order by f.name) from prompt_ref_fact_fields f
+    ), '[]'::jsonb),
+    'attributes', coalesce((
+      select jsonb_agg(a.name order by a.name) from prompt_ref_attribute_fields a
+    ), '[]'::jsonb)
+  );
+end;
+$function$;
+
+
+create or replace function apply_bundle_set_labels(p_ids uuid[] default null)
+returns integer
+language plpgsql
+as $$
+declare
+  v_changed int;
+begin
+  update product_info_master p
+     set internal_category = x.category, internal_item_type = x.item_type, updated_at = now()
+    from erp_taxonomy_resolve(p_ids) x
+   where x.id = p.id
+     and (p.internal_category is distinct from x.category or p.internal_item_type is distinct from x.item_type);
+  get diagnostics v_changed = row_count;
+  return v_changed;
+end;
+$$;
+
+create or replace function derive_product_taxonomy()
+returns table (classified integer, room_level_only integer, unclassified integer)
+language plpgsql
+as $$
+begin
+  perform apply_bundle_set_labels(null);
+  perform pim_taxonomy_sync();
+
+  return query
+  select
+    count(*) filter (where pim.internal_item_type is not null)::int,
+    count(*) filter (where pim.internal_category is not null and pim.internal_item_type is null)::int,
+    count(*) filter (where pim.internal_category is null)::int
+  from product_info_master pim;
+end;
+$$;
+
+drop function if exists prompt_ref_taxonomy_sync();
+drop function if exists bundle_is_real_set(text);
+drop table if exists category_crosswalk;
+
+
+-- =============================================================
+-- FILE: 168_set_rollup_fields.sql
+-- =============================================================
+-- =============================================================
+-- 168_set_rollup_fields.sql · Which of a set's empty fields are filled from its components
+--
+-- set_rollup_fields lists the product columns a set (a product with COMPONENT relations) takes from its components when
+-- its own value is empty and all components that have a value agree on one value (the rule is code, the list is data).
+-- set_rollup_apply(parent ids) does it; wf0_refresh_bundle_components, which runs whenever a set's components or a
+-- component's facts change, calls it. This replaces the two fields (fabric_type, fabric_content) that function
+-- used to roll up on its own. A value the ERP gives the set itself is never replaced; piece-specific data
+-- (features, size, weight) is not rolled up: it stays one entry per piece in bundle_components.
+-- =============================================================
+
+create table set_rollup_fields (
+  field   text primary key,
+  active  boolean not null default true,
+  note    text
+);
+alter table set_rollup_fields enable row level security;
+revoke all on set_rollup_fields from public, anon, authenticated;
+grant all on set_rollup_fields to service_role;
+
+insert into set_rollup_fields (field, note) values
+  ('fabric_type',          'was rolled up before this table'),
+  ('fabric_content',       'was rolled up before this table'),
+  ('fabric_color',         null),
+  ('fabric_cleaning_code', null),
+  ('country_of_origin',    null),
+  ('collection_name',      null),
+  ('long_description',     'components of one collection share the collection text');
+
+create or replace function set_rollup_apply(p_parent_ids uuid[] default null) returns int
+language plpgsql
+as $$
+declare
+  v_f       text;
+  v_n       int;
+  v_total   int := 0;
+begin
+  for v_f in select field from set_rollup_fields where active order by field loop
+    -- only a text column of product_info_master can be rolled up
+    if not exists (select 1 from information_schema.columns
+                    where table_schema = 'public' and table_name = 'product_info_master' and column_name = v_f and data_type = 'text') then
+      raise exception 'set_rollup_fields: "%" is not a text column of product_info_master', v_f;
+    end if;
+    execute format($q$
+      update product_info_master m
+         set %1$I = a.v, updated_at = now()
+        from (select r.parent_product_id as id,
+                     case when count(distinct c.%1$I) filter (where c.%1$I is not null) = 1
+                          then max(c.%1$I) filter (where c.%1$I is not null) end as v
+                from product_relations r
+                join product_info_master c on c.id = r.child_product_id
+               where r.relation_type = 'COMPONENT'
+                 and ($1 is null or r.parent_product_id = any ($1))
+               group by r.parent_product_id) a
+       where a.id = m.id and m.%1$I is null and a.v is not null
+    $q$, v_f) using p_parent_ids;
+    get diagnostics v_n = row_count;
+    v_total := v_total + v_n;
+  end loop;
+  return v_total;
+end;
+$$;
+
+revoke execute on function set_rollup_apply(uuid[]) from public, anon, authenticated;
+grant execute on function set_rollup_apply(uuid[]) to service_role;
+
+
+CREATE OR REPLACE FUNCTION public.wf0_refresh_bundle_components(p_parent_product_ids uuid[] DEFAULT NULL::uuid[])
+ RETURNS jsonb
+ LANGUAGE plpgsql
+AS $function$
+declare
+  v_updated int := 0;
+begin
+  with scope as (
+    select distinct pr.parent_product_id
+    from product_relations pr
+    where pr.relation_type = 'COMPONENT'
+      and (p_parent_product_ids is null or pr.parent_product_id = any(p_parent_product_ids))
+  ),
+  children as (
+    select pr.parent_product_id, pr.quantity,
+           v.model_number, v.description, v.long_description, v.features,
+           v.fabric_type, v.fabric_content, v.fabric_color, v.setup_size_raw, v.selling_features,
+           coalesce(vf.attributes, '{}'::jsonb) as attributes
+    from product_relations pr
+    join scope s on s.parent_product_id = pr.parent_product_id
+    join v_product_for_ai v on v.id = pr.child_product_id
+    left join v_product_facts vf on vf.product_id = pr.child_product_id
+    where pr.relation_type = 'COMPONENT'
+  ),
+  agg as (
+    select
+      parent_product_id,
+      jsonb_agg(jsonb_build_object(
+        'model_number',     model_number,
+        'description',      description,
+        'long_description', long_description,
+        'features',         to_jsonb(features),
+        'fabric_type',       fabric_type,
+        'fabric_content',    fabric_content,
+        'fabric_color',      fabric_color,
+        'setup_size_raw',    setup_size_raw,
+        'quantity',          quantity,
+        'attributes',        attributes,
+        'selling_features',  to_jsonb(selling_features),
+        'filter_style',      attributes -> 'filter_style' ->> 'v'
+      ) order by model_number) as components_json
+    from children
+    group by parent_product_id
+  ),
+  feat as (
+    select parent_product_id, array_agg(distinct f order by f) as union_features
+    from children, unnest(features) as f
+    group by parent_product_id
+  )
+  update product_info_master m
+  set bundle_components = a.components_json,
+      features = case when coalesce(array_length(m.features, 1), 0) = 0
+                       then coalesce(ft.union_features, '{}'::text[])
+                       else m.features end,
+      updated_at = now()
+  from agg a
+  left join feat ft on ft.parent_product_id = a.parent_product_id
+  where m.id = a.parent_product_id;
+
+  get diagnostics v_updated = row_count;
+
+  -- the master's own empty fields that its components agree on (set_rollup_fields)
+  perform set_rollup_apply(p_parent_product_ids);
+
+  return jsonb_build_object(
+    'masters_updated', v_updated,
+    'scope', case when p_parent_product_ids is null then 'all_bundle_masters' else 'targeted' end
+  );
+end;
+$function$;
+
+
+-- =============================================================
+-- FILE: 169_drop_unused_tables.sql
+-- =============================================================
+-- =============================================================
+-- 169_drop_unused_tables.sql · Three tables nothing reads or writes
+--
+-- product_assets   emptied in sql/158 (the website's image links); image columns read R2 (sql/157)
+-- field_prompt_versions   3 old rows, superseded by field_prompt_scope_versions; no function or page uses it
+-- prompt_code_remap       a one-off prompt-code renumbering table (6 rows), finished
+--
+-- NOT dropped although empty: product_marketplaces (the variant-role store _mapping_eval_rule writes for the 19 active
+-- Overstock RANK_IN_GROUP rules) and mapping_review_notes (the notes feature of the mapping page).
+-- =============================================================
+
+drop table if exists product_assets;
+drop table if exists field_prompt_versions;
+drop table if exists prompt_code_remap;
+
+
+-- =============================================================
+-- FILE: 170_erp_catalog_wide.sql
+-- =============================================================
+-- =============================================================
+-- 170_erp_catalog_wide.sql · erp_catalog_wide: erp_catalog_raw with every Excel column as a real column
+--
+-- One row per ERP line, the columns named and ordered like the Catalog export (a repeated header gets " (2)", the way
+-- erp_ingest stores it). Every value is text, exactly as the ERP wrote it; an empty cell is NULL. It is only a view:
+-- erp_catalog_raw (the raw jsonb) stays the stored copy and the only thing erp_ingest writes. A column a later
+-- export adds shows up in erp_catalog_raw.raw but not here until this view is recreated.
+-- The data has cost/vendor/factory columns, so like the raw table: service_role only.
+-- =============================================================
+
+drop view if exists erp_catalog_wide;
+create view erp_catalog_wide with (security_invoker = true) as
+select
+  r.id, r.row_kind, r.master_model, r.single_model, r.model_number,
+  r.erp_modify_time, r.last_seen_at, r.source_file_id,
+  r.raw ->> 'Master SN' as "Master SN",
+  r.raw ->> 'Master' as "Master",
+  r.raw ->> 'Single' as "Single",
+  r.raw ->> 'QTY' as "QTY",
+  r.raw ->> 'Description' as "Description",
+  r.raw ->> 'Additional Description' as "Additional Description",
+  r.raw ->> 'Single (2)' as "Single (2)",
+  r.raw ->> 'Location' as "Location",
+  r.raw ->> 'Vendor' as "Vendor",
+  r.raw ->> 'Master (2)' as "Master (2)",
+  r.raw ->> 'Rate' as "Rate",
+  r.raw ->> 'On Hand QTY' as "On Hand QTY",
+  r.raw ->> 'Part' as "Part",
+  r.raw ->> 'Print On SO' as "Print On SO",
+  r.raw ->> 'Loading Port' as "Loading Port",
+  r.raw ->> 'Is Tax' as "Is Tax",
+  r.raw ->> 'Trigger Qty' as "Trigger Qty",
+  r.raw ->> 'Replenish Qty' as "Replenish Qty",
+  r.raw ->> 'UPC_Code' as "UPC_Code",
+  r.raw ->> 'UPC Code Type' as "UPC Code Type",
+  r.raw ->> 'Manufacturer' as "Manufacturer",
+  r.raw ->> 'UOM' as "UOM",
+  r.raw ->> 'Country_Of_Origin' as "Country_Of_Origin",
+  r.raw ->> 'Product Origin Code' as "Product Origin Code",
+  r.raw ->> 'Type' as "Type",
+  r.raw ->> 'CBF' as "CBF",
+  r.raw ->> 'Need Assembled' as "Need Assembled",
+  r.raw ->> 'Weight' as "Weight",
+  r.raw ->> 'Second_ID' as "Second_ID",
+  r.raw ->> 'Class' as "Class",
+  r.raw ->> 'Length' as "Length",
+  r.raw ->> 'Width' as "Width",
+  r.raw ->> 'Height' as "Height",
+  r.raw ->> 'HTS' as "HTS",
+  r.raw ->> 'PCS' as "PCS",
+  r.raw ->> 'MPack' as "MPack",
+  r.raw ->> 'MLength' as "MLength",
+  r.raw ->> 'MWidth' as "MWidth",
+  r.raw ->> 'Avg Landed Cost' as "Avg Landed Cost",
+  r.raw ->> 'FOB Cost' as "FOB Cost",
+  r.raw ->> 'MHeight' as "MHeight",
+  r.raw ->> 'MWeight' as "MWeight",
+  r.raw ->> 'IPack' as "IPack",
+  r.raw ->> 'ILength' as "ILength",
+  r.raw ->> 'IWidth' as "IWidth",
+  r.raw ->> 'IHeight' as "IHeight",
+  r.raw ->> 'IWeight' as "IWeight",
+  r.raw ->> 'Additional Category' as "Additional Category",
+  r.raw ->> 'Carton_Pallet' as "Carton_Pallet",
+  r.raw ->> 'Color' as "Color",
+  r.raw ->> 'Subject_Commission' as "Subject_Commission",
+  r.raw ->> 'Create By' as "Create By",
+  r.raw ->> 'Create Time' as "Create Time",
+  r.raw ->> 'Modify By' as "Modify By",
+  r.raw ->> 'Modify Time' as "Modify Time",
+  r.raw ->> 'Master CBF' as "Master CBF",
+  r.raw ->> 'Origin Model' as "Origin Model",
+  r.raw ->> 'Catalog Page' as "Catalog Page",
+  r.raw ->> 'Status From Date' as "Status From Date",
+  r.raw ->> 'Status' as "Status",
+  r.raw ->> 'Estimated Value' as "Estimated Value",
+  r.raw ->> 'Is Estimated Value' as "Is Estimated Value",
+  r.raw ->> 'Categories' as "Categories",
+  r.raw ->> 'Is Basic' as "Is Basic",
+  r.raw ->> 'Ratio' as "Ratio",
+  r.raw ->> 'Setup Size' as "Setup Size",
+  r.raw ->> 'Website Display' as "Website Display",
+  r.raw ->> 'EDI Destination' as "EDI Destination",
+  r.raw ->> 'Product Packing' as "Product Packing",
+  r.raw ->> 'Notes' as "Notes",
+  r.raw ->> 'Active' as "Active",
+  r.raw ->> 'OnHold' as "OnHold",
+  r.raw ->> 'Factory' as "Factory",
+  r.raw ->> 'Last sales Date' as "Last sales Date",
+  r.raw ->> 'Buy/Sell UOM' as "Buy/Sell UOM",
+  r.raw ->> 'Freight Type' as "Freight Type",
+  r.raw ->> 'Master Net Weight' as "Master Net Weight",
+  r.raw ->> 'Additional Dimension 10' as "Additional Dimension 10",
+  r.raw ->> 'Is Use Sell Name' as "Is Use Sell Name",
+  r.raw ->> 'Sell Item ID' as "Sell Item ID",
+  r.raw ->> 'Fabric Color' as "Fabric Color",
+  r.raw ->> 'Fabric Content' as "Fabric Content",
+  r.raw ->> 'HOMELEGANCE LOGO (Y/N)?' as "HOMELEGANCE LOGO (Y/N)?",
+  r.raw ->> 'Product Feature' as "Product Feature",
+  r.raw ->> 'Fabric Cleaning Code' as "Fabric Cleaning Code",
+  r.raw ->> 'Fabric Type' as "Fabric Type",
+  r.raw ->> 'Bullet Point 2' as "Bullet Point 2",
+  r.raw ->> 'Bullet Point 3' as "Bullet Point 3",
+  r.raw ->> 'Bullet Point 4' as "Bullet Point 4",
+  r.raw ->> 'OVERALL CARTON DIMENSION' as "OVERALL CARTON DIMENSION",
+  r.raw ->> 'Bullet Point 5' as "Bullet Point 5",
+  r.raw ->> 'Net Weight' as "Net Weight",
+  r.raw ->> 'Gross Weight' as "Gross Weight",
+  r.raw ->> 'Bullet Point 6' as "Bullet Point 6",
+  r.raw ->> 'Bullet Point 7' as "Bullet Point 7",
+  r.raw ->> 'Bullet Point 8' as "Bullet Point 8",
+  r.raw ->> 'Bullet Point 9' as "Bullet Point 9",
+  r.raw ->> 'Product Romance' as "Product Romance",
+  r.raw ->> 'Bullet Point 10' as "Bullet Point 10",
+  r.raw ->> 'Bullet Point 11' as "Bullet Point 11",
+  r.raw ->> 'Additional Dimension 1' as "Additional Dimension 1",
+  r.raw ->> 'Cost Modify User' as "Cost Modify User",
+  r.raw ->> 'Cost Modify time' as "Cost Modify time",
+  r.raw ->> 'LivingSpaces_DS Qty' as "LivingSpaces_DS Qty",
+  r.raw ->> 'HomeDepot Qty' as "HomeDepot Qty",
+  r.raw ->> 'Nexcom Qty' as "Nexcom Qty",
+  r.raw ->> 'Amazon_ABQH Qty' as "Amazon_ABQH Qty",
+  r.raw ->> 'Amazon_DDYY Qty' as "Amazon_DDYY Qty",
+  r.raw ->> 'Amazon_DMDP Qty' as "Amazon_DMDP Qty",
+  r.raw ->> 'Raymour Qty' as "Raymour Qty",
+  r.raw ->> 'Additional Dimension 2' as "Additional Dimension 2",
+  r.raw ->> 'Additional Dimension 3' as "Additional Dimension 3",
+  r.raw ->> 'Bullet Point 1' as "Bullet Point 1",
+  r.raw ->> 'Additional Dimension 4' as "Additional Dimension 4",
+  r.raw ->> 'Additional Dimension 5' as "Additional Dimension 5",
+  r.raw ->> 'Additional Dimension 6' as "Additional Dimension 6",
+  r.raw ->> 'Additional Dimension 7' as "Additional Dimension 7",
+  r.raw ->> 'Additional Dimension 8' as "Additional Dimension 8",
+  r.raw ->> 'Additional Dimension 9' as "Additional Dimension 9",
+  r.raw ->> 'CBF (2)' as "CBF (2)",
+  r.raw ->> 'Product Master Pack' as "Product Master Pack",
+  r.raw ->> 'Features & Benefits' as "Features & Benefits",
+  r.raw ->> 'Collection Name' as "Collection Name",
+  r.raw ->> 'Classification' as "Classification",
+  r.raw ->> 'Bullet Point 12' as "Bullet Point 12",
+  r.raw ->> 'Promo Type' as "Promo Type",
+  r.raw ->> 'Sell Name' as "Sell Name",
+  r.raw ->> 'Last Purchase Date' as "Last Purchase Date",
+  r.raw ->> 'Houzz Qty' as "Houzz Qty",
+  r.raw ->> 'PO QTY' as "PO QTY",
+  r.raw ->> 'BPO QTY' as "BPO QTY",
+  r.raw ->> 'Macys Qty' as "Macys Qty",
+  r.raw ->> 'EDI_First_Active_Time' as "EDI_First_Active_Time",
+  r.raw ->> 'Price Modify User' as "Price Modify User",
+  r.raw ->> 'Price Modify Time' as "Price Modify Time",
+  r.raw ->> 'Ecommerce' as "Ecommerce",
+  r.raw ->> 'FurnitureRow Qty' as "FurnitureRow Qty",
+  r.raw ->> 'Macys_DS Qty' as "Macys_DS Qty",
+  r.raw ->> 'OVSTK Qty' as "OVSTK Qty",
+  r.raw ->> 'CYMAX Qty' as "CYMAX Qty",
+  r.raw ->> 'LivingSpaces Qty' as "LivingSpaces Qty",
+  r.raw ->> 'ARWAL-DSV Qty' as "ARWAL-DSV Qty",
+  r.raw ->> 'Cenports Qty' as "Cenports Qty",
+  r.raw ->> 'WayFair Qty' as "WayFair Qty",
+  r.raw ->> 'BISON Qty' as "BISON Qty",
+  r.raw ->> 'WayFair_371838 Qty' as "WayFair_371838 Qty",
+  r.raw ->> 'WayFair_NJHMLG Qty' as "WayFair_NJHMLG Qty",
+  r.raw ->> 'WISTE Qty' as "WISTE Qty",
+  r.raw ->> 'MNHOM Qty' as "MNHOM Qty",
+  r.raw ->> 'Level Price' as "Level Price",
+  r.raw ->> 'Promotional Price' as "Promotional Price",
+  r.raw ->> 'Unit Price' as "Unit Price"
+from erp_catalog_raw r;
+
+revoke all on erp_catalog_wide from public, anon, authenticated;
+grant select on erp_catalog_wide to service_role;
+comment on view erp_catalog_wide is 'erp_catalog_raw with every Excel column as a text column, named and ordered like the Catalog export. Service_role only (cost/vendor/factory).';
+
+
+-- =============================================================
+-- FILE: 171_erp_only_values.sql
+-- =============================================================
+-- =============================================================
+-- 171_erp_only_values.sql · Product values come only from the ERP (photos stay in R2)
+--
+-- 1. _bak_pim_before_erp_only: a copy of product_info_master as it was before this clean-up (rollback snapshot).
+-- 2. erp_clear_non_erp(): empties a product field when no ERP row of that model has a value for the column that feeds it
+--    (erp_field_map). A set's fields that set_rollup_fields fills from its components are left alone (they derive from ERP
+--    rows), and so is a long_description marked long_description_imported. It also empties the columns no ERP column feeds
+--    that still hold values on a few old rows. Run once here; safe to run again.
+-- 3. erp_write_products: the ERP cell is the value. It used to keep the old value when the ERP cell was empty
+--    (NEVER_OVERWRITE_WITH_NULL of the old website export), which is how old data survived the switch. A set's empty
+--    fields are refilled from its components right after (set_rollup_apply).
+-- =============================================================
+
+create table if not exists _bak_pim_before_erp_only as select * from product_info_master;
+revoke all on _bak_pim_before_erp_only from public, anon, authenticated;
+
+create or replace function erp_clear_non_erp() returns jsonb
+language plpgsql
+as $$
+declare
+  v_res jsonb;
+begin
+  create temporary table tmp_erp_has on commit drop as
+  select r.model_number,
+         bool_or(nullif(r.raw ->> 'Description', '') is not null)               as description,
+         bool_or(nullif(r.raw ->> 'Product Romance', '') is not null)           as long_description,
+         bool_or(nullif(r.raw ->> 'Collection Name', '') is not null)           as collection_name,
+         bool_or(nullif(r.raw ->> 'Setup Size', '') is not null)                as setup_size_raw,
+         bool_or(nullif(r.raw ->> 'OVERALL CARTON DIMENSION', '') is not null)  as carton_dimension_raw,
+         bool_or(nullif(r.raw ->> 'CBF', '') is not null)                       as cbf,
+         bool_or(nullif(r.raw ->> 'Gross Weight', '') is not null)              as gross_weight,
+         bool_or(nullif(r.raw ->> 'Net Weight', '') is not null)                as net_weight,
+         bool_or(nullif(r.raw ->> 'PCS', '') is not null)                       as pcs_raw,
+         bool_or(nullif(r.raw ->> 'Freight Type', '') is not null)              as freight_type_raw,
+         bool_or(nullif(r.raw ->> 'Fabric Color', '') is not null)              as fabric_color,
+         bool_or(nullif(r.raw ->> 'Fabric Content', '') is not null)            as fabric_content,
+         bool_or(nullif(r.raw ->> 'Fabric Cleaning Code', '') is not null)      as fabric_cleaning_code,
+         bool_or(nullif(r.raw ->> 'Fabric Type', '') is not null)               as fabric_type,
+         bool_or(nullif(r.raw ->> 'Country_Of_Origin', '') is not null)         as country_of_origin,
+         bool_or(nullif(r.raw ->> 'Categories', '') is not null)                as internal_category_raw,
+         bool_or(nullif(r.raw ->> 'Unit Price', '') is not null)                as unit_price,
+         bool_or(nullif(r.raw ->> 'Promotional Price', '') is not null)         as promo_price,
+         bool_or(exists (select 1 from jsonb_each_text(r.raw) e
+                          where e.key like 'Bullet Point %' and nullif(btrim(e.value), '') is not null)) as features
+    from erp_catalog_raw r
+   where r.model_number is not null
+   group by r.model_number;
+
+  create temporary table tmp_is_set on commit drop as
+  select distinct parent_product_id as id from product_relations where relation_type = 'COMPONENT';
+
+  with u as (
+    update product_info_master p set
+      description          = case when not coalesce(h.description, false)          then null else p.description end,
+      long_description     = case when not coalesce(h.long_description, false) and not p.long_description_imported
+                                  and not (s.id is not null and exists (select 1 from set_rollup_fields f where f.active and f.field = 'long_description'))
+                                  then null else p.long_description end,
+      collection_name      = case when not coalesce(h.collection_name, false)
+                                  and not (s.id is not null and exists (select 1 from set_rollup_fields f where f.active and f.field = 'collection_name'))
+                                  then null else p.collection_name end,
+      setup_size_raw       = case when not coalesce(h.setup_size_raw, false)       then null else p.setup_size_raw end,
+      carton_dimension_raw = case when not coalesce(h.carton_dimension_raw, false) then null else p.carton_dimension_raw end,
+      cbf                  = case when not coalesce(h.cbf, false)                  then null else p.cbf end,
+      gross_weight         = case when not coalesce(h.gross_weight, false)         then null else p.gross_weight end,
+      net_weight           = case when not coalesce(h.net_weight, false)           then null else p.net_weight end,
+      pcs_raw              = case when not coalesce(h.pcs_raw, false)              then null else p.pcs_raw end,
+      freight_type_raw     = case when not coalesce(h.freight_type_raw, false)     then null else p.freight_type_raw end,
+      fabric_color         = case when not coalesce(h.fabric_color, false)
+                                  and not (s.id is not null and exists (select 1 from set_rollup_fields f where f.active and f.field = 'fabric_color'))
+                                  then null else p.fabric_color end,
+      fabric_content       = case when not coalesce(h.fabric_content, false)
+                                  and not (s.id is not null and exists (select 1 from set_rollup_fields f where f.active and f.field = 'fabric_content'))
+                                  then null else p.fabric_content end,
+      fabric_cleaning_code = case when not coalesce(h.fabric_cleaning_code, false)
+                                  and not (s.id is not null and exists (select 1 from set_rollup_fields f where f.active and f.field = 'fabric_cleaning_code'))
+                                  then null else p.fabric_cleaning_code end,
+      fabric_type          = case when not coalesce(h.fabric_type, false)
+                                  and not (s.id is not null and exists (select 1 from set_rollup_fields f where f.active and f.field = 'fabric_type'))
+                                  then null else p.fabric_type end,
+      country_of_origin    = case when not coalesce(h.country_of_origin, false)
+                                  and not (s.id is not null and exists (select 1 from set_rollup_fields f where f.active and f.field = 'country_of_origin'))
+                                  then null else p.country_of_origin end,
+      internal_category_raw = case when not coalesce(h.internal_category_raw, false) then null else p.internal_category_raw end,
+      unit_price           = case when not coalesce(h.unit_price, false)           then null else p.unit_price end,
+      promo_price          = case when not coalesce(h.promo_price, false)          then null else p.promo_price end,
+      features             = case when not coalesce(h.features, false)             then '{}' else p.features end,
+      -- no ERP column feeds these; a few old rows still hold values
+      homelegance_item_no  = null, port_of_origin = null, product_type = null, case_pack = null, product_packing = null,
+      packing_material = null, packing_standard = null, carton_burst_strength = null, internal_only_info = '{}'::jsonb,
+      updated_at = now()
+    from product_info_master p0
+    left join tmp_erp_has h on h.model_number = p0.model_number
+    left join tmp_is_set s on s.id = p0.id
+    where p.id = p0.id
+      and (   (not coalesce(h.description, false) and p.description is not null)
+           or (not coalesce(h.long_description, false) and p.long_description is not null and not p.long_description_imported
+               and not (s.id is not null and exists (select 1 from set_rollup_fields f where f.active and f.field = 'long_description')))
+           or (not coalesce(h.collection_name, false) and p.collection_name is not null
+               and not (s.id is not null and exists (select 1 from set_rollup_fields f where f.active and f.field = 'collection_name')))
+           or (not coalesce(h.setup_size_raw, false) and p.setup_size_raw is not null)
+           or (not coalesce(h.carton_dimension_raw, false) and p.carton_dimension_raw is not null)
+           or (not coalesce(h.cbf, false) and p.cbf is not null)
+           or (not coalesce(h.gross_weight, false) and p.gross_weight is not null)
+           or (not coalesce(h.net_weight, false) and p.net_weight is not null)
+           or (not coalesce(h.pcs_raw, false) and p.pcs_raw is not null)
+           or (not coalesce(h.freight_type_raw, false) and p.freight_type_raw is not null)
+           or (not coalesce(h.fabric_color, false) and p.fabric_color is not null
+               and not (s.id is not null and exists (select 1 from set_rollup_fields f where f.active and f.field = 'fabric_color')))
+           or (not coalesce(h.fabric_content, false) and p.fabric_content is not null
+               and not (s.id is not null and exists (select 1 from set_rollup_fields f where f.active and f.field = 'fabric_content')))
+           or (not coalesce(h.fabric_cleaning_code, false) and p.fabric_cleaning_code is not null
+               and not (s.id is not null and exists (select 1 from set_rollup_fields f where f.active and f.field = 'fabric_cleaning_code')))
+           or (not coalesce(h.fabric_type, false) and p.fabric_type is not null
+               and not (s.id is not null and exists (select 1 from set_rollup_fields f where f.active and f.field = 'fabric_type')))
+           or (not coalesce(h.country_of_origin, false) and p.country_of_origin is not null
+               and not (s.id is not null and exists (select 1 from set_rollup_fields f where f.active and f.field = 'country_of_origin')))
+           or (not coalesce(h.internal_category_raw, false) and p.internal_category_raw is not null)
+           or (not coalesce(h.unit_price, false) and p.unit_price is not null)
+           or (not coalesce(h.promo_price, false) and p.promo_price is not null)
+           or (not coalesce(h.features, false) and coalesce(array_length(p.features, 1), 0) > 0)
+           or p.homelegance_item_no is not null or p.port_of_origin is not null or p.product_type is not null or p.case_pack is not null
+           or p.product_packing is not null or p.packing_material is not null or p.packing_standard is not null
+           or p.carton_burst_strength is not null or p.internal_only_info <> '{}'::jsonb)
+    returning 1
+  )
+  select jsonb_build_object('products_changed', count(*)) into v_res from u;
+  return v_res;
+end;
+$$;
+
+revoke execute on function erp_clear_non_erp() from public, anon, authenticated;
+grant execute on function erp_clear_non_erp() to service_role;
+
+
+CREATE OR REPLACE FUNCTION public.erp_write_products(p_rows jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+AS $function$
+declare
+  v_pim_written     int := 0;
+  v_upc_written     int := 0;
+  v_upc_skipped     int := 0;
+  v_attr_written    int := 0;
+  v_extra_written   int := 0;
+  v_total_rows      int;
+  v_variant_groups   jsonb;
+begin
+  v_total_rows := jsonb_array_length(coalesce(p_rows, '[]'::jsonb));
+  if v_total_rows = 0 then
+    raise exception 'No rows to import.';
+  end if;
+
+  -- One row per model, keeping the last occurrence if the file somehow
+  -- repeats a model number (ON CONFLICT ... DO UPDATE cannot touch the same
+  -- row twice in one statement).
+  create temporary table tmp_import_rows on commit drop as
+  select distinct on (model_number) *
+  from (
+    select
+      r.elem->>'model'               as model_number,
+      r.elem->>'description'          as description,
+      r.elem->>'long_description'     as long_description,
+      r.elem->>'categories'           as internal_category_raw,
+      btrim(r.elem->>'collection', '; ') as collection_name,
+      r.elem->>'setup_size'           as setup_size_raw,
+      r.elem->>'carton_dimension'     as carton_dimension_raw,
+      nullif(r.elem->>'cbf', '')::numeric                as cbf,
+      nullif(r.elem->>'gross_weight', '')::numeric        as gross_weight,
+      nullif(r.elem->>'net_weight', '')::numeric          as net_weight,
+      r.elem->>'pcs'                  as pcs_raw,
+      r.elem->>'freight'              as freight_type_raw,
+      coalesce((
+        select array_agg(x) from jsonb_array_elements_text(coalesce(r.elem->'features', '[]'::jsonb)) x
+      ), '{}') as features,
+      r.elem->>'fabric_color'         as fabric_color,
+      r.elem->>'fabric_content'       as fabric_content,
+      r.elem->>'fabric_cleaning_code' as fabric_cleaning_code,
+      r.elem->>'fabric_type'          as fabric_type,
+      r.elem->>'country'              as country_of_origin,
+      nullif(r.elem->>'unit_price', '')::numeric          as unit_price,
+      nullif(r.elem->>'promo_price', '')::numeric         as promo_price,
+      nullif(r.elem->>'upc', '')      as upc,
+      coalesce(r.elem->'upcs', '[]'::jsonb) as upcs,
+      coalesce(r.elem->'additional_dimensions', '[]'::jsonb) as additional_dimensions,
+      r.ord                           as ord
+    from jsonb_array_elements(p_rows) with ordinality as r(elem, ord)
+    where nullif(r.elem->>'model', '') is not null
+  ) x
+  order by model_number, ord desc;
+
+  -- ---- product_info_master, NEVER_OVERWRITE_WITH_NULL ----
+  insert into product_info_master (
+    model_number, description, long_description, internal_category_raw, collection_name,
+    setup_size_raw, carton_dimension_raw, cbf, gross_weight, net_weight, pcs_raw, freight_type_raw,
+    features, fabric_color, fabric_content, fabric_cleaning_code, fabric_type, country_of_origin,
+    unit_price, promo_price
+  )
+  select
+    model_number, description, long_description, internal_category_raw, collection_name,
+    setup_size_raw, carton_dimension_raw, cbf, gross_weight, net_weight, pcs_raw, freight_type_raw,
+    features, fabric_color, fabric_content, fabric_cleaning_code, fabric_type, country_of_origin,
+    unit_price, promo_price
+  from tmp_import_rows
+  on conflict (model_number) do update set
+    description            = excluded.description,
+    long_description        = case when product_info_master.long_description_imported then product_info_master.long_description
+                                   else excluded.long_description end,
+    internal_category_raw   = excluded.internal_category_raw,
+    collection_name          = excluded.collection_name,
+    setup_size_raw           = excluded.setup_size_raw,
+    carton_dimension_raw     = excluded.carton_dimension_raw,
+    cbf                      = excluded.cbf,
+    gross_weight             = excluded.gross_weight,
+    net_weight               = excluded.net_weight,
+    pcs_raw                  = excluded.pcs_raw,
+    freight_type_raw         = excluded.freight_type_raw,
+    features                 = excluded.features,
+    fabric_color             = excluded.fabric_color,
+    fabric_content           = excluded.fabric_content,
+    fabric_cleaning_code     = excluded.fabric_cleaning_code,
+    fabric_type              = excluded.fabric_type,
+    country_of_origin        = excluded.country_of_origin,
+    unit_price                = excluded.unit_price,
+    promo_price                = excluded.promo_price,
+    data_version                    = product_info_master.data_version + 1,
+    updated_at                       = now();
+  get diagnostics v_pim_written = row_count;
+
+  -- a set's empty fields that its components agree on come back (they are derived from ERP rows too)
+  perform set_rollup_apply((select array_agg(p.id) from product_info_master p join tmp_import_rows t on t.model_number = p.model_number));
+
+  -- ---- UPC: exclude any code shared by two different models in this call,
+  -- AND any code already claimed (active) by a different, already-committed
+  -- product - the check that keeps one shared carton UPC from crashing a
+  -- later chunk against an earlier one's write. ----
+  create temporary table tmp_upc_candidates on commit drop as
+  select model_number, upc from tmp_import_rows
+  where upc is not null and upc !~ ';';
+
+  create temporary table tmp_upc_safe on commit drop as
+  select distinct model_number, upc from tmp_upc_candidates c
+  where not exists (
+      select 1 from tmp_upc_candidates c2
+      where c2.upc = c.upc and c2.model_number <> c.model_number
+    )
+    and not exists (
+      select 1 from product_identifiers pi
+      join product_info_master p2 on p2.id = pi.product_id
+      where pi.identifier_value = c.upc and pi.identifier_type = 'UPC' and pi.active
+        and p2.model_number <> c.model_number
+    );
+
+  insert into product_identifiers (product_id, marketplace_id, identifier_type, identifier_value)
+  select p.id, null, 'UPC', s.upc
+  from tmp_upc_safe s
+  join product_info_master p on p.model_number = s.model_number
+  on conflict (product_id, coalesce(marketplace_id, '00000000-0000-0000-0000-000000000000'::uuid), identifier_type)
+  do update set identifier_value = excluded.identifier_value;
+  get diagnostics v_upc_written = row_count;
+
+  -- upc / master_upc are mutually exclusive (sql/42): a set that lists its carton codes in master_upc keeps no upc.
+  -- No uniqueness on upc (sql/41): two products can share a physical carton code, so this uses every code, not only the safe ones.
+  update product_info_master p
+     set upc = s.upc, updated_at = now()
+    from tmp_upc_candidates s
+   where s.model_number = p.model_number and p.master_upc is null and p.upc is distinct from s.upc;
+
+  -- every ERP barcode with its type, replaced as a whole for the products of this batch
+  delete from product_upc_codes
+   where product_id in (select p.id from tmp_import_rows t join product_info_master p on p.model_number = t.model_number);
+  insert into product_upc_codes (product_id, code_type, upc)
+  select distinct p.id, u.elem->>'type', u.elem->>'upc'
+  from tmp_import_rows t
+  join product_info_master p on p.model_number = t.model_number
+  cross join lateral jsonb_array_elements(t.upcs) as u(elem)
+  where nullif(u.elem->>'upc', '') is not null and nullif(u.elem->>'type', '') is not null;
+
+  select
+    (select count(distinct upc) from tmp_upc_candidates) - (select count(distinct upc) from tmp_upc_safe)
+  into v_upc_skipped;
+
+  -- ---- Additional Dimension 1-10: split "Label: value", match against the
+  -- shared alias table. Recognised + numeric -> product_attributes.
+  -- Everything else (unknown label, or known label with no number found) is
+  -- handled by the two blocks below. ----
+  create temporary table tmp_dims on commit drop as
+  select
+    t.model_number,
+    lower(btrim(split_part(d.raw, ':', 1)))              as label,
+    btrim(substring(d.raw from position(':' in d.raw) + 1)) as val,
+    d.raw
+  from tmp_import_rows t
+  cross join lateral jsonb_array_elements_text(t.additional_dimensions) as d(raw)
+  where d.raw ~ ':';
+
+  with matched as (
+    select
+      td.model_number, cf.field_code, cf.id as canonical_field_id,
+      (regexp_match(td.val, '-?[\d.]+'))[1]::numeric as num,
+      ala.default_unit as unit, td.raw
+    from tmp_dims td
+    join attribute_label_aliases ala on ala.raw_label = td.label
+    join canonical_fields cf on cf.id = ala.canonical_field_id
+    where regexp_match(td.val, '-?[\d.]+') is not null
+  ),
+  dedup as (
+    select distinct on (model_number, field_code) *
+    from matched
+    order by model_number, field_code
+  )
+  insert into product_attributes (product_id, canonical_field_id, value_number, unit, source_method, source_raw_value)
+  select p.id, d.canonical_field_id, d.num, d.unit, 'PARSER', d.raw
+  from dedup d
+  join product_info_master p on p.model_number = d.model_number
+  on conflict (product_id, canonical_field_id) do update set
+    value_number = excluded.value_number, unit = excluded.unit,
+    source_raw_value = excluded.source_raw_value, updated_at = now();
+  get diagnostics v_attr_written = row_count;
+
+  -- ---- Weight capacity from the Features text, only where the Additional
+  -- Dimension parse above (or an earlier import) did not already provide one ----
+  with wc as (
+    select t.model_number,
+      (regexp_match(array_to_string(t.features, ' | '), 'Weight capacity:\s*([\d.]+)\s*lbs?', 'i'))[1]::numeric as val
+    from tmp_import_rows t
+  )
+  insert into product_attributes (product_id, canonical_field_id, value_number, unit, source_method, source_raw_value)
+  select p.id, cf.id, wc.val, 'lb', 'PARSER', 'Weight capacity (from Features)'
+  from wc
+  join product_info_master p on p.model_number = wc.model_number
+  join canonical_fields cf on cf.field_code = 'weight_capacity'
+  where wc.val is not null
+    and not exists (select 1 from product_attributes pa where pa.product_id = p.id and pa.canonical_field_id = cf.id)
+  on conflict (product_id, canonical_field_id) do nothing;
+
+  -- ---- swivel, from this batch's Features text. (assembly_required is the ERP's Need Assembled flag,
+  -- set in erp_apply_catalog.) ----
+  insert into product_attributes (product_id, canonical_field_id, value_boolean, source_method)
+  select p.id, cf.id, true, 'PARSER'
+  from tmp_import_rows t
+  join product_info_master p on p.model_number = t.model_number
+  join canonical_fields cf on cf.field_code = 'swivel'
+  where exists (select 1 from unnest(t.features) f where f ilike '%swivel%')
+  on conflict (product_id, canonical_field_id) do update set value_boolean = true, updated_at = now();
+
+  -- ---- Unrecognised Additional Dimension labels: zero data loss into
+  -- additional_product_info.component_dimensions, merged rather than
+  -- replaced so an earlier import's labels are not wiped by this one. ----
+  with unrecognized as (
+    select
+      td.model_number,
+      lower(regexp_replace(regexp_replace(split_part(td.raw, ':', 1), '[^\w\s/-]', '', 'g'), '\s+', '_', 'g')) as safe_label,
+      td.val
+    from tmp_dims td
+    where not exists (select 1 from attribute_label_aliases a where a.raw_label = td.label)
+  ),
+  agg as (
+    select model_number, jsonb_object_agg(safe_label, val) as extra
+    from unrecognized
+    where safe_label <> ''
+    group by model_number
+  )
+  update product_info_master pim
+  set additional_product_info = jsonb_set(
+        coalesce(pim.additional_product_info, '{}'::jsonb),
+        '{component_dimensions}',
+        coalesce(pim.additional_product_info->'component_dimensions', '{}'::jsonb) || agg.extra
+      ),
+      updated_at = now()
+  from agg
+  where agg.model_number = pim.model_number;
+  get diagnostics v_extra_written = row_count;
+
+  -- ---- taxonomy, variant groups, set snapshots ----
+  perform derive_product_taxonomy();
+  v_variant_groups := wf0_derive_variant_groups();
+
+  -- What this file just wrote to a component (features, fabric, size, copy) is not in its sets' snapshots yet (sql/88).
+  perform wf0_refresh_bundle_components(array(
+    select distinct pr.parent_product_id
+    from product_relations pr
+    join product_info_master c on c.id = pr.child_product_id
+    join tmp_import_rows t on t.model_number = c.model_number
+    where pr.relation_type = 'COMPONENT'));
+
+  return jsonb_build_object(
+    'rows_in_file',          v_total_rows,
+    'products_written',      v_pim_written,
+    'upc_written',           v_upc_written,
+    'upc_skipped',           v_upc_skipped,
+    'attributes_written',    v_attr_written,
+    'products_with_extra_dims', v_extra_written,
+    'variant_groups',        v_variant_groups
+  );
+end;
+$function$;
+
+
+-- =============================================================
+-- FILE: 172_set_features_from_components.sql
+-- =============================================================
+-- =============================================================
+-- 172_set_features_from_components.sql · A set's empty bullet points come from its components when the AI reads it
+--
+-- v_product_for_ai is what generation and exports read as "the product". For a set (a product with COMPONENT
+-- relations) whose own features has fewer than 2 entries (the ERP gave the set no Bullet Point 2), features is its own
+-- entries followed by its components' entries, in component order, without repeats, at most 20. A set with 2 or more of
+-- its own bullets, and every single product, is untouched. Nothing is stored: product_info_master.features stays exactly
+-- what the ERP wrote, so a change to a component shows up in the set's next generation.
+-- =============================================================
+
+create or replace view v_product_for_ai as
+ SELECT p.id,
+    p.model_number,
+    p.description,
+    p.long_description,
+    p.internal_category_code,
+    p.mbs_type,
+    p.sellable_standalone,
+    p.variant_group_key,
+    p.collection_name,
+    p.product_style,
+    p.product_type,
+    p.setup_size_raw,
+    p.carton_dimension_raw,
+    p.cbf,
+    p.gross_weight,
+    p.net_weight,
+    p.pieces_per_carton,
+    p.case_pack,
+    case when coalesce(cardinality(p.features), 0) < 2 then
+      coalesce((
+        select (p.features || array_agg(t.val order by t.o) filter (where not (t.val = any (p.features))))[1:20]
+          from (select f.val, min(r.sequence_no * 1000 + f.n) as o
+                  from product_relations r
+                  join product_info_master c on c.id = r.child_product_id
+                  cross join lateral unnest(c.features) with ordinality as f(val, n)
+                 where r.parent_product_id = p.id and r.relation_type = 'COMPONENT' and coalesce(r.active, true)
+                 group by f.val) t
+         having count(*) > 0
+      ), p.features)
+    else p.features end as features,
+    p.fabric_color,
+    p.fabric_content,
+    p.fabric_cleaning_code,
+    p.fabric_type,
+    p.country_of_origin,
+    p.additional_product_info,
+    p.data_version,
+    p.selling_features,
+    ( SELECT cc.copy_text
+           FROM collection_copy cc
+          WHERE (p.model_number = ANY (cc.member_models))
+          ORDER BY cc.applied_at DESC, cc.id
+         LIMIT 1) AS collection_marketing_copy,
+    p.bundle_components
+   FROM product_info_master p;
+
+
+-- =============================================================
+-- FILE: 173_refresh_no_stored_features.sql
+-- =============================================================
+-- =============================================================
+-- 173_refresh_no_stored_features.sql · wf0_refresh_bundle_components no longer copies component features into a set
+--
+-- It used to put the alphabetically sorted union of a set's components' features into the set's own features when that was
+-- empty. That stored copy is where most set features that were not in the ERP came from (sql/172 now merges them when the
+-- AI reads the product, in component order, and stores nothing). The function still rebuilds bundle_components and calls
+-- set_rollup_apply.
+-- =============================================================
+
+CREATE OR REPLACE FUNCTION public.wf0_refresh_bundle_components(p_parent_product_ids uuid[] DEFAULT NULL::uuid[])
+ RETURNS jsonb
+ LANGUAGE plpgsql
+AS $function$
+declare
+  v_updated int := 0;
+begin
+  with scope as (
+    select distinct pr.parent_product_id
+    from product_relations pr
+    where pr.relation_type = 'COMPONENT'
+      and (p_parent_product_ids is null or pr.parent_product_id = any(p_parent_product_ids))
+  ),
+  children as (
+    select pr.parent_product_id, pr.quantity,
+           v.model_number, v.description, v.long_description, v.features,
+           v.fabric_type, v.fabric_content, v.fabric_color, v.setup_size_raw, v.selling_features,
+           coalesce(vf.attributes, '{}'::jsonb) as attributes
+    from product_relations pr
+    join scope s on s.parent_product_id = pr.parent_product_id
+    join v_product_for_ai v on v.id = pr.child_product_id
+    left join v_product_facts vf on vf.product_id = pr.child_product_id
+    where pr.relation_type = 'COMPONENT'
+  ),
+  agg as (
+    select
+      parent_product_id,
+      jsonb_agg(jsonb_build_object(
+        'model_number',     model_number,
+        'description',      description,
+        'long_description', long_description,
+        'features',         to_jsonb(features),
+        'fabric_type',       fabric_type,
+        'fabric_content',    fabric_content,
+        'fabric_color',      fabric_color,
+        'setup_size_raw',    setup_size_raw,
+        'quantity',          quantity,
+        'attributes',        attributes,
+        'selling_features',  to_jsonb(selling_features),
+        'filter_style',      attributes -> 'filter_style' ->> 'v'
+      ) order by model_number) as components_json
+    from children
+    group by parent_product_id
+  )
+  update product_info_master m
+  set bundle_components = a.components_json,
+      updated_at = now()
+  from agg a
+  where m.id = a.parent_product_id;
+
+  get diagnostics v_updated = row_count;
+
+  -- the master's own empty fields that its components agree on (set_rollup_fields)
+  perform set_rollup_apply(p_parent_product_ids);
+
+  return jsonb_build_object(
+    'masters_updated', v_updated,
+    'scope', case when p_parent_product_ids is null then 'all_bundle_masters' else 'targeted' end
+  );
+end;
+$function$;
+
+
+-- =============================================================
+-- FILE: 174_set_facts_per_component.sql
+-- =============================================================
+-- =============================================================
+-- 174_set_facts_per_component.sql · What the AI reads for a set: an empty field becomes a per-component JSON
+--
+-- Rule (the ERP's own flags): a product whose ERP MASTER row has "Single (2)" = False (a set) and an empty "Bullet Point 2"
+-- is a set the ERP gave no bullet points. When its facts are read for an AI call, every field in the list below that is
+-- empty on the set becomes a JSON object with one entry per component, e.g. fabric_type:
+--   {"5919-71T": "", "5919-71B": "", "5919S": "Textured"}
+-- (a component without a value shows ""; a field no component has a value for stays empty). Nothing is stored: the
+-- product table keeps exactly what the ERP wrote. A set with its own Bullet Point 2 is read as it is.
+--
+-- This replaces two earlier ways of filling a set: set_rollup_fields (a stored value when all components agreed; every row
+-- is switched off here and erp_clear_non_erp() empties what it had stored) and the flat features merge in v_product_for_ai
+-- (sql/172; the view goes back to the plain columns).
+-- =============================================================
+
+update set_rollup_fields set active = false;
+
+create or replace view v_product_for_ai as
+ SELECT id,
+    model_number,
+    description,
+    long_description,
+    internal_category_code,
+    mbs_type,
+    sellable_standalone,
+    variant_group_key,
+    collection_name,
+    product_style,
+    product_type,
+    setup_size_raw,
+    carton_dimension_raw,
+    cbf,
+    gross_weight,
+    net_weight,
+    pieces_per_carton,
+    case_pack,
+    features,
+    fabric_color,
+    fabric_content,
+    fabric_cleaning_code,
+    fabric_type,
+    country_of_origin,
+    additional_product_info,
+    data_version,
+    selling_features,
+    ( SELECT cc.copy_text
+           FROM collection_copy cc
+          WHERE (product_info_master.model_number = ANY (cc.member_models))
+          ORDER BY cc.applied_at DESC, cc.id
+         LIMIT 1) AS collection_marketing_copy,
+    bundle_components
+   FROM product_info_master;
+
+create or replace function ai_facts_fill(p_product_id uuid, p_facts jsonb) returns jsonb
+language plpgsql
+stable
+as $$
+declare
+  v_k    text;
+  v_obj  jsonb;
+  v_out  jsonb := p_facts;
+begin
+  if not exists (
+    select 1
+      from product_info_master p
+      join erp_catalog_raw r on r.model_number = p.model_number and r.row_kind = 'MASTER'
+     where p.id = p_product_id
+       and r.raw ->> 'Single (2)' = 'False'
+       and nullif(btrim(coalesce(r.raw ->> 'Bullet Point 2', '')), '') is null
+  ) then
+    return p_facts;
+  end if;
+
+  foreach v_k in array array['description', 'long_description', 'setup_size_raw', 'carton_dimension_raw', 'cbf',
+                             'gross_weight', 'net_weight', 'features', 'fabric_color', 'fabric_content',
+                             'fabric_cleaning_code', 'fabric_type', 'country_of_origin', 'selling_features']
+  loop
+    if p_facts -> v_k is null or p_facts -> v_k in ('null'::jsonb, '""'::jsonb, '[]'::jsonb) then
+      select case when bool_or(t.val is not null) then jsonb_object_agg(t.model_number, coalesce(t.val, '""'::jsonb)) end
+        into v_obj
+        from (select c.model_number,
+                     case when to_jsonb(c) -> v_k is null or to_jsonb(c) -> v_k in ('null'::jsonb, '""'::jsonb, '[]'::jsonb)
+                          then null else to_jsonb(c) -> v_k end as val
+                from product_relations x
+                join product_info_master c on c.id = x.child_product_id
+               where x.parent_product_id = p_product_id and x.relation_type = 'COMPONENT' and coalesce(x.active, true)) t;
+      if v_obj is not null then
+        v_out := v_out || jsonb_build_object(v_k, v_obj);
+      end if;
+    end if;
+  end loop;
+  return v_out;
+end;
+$$;
+
+revoke execute on function ai_facts_fill(uuid, jsonb) from public, anon, authenticated;
+grant execute on function ai_facts_fill(uuid, jsonb) to service_role;
+
+
+CREATE OR REPLACE FUNCTION public.wf2_field_context(p_batch_id uuid, p_item_ids uuid[])
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE
+AS $function$
+  with b0 as (
+    select m.id as marketplace_id, m.marketplace_code, pm.marketplace_code as parent_code
+    from batches bt
+    join marketplaces m on m.id = bt.marketplace_id
+    left join marketplaces pm on pm.id = m.parent_marketplace_id
+    where bt.id = p_batch_id
+  ),
+  it0 as (
+    select bi.id, bi.product_id, p.internal_category, p.internal_item_type, p.collection_name,
+           field_rules_resolve(b0.marketplace_code, p.internal_category, p.internal_item_type) as own
+    from batch_items bi
+    join product_info_master p on p.id = bi.product_id
+    cross join b0
+    where bi.batch_id = p_batch_id and bi.id = any (p_item_ids)
+  ),
+  it as (
+    select it0.*,
+           coalesce(src.marketplace_code, b0.marketplace_code) as eff_code,
+           coalesce(src.id, b0.marketplace_id)                  as eff_marketplace_id,
+           case when src.marketplace_code is null then b0.parent_code else spm.marketplace_code end as eff_parent,
+           case when src.marketplace_code is null then it0.own
+                else field_rules_resolve(src.marketplace_code, it0.internal_category, it0.internal_item_type) end as cfg
+    from it0
+    cross join b0
+    left join marketplaces src on src.marketplace_code = it0.own #>> '{fields,*,rules_from}'
+    left join marketplaces spm on spm.id = src.parent_marketplace_id
+  ),
+  mods as (
+    select it.id,
+           case
+             when jsonb_typeof(it.cfg #> '{fields,*,brand_voice}') = 'boolean'
+                  and not (it.cfg #>> '{fields,*,brand_voice}')::boolean then null
+             when jsonb_typeof(it.cfg #> '{fields,*,brand_voice}') = 'string'
+                  then brand_voice_text(it.cfg #>> '{fields,*,brand_voice}')
+             when exists (select 1 from marketplace_brand_voice v where v.marketplace_code = it.eff_code)
+                  then brand_voice_text(it.eff_code)
+             when exists (select 1 from marketplace_brand_voice v where v.marketplace_code = it.eff_parent)
+                  then brand_voice_text(it.eff_parent)
+             else brand_voice_text('')
+           end as voice,
+           case
+             when jsonb_typeof(it.cfg #> '{fields,*,selection_rules}') = 'boolean'
+                  and not (it.cfg #>> '{fields,*,selection_rules}')::boolean then null
+             when jsonb_typeof(it.cfg #> '{fields,*,selection_rules}') = 'string'
+                  then selection_rules_text(it.cfg #>> '{fields,*,selection_rules}')
+             when exists (select 1 from marketplace_selection_rules r where r.marketplace_code = it.eff_code)
+                  then selection_rules_text(it.eff_code)
+             when exists (select 1 from marketplace_selection_rules r where r.marketplace_code = it.eff_parent)
+                  then selection_rules_text(it.eff_parent)
+             else selection_rules_text('')
+           end as selection
+    from it
+  )
+  select coalesce(jsonb_object_agg(it.id, jsonb_build_object(
+           'category',  it.internal_category,
+           'item_type', it.internal_item_type,
+           'config',    it.cfg,
+           'rules_from', case when it.eff_code <> (select marketplace_code from b0) then it.eff_code end,
+           'brand_voice', mods.voice,
+           'selection_rules', mods.selection,
+           'taxonomy_preference', taxonomy_preference_json(it.internal_category, it.internal_item_type),
+           'facts', coalesce((select jsonb_object_agg(e.key, e.value)
+                              from jsonb_each(ai_facts_fill(v.id, to_jsonb(v)) || jsonb_build_object('marketplace_collection_name',
+                                     to_jsonb(coalesce(cmn.final_name, '【collection name placeholder】')))) e
+                              where e.value is not null and e.value <> 'null'::jsonb), '{}'::jsonb),
+           'attributes', coalesce(f.attributes, '{}'::jsonb)
+         )), '{}'::jsonb)
+  from it
+  join mods on mods.id = it.id
+  left join v_product_for_ai v on v.id = it.product_id
+  left join v_product_facts f on f.product_id = it.product_id
+  left join collection_marketplace_names cmn
+         on cmn.collection_name = it.collection_name and cmn.marketplace_id = it.eff_marketplace_id and cmn.final_name is not null
+  where coalesce((it.own #>> '{fields,*,use_field_prompts}')::boolean, false)
+    and exists (
+    select 1 from jsonb_each(it.cfg -> 'fields') fe
+    where fe.key not in ('*', 'plan') and coalesce((fe.value ->> 'enabled')::boolean, true)
+  )
+$function$;
+
+CREATE OR REPLACE FUNCTION public.field_test_context(p_marketplace_code text, p_model_number text)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE
+AS $function$
+  with b as (
+    select m.id as marketplace_id, m.marketplace_code, pm.marketplace_code as parent_code
+    from marketplaces m left join marketplaces pm on pm.id = m.parent_marketplace_id
+    where m.marketplace_code = p_marketplace_code
+  ),
+  p as (select * from product_info_master where model_number = p_model_number limit 1),
+  it as (
+    select p.id as product_id, p.model_number, p.internal_category, p.internal_item_type, p.collection_name, b.marketplace_id,
+           b.marketplace_code, b.parent_code,
+           field_rules_resolve(b.marketplace_code, p.internal_category, p.internal_item_type) as cfg
+    from p cross join b
+  )
+  select jsonb_build_object(
+    'model_number', it.model_number,
+    'category',     it.internal_category,
+    'item_type',    it.internal_item_type,
+    'photo_key',    r2_photo_key(it.model_number),
+    'config',       it.cfg,
+    'brand_voice',
+      case
+        when jsonb_typeof(it.cfg #> '{fields,*,brand_voice}') = 'boolean' and not (it.cfg #>> '{fields,*,brand_voice}')::boolean then null
+        when jsonb_typeof(it.cfg #> '{fields,*,brand_voice}') = 'string' then brand_voice_text(it.cfg #>> '{fields,*,brand_voice}')
+        when exists (select 1 from marketplace_brand_voice v where v.marketplace_code = it.marketplace_code) then brand_voice_text(it.marketplace_code)
+        when exists (select 1 from marketplace_brand_voice v where v.marketplace_code = it.parent_code) then brand_voice_text(it.parent_code)
+        else brand_voice_text('')
+      end,
+    'selection_rules',
+      case
+        when jsonb_typeof(it.cfg #> '{fields,*,selection_rules}') = 'boolean' and not (it.cfg #>> '{fields,*,selection_rules}')::boolean then null
+        when jsonb_typeof(it.cfg #> '{fields,*,selection_rules}') = 'string' then selection_rules_text(it.cfg #>> '{fields,*,selection_rules}')
+        when exists (select 1 from marketplace_selection_rules r where r.marketplace_code = it.marketplace_code) then selection_rules_text(it.marketplace_code)
+        when exists (select 1 from marketplace_selection_rules r where r.marketplace_code = it.parent_code) then selection_rules_text(it.parent_code)
+        else selection_rules_text('')
+      end,
+    'taxonomy_preference', taxonomy_preference_json(it.internal_category, it.internal_item_type),
+    'facts', coalesce((select jsonb_object_agg(e.key, e.value)
+                       from jsonb_each(ai_facts_fill(v.id, to_jsonb(v)) || jsonb_build_object('marketplace_collection_name',
+                              to_jsonb(coalesce(cmn.final_name, '【collection name placeholder】')))) e
+                       where e.value is not null and e.value <> 'null'::jsonb), '{}'::jsonb),
+    'attributes', coalesce(f.attributes, '{}'::jsonb))
+  from it
+  left join v_product_for_ai v on v.id = it.product_id
+  left join v_product_facts f on f.product_id = it.product_id
+  left join collection_marketplace_names cmn
+         on cmn.collection_name = it.collection_name and cmn.marketplace_id = it.marketplace_id and cmn.final_name is not null
+$function$;
+
+
+
+-- =============================================================
+-- FILE: 175_set_pieces.sql
+-- =============================================================
+-- =============================================================
+-- 175_set_pieces.sql · set_pieces: which pieces a set has, for the AI
+--
+-- Every set (a product whose ERP MASTER row has "Single (2)" = False) now reads with one more fact, set_pieces: one entry per
+-- component, {"5919S": {"item_type": "Dining Room Chairs", "quantity": 4, "attributes": {...}}, ...}. It is what bundle_components gave for
+-- "how many pieces, what is each, and its own attributes (seat width, arm height...)" (the piece count is the sum of the quantities). The per-component values of the
+-- empty facts (sql/174) are unchanged and still apply only when the set has no Bullet Point 2.
+-- =============================================================
+
+create or replace function ai_facts_fill(p_product_id uuid, p_facts jsonb) returns jsonb
+language plpgsql
+stable
+as $$
+declare
+  v_k      text;
+  v_obj    jsonb;
+  v_out    jsonb := p_facts;
+  v_set    boolean;
+  v_fill   boolean;
+begin
+  select true, nullif(btrim(coalesce(r.raw ->> 'Bullet Point 2', '')), '') is null
+    into v_set, v_fill
+    from product_info_master p
+    join erp_catalog_raw r on r.model_number = p.model_number and r.row_kind = 'MASTER'
+   where p.id = p_product_id and r.raw ->> 'Single (2)' = 'False'
+   limit 1;
+  if not coalesce(v_set, false) then
+    return p_facts;
+  end if;
+
+  select jsonb_object_agg(c.model_number, jsonb_build_object('item_type', c.internal_item_type, 'quantity', x.quantity,
+                                                             'attributes', coalesce(f.attributes, '{}'::jsonb)))
+    into v_obj
+    from product_relations x
+    join product_info_master c on c.id = x.child_product_id
+    left join v_product_facts f on f.product_id = c.id
+   where x.parent_product_id = p_product_id and x.relation_type = 'COMPONENT' and coalesce(x.active, true);
+  if v_obj is not null then
+    v_out := v_out || jsonb_build_object('set_pieces', v_obj);
+  end if;
+
+  if not v_fill then
+    return v_out;
+  end if;
+
+  foreach v_k in array array['description', 'long_description', 'setup_size_raw', 'carton_dimension_raw', 'cbf',
+                             'gross_weight', 'net_weight', 'features', 'fabric_color', 'fabric_content',
+                             'fabric_cleaning_code', 'fabric_type', 'country_of_origin', 'selling_features']
+  loop
+    if p_facts -> v_k is null or p_facts -> v_k in ('null'::jsonb, '""'::jsonb, '[]'::jsonb) then
+      select case when bool_or(t.val is not null) then jsonb_object_agg(t.model_number, coalesce(t.val, '""'::jsonb)) end
+        into v_obj
+        from (select c.model_number,
+                     case when to_jsonb(c) -> v_k is null or to_jsonb(c) -> v_k in ('null'::jsonb, '""'::jsonb, '[]'::jsonb)
+                          then null else to_jsonb(c) -> v_k end as val
+                from product_relations x
+                join product_info_master c on c.id = x.child_product_id
+               where x.parent_product_id = p_product_id and x.relation_type = 'COMPONENT' and coalesce(x.active, true)) t;
+      if v_obj is not null then
+        v_out := v_out || jsonb_build_object(v_k, v_obj);
+      end if;
+    end if;
+  end loop;
+  return v_out;
+end;
+$$;
+
+revoke execute on function ai_facts_fill(uuid, jsonb) from public, anon, authenticated;
+grant execute on function ai_facts_fill(uuid, jsonb) to service_role;
+
+-- the draft copy of the test context (Field Prompt Manager "Save & test" on the draft) reads the same facts
+CREATE OR REPLACE FUNCTION fp_draft.field_test_context(p_marketplace_code text, p_model_number text)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'fp_draft', 'public'
+AS $function$
+  with b as (
+    select m.id as marketplace_id, m.marketplace_code, pm.marketplace_code as parent_code
+    from marketplaces m left join marketplaces pm on pm.id = m.parent_marketplace_id
+    where m.marketplace_code = p_marketplace_code
+  ),
+  p as (select * from product_info_master where model_number = p_model_number limit 1),
+  it as (
+    select p.id as product_id, p.model_number, p.internal_category, p.internal_item_type, p.collection_name, b.marketplace_id,
+           b.marketplace_code, b.parent_code,
+           field_rules_resolve(b.marketplace_code, p.internal_category, p.internal_item_type) as cfg
+    from p cross join b
+  )
+  select jsonb_build_object(
+    'model_number', it.model_number,
+    'category',     it.internal_category,
+    'item_type',    it.internal_item_type,
+    'photo_key',    r2_photo_key(it.model_number),
+    'config',       it.cfg,
+    'brand_voice',
+      case
+        when jsonb_typeof(it.cfg #> '{fields,*,brand_voice}') = 'boolean' and not (it.cfg #>> '{fields,*,brand_voice}')::boolean then null
+        when jsonb_typeof(it.cfg #> '{fields,*,brand_voice}') = 'string' then brand_voice_text(it.cfg #>> '{fields,*,brand_voice}')
+        when exists (select 1 from marketplace_brand_voice v where v.marketplace_code = it.marketplace_code) then brand_voice_text(it.marketplace_code)
+        when exists (select 1 from marketplace_brand_voice v where v.marketplace_code = it.parent_code) then brand_voice_text(it.parent_code)
+        else brand_voice_text('')
+      end,
+    'selection_rules',
+      case
+        when jsonb_typeof(it.cfg #> '{fields,*,selection_rules}') = 'boolean' and not (it.cfg #>> '{fields,*,selection_rules}')::boolean then null
+        when jsonb_typeof(it.cfg #> '{fields,*,selection_rules}') = 'string' then selection_rules_text(it.cfg #>> '{fields,*,selection_rules}')
+        when exists (select 1 from marketplace_selection_rules r where r.marketplace_code = it.marketplace_code) then selection_rules_text(it.marketplace_code)
+        when exists (select 1 from marketplace_selection_rules r where r.marketplace_code = it.parent_code) then selection_rules_text(it.parent_code)
+        else selection_rules_text('')
+      end,
+    'taxonomy_preference', taxonomy_preference_json(it.internal_category, it.internal_item_type),
+    'facts', coalesce((select jsonb_object_agg(e.key, e.value)
+                       from jsonb_each(public.ai_facts_fill(v.id, to_jsonb(v)) || jsonb_build_object('marketplace_collection_name',
+                              to_jsonb(coalesce(cmn.final_name, '【collection name placeholder】')))) e
+                       where e.value is not null and e.value <> 'null'::jsonb), '{}'::jsonb),
+    'attributes', coalesce(f.attributes, '{}'::jsonb))
+  from it
+  left join v_product_for_ai v on v.id = it.product_id
+  left join v_product_facts f on f.product_id = it.product_id
+  left join collection_marketplace_names cmn
+         on cmn.collection_name = it.collection_name and cmn.marketplace_id = it.marketplace_id and cmn.final_name is not null
+$function$;
+
+
+-- =============================================================
+-- FILE: 176_drop_bundle_components.sql
+-- =============================================================
+-- =============================================================
+-- 176_drop_bundle_components.sql · product_info_master.bundle_components is gone
+--
+-- The per-piece snapshot of a set (its components' copy, features, attributes) is replaced by what the AI reads at call time:
+-- set_pieces (sql/175) and the per-component JSON of empty facts (sql/174). The field rules and prompt texts no longer
+-- name bundle_components (the Field Prompt Manager draft was merged and published first). The functions that rebuilt
+-- the snapshot after an import, a relation change or a set creation no longer do; wf0_refresh_bundle_components is dropped.
+-- erp_write_relations no longer returns bundle_components_refresh.
+-- =============================================================
+
+CREATE OR REPLACE FUNCTION public.ci_apply(p_batch_id uuid, p_mark_approved boolean, p_by text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+AS $function$
+declare
+  b content_import_batches%rowtype;
+  n_ld int := 0; n_sf int := 0; n_cc int := 0; n_attr int := 0; n_fields int := 0; n_opts int := 0; n_missing int := 0;
+begin
+  select * into b from content_import_batches where id = p_batch_id for update;
+  if not found then raise exception 'batch not found: %', p_batch_id; end if;
+  if b.status <> 'STAGED' then raise exception 'batch is already %', b.status; end if;
+  if not b.approved and not coalesce(p_mark_approved, false) then
+    raise exception 'DRAFT: this file is marked as a draft - it can only be applied after it is marked approved';
+  end if;
+
+  if b.kind = 'NEW_ARRIVAL' then
+    drop table if exists _ci_items;
+    create temp table _ci_items on commit drop as
+      select p.id as pid, x.model, nullif(btrim(x.copy), '') as copy, ci_text_array(x.features) as feats,
+             p.long_description as old_ld, p.selling_features as old_sf
+      from jsonb_to_recordset(b.payload -> 'items') as x(model text, copy text, features jsonb)
+      join product_info_master p on p.model_number = x.model;
+    select count(*) into n_missing from jsonb_to_recordset(b.payload -> 'items') as x(model text)
+      where not exists (select 1 from product_info_master p where p.model_number = x.model);
+
+    -- long_description: written unless it is the same text apart from whitespace.
+    insert into content_import_changes (batch_id, model_number, field, old_value, new_value)
+      select b.id, model, 'long_description', to_jsonb(old_ld), to_jsonb(copy)
+      from _ci_items where copy is not null and ci_norm(old_ld) <> ci_norm(copy);
+    update product_info_master p set long_description = i.copy
+      from _ci_items i
+     where p.id = i.pid and i.copy is not null and ci_norm(p.long_description) <> ci_norm(i.copy);
+    get diagnostics n_ld = row_count;
+    -- From here on the website catalog upload leaves this model's long_description alone (sql/128).
+    update product_info_master p set long_description_imported = true
+      from _ci_items i
+     where p.id = i.pid and i.copy is not null and not p.long_description_imported;
+
+    insert into content_import_changes (batch_id, model_number, field, old_value, new_value)
+      select b.id, model, 'selling_features', to_jsonb(old_sf), to_jsonb(feats)
+      from _ci_items where cardinality(feats) > 0 and old_sf is distinct from feats;
+    update product_info_master p set selling_features = i.feats
+      from _ci_items i
+     where p.id = i.pid and cardinality(i.feats) > 0 and p.selling_features is distinct from i.feats;
+    get diagnostics n_sf = row_count;
+
+    -- Style#1-3 / Color#1-3 (the file is newer than what is stored): a model with any Style cell filled gets that Style
+    -- as a whole in place of the stored one, the same for Color; a model with none of them is left alone.
+    -- Stored like a New Template's attributes (filter_style / filter_color: value_text joined with ", ", value_json per slot).
+    insert into canonical_fields (field_code, display_name, description, data_type, storage_type)
+      select v.code, 'Filter · ' || v.label,
+             'Website filter attribute from the New Template (' || v.label || '). Several slots are stored in order, joined with ", " in the text value.',
+             'TEXT', 'ATTRIBUTE'
+      from (values ('filter_style', 'Style'), ('filter_color', 'Color')) as v(code, label)
+    on conflict (field_code) do nothing;
+
+    drop table if exists _ci_na;
+    create temp table _ci_na on commit drop as
+      select p.id as pid, x.model, a.attr, cf.id as fid, array_to_string(a.vals, ', ') as vt,
+             (select jsonb_agg(jsonb_build_object('slot', a.attr || '_' || t.i, 'value', t.v) order by t.i)
+                from unnest(a.vals) with ordinality as t(v, i)) as vj
+      from jsonb_to_recordset(b.payload -> 'attrs') as x(model text, style jsonb, color jsonb)
+      join product_info_master p on p.model_number = x.model
+      cross join lateral (values ('Style', ci_text_array(x.style)), ('Color', ci_text_array(x.color))) as a(attr, vals)
+      join canonical_fields cf on cf.field_code = ci_attr_code(a.attr)
+      where cardinality(a.vals) > 0;
+
+    insert into content_import_changes (batch_id, model_number, field, old_value, new_value)
+      select b.id, n.model, ci_attr_code(n.attr), to_jsonb(pa.value_text), to_jsonb(n.vt)
+      from _ci_na n
+      left join product_attributes pa on pa.product_id = n.pid and pa.canonical_field_id = n.fid
+      where pa.value_text is distinct from n.vt;
+
+    insert into product_attributes (product_id, canonical_field_id, value_text, value_number, value_json,
+                                    source_method, source_field, source_raw_value, review_status)
+      select n.pid, n.fid, n.vt, null, n.vj, 'DIRECT', 'new arrival: ' || n.attr, n.vt, 'APPROVED'
+      from _ci_na n
+    on conflict (product_id, canonical_field_id) do update
+      set value_text = excluded.value_text, value_number = excluded.value_number, value_json = excluded.value_json,
+          source_method = excluded.source_method, source_field = excluded.source_field,
+          source_raw_value = excluded.source_raw_value, review_status = excluded.review_status
+      where product_attributes.value_text is distinct from excluded.value_text
+         or product_attributes.value_json is distinct from excluded.value_json;
+    get diagnostics n_attr = row_count;
+
+    -- Collection copy: re-applying a batch replaces its own rows only.
+    delete from collection_copy where batch_id = b.id;
+    insert into collection_copy (collection_name, copy_text, member_models, anchor_model_number, release_month, batch_id)
+      select nullif(btrim(x.collection_name), ''), btrim(x.copy), ci_text_array(x.members), x.anchor, b.release_month, b.id
+      from jsonb_to_recordset(b.payload -> 'blocks') as x(collection_name text, copy text, members jsonb, anchor text)
+      where btrim(coalesce(x.copy, '')) <> '';
+    get diagnostics n_cc = row_count;
+
+  else
+    -- Options first (so the picker lists are current), then fields, then values.
+    insert into attribute_options (category, attribute, value, sort_order, active, export_value, release_month)
+      select x.category, x.attribute, x.value, coalesce(x.sort, 0), true, nullif(x.raw, x.value), b.release_month
+      from jsonb_to_recordset(b.payload -> 'options') as x(category text, attribute text, value text, raw text, sort int)
+    on conflict (category, attribute, value) do update
+      set sort_order = excluded.sort_order, active = true, export_value = excluded.export_value,
+          release_month = excluded.release_month, updated_at = now();
+    get diagnostics n_opts = row_count;
+    update attribute_options e set active = false, updated_at = now()
+     where e.active
+       and exists (select 1 from jsonb_to_recordset(b.payload -> 'options') as o(category text, attribute text) where o.category = e.category and o.attribute = e.attribute)
+       and not exists (select 1 from jsonb_to_recordset(b.payload -> 'options') as o(category text, attribute text, value text)
+                        where o.category = e.category and o.attribute = e.attribute and o.value = e.value);
+
+    drop table if exists _ci_vals, _ci_agg;
+    create temp table _ci_vals on commit drop as
+      select r.model, r.sheet, r.category, x.attr, x.slot, x.value, x.ord
+      from jsonb_to_recordset(b.payload -> 'rows') as r(model text, sheet text, category text, "values" jsonb),
+           jsonb_to_recordset(r."values") as x(attr text, slot text, value text, ord int);
+
+    insert into canonical_fields (field_code, display_name, description, data_type, storage_type)
+      select distinct ci_attr_code(attr), 'Filter · ' || attr,
+             'Website filter attribute from the New Template (' || attr || '). Several slots are stored in order, joined with ", " in the text value.',
+             'TEXT', 'ATTRIBUTE'
+      from _ci_vals
+    on conflict (field_code) do nothing;
+    get diagnostics n_fields = row_count;
+
+    create temp table _ci_agg on commit drop as
+      select p.id as pid, v.model, v.attr, cf.id as fid,
+             string_agg(v.value, ', ' order by v.ord) as vt,
+             jsonb_agg(jsonb_build_object('slot', v.slot, 'value', v.value) order by v.ord) as vj,
+             max(v.sheet) as sheet, count(*) as slots
+      from _ci_vals v
+      join product_info_master p on p.model_number = v.model
+      join canonical_fields cf on cf.field_code = ci_attr_code(v.attr)
+      group by p.id, v.model, v.attr, cf.id;
+    select count(distinct model) into n_missing from _ci_vals v
+      where not exists (select 1 from product_info_master p where p.model_number = v.model);
+
+    insert into content_import_changes (batch_id, model_number, field, old_value, new_value)
+      select b.id, a.model, ci_attr_code(a.attr), to_jsonb(pa.value_text), to_jsonb(a.vt)
+      from _ci_agg a
+      left join product_attributes pa on pa.product_id = a.pid and pa.canonical_field_id = a.fid
+      where pa.value_text is distinct from a.vt;
+
+    insert into product_attributes (product_id, canonical_field_id, value_text, value_number, value_json,
+                                    source_method, source_field, source_raw_value, review_status)
+      select a.pid, a.fid, a.vt,
+             case when a.slots = 1 and a.vt ~ '^-?[0-9]+(\.[0-9]+)?$' then a.vt::numeric end,
+             a.vj, 'DIRECT', 'new template: ' || a.sheet || ' / ' || a.attr, a.vt, 'APPROVED'
+      from _ci_agg a
+    on conflict (product_id, canonical_field_id) do update
+      set value_text = excluded.value_text, value_number = excluded.value_number, value_json = excluded.value_json,
+          source_method = excluded.source_method, source_field = excluded.source_field,
+          source_raw_value = excluded.source_raw_value, review_status = excluded.review_status
+      where product_attributes.value_text is distinct from excluded.value_text
+         or product_attributes.value_json is distinct from excluded.value_json;
+    get diagnostics n_attr = row_count;
+  end if;
+
+
+  update content_import_batches
+     set status = 'APPLIED', approved = true, applied_by = p_by, applied_at = now(),
+         summary = jsonb_build_object('long_description_written', n_ld, 'selling_features_written', n_sf,
+                                      'collection_copies_written', n_cc, 'attributes_written', n_attr,
+                                      'fields_created', n_fields, 'options_written', n_opts,
+                                      'models_not_found', n_missing)
+   where id = b.id;
+  return (select summary from content_import_batches where id = b.id);
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.erp_write_products(p_rows jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+AS $function$
+declare
+  v_pim_written     int := 0;
+  v_upc_written     int := 0;
+  v_upc_skipped     int := 0;
+  v_attr_written    int := 0;
+  v_extra_written   int := 0;
+  v_total_rows      int;
+  v_variant_groups   jsonb;
+begin
+  v_total_rows := jsonb_array_length(coalesce(p_rows, '[]'::jsonb));
+  if v_total_rows = 0 then
+    raise exception 'No rows to import.';
+  end if;
+
+  -- One row per model, keeping the last occurrence if the file somehow
+  -- repeats a model number (ON CONFLICT ... DO UPDATE cannot touch the same
+  -- row twice in one statement).
+  create temporary table tmp_import_rows on commit drop as
+  select distinct on (model_number) *
+  from (
+    select
+      r.elem->>'model'               as model_number,
+      r.elem->>'description'          as description,
+      r.elem->>'long_description'     as long_description,
+      r.elem->>'categories'           as internal_category_raw,
+      btrim(r.elem->>'collection', '; ') as collection_name,
+      r.elem->>'setup_size'           as setup_size_raw,
+      r.elem->>'carton_dimension'     as carton_dimension_raw,
+      nullif(r.elem->>'cbf', '')::numeric                as cbf,
+      nullif(r.elem->>'gross_weight', '')::numeric        as gross_weight,
+      nullif(r.elem->>'net_weight', '')::numeric          as net_weight,
+      r.elem->>'pcs'                  as pcs_raw,
+      r.elem->>'freight'              as freight_type_raw,
+      coalesce((
+        select array_agg(x) from jsonb_array_elements_text(coalesce(r.elem->'features', '[]'::jsonb)) x
+      ), '{}') as features,
+      r.elem->>'fabric_color'         as fabric_color,
+      r.elem->>'fabric_content'       as fabric_content,
+      r.elem->>'fabric_cleaning_code' as fabric_cleaning_code,
+      r.elem->>'fabric_type'          as fabric_type,
+      r.elem->>'country'              as country_of_origin,
+      nullif(r.elem->>'unit_price', '')::numeric          as unit_price,
+      nullif(r.elem->>'promo_price', '')::numeric         as promo_price,
+      nullif(r.elem->>'upc', '')      as upc,
+      coalesce(r.elem->'upcs', '[]'::jsonb) as upcs,
+      coalesce(r.elem->'additional_dimensions', '[]'::jsonb) as additional_dimensions,
+      r.ord                           as ord
+    from jsonb_array_elements(p_rows) with ordinality as r(elem, ord)
+    where nullif(r.elem->>'model', '') is not null
+  ) x
+  order by model_number, ord desc;
+
+  -- ---- product_info_master, NEVER_OVERWRITE_WITH_NULL ----
+  insert into product_info_master (
+    model_number, description, long_description, internal_category_raw, collection_name,
+    setup_size_raw, carton_dimension_raw, cbf, gross_weight, net_weight, pcs_raw, freight_type_raw,
+    features, fabric_color, fabric_content, fabric_cleaning_code, fabric_type, country_of_origin,
+    unit_price, promo_price
+  )
+  select
+    model_number, description, long_description, internal_category_raw, collection_name,
+    setup_size_raw, carton_dimension_raw, cbf, gross_weight, net_weight, pcs_raw, freight_type_raw,
+    features, fabric_color, fabric_content, fabric_cleaning_code, fabric_type, country_of_origin,
+    unit_price, promo_price
+  from tmp_import_rows
+  on conflict (model_number) do update set
+    description            = excluded.description,
+    long_description        = case when product_info_master.long_description_imported then product_info_master.long_description
+                                   else excluded.long_description end,
+    internal_category_raw   = excluded.internal_category_raw,
+    collection_name          = excluded.collection_name,
+    setup_size_raw           = excluded.setup_size_raw,
+    carton_dimension_raw     = excluded.carton_dimension_raw,
+    cbf                      = excluded.cbf,
+    gross_weight             = excluded.gross_weight,
+    net_weight               = excluded.net_weight,
+    pcs_raw                  = excluded.pcs_raw,
+    freight_type_raw         = excluded.freight_type_raw,
+    features                 = excluded.features,
+    fabric_color             = excluded.fabric_color,
+    fabric_content           = excluded.fabric_content,
+    fabric_cleaning_code     = excluded.fabric_cleaning_code,
+    fabric_type              = excluded.fabric_type,
+    country_of_origin        = excluded.country_of_origin,
+    unit_price                = excluded.unit_price,
+    promo_price                = excluded.promo_price,
+    data_version                    = product_info_master.data_version + 1,
+    updated_at                       = now();
+  get diagnostics v_pim_written = row_count;
+
+  -- a set's empty fields that its components agree on come back (they are derived from ERP rows too)
+  perform set_rollup_apply((select array_agg(p.id) from product_info_master p join tmp_import_rows t on t.model_number = p.model_number));
+
+  -- ---- UPC: exclude any code shared by two different models in this call,
+  -- AND any code already claimed (active) by a different, already-committed
+  -- product - the check that keeps one shared carton UPC from crashing a
+  -- later chunk against an earlier one's write. ----
+  create temporary table tmp_upc_candidates on commit drop as
+  select model_number, upc from tmp_import_rows
+  where upc is not null and upc !~ ';';
+
+  create temporary table tmp_upc_safe on commit drop as
+  select distinct model_number, upc from tmp_upc_candidates c
+  where not exists (
+      select 1 from tmp_upc_candidates c2
+      where c2.upc = c.upc and c2.model_number <> c.model_number
+    )
+    and not exists (
+      select 1 from product_identifiers pi
+      join product_info_master p2 on p2.id = pi.product_id
+      where pi.identifier_value = c.upc and pi.identifier_type = 'UPC' and pi.active
+        and p2.model_number <> c.model_number
+    );
+
+  insert into product_identifiers (product_id, marketplace_id, identifier_type, identifier_value)
+  select p.id, null, 'UPC', s.upc
+  from tmp_upc_safe s
+  join product_info_master p on p.model_number = s.model_number
+  on conflict (product_id, coalesce(marketplace_id, '00000000-0000-0000-0000-000000000000'::uuid), identifier_type)
+  do update set identifier_value = excluded.identifier_value;
+  get diagnostics v_upc_written = row_count;
+
+  -- upc / master_upc are mutually exclusive (sql/42): a set that lists its carton codes in master_upc keeps no upc.
+  -- No uniqueness on upc (sql/41): two products can share a physical carton code, so this uses every code, not only the safe ones.
+  update product_info_master p
+     set upc = s.upc, updated_at = now()
+    from tmp_upc_candidates s
+   where s.model_number = p.model_number and p.master_upc is null and p.upc is distinct from s.upc;
+
+  -- every ERP barcode with its type, replaced as a whole for the products of this batch
+  delete from product_upc_codes
+   where product_id in (select p.id from tmp_import_rows t join product_info_master p on p.model_number = t.model_number);
+  insert into product_upc_codes (product_id, code_type, upc)
+  select distinct p.id, u.elem->>'type', u.elem->>'upc'
+  from tmp_import_rows t
+  join product_info_master p on p.model_number = t.model_number
+  cross join lateral jsonb_array_elements(t.upcs) as u(elem)
+  where nullif(u.elem->>'upc', '') is not null and nullif(u.elem->>'type', '') is not null;
+
+  select
+    (select count(distinct upc) from tmp_upc_candidates) - (select count(distinct upc) from tmp_upc_safe)
+  into v_upc_skipped;
+
+  -- ---- Additional Dimension 1-10: split "Label: value", match against the
+  -- shared alias table. Recognised + numeric -> product_attributes.
+  -- Everything else (unknown label, or known label with no number found) is
+  -- handled by the two blocks below. ----
+  create temporary table tmp_dims on commit drop as
+  select
+    t.model_number,
+    lower(btrim(split_part(d.raw, ':', 1)))              as label,
+    btrim(substring(d.raw from position(':' in d.raw) + 1)) as val,
+    d.raw
+  from tmp_import_rows t
+  cross join lateral jsonb_array_elements_text(t.additional_dimensions) as d(raw)
+  where d.raw ~ ':';
+
+  with matched as (
+    select
+      td.model_number, cf.field_code, cf.id as canonical_field_id,
+      (regexp_match(td.val, '-?[\d.]+'))[1]::numeric as num,
+      ala.default_unit as unit, td.raw
+    from tmp_dims td
+    join attribute_label_aliases ala on ala.raw_label = td.label
+    join canonical_fields cf on cf.id = ala.canonical_field_id
+    where regexp_match(td.val, '-?[\d.]+') is not null
+  ),
+  dedup as (
+    select distinct on (model_number, field_code) *
+    from matched
+    order by model_number, field_code
+  )
+  insert into product_attributes (product_id, canonical_field_id, value_number, unit, source_method, source_raw_value)
+  select p.id, d.canonical_field_id, d.num, d.unit, 'PARSER', d.raw
+  from dedup d
+  join product_info_master p on p.model_number = d.model_number
+  on conflict (product_id, canonical_field_id) do update set
+    value_number = excluded.value_number, unit = excluded.unit,
+    source_raw_value = excluded.source_raw_value, updated_at = now();
+  get diagnostics v_attr_written = row_count;
+
+  -- ---- Weight capacity from the Features text, only where the Additional
+  -- Dimension parse above (or an earlier import) did not already provide one ----
+  with wc as (
+    select t.model_number,
+      (regexp_match(array_to_string(t.features, ' | '), 'Weight capacity:\s*([\d.]+)\s*lbs?', 'i'))[1]::numeric as val
+    from tmp_import_rows t
+  )
+  insert into product_attributes (product_id, canonical_field_id, value_number, unit, source_method, source_raw_value)
+  select p.id, cf.id, wc.val, 'lb', 'PARSER', 'Weight capacity (from Features)'
+  from wc
+  join product_info_master p on p.model_number = wc.model_number
+  join canonical_fields cf on cf.field_code = 'weight_capacity'
+  where wc.val is not null
+    and not exists (select 1 from product_attributes pa where pa.product_id = p.id and pa.canonical_field_id = cf.id)
+  on conflict (product_id, canonical_field_id) do nothing;
+
+  -- ---- swivel, from this batch's Features text. (assembly_required is the ERP's Need Assembled flag,
+  -- set in erp_apply_catalog.) ----
+  insert into product_attributes (product_id, canonical_field_id, value_boolean, source_method)
+  select p.id, cf.id, true, 'PARSER'
+  from tmp_import_rows t
+  join product_info_master p on p.model_number = t.model_number
+  join canonical_fields cf on cf.field_code = 'swivel'
+  where exists (select 1 from unnest(t.features) f where f ilike '%swivel%')
+  on conflict (product_id, canonical_field_id) do update set value_boolean = true, updated_at = now();
+
+  -- ---- Unrecognised Additional Dimension labels: zero data loss into
+  -- additional_product_info.component_dimensions, merged rather than
+  -- replaced so an earlier import's labels are not wiped by this one. ----
+  with unrecognized as (
+    select
+      td.model_number,
+      lower(regexp_replace(regexp_replace(split_part(td.raw, ':', 1), '[^\w\s/-]', '', 'g'), '\s+', '_', 'g')) as safe_label,
+      td.val
+    from tmp_dims td
+    where not exists (select 1 from attribute_label_aliases a where a.raw_label = td.label)
+  ),
+  agg as (
+    select model_number, jsonb_object_agg(safe_label, val) as extra
+    from unrecognized
+    where safe_label <> ''
+    group by model_number
+  )
+  update product_info_master pim
+  set additional_product_info = jsonb_set(
+        coalesce(pim.additional_product_info, '{}'::jsonb),
+        '{component_dimensions}',
+        coalesce(pim.additional_product_info->'component_dimensions', '{}'::jsonb) || agg.extra
+      ),
+      updated_at = now()
+  from agg
+  where agg.model_number = pim.model_number;
+  get diagnostics v_extra_written = row_count;
+
+  -- ---- taxonomy, variant groups, set snapshots ----
+  perform derive_product_taxonomy();
+  v_variant_groups := wf0_derive_variant_groups();
+
+
+  return jsonb_build_object(
+    'rows_in_file',          v_total_rows,
+    'products_written',      v_pim_written,
+    'upc_written',           v_upc_written,
+    'upc_skipped',           v_upc_skipped,
+    'attributes_written',    v_attr_written,
+    'products_with_extra_dims', v_extra_written,
+    'variant_groups',        v_variant_groups
+  );
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.erp_write_relations(p_rows jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+AS $function$
+declare
+  v_written         int := 0;
+  v_missing_master  int := 0;
+  v_missing_single  int := 0;
+  v_total_rows      int;
+  v_affected        uuid[];
+  v_base_linked     int := 0;
+  v_labels_changed  int := 0;
+begin
+  v_total_rows := jsonb_array_length(coalesce(p_rows, '[]'::jsonb));
+  if v_total_rows = 0 then
+    raise exception 'No rows to import.';
+  end if;
+
+  create temporary table tmp_bundle_rows on commit drop as
+  select
+    nullif(r.elem->>'master', '') as master,
+    nullif(r.elem->>'single', '') as single,
+    coalesce(nullif(r.elem->>'qty', '')::numeric, 1) as qty
+  from jsonb_array_elements(p_rows) as r(elem)
+  where nullif(r.elem->>'master', '') is not null
+    and nullif(r.elem->>'single', '') is not null;
+
+  insert into product_relations (parent_product_id, child_product_id, relation_type, quantity)
+  select pp.id, cp.id, 'COMPONENT', t.qty
+  from tmp_bundle_rows t
+  join product_info_master pp on pp.model_number = t.master
+  -- a trailing "*" is only a multi-carton mark, the same single: exact name first, then with "*", then without
+  join lateral (
+    select p.id
+    from product_info_master p
+    where p.model_number in (t.single, t.single || '*', case when t.single like '%*' then left(t.single, length(t.single) - 1) end)
+    order by case when p.model_number = t.single then 0 when p.model_number = t.single || '*' then 1 else 2 end
+    limit 1
+  ) cp on true
+  where pp.id <> cp.id
+  on conflict (parent_product_id, child_product_id, relation_type) do update set
+    quantity = excluded.quantity, updated_at = now();
+  get diagnostics v_written = row_count;
+
+  select count(*) into v_missing_master
+  from tmp_bundle_rows t
+  where not exists (select 1 from product_info_master p where p.model_number = t.master);
+
+  select count(*) into v_missing_single
+  from tmp_bundle_rows t
+  where not exists (
+    select 1 from product_info_master p
+    where p.model_number in (t.single, t.single || '*', case when t.single like '%*' then left(t.single, length(t.single) - 1) end));
+
+  select array_agg(distinct pp.id) into v_affected
+  from tmp_bundle_rows t
+  join product_info_master pp on pp.model_number = t.master;
+
+  v_base_linked := link_bundle_base_pieces(v_affected);
+  v_labels_changed := apply_bundle_set_labels(v_affected);
+
+  return jsonb_build_object(
+    'rows_in_file',      v_total_rows,
+    'relations_written', v_written,
+    'masters_not_found',  v_missing_master,
+    'singles_not_found',  v_missing_single,
+    'base_pieces_linked', v_base_linked,
+    'set_labels_changed', v_labels_changed
+  );
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.link_bundle_base_pieces(p_ids uuid[] DEFAULT NULL::uuid[])
+ RETURNS integer
+ LANGUAGE plpgsql
+AS $function$
+declare
+  v_ids uuid[];
+begin
+  with sets as (
+    select m.id,
+           split_part(m.model_number, '*', 1) || '*' as base_model,
+           nullif(substring(m.description from '(?i)(\d+)\s*-?\s*(?:pc|piece)'), '')::int as declared,
+           (select coalesce(sum(r.quantity), 0) from product_relations r
+             where r.parent_product_id = m.id and r.relation_type = 'COMPONENT') as pcs
+      from product_info_master m
+     where m.internal_category in ('Bedroom', 'Dining', 'Seating', 'Youth', 'Office', 'Mattress')
+       and position('*' in m.model_number) > 0
+       and not bundle_is_sectional(m.description)
+       and (p_ids is null or m.id = any (p_ids))
+  ), ins as (
+    insert into product_relations (parent_product_id, child_product_id, relation_type, quantity)
+    select s.id, b.id, 'COMPONENT', 1
+      from sets s
+      join product_info_master b on b.model_number = s.base_model and b.id <> s.id
+     where s.pcs > 0
+       and s.declared - s.pcs = 1
+    on conflict (parent_product_id, child_product_id, relation_type) do nothing
+    returning parent_product_id
+  )
+  select array_agg(distinct parent_product_id) into v_ids from ins;
+
+  return coalesce(array_length(v_ids, 1), 0);
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.wf0_create_bundle_master(p_master_model_numbers text[])
+ RETURNS jsonb
+ LANGUAGE plpgsql
+AS $function$
+declare
+  v_model text;
+  v_root text;
+  v_bed_base text;
+  v_suffix text;
+  v_tail text;
+  v_required text[];
+  v_component_models text[];
+  v_components jsonb;
+  v_comp_count int;
+  v_found_count int;
+  v_missing text[];
+  v_department text;
+  v_department_count int;
+  v_collection_name text;
+  v_collection_count int;
+  v_description text;
+  v_item_type text;
+  v_new_id uuid;
+  v_results jsonb := '[]'::jsonb;
+begin
+  if p_master_model_numbers is null or array_length(p_master_model_numbers, 1) is null then
+    raise exception 'p_master_model_numbers is required';
+  end if;
+
+  foreach v_model in array p_master_model_numbers loop
+    v_model := btrim(coalesce(v_model, ''));
+    if v_model = '' then
+      continue;
+    end if;
+
+    if position('*' in v_model) = 0 then
+      v_results := v_results || jsonb_build_object('model_number', v_model, 'status', 'unrecognized_suffix');
+      continue;
+    end if;
+    v_root := split_part(v_model, '*', 1);
+    v_suffix := split_part(v_model, '*', 2);
+
+    -- Bedroom / Youth "*3": <base>-1*3 = bed <base>-1* + <base>-5 + <base>-6. The master's own name
+    -- is <base>-1*3, so v_root ends in "-1"; the components are named from <base>, not from v_root.
+    v_bed_base := null;
+    if v_suffix = '3' and v_root ~ '-1$' then
+      v_bed_base := substring(v_root from 1 for length(v_root) - 2);
+      v_required := array['-1', '-5', '-6'];
+      v_tail := '';
+    -- Seating "*2" / "*3" picks the component set; whatever follows that digit
+    -- (PW, PWHB, ...) is carried onto every component's model number as-is.
+    -- The tail may not start with another digit, so *25 / *39 and the
+    -- bedroom/dining-style *4 / *5 / *9 codes stay unrecognized.
+    elsif v_suffix !~ '^[23]([^0-9].*)?$' then
+      v_results := v_results || jsonb_build_object('model_number', v_model, 'status', 'unrecognized_suffix');
+      continue;
+    else
+      v_tail := substring(v_suffix from 2);
+      v_required := case left(v_suffix, 1)
+        when '2' then array['-3' || v_tail, '-2' || v_tail]                -- Sofa, Love Seat
+        else          array['-3' || v_tail, '-2' || v_tail, '-1' || v_tail] -- Sofa, Love Seat, Chair
+      end;
+    end if;
+
+    if exists (select 1 from product_info_master where model_number = v_model) then
+      v_results := v_results || jsonb_build_object('model_number', v_model, 'status', 'already_exists');
+      continue;
+    end if;
+
+    -- A trailing "*" on a model number only marks a multi-carton product, it is still a single: look for the
+    -- plain component first, then the "*" one. The plain name is what gets reported when neither exists.
+    select array_agg(
+             coalesce(
+               (select p.model_number from product_info_master p where p.model_number = coalesce(v_bed_base, v_root) || u.s),
+               (select p.model_number from product_info_master p where p.model_number = coalesce(v_bed_base, v_root) || u.s || '*'),
+               coalesce(v_bed_base, v_root) || u.s)
+             order by u.ord)
+      into v_component_models
+    from unnest(v_required) with ordinality as u(s, ord);
+
+    select
+      jsonb_agg(jsonb_build_object('id', p.id, 'model_number', p.model_number, 'description', p.description)
+                order by array_position(v_component_models, p.model_number)),
+      count(*),
+      count(distinct split_part(p.internal_category_raw, ';', 1)),
+      max(split_part(p.internal_category_raw, ';', 1)),
+      count(distinct p.collection_name) filter (where p.collection_name is not null),
+      max(p.collection_name)
+    into v_components, v_found_count, v_department_count, v_department, v_collection_count, v_collection_name
+    from product_info_master p
+    where p.model_number = any(v_component_models);
+
+    v_comp_count := array_length(v_required, 1);
+    if coalesce(v_found_count, 0) < v_comp_count then
+      select array_agg(m) into v_missing
+      from unnest(v_component_models) m
+      where not exists (select 1 from product_info_master p2 where p2.model_number = m);
+      v_results := v_results || jsonb_build_object(
+        'model_number', v_model, 'status', 'missing_components', 'missing', to_jsonb(v_missing)
+      );
+      continue;
+    end if;
+
+    if v_department_count <> 1 or v_department is null then
+      v_results := v_results || jsonb_build_object(
+        'model_number', v_model, 'status', 'category_mismatch',
+        'detail', 'components do not agree on a single department (internal_category_raw)'
+      );
+      continue;
+    end if;
+    if v_collection_count <> 1 then
+      v_collection_name := null; -- components disagree (or none had one) - leave it null, not a hard failure
+    end if;
+
+    select string_agg(c->>'description', ', ' order by ord)
+      into v_description
+    from jsonb_array_elements(v_components) with ordinality as t(c, ord);
+    v_description := v_comp_count::text || 'pc Set: ' || v_description;
+
+    -- Classified directly here (same label as derive_product_taxonomy()'s
+    -- bundle pass would give it, via the same shared function) instead of
+    -- calling that function - it does a full-table recompute, which is
+    -- what timed out creating just one master (see this file's header).
+    v_item_type := bundle_department_set_label(v_department);
+
+    insert into product_info_master
+      (model_number, description, internal_category_raw, internal_category, internal_item_type, collection_name, sellable_standalone)
+    values
+      (v_model, v_description, v_department, v_department, v_item_type, v_collection_name, true)
+    returning id into v_new_id;
+
+    insert into product_relations (parent_product_id, child_product_id, relation_type, quantity)
+    select v_new_id, (c->>'id')::uuid, 'COMPONENT', 1
+    from jsonb_array_elements(v_components) c;
+
+    v_results := v_results || jsonb_build_object(
+      'model_number', v_model, 'status', 'created', 'master_id', v_new_id,
+      'component_model_numbers', v_component_models, 'description', v_description,
+      'internal_category', v_department, 'internal_item_type', v_item_type
+    );
+  end loop;
+
+  return jsonb_build_object('results', v_results);
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.wf0_link_empty_set_masters()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+AS $function$
+declare
+  r record;
+  v_ids uuid[] := '{}';
+  v_linked jsonb := '[]'::jsonb;
+  v_comp uuid[];
+  v_sfx text[];
+  s text;
+  v_id uuid;
+begin
+  for r in
+    select p.id, p.model_number,
+           (regexp_match(p.model_number, '^(.*?)\*([23])([A-Z][A-Z0-9]*)?$'))[1] root,
+           (regexp_match(p.model_number, '^(.*?)\*([23])([A-Z][A-Z0-9]*)?$'))[2] n,
+           coalesce((regexp_match(p.model_number, '^(.*?)\*([23])([A-Z][A-Z0-9]*)?$'))[3], '') tail
+    from product_info_master p
+    where p.model_number ~ '\*[23]([A-Z][A-Z0-9]*)?$'
+      and not exists (select 1 from product_relations rel where rel.parent_product_id = p.id)
+      and coalesce(array_length(p.features, 1), 0) = 0
+      and coalesce(p.long_description, '') = ''
+  loop
+    continue when r.root is null;
+    v_sfx := case r.n when '2' then array['-3', '-2'] else array['-3', '-2', '-1'] end;
+    v_comp := '{}';
+    foreach s in array v_sfx loop
+      select p2.id into v_id from product_info_master p2
+       where p2.model_number in (r.root || s || r.tail, r.root || s || r.tail || '*')
+       order by (p2.model_number like '%*') limit 1;
+      exit when v_id is null;
+      v_comp := v_comp || v_id;
+      v_id := null;
+    end loop;
+    continue when coalesce(array_length(v_comp, 1), 0) <> array_length(v_sfx, 1);
+
+    insert into product_relations (parent_product_id, child_product_id, relation_type, quantity)
+    select r.id, x, 'COMPONENT', 1 from unnest(v_comp) x;
+    v_ids := v_ids || r.id;
+    v_linked := v_linked || jsonb_build_object('model_number', r.model_number);
+  end loop;
+
+  if array_length(v_ids, 1) > 0 then
+    perform apply_bundle_set_labels(v_ids);
+  end if;
+  return jsonb_build_object('linked', v_linked);
+end;
+$function$;
+
+drop function wf0_refresh_bundle_components(uuid[]);
+
+drop view v_product_for_ai;
+create view v_product_for_ai as
+ SELECT id,
+    model_number,
+    description,
+    long_description,
+    internal_category_code,
+    mbs_type,
+    sellable_standalone,
+    variant_group_key,
+    collection_name,
+    product_style,
+    product_type,
+    setup_size_raw,
+    carton_dimension_raw,
+    cbf,
+    gross_weight,
+    net_weight,
+    pieces_per_carton,
+    case_pack,
+    features,
+    fabric_color,
+    fabric_content,
+    fabric_cleaning_code,
+    fabric_type,
+    country_of_origin,
+    additional_product_info,
+    data_version,
+    selling_features,
+    ( SELECT cc.copy_text
+           FROM collection_copy cc
+          WHERE (product_info_master.model_number = ANY (cc.member_models))
+          ORDER BY cc.applied_at DESC, cc.id
+         LIMIT 1) AS collection_marketing_copy
+   FROM product_info_master;
+
+alter table product_info_master drop column bundle_components;
+
+
+-- =============================================================
+-- FILE: 177_next_items_without_prompt.sql
+-- =============================================================
+-- =============================================================
+-- 177_next_items_without_prompt.sql · An item written field by field no longer needs a Prompt Manager prompt
+--
+-- wf2_next_items used to return an item only when a Prompt Manager WRITE prompt resolved for its marketplace / category /
+-- item type, even though a scope written field by field (use_field_prompts) never reads that prompt. For such an item the
+-- write_prompt is now null instead of the item being skipped. An item of a scope still on the old flow is skipped without
+-- a prompt, as before; wf2_flag_unprocessable (it marks such items FAILED) leaves the field-by-field ones alone.
+-- (The color-variant followers keep working: listing-api builds their call from the approved copy.)
+-- =============================================================
+
+create or replace function item_uses_field_prompts(p_marketplace_code text, p_category text, p_item_type text) returns boolean
+language sql
+stable
+as $$
+  -- the test wf2_field_context makes: the scope is switched on and at least one field is written
+  select coalesce((c #>> '{fields,*,use_field_prompts}')::boolean, false)
+         and exists (select 1 from jsonb_each(c -> 'fields') fe
+                      where fe.key not in ('*', 'plan') and coalesce((fe.value ->> 'enabled')::boolean, true))
+    from (select field_rules_resolve(p_marketplace_code, p_category, p_item_type) as c) x
+$$;
+
+revoke execute on function item_uses_field_prompts(text, text, text) from public, anon, authenticated;
+grant execute on function item_uses_field_prompts(text, text, text) to service_role;
+
+CREATE OR REPLACE FUNCTION public.wf2_next_items(p_batch_id uuid, p_limit integer DEFAULT 5, p_followers boolean DEFAULT false)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE
+AS $function$
+declare
+  v_result jsonb;
+  v_marketplace_code text;
+  v_marketplace_id   uuid;
+begin
+  select m.id, m.marketplace_code into v_marketplace_id, v_marketplace_code
+  from batches b join marketplaces m on m.id = b.marketplace_id
+  where b.id = p_batch_id;
+
+  with picked as (
+    select bi.id, bi.model_number, bi.product_id, bi.mapping_set_id,
+           bi.template_version_id, bi.selection_result,
+           bi.follows_item_id,
+           p.internal_category, p.internal_item_type, p.collection_name
+    from batch_items bi
+    join product_info_master p on p.id = bi.product_id
+    where bi.batch_id = p_batch_id
+      and bi.workflow2_status = 'PENDING'
+      and bi.product_id is not null
+      -- Normal pass: everything that is not waiting on another model. Follower pass:
+      -- only the color-variant followers whose primary has already been generated.
+      and (
+        (not p_followers and bi.follows_item_id is null)
+        or (p_followers and bi.follows_item_id is not null and exists (
+              select 1 from batch_items pr
+              where pr.id = bi.follows_item_id and pr.workflow2_status = 'GENERATED'))
+      )
+    order by bi.created_at
+    limit p_limit
+  ),
+  -- Product Truth attributes of just the picked products, computed once. Joining the
+  -- v_product_facts view directly re-aggregated all ~5,700 products for every picked row
+  -- (and twice more for the SELECT facts): 2-5 s per round and growing with load.
+  pf as materialized (
+    select f.product_id, f.attributes
+    from v_product_facts f
+    where f.product_id = any(array(select product_id from picked))
+  ),
+  -- The marketplace-specific collection name Call 1 should use, resolved
+  -- once per item against this batch's own marketplace. Only a confirmed
+  -- (final_name) row counts as a real name - see the header note above.
+  mkt_coll as (
+    select pk.id as item_id,
+           coalesce(cmn.final_name, '【collection name placeholder】') as marketplace_collection_name
+    from picked pk
+    left join collection_marketplace_names cmn
+           on cmn.collection_name = pk.collection_name
+          and cmn.marketplace_id = v_marketplace_id
+          and cmn.final_name is not null
+  ),
+  rules as (
+    select pk.id as item_id,
+           r.rule_id, r.target_sheet, r.target_field_key, r.target_field_instance,
+           r.output_path, r.prompt_version_id,
+           mf.id as marketplace_field_id, mf.display_name
+    from picked pk
+    cross join lateral effective_mapping_rules(pk.mapping_set_id) r
+    left join marketplace_fields mf
+           on mf.template_version_id = pk.template_version_id
+          and mf.field_key           = r.target_field_key
+          and mf.field_instance      = r.target_field_instance
+    where r.source_type = 'GENERATED'
+  ),
+  chosen as (
+    select pk.id as item_id,
+           coalesce(
+             resolve_prompt_version(v_marketplace_code, pk.internal_category, pk.internal_item_type, 'WRITE'),
+             (select rr.prompt_version_id from rules rr where rr.item_id = pk.id and rr.prompt_version_id is not null limit 1)
+           ) as write_prompt_version_id,
+           resolve_prompt_version(v_marketplace_code, pk.internal_category, pk.internal_item_type, 'SELECT')
+             as select_prompt_version_id
+    from picked pk
+  ),
+  fm as (
+    select pk.id as item_id,
+           coalesce(item_uses_field_prompts(v_marketplace_code, pk.internal_category, pk.internal_item_type), false) as on_fields
+    from picked pk
+  ),
+  write_prompt as (
+    select ch.item_id, pv.id as prompt_version_id, pv.prompt_code, pv.version,
+           assemble_system_message(pv.system_prompt, pv.optimization_preferences)
+             as system_prompt,
+           pv.user_template, pv.input_schema, pv.output_schema, pv.model_config,
+           pv.validation_config,
+           prompt_scope_label(pv.id) as scope_label
+    from chosen ch
+    join prompt_versions pv on pv.id = ch.write_prompt_version_id
+    where pv.status = 'ACTIVE'
+  ),
+  select_prompt as (
+    select ch.item_id, pv.id as prompt_version_id, pv.prompt_code, pv.version,
+           assemble_system_message(pv.system_prompt, pv.optimization_preferences)
+             as system_prompt,
+           pv.user_template, pv.input_schema, pv.output_schema, pv.model_config,
+           prompt_scope_label(pv.id) as scope_label
+    from chosen ch
+    join prompt_versions pv on pv.id = ch.select_prompt_version_id
+    where pv.status = 'ACTIVE'
+  ),
+  write_facts as (
+    select pk.id as item_id,
+           coalesce(
+             (select jsonb_object_agg(e.key, e.value)
+              from jsonb_each(
+                     to_jsonb(v) || jsonb_build_object('marketplace_collection_name', to_jsonb(mc.marketplace_collection_name))
+                   ) e
+              where e.key in (
+                select jsonb_array_elements_text(wp.input_schema -> 'fact_whitelist')
+              ) and e.value is not null and e.value <> 'null'::jsonb),
+             '{}'::jsonb
+           ) as fact_payload,
+           coalesce(
+             (select jsonb_object_agg(a.key, a.value)
+              from jsonb_each(vf.attributes) a
+              where a.key in (
+                select jsonb_array_elements_text(wp.input_schema -> 'attribute_whitelist')
+              )),
+             '{}'::jsonb
+           ) as attribute_payload
+    from picked pk
+    left join write_prompt wp on wp.item_id = pk.id
+    left join mkt_coll mc on mc.item_id = pk.id
+    left join v_product_for_ai v on v.id = pk.product_id
+    left join pf vf on vf.product_id = pk.product_id
+  ),
+  -- Deliberately separate from write_facts, not a union: the SELECT
+  -- prompt's own whitelist is the sole gate on what raw Product Truth the
+  -- Content Planner sees.
+  select_facts as (
+    select pk.id as item_id,
+           coalesce(
+             (select jsonb_object_agg(e.key, e.value)
+              from jsonb_each(
+                     to_jsonb(v) || jsonb_build_object('marketplace_collection_name', to_jsonb(mc.marketplace_collection_name))
+                   ) e
+              where e.key in (
+                select jsonb_array_elements_text(sp.input_schema -> 'fact_whitelist')
+              ) and e.value is not null and e.value <> 'null'::jsonb),
+             '{}'::jsonb
+           ) as fact_payload,
+           coalesce(
+             (select jsonb_object_agg(a.key, a.value)
+              from jsonb_each(vf.attributes) a
+              where a.key in (
+                select jsonb_array_elements_text(sp.input_schema -> 'attribute_whitelist')
+              )),
+             '{}'::jsonb
+           ) as attribute_payload
+    from picked pk
+    join select_prompt sp on sp.item_id = pk.id
+    left join mkt_coll mc on mc.item_id = pk.id
+    left join v_product_for_ai v on v.id = pk.product_id
+    left join pf vf on vf.product_id = pk.product_id
+  )
+  select jsonb_agg(jsonb_build_object(
+           'batch_item_id',   pk.id,
+           'model_number',    pk.model_number,
+           'category',        pk.internal_category,
+           'selection_result', pk.selection_result,
+           'item_type',       pk.internal_item_type,
+           'write_prompt', case when wp.prompt_version_id is null then null else jsonb_build_object(
+             'prompt_version_id', wp.prompt_version_id,
+             'prompt_code',       wp.prompt_code,
+             'version',           wp.version,
+             'system_prompt',     wp.system_prompt,
+             'user_template',     wp.user_template,
+             'input_schema',      wp.input_schema,
+             'output_schema',     wp.output_schema,
+             'model_config',      wp.model_config,
+             'validation_config', coalesce(wp.validation_config, '{}'::jsonb),
+             'applies_to',        wp.scope_label
+           ) end,
+           'select_prompt', case when sp.prompt_version_id is null then null else jsonb_build_object(
+             'prompt_version_id', sp.prompt_version_id,
+             'prompt_code',       sp.prompt_code,
+             'version',           sp.version,
+             'system_prompt',     sp.system_prompt,
+             'user_template',     sp.user_template,
+             'input_schema',      sp.input_schema,
+             'output_schema',     sp.output_schema,
+             'model_config',      sp.model_config,
+             'applies_to',        sp.scope_label
+           ) end,
+           'follows', case when pk.follows_item_id is null then null else (
+             select jsonb_build_object(
+                      'model_number', pr.model_number,
+                      'color',        pp.fabric_color,
+                      'own_color',    own.fabric_color,
+                      'copy',         pr.ai_responses -> 'last_parsed',
+                      'plan',         pr.ai_responses -> 'last_selection_parsed',
+                      'plan_prompt_version_id', pr.selection_prompt_version_id)
+             from batch_items pr
+             join product_info_master pp  on pp.id  = pr.product_id
+             join product_info_master own on own.id = pk.product_id
+             where pr.id = pk.follows_item_id) end,
+           'facts',      wf.fact_payload,
+           'attributes', wf.attribute_payload,
+           'select_facts',      coalesce(sf.fact_payload, '{}'::jsonb),
+           'select_attributes', coalesce(sf.attribute_payload, '{}'::jsonb),
+           -- Photos come from R2 (uploaded through the Photo Upload page into wholesale/, one row per
+           -- file in r2_media_files). The function turns the key into a resized link.
+           'photo_key', r2_photo_key(pk.model_number),
+           -- A set's pieces: one photo per piece that has one (at most 6), so the AI sees the pieces too.
+           'component_photos', coalesce((
+             select jsonb_agg(jsonb_build_object(
+                      'model_number', x.model_number, 'description', x.description,
+                      'quantity', x.quantity, 'key', x.k) order by x.ord)
+             from (
+               select c.model_number, c.description, r.quantity, r2_photo_key(c.model_number) as k,
+                      row_number() over (order by r.sequence_no nulls last, c.model_number) as ord
+               from product_relations r
+               join product_info_master c on c.id = r.child_product_id
+               where r.parent_product_id = pk.product_id and r.active
+             ) x
+             where x.k is not null and x.ord <= 6
+           ), '[]'::jsonb),
+           -- A key only counts as "has a fact" when its value is non-null
+           -- and not one of the empty placeholders a NOT NULL DEFAULT
+           -- column can produce ('[]' / '{}' / '""') - see header note.
+           'has_required_facts', coalesce((
+             select bool_or(
+               ((wf.fact_payload -> req) is not null
+                 and wf.fact_payload -> req not in ('[]'::jsonb, '{}'::jsonb, '""'::jsonb))
+               or
+               ((wf.attribute_payload -> req) is not null
+                 and wf.attribute_payload -> req not in ('[]'::jsonb, '{}'::jsonb, '""'::jsonb))
+             )
+             from jsonb_array_elements_text(
+                    coalesce(wp.input_schema -> 'required_any_of', '[]'::jsonb)
+                  ) req
+           ), true),
+           'select_has_required_facts', case when sp.prompt_version_id is null then null else coalesce((
+             select bool_or(
+               (((coalesce(sf.fact_payload, '{}'::jsonb)) -> req) is not null
+                 and (coalesce(sf.fact_payload, '{}'::jsonb)) -> req not in ('[]'::jsonb, '{}'::jsonb, '""'::jsonb))
+               or
+               (((coalesce(sf.attribute_payload, '{}'::jsonb)) -> req) is not null
+                 and (coalesce(sf.attribute_payload, '{}'::jsonb)) -> req not in ('[]'::jsonb, '{}'::jsonb, '""'::jsonb))
+             )
+             from jsonb_array_elements_text(
+                    coalesce(sp.input_schema -> 'required_any_of', '[]'::jsonb)
+                  ) req
+           ), true) end,
+           'rules', (
+             select jsonb_agg(jsonb_build_object(
+                      'rule_id',              rr.rule_id,
+                      'output_path',          rr.output_path,
+                      'target_sheet',         rr.target_sheet,
+                      'target_field_key',     rr.target_field_key,
+                      'target_field_instance',rr.target_field_instance,
+                      'marketplace_field_id', rr.marketplace_field_id,
+                      'display_name',         rr.display_name
+                    ) order by rr.target_field_instance)
+             from rules rr where rr.item_id = pk.id
+           )
+         ))
+  into v_result
+  from picked pk
+  join fm on fm.item_id = pk.id
+  left join write_prompt wp on wp.item_id = pk.id
+  join write_facts  wf on wf.item_id = pk.id
+  left join select_prompt sp on sp.item_id = pk.id
+  left join select_facts  sf on sf.item_id = pk.id
+  -- an item of a scope written field by field needs no Prompt Manager prompt; any other item still does
+  where wp.item_id is not null or fm.on_fields;
+
+  return coalesce(v_result, '[]'::jsonb);
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.wf2_flag_unprocessable(p_batch_id uuid)
+ RETURNS integer
+ LANGUAGE plpgsql
+AS $function$
+declare
+  v_n int;
+  v_marketplace_code text;
+begin
+  select m.marketplace_code into v_marketplace_code
+  from batches b join marketplaces m on m.id = b.marketplace_id
+  where b.id = p_batch_id;
+
+  update batch_items bi
+  set workflow2_status = 'FAILED',
+      ai_responses = coalesce(bi.ai_responses, '{}'::jsonb)
+                     || jsonb_build_object('fail_reason', 'NO_MAPPING_FOR_CATEGORY'),
+      updated_at = now()
+  where bi.batch_id = p_batch_id
+    and bi.workflow2_status = 'PENDING'
+    and bi.product_id is not null
+    and resolve_prompt_version(v_marketplace_code, bi.internal_category, bi.internal_item_type) is null
+    and not coalesce(item_uses_field_prompts(v_marketplace_code, bi.internal_category, bi.internal_item_type), false)
+    and not exists (
+      select 1 from effective_mapping_rules(bi.mapping_set_id) r
+      where r.source_type = 'GENERATED' and r.prompt_version_id is not null
+    );
+  get diagnostics v_n = row_count;
+
+  insert into batch_issues (batch_id, batch_item_id, stage, issue_type, severity, message)
+  select p_batch_id, bi.id, 'WF2', 'NO_MAPPING_FOR_CATEGORY', 'BLOCKING',
+         format('No AI prompt is configured for %s.',
+                coalesce(bi.internal_category || ' | ' || bi.internal_item_type, 'this category'))
+  from batch_items bi
+  where bi.batch_id = p_batch_id
+    and bi.workflow2_status = 'FAILED'
+    and bi.ai_responses->>'fail_reason' = 'NO_MAPPING_FOR_CATEGORY'
+    and not exists (select 1 from batch_issues bx
+                    where bx.batch_item_id = bi.id and bx.issue_type = 'NO_MAPPING_FOR_CATEGORY');
+
+  return v_n;
+end;
+$function$;
+
+
+-- =============================================================
+-- FILE: 178_drop_prompt_assistant.sql
+-- =============================================================
+-- =============================================================
+-- 178_drop_prompt_assistant.sql · The Prompt Assistant and sync-prompts are gone
+--
+-- Prompts are no longer edited or published by hand: every marketplace writes field by field (Field Prompt Manager), and
+-- wf2_next_items no longer needs a Prompt Manager prompt (sql/177). The Prompt Assistant (web page + Edge Function), the
+-- sync-prompts Edge Function, listing-api's sync_prompts action and these tables / functions went with them:
+--   prompt_assistant_docs (the tool's saved prompts, blocks, groups), prompt_rows (the prompts it edited; the last copy is
+--   _bak_prompt_rows_20261124 / _bak_prompt_docs_20261124), prompt_settings (the switch between Airtable and prompt_rows),
+--   assistant_save_docs, assistant_delete_doc.
+-- Kept: prompt_versions and prompt_version_scopes (history of what each generated item used; resolve_prompt_version and the
+-- publish / retire functions still read them), prompt_ref_* (the fact and attribute lists the Field Prompt Manager offers).
+-- =============================================================
+
+drop function if exists assistant_save_docs(jsonb, uuid);
+drop function if exists assistant_delete_doc(text, text, integer);
+drop table if exists prompt_assistant_docs;
+drop table if exists prompt_rows;
+drop table if exists prompt_settings;
+
+
+-- =============================================================
+-- FILE: 179_generation_writes_service_only.sql
+-- =============================================================
+-- =============================================================
+-- 179_generation_writes_service_only.sql · Generation results can only be written by the Edge Functions
+--
+-- Before: any active account, even a reviewer, could UPDATE batch_items / batches directly through REST (policies from
+-- the early, Airtable-era design) and could call wf2_write_result and four related RPCs as itself. That overwrites the
+-- AI's original output without going through Copy Table's versioning (review_cell_versions).
+-- Nothing uses those paths any more: no page in web/ touches these tables or RPCs, no SQL function calls the RPCs, and
+-- listing-api (service_role, which bypasses RLS) does every write.
+--
+-- Now:
+--   * wf2_write_result, wf2_generate_field_values, claim_batch_item, release_batch_item, submit_field_override can be
+--     executed by service_role only;
+--   * batches, batch_items, batch_field_values and batch_issues keep their SELECT policy for signed-in accounts and lose
+--     the INSERT / UPDATE policies (RLS on, no write policy = no write for anon / authenticated).
+--
+-- Rollback (restores exactly the old behaviour):
+--   grant execute on function <each of the five> to anon, authenticated;
+--   create policy batches_ins on batches for insert to authenticated
+--     with check (current_role_is(array['reviewer','editor','admin']));
+--   create policy batches_upd on batches for update to authenticated
+--     using (current_role_is(array['admin']) or assigned_to = auth.uid() or assigned_to is null);
+--   create policy batch_items_ins on batch_items for insert to authenticated
+--     with check (current_role_is(array['reviewer','editor','admin']));
+--   create policy batch_items_upd on batch_items for update to authenticated
+--     using (current_role_is(array['admin']) or locked_by is null or locked_by = auth.uid()
+--            or locked_at < now() - interval '15 minutes');
+--   create policy bfv_ins on batch_field_values for insert to authenticated
+--     with check (current_role_is(array['reviewer','editor','admin']));
+--   create policy bfv_upd on batch_field_values for update to authenticated using (current_user_active());
+--   create policy bissue_ins on batch_issues for insert to authenticated with check (current_user_active());
+--   create policy bissue_upd on batch_issues for update to authenticated using (current_user_active());
+-- =============================================================
+
+revoke execute on function wf2_write_result(uuid, text, jsonb, text, text, uuid, uuid, text, jsonb, text, text, jsonb, jsonb, jsonb) from public, anon, authenticated;
+revoke execute on function wf2_generate_field_values(uuid) from public, anon, authenticated;
+revoke execute on function claim_batch_item(uuid) from public, anon, authenticated;
+revoke execute on function release_batch_item(uuid) from public, anon, authenticated;
+revoke execute on function submit_field_override(uuid, timestamp with time zone, jsonb, text, text) from public, anon, authenticated;
+
+grant execute on function wf2_write_result(uuid, text, jsonb, text, text, uuid, uuid, text, jsonb, text, text, jsonb, jsonb, jsonb) to service_role;
+grant execute on function wf2_generate_field_values(uuid) to service_role;
+grant execute on function claim_batch_item(uuid) to service_role;
+grant execute on function release_batch_item(uuid) to service_role;
+grant execute on function submit_field_override(uuid, timestamp with time zone, jsonb, text, text) to service_role;
+
+drop policy if exists batches_ins on batches;
+drop policy if exists batches_upd on batches;
+drop policy if exists batch_items_ins on batch_items;
+drop policy if exists batch_items_upd on batch_items;
+drop policy if exists bfv_ins on batch_field_values;
+drop policy if exists bfv_upd on batch_field_values;
+drop policy if exists bissue_ins on batch_issues;
+drop policy if exists bissue_upd on batch_issues;
+
+
+-- =============================================================
+-- FILE: 180_drop_airtable_mirror.sql
+-- =============================================================
+-- =============================================================
+-- 180_drop_airtable_mirror.sql · The Airtable mirror tables are gone
+--
+-- Airtable is not used any more (user, 2026-11-24). listing-api (v136) no longer writes generation_items /
+-- generation_batches and no page links to Airtable. This migration:
+--   1. keeps a copy of both mirror tables, _bak_generation_items_20261124 and _bak_generation_batches_20261124
+--      (RLS on, service_role only) - drop them whenever you are sure nobody wants the old Airtable-era rows;
+--   2. makes erp_orphans() and erp_purge_orphans() stop looking at generation_items (their "history" check now uses
+--      batch_items, reviewed_listings and r2_media_files only; erp_orphans() loses its generation_items column);
+--   3. drops wf3_save_reviewed_listings() (its only caller was the "Save reviewed record" action, removed in v136);
+--   4. drops generation_items and generation_batches (nothing else referenced them: no view, no foreign key, no function).
+--
+-- Left alone on purpose: the airtable_record_id columns (reviewed_listings.airtable_record_id is the key Copy Table
+-- writes its 'rv:<item>' rows under; collection_marketplace_names.airtable_record_id is just an unused column) and
+-- wf2_claim_failed_items() (listing-api still calls it).
+--
+-- Rollback: create table generation_items as table _bak_generation_items_20261124 (same for the batches) and restore
+-- the two function bodies from sql/160 and sql/163. Nothing needs the tables to exist.
+-- =============================================================
+
+create table if not exists _bak_generation_batches_20261124 as select * from generation_batches;
+create table if not exists _bak_generation_items_20261124 as select * from generation_items;
+alter table _bak_generation_batches_20261124 enable row level security;
+alter table _bak_generation_items_20261124 enable row level security;
+revoke all on _bak_generation_batches_20261124, _bak_generation_items_20261124 from public, anon, authenticated;
+
+-- erp_orphans(): the output columns change, so the function is replaced, not altered
+drop function if exists erp_orphans();
+create function erp_orphans()
+returns table(model_number text, batch_items bigint, relations bigint, reviewed bigint, r2_files bigint, created_at timestamp with time zone)
+language sql stable as $$
+  select p.model_number,
+         (select count(*) from batch_items bi where bi.product_id = p.id),
+         (select count(*) from product_relations r where r.parent_product_id = p.id or r.child_product_id = p.id),
+         (select count(*) from reviewed_listings rl where rl.model_number = p.model_number),
+         (select count(*) from r2_media_files r2 where r2.model_number = p.model_number),
+         p.created_at
+  from product_info_master p
+  where not exists (select 1 from erp_catalog_raw r where r.model_number = p.model_number)
+  order by p.model_number;
+$$;
+revoke execute on function erp_orphans() from public, anon, authenticated;
+grant execute on function erp_orphans() to service_role;
+
+create or replace function erp_purge_orphans(p_dry_run boolean default true, p_limit integer default 300) returns jsonb
+language plpgsql as $$
+declare
+  v_ids       uuid[];
+  v_total     int;
+  v_rel       int := 0;
+  v_deleted   int := 0;
+  v_history   int;
+  v_n         int;
+begin
+  create temporary table tmp_purge on commit drop as
+  select p.id
+  from product_info_master p
+  where not exists (select 1 from erp_catalog_raw r where r.model_number = p.model_number)
+    and not exists (select 1 from batch_items bi where bi.product_id = p.id)
+    and not exists (select 1 from reviewed_listings rl where rl.model_number = p.model_number);
+
+  -- a component of a set that stays has to stay
+  loop
+    delete from tmp_purge t
+    using product_relations r
+    where r.child_product_id = t.id and r.relation_type = 'COMPONENT'
+      and r.parent_product_id not in (select id from tmp_purge);
+    get diagnostics v_n = row_count;
+    exit when v_n = 0;
+  end loop;
+
+  select count(*) into v_total from tmp_purge;
+  -- the ones that stay: history, or a component of a set that stays
+  select count(*) into v_history
+  from product_info_master p
+  where not exists (select 1 from erp_catalog_raw r where r.model_number = p.model_number)
+    and p.id not in (select id from tmp_purge);
+
+  if not p_dry_run then
+    select array_agg(id) into v_ids from (select id from tmp_purge order by id limit greatest(p_limit, 1)) x;
+    if v_ids is not null then
+      delete from product_relations where parent_product_id = any (v_ids) or child_product_id = any (v_ids);
+      get diagnostics v_rel = row_count;
+      delete from product_info_master where id = any (v_ids);
+      get diagnostics v_deleted = row_count;
+    end if;
+  end if;
+
+  return jsonb_build_object(
+    'dry_run',            p_dry_run,
+    'can_remove',         v_total,
+    'removed',            v_deleted,
+    'relations_removed',  v_rel,
+    'remaining',          v_total - v_deleted,
+    'kept_with_history',  v_history
+  );
+end;
+$$;
+
+drop function if exists wf3_save_reviewed_listings(jsonb);
+
+drop table if exists generation_items;
+drop table if exists generation_batches;
+
+
+-- =============================================================
+-- FILE: 181_review_fail_reason.sql
+-- =============================================================
+-- =============================================================
+-- 181_review_fail_reason.sql · a failed model says why, in a few words
+--
+-- review_rows (sql/149) already gave a note for a few failures; the most common ones (a field that could not be written: its facts are empty,
+-- no photo, an answer that could not be read) were all "Generation failed". review_fail_reason(item) now reads the stored text and returns
+--   {code, note}   code: no_product | no_prompt | no_facts | no_plan | no_photo | bad_answer | ai_error | field_error | skipped | failed
+--                  note: the short English detail (a field error carries the field: "feature_bullets: required facts are empty")
+-- The page turns the code into a plain sentence in the user's language and keeps the note as the tooltip.
+-- review_rows returns it as `fail` (and still as `note`, as before).
+-- =============================================================
+
+create or replace function review_fail_reason(bi batch_items)
+returns jsonb
+language plpgsql
+stable
+as $$
+declare
+  raw text := coalesce(bi.ai_responses ->> 'last_raw', '');
+  det text;
+  m   text[];
+begin
+  if bi.product_info_status = 'MISSING' then
+    return jsonb_build_object('code', 'no_product', 'note', 'Not in the product catalog');
+  end if;
+  if bi.ai_responses ->> 'fail_reason' = 'NO_MAPPING_FOR_CATEGORY' then
+    return jsonb_build_object('code', 'no_prompt',
+      'note', 'No prompt for ' || coalesce(bi.internal_category || ' | ' || bi.internal_item_type, 'this category'));
+  end if;
+  if raw like 'SKIPPED:%' then
+    det := btrim(substring(raw from 'SKIPPED:\s*(.*)$'));
+    return jsonb_build_object('code',
+      case when det ilike '%required product facts%' or det ilike '%facts%empty%' then 'no_facts'
+           when det ilike '%content plan%' then 'no_plan'
+           else 'skipped' end, 'note', det);
+  end if;
+  -- written field by field: every field that failed has a "### <field>" section followed by "ERROR: <why>"
+  m := regexp_match(raw, E'### ([A-Za-z0-9_]+)\nERROR: ([^\n]*)');
+  if m is not null then
+    return jsonb_build_object('code',
+      case when m[2] ilike '%facts%empty%' then 'no_facts'
+           when m[2] ilike '%photo%' then 'no_photo'
+           when m[2] ilike '%could not be read%' then 'bad_answer'
+           else 'field_error' end,
+      'note', m[1] || ': ' || left(m[2], 160));
+  end if;
+  if raw ilike 'Error:%' then
+    return jsonb_build_object('code', 'ai_error', 'note', left(regexp_replace(raw, E'\\s+', ' ', 'g'), 160));
+  end if;
+  -- older failures kept only a timestamp: nothing says why
+  return jsonb_build_object('code', case when coalesce(bi.ai_responses, '{}'::jsonb) - 'surfaced_at' = '{}'::jsonb then 'unknown' else 'failed' end,
+                            'note', case when coalesce(bi.ai_responses, '{}'::jsonb) - 'surfaced_at' = '{}'::jsonb then 'No reason was recorded' else 'Generation failed' end);
+end
+$$;
+
+create or replace function review_rows(p_batch_id uuid)
+returns jsonb
+language sql
+stable
+as $$
+  select coalesce(jsonb_agg(row_json order by pos), '[]'::jsonb)
+  from (
+    select coalesce(bi.input_position, 2147483647) as pos,
+           jsonb_build_object(
+             'batch_item_id', bi.id,
+             'model_number',  bi.model_number,
+             'marketplace',   m.marketplace_name,
+             'marketplace_code', m.marketplace_code,
+             'status',        case bi.workflow2_status when 'GENERATED' then 'Generated'
+                                                        when 'FAILED' then 'Failed' else 'Waiting' end,
+             'fail',          case when bi.workflow2_status = 'FAILED' then review_fail_reason(bi) end,
+             'note',          case
+                                when bi.workflow2_status = 'FAILED' then review_fail_reason(bi) ->> 'note'
+                                when bi.workflow2_status = 'GENERATED' and bi.ai_responses -> 'adapted_from' is not null
+                                  then 'Color variant of ' || (bi.ai_responses -> 'adapted_from' ->> 'model_number')
+                                else null end,
+             'review_status', coalesce(rs.status, 'pending'),
+             'review_reason', rs.reason,
+             'review_by',     rs.created_by,
+             'photo_key',     r2_photo_key(bi.model_number),
+             'category',      bi.internal_category,
+             'item_type',     bi.internal_item_type,
+             'ai',            coalesce(bi.ai_responses -> 'last_parsed', '{}'::jsonb),
+             'cells', coalesce((
+                select jsonb_object_agg(v.field, jsonb_build_object(
+                         'value', v.value, 'version_id', v.id, 'source', v.source, 'by', v.created_by, 'at', v.created_at))
+                from (select distinct on (field) * from review_cell_versions
+                      where batch_item_id = bi.id order by field, id desc) v), '{}'::jsonb),
+             'notes', coalesce((
+                select jsonb_agg(jsonb_build_object(
+                         'id', n.id, 'field', n.field, 'kind', n.kind, 'body', n.body, 'resolved', n.resolved,
+                         'resolved_by', n.resolved_by, 'by', n.created_by, 'at', n.created_at) order by n.id)
+                from review_cell_notes n where n.batch_item_id = bi.id), '[]'::jsonb)
+           ) as row_json
+    from batch_items bi
+    join batches b on b.id = bi.batch_id
+    join marketplaces m on m.id = b.marketplace_id
+    left join review_item_status rs on rs.batch_item_id = bi.id
+    where bi.batch_id = p_batch_id
+  ) x
+$$;
+
+revoke all on function review_fail_reason(batch_items), review_rows(uuid) from public, anon, authenticated;
+grant execute on function review_fail_reason(batch_items), review_rows(uuid) to service_role;
+
+
+-- =============================================================
+-- FILE: 182_review_na_fields.sql
+-- =============================================================
+-- =============================================================
+-- 182_review_na_fields.sql · the review table greys out cells the published rules do not write
+--
+-- review_na_fields(marketplace, category, item type) = the fields the published field rules switch off for that
+-- product (enabled = false, or no rule for it at all). Only for a scope written field by field; other scopes get null
+-- (the page then shows only the fields that exist in the data).
+-- review_rows returns it as `na`.
+-- =============================================================
+
+create or replace function review_na_fields(p_marketplace_code text, p_category text, p_item_type text)
+returns jsonb
+language sql
+stable
+as $$
+  with c as (select field_rules_resolve(p_marketplace_code, p_category, p_item_type) -> 'fields' as f)
+  select case
+    when coalesce((c.f #>> '{*,use_field_prompts}')::boolean, false) then
+      coalesce((select jsonb_agg(x.n order by x.n)
+                from (select n from unnest(array['product_name', 'item_highlight', 'product_description', 'feature_bullets']) n
+                      where c.f -> n is null or coalesce((c.f -> n ->> 'enabled')::boolean, true) = false) x), '[]'::jsonb)
+    else null end
+  from c
+$$;
+revoke all on function review_na_fields(text, text, text) from public, anon, authenticated;
+grant execute on function review_na_fields(text, text, text) to service_role;
+
+create or replace function review_rows(p_batch_id uuid)
+returns jsonb
+language sql
+stable
+as $$
+  select coalesce(jsonb_agg(row_json order by pos), '[]'::jsonb)
+  from (
+    select coalesce(bi.input_position, 2147483647) as pos,
+           jsonb_build_object(
+             'batch_item_id', bi.id,
+             'model_number',  bi.model_number,
+             'marketplace',   m.marketplace_name,
+             'marketplace_code', m.marketplace_code,
+             'status',        case bi.workflow2_status when 'GENERATED' then 'Generated'
+                                                        when 'FAILED' then 'Failed' else 'Waiting' end,
+             'fail',          case when bi.workflow2_status = 'FAILED' then review_fail_reason(bi) end,
+             'note',          case
+                                when bi.workflow2_status = 'FAILED' then review_fail_reason(bi) ->> 'note'
+                                when bi.workflow2_status = 'GENERATED' and bi.ai_responses -> 'adapted_from' is not null
+                                  then 'Color variant of ' || (bi.ai_responses -> 'adapted_from' ->> 'model_number')
+                                else null end,
+             'review_status', coalesce(rs.status, 'pending'),
+             'review_reason', rs.reason,
+             'review_by',     rs.created_by,
+             'photo_key',     r2_photo_key(bi.model_number),
+             'category',      bi.internal_category,
+             'item_type',     bi.internal_item_type,
+             'ai',            coalesce(bi.ai_responses -> 'last_parsed', '{}'::jsonb),
+             'na',            review_na_fields(m.marketplace_code, bi.internal_category, bi.internal_item_type),
+             'cells', coalesce((
+                select jsonb_object_agg(v.field, jsonb_build_object(
+                         'value', v.value, 'version_id', v.id, 'source', v.source, 'by', v.created_by, 'at', v.created_at))
+                from (select distinct on (field) * from review_cell_versions
+                      where batch_item_id = bi.id order by field, id desc) v), '{}'::jsonb),
+             'notes', coalesce((
+                select jsonb_agg(jsonb_build_object(
+                         'id', n.id, 'field', n.field, 'kind', n.kind, 'body', n.body, 'resolved', n.resolved,
+                         'resolved_by', n.resolved_by, 'by', n.created_by, 'at', n.created_at) order by n.id)
+                from review_cell_notes n where n.batch_item_id = bi.id), '[]'::jsonb)
+           ) as row_json
+    from batch_items bi
+    join batches b on b.id = bi.batch_id
+    join marketplaces m on m.id = b.marketplace_id
+    left join review_item_status rs on rs.batch_item_id = bi.id
+    where bi.batch_id = p_batch_id
+  ) x
+$$;
+
+revoke all on function review_fail_reason(batch_items), review_rows(uuid) from public, anon, authenticated;
+grant execute on function review_fail_reason(batch_items), review_rows(uuid) to service_role;
+
+
+-- =============================================================
+-- FILE: 183_product_photo_url.sql
+-- =============================================================
+-- =============================================================
+-- 183_product_photo_url.sql · The product's R2 photo link as a column of v_product_for_ai
+--
+-- So anything that reads the product data straight from the database (an agent on the Supabase MCP, a SQL query)
+-- sees the same photo the generators attach. Same photo and same link as listing-api's r2ResizeUrl(): the
+-- wholesale/ photo r2_photo_key() picks, through the resize URL (1024 px JPEG). null when the model has no photo.
+--
+-- Not added to prompt_ref_fact_fields: the model cannot open a link, the photo itself is already attached to the
+-- calls that ask for it. v_product_for_ai gains the column at the end; nothing reads it by position.
+-- =============================================================
+
+-- Percent-encodes everything but unreserved characters and "/", like encodeURIComponent per path segment.
+create or replace function url_encode_path(p text)
+returns text
+language sql
+immutable
+as $$
+  select string_agg(
+           case when ch ~ '[A-Za-z0-9._~/-]' then ch
+                else (select string_agg('%' || upper(lpad(to_hex(b), 2, '0')), '')
+                      from (select get_byte(convert_to(ch, 'UTF8'), i) as b
+                            from generate_series(0, octet_length(convert_to(ch, 'UTF8')) - 1) i) x)
+           end, '' order by n)
+  from regexp_split_to_table(p, '') with ordinality as t(ch, n)
+$$;
+
+create or replace function r2_photo_url(p_model text)
+returns text
+language sql
+stable
+as $$
+  select 'https://images.homelegance.work/cdn-cgi/image/width=1024,height=1024,fit=scale-down,format=jpeg/'
+         || url_encode_path(k)
+  from (select r2_photo_key(p_model) as k) s
+  where k is not null
+$$;
+
+create or replace view v_product_for_ai as
+ SELECT id,
+    model_number,
+    description,
+    long_description,
+    internal_category_code,
+    mbs_type,
+    sellable_standalone,
+    variant_group_key,
+    collection_name,
+    product_style,
+    product_type,
+    setup_size_raw,
+    carton_dimension_raw,
+    cbf,
+    gross_weight,
+    net_weight,
+    pieces_per_carton,
+    case_pack,
+    features,
+    fabric_color,
+    fabric_content,
+    fabric_cleaning_code,
+    fabric_type,
+    country_of_origin,
+    additional_product_info,
+    data_version,
+    selling_features,
+    ( SELECT cc.copy_text
+           FROM collection_copy cc
+          WHERE (product_info_master.model_number = ANY (cc.member_models))
+          ORDER BY cc.applied_at DESC, cc.id
+         LIMIT 1) AS collection_marketing_copy,
+    r2_photo_url(model_number) AS photo_url
+   FROM product_info_master;
+
+comment on column v_product_for_ai.photo_url is
+  'The product''s R2 photo (wholesale/, the one the generators attach), as a 1024 px JPEG link. null = no photo in R2.';
+
+
+-- =============================================================
+-- FILE: 184_field_menu_sources.sql
+-- =============================================================
+-- =============================================================
+-- 184_field_menu_sources.sql · Where each Fact / Attribute for AI comes from, for the menus
+--
+-- Field Prompt Manager ("which data to read") and the Extract Data tab list the Fact / Attribute names. Those names are
+-- the PIM's own; this adds, next to each, the ERP column it is filled from (or why it is not an ERP column).
+--
+--   source_kind   erp           one ERP column (or a numbered run of them) maps straight onto it
+--                 erp_parsed    read out of ERP text (Additional Dimension "Label: value", Bullet Point wording)
+--                 erp_computed  worked out at read time from ERP's set structure (set_pieces)
+--                 table         its own table (collection names, collection copy)
+--                 import        New Arrival / New Template import, not ERP
+--                 legacy        old data no ERP column feeds
+--                 derived       the PIM works it out itself
+--                 empty         nothing fills it any more
+--   erp_target_key  the erp_field_map target the label is read from (so a change in the map shows up here)
+--   erp_column      the label itself, for a column erp_field_map does not carry
+-- The label of a numbered run reads "Bullet Point 1–15".
+-- =============================================================
+
+alter table prompt_ref_fact_fields      add column if not exists source_kind text, add column if not exists erp_target_key text, add column if not exists erp_column text;
+alter table prompt_ref_attribute_fields add column if not exists source_kind text, add column if not exists erp_target_key text, add column if not exists erp_column text;
+
+create or replace function erp_source_label(p_target_key text)
+returns text
+language sql
+stable
+as $$
+  select case when count(*) = 0 then null
+              when count(*) = 1 then min(erp_column)
+              else regexp_replace(min(erp_column order by slot), '\s*\d+$', '') || ' ' || min(slot) || '–' || max(slot) end
+  from erp_field_map
+  where target_key = p_target_key and active
+$$;
+
+-- Facts. (features is renamed bullet_points by sql/185; both names are covered so the order of the two files does not matter.)
+update prompt_ref_fact_fields f
+   set source_kind = v.kind, erp_target_key = v.tk, erp_column = v.col
+  from (values
+    ('model_number',               'erp',          null,                  'Master / Single'),
+    ('description',                'erp',          'description',         null),
+    ('long_description',           'erp',          'long_description',    null),
+    ('features',                   'erp',          'features',            null),
+    ('bullet_points',              'erp',          'features',            null),
+    ('collection_name',            'erp',          'collection',          null),
+    ('country_of_origin',          'erp',          'country',             null),
+    ('setup_size_raw',             'erp',          'setup_size',          null),
+    ('carton_dimension_raw',       'erp',          'carton_dimension',    null),
+    ('cbf',                        'erp',          'cbf',                 null),
+    ('gross_weight',               'erp',          'gross_weight',        null),
+    ('net_weight',                 'erp',          'net_weight',          null),
+    ('fabric_type',                'erp',          'fabric_type',         null),
+    ('fabric_color',               'erp',          'fabric_color',        null),
+    ('fabric_content',             'erp',          'fabric_content',      null),
+    ('fabric_cleaning_code',       'erp',          'fabric_cleaning_code', null),
+    ('set_pieces',                 'erp_computed', null,                  'Single (2) + the set''s components'),
+    ('marketplace_collection_name','table',        null,                  null),
+    ('collection_marketing_copy',  'table',        null,                  null),
+    ('selling_features',           'legacy',       null,                  null),
+    ('internal_category_code',     'legacy',       null,                  null),
+    ('variant_group_key',          'derived',      null,                  null),
+    ('sellable_standalone',        'derived',      null,                  null),
+    ('mbs_type',                   'empty',        null,                  null),
+    ('product_style',              'empty',        null,                  null),
+    ('product_type',               'empty',        null,                  null),
+    ('pieces_per_carton',          'empty',        null,                  null),
+    ('case_pack',                  'empty',        null,                  null)
+  ) as v(name, kind, tk, col)
+ where f.name = v.name;
+
+-- Attributes. 21 dimension-style ones are read out of "Additional Dimension 1-10"; swivel and weight_capacity out of the
+-- Bullet Point wording; assembly_required is ERP's Need Assembled; the filter_* ones come from the New Arrival / New Template imports.
+update prompt_ref_attribute_fields set source_kind = 'erp_parsed', erp_target_key = 'additional_dimensions', erp_column = null;
+update prompt_ref_attribute_fields set erp_target_key = 'features' where name = 'swivel';
+-- weight_capacity: the Additional Dimension text first, the Bullet Point wording where that has none
+update prompt_ref_attribute_fields set erp_target_key = null, erp_column = 'Additional Dimension 1–10 / Bullet Point 1–15' where name = 'weight_capacity';
+update prompt_ref_attribute_fields set source_kind = 'erp', erp_target_key = null, erp_column = 'Need Assembled'
+ where name = 'assembly_required';
+update prompt_ref_attribute_fields set source_kind = 'import', erp_target_key = null, erp_column = null
+ where name like 'filter\_%';
+
+-- name -> {kind, erp} for the page. erp is the label ("Product Romance", "Bullet Point 1–15"), null when none.
+create or replace function field_menu_sources()
+returns jsonb
+language sql
+stable
+as $$
+  select jsonb_build_object(
+    'facts', coalesce((select jsonb_object_agg(name, jsonb_build_object('kind', source_kind,
+                              'erp', coalesce(erp_column, erp_source_label(erp_target_key)))) from prompt_ref_fact_fields), '{}'::jsonb),
+    'attributes', coalesce((select jsonb_object_agg(name, jsonb_build_object('kind', source_kind,
+                              'erp', coalesce(erp_column, erp_source_label(erp_target_key)))) from prompt_ref_attribute_fields), '{}'::jsonb))
+$$;
+
+-- Extract Data's own option lists carry the same map.
+create or replace function extract_config_get()
+returns jsonb
+language sql
+stable
+as $$
+  select jsonb_build_object(
+    'fact_fields',        to_jsonb(c.fact_fields),
+    'attribute_fields',   to_jsonb(c.attribute_fields),
+    'include_image_link', c.include_image_link,
+    'collection_marketplaces', to_jsonb(c.collection_marketplaces),
+    'updated_at',         c.updated_at,
+    'updated_by',         c.updated_by,
+    'fact_options',       (select coalesce(jsonb_agg(name order by name), '[]'::jsonb)
+                           from prompt_ref_fact_fields where name <> 'marketplace_collection_name'),
+    'attribute_options',  (select coalesce(jsonb_agg(name order by name), '[]'::jsonb) from prompt_ref_attribute_fields),
+    'collection_options', (select coalesce(jsonb_agg(m.marketplace_name order by m.marketplace_name), '[]'::jsonb)
+                           from marketplaces m
+                           where m.marketplace_name not ilike '%-test%'
+                             and exists (select 1 from collection_marketplace_names n where n.marketplace_id = m.id)),
+    'sources',            field_menu_sources()
+  )
+  from extract_data_config c
+  where c.id
+$$;
+
+revoke all on function erp_source_label(text) from public, anon, authenticated;
+revoke all on function field_menu_sources() from public, anon, authenticated;
+revoke all on function extract_config_get() from public, anon, authenticated;
+grant execute on function erp_source_label(text) to service_role;
+grant execute on function field_menu_sources() to service_role;
+grant execute on function extract_config_get() to service_role;
+
+
+-- =============================================================
+-- FILE: 185_features_to_bullet_points.sql
+-- =============================================================
+-- =============================================================
+-- 185_features_to_bullet_points.sql · The Fact for AI "features" is now called bullet_points
+--
+-- It holds ERP's Bullet Point 1-15, so it takes their name. Only the name the AI-side reads change; the stored column
+-- product_info_master.features and everything that works on it (importers, colour-variant matching, the Website
+-- marketplace, taxonomy_preferences.features which is a different thing) keep their names.
+--
+--   prompt_ref_fact_fields            features -> bullet_points
+--   v_product_for_ai                  column features -> bullet_points (same position; nothing is stored differently)
+--   ai_facts_fill                     reads the component's `features` column for the bullet_points key
+--   extract_data_config.fact_fields   features -> bullet_points
+--   field_prompt_rules (live + draft) the facts / plan_facts / required_any_of lists, and the {existing_features} / {features}
+--                                     slots in the prompt texts, now say bullet_points. field_prompt_scope_versions (the
+--                                     published history) is left as it was: listing-api still understands the old name,
+--                                     so rolling back to an old version keeps working.
+--
+-- Apply AFTER listing-api that understands both names is deployed.
+-- =============================================================
+
+update prompt_ref_fact_fields set name = 'bullet_points' where name = 'features';
+
+drop view v_product_for_ai;
+create view v_product_for_ai as
+ SELECT id,
+    model_number,
+    description,
+    long_description,
+    internal_category_code,
+    mbs_type,
+    sellable_standalone,
+    variant_group_key,
+    collection_name,
+    product_style,
+    product_type,
+    setup_size_raw,
+    carton_dimension_raw,
+    cbf,
+    gross_weight,
+    net_weight,
+    pieces_per_carton,
+    case_pack,
+    features AS bullet_points,
+    fabric_color,
+    fabric_content,
+    fabric_cleaning_code,
+    fabric_type,
+    country_of_origin,
+    additional_product_info,
+    data_version,
+    selling_features,
+    ( SELECT cc.copy_text
+           FROM collection_copy cc
+          WHERE (product_info_master.model_number = ANY (cc.member_models))
+          ORDER BY cc.applied_at DESC, cc.id
+         LIMIT 1) AS collection_marketing_copy,
+    r2_photo_url(model_number) AS photo_url
+   FROM product_info_master;
+
+comment on column v_product_for_ai.photo_url is
+  'The product''s R2 photo (wholesale/, the one the generators attach), as a 1024 px JPEG link. null = no photo in R2.';
+comment on column v_product_for_ai.bullet_points is
+  'ERP Bullet Point 1-15 (stored in product_info_master.features).';
+
+create or replace function ai_facts_fill(p_product_id uuid, p_facts jsonb)
+returns jsonb
+language plpgsql
+stable
+as $$
+declare
+  v_k      text;
+  v_col    text;
+  v_obj    jsonb;
+  v_out    jsonb := p_facts;
+  v_set    boolean;
+  v_fill   boolean;
+begin
+  select true, nullif(btrim(coalesce(r.raw ->> 'Bullet Point 2', '')), '') is null
+    into v_set, v_fill
+    from product_info_master p
+    join erp_catalog_raw r on r.model_number = p.model_number and r.row_kind = 'MASTER'
+   where p.id = p_product_id and r.raw ->> 'Single (2)' = 'False'
+   limit 1;
+  if not coalesce(v_set, false) then
+    return p_facts;
+  end if;
+
+  select jsonb_object_agg(c.model_number, jsonb_build_object('item_type', c.internal_item_type, 'quantity', x.quantity,
+                                                             'attributes', coalesce(f.attributes, '{}'::jsonb)))
+    into v_obj
+    from product_relations x
+    join product_info_master c on c.id = x.child_product_id
+    left join v_product_facts f on f.product_id = c.id
+   where x.parent_product_id = p_product_id and x.relation_type = 'COMPONENT' and coalesce(x.active, true);
+  if v_obj is not null then
+    v_out := v_out || jsonb_build_object('set_pieces', v_obj);
+  end if;
+
+  if not v_fill then
+    return v_out;
+  end if;
+
+  foreach v_k in array array['description', 'long_description', 'setup_size_raw', 'carton_dimension_raw', 'cbf',
+                             'gross_weight', 'net_weight', 'bullet_points', 'fabric_color', 'fabric_content',
+                             'fabric_cleaning_code', 'fabric_type', 'country_of_origin', 'selling_features']
+  loop
+    v_col := case when v_k = 'bullet_points' then 'features' else v_k end;   -- the stored column keeps its name
+    if p_facts -> v_k is null or p_facts -> v_k in ('null'::jsonb, '""'::jsonb, '[]'::jsonb) then
+      select case when bool_or(t.val is not null) then jsonb_object_agg(t.model_number, coalesce(t.val, '""'::jsonb)) end
+        into v_obj
+        from (select c.model_number,
+                     case when to_jsonb(c) -> v_col is null or to_jsonb(c) -> v_col in ('null'::jsonb, '""'::jsonb, '[]'::jsonb)
+                          then null else to_jsonb(c) -> v_col end as val
+                from product_relations x
+                join product_info_master c on c.id = x.child_product_id
+               where x.parent_product_id = p_product_id and x.relation_type = 'COMPONENT' and coalesce(x.active, true)) t;
+      if v_obj is not null then
+        v_out := v_out || jsonb_build_object(v_k, v_obj);
+      end if;
+    end if;
+  end loop;
+  return v_out;
+end;
+$$;
+
+update extract_data_config set fact_fields = array_replace(fact_fields, 'features', 'bullet_points') where 'features' = any (fact_fields);
+
+-- the lists and the {existing_features} / {features} slots. "features" in quotes only ever matches a list item: a quote
+-- inside a prompt text is stored escaped, so it is never followed straight by a quote.
+update public.field_prompt_rules
+   set settings = replace(replace(replace(settings::text, '"features"', '"bullet_points"'),
+                                  '{existing_features}', '{bullet_points}'), '{features}', '{bullet_points}')::jsonb
+ where settings::text like '%"features"%' or settings::text like '%{existing_features}%' or settings::text like '%{features}%';
+update fp_draft.field_prompt_rules
+   set settings = replace(replace(replace(settings::text, '"features"', '"bullet_points"'),
+                                  '{existing_features}', '{bullet_points}'), '{features}', '{bullet_points}')::jsonb
+ where settings::text like '%"features"%' or settings::text like '%{existing_features}%' or settings::text like '%{features}%';
+
+revoke all on function ai_facts_fill(uuid, jsonb) from public, anon, authenticated;
+grant execute on function ai_facts_fill(uuid, jsonb) to service_role;
+
+
+-- =============================================================
+-- FILE: 186_ai_field_reference.sql
+-- =============================================================
+-- =============================================================
+-- 186_ai_field_reference.sql · One list of every Fact / Attribute for AI: where it comes from and where to read it
+--
+-- For a person or an agent on the Supabase MCP: select * from ai_field_reference order by kind, name;
+--   kind         fact | attribute | extra
+--   source_kind  erp / erp_parsed / erp_computed / table / import / legacy / derived / empty   (see sql/184)
+--   erp_column   the ERP column it is filled from (null when it is not an ERP column)
+--   read_from    how to read it in SQL
+-- Service role only, like the tables it reads.
+-- =============================================================
+
+create or replace view ai_field_reference as
+  select 'fact'::text as kind, f.name, f.source_kind,
+         coalesce(f.erp_column, erp_source_label(f.erp_target_key)) as erp_column,
+         case f.name
+           when 'set_pieces' then 'not a column: ai_facts_fill(v.id, to_jsonb(v)) -> ''set_pieces'' (sets only)'
+           when 'marketplace_collection_name' then 'not a column: collection_marketplace_names.final_name for the product''s collection and the marketplace'
+           else 'v_product_for_ai.' || f.name
+         end as read_from
+    from prompt_ref_fact_fields f
+  union all
+  select 'attribute', a.name, a.source_kind,
+         coalesce(a.erp_column, erp_source_label(a.erp_target_key)),
+         'v_product_facts.attributes -> ''' || a.name || ''''
+    from prompt_ref_attribute_fields a
+  union all
+  select 'extra', 'photo_url', 'table', null, 'v_product_for_ai.photo_url (r2_media_files; null = no photo)';
+
+revoke all on ai_field_reference from public, anon, authenticated;
+grant select on ai_field_reference to service_role;
+
+comment on view ai_field_reference is 'Every Fact / Attribute for AI: source (ERP column or why not) and how to read it. See the Field Prompt Manager guide, section 07.';
+
+
+-- =============================================================
+-- FILE: 187_agent_written_listings.sql
+-- =============================================================
+-- =============================================================
+-- 187_agent_written_listings.sql · A stand-alone table for other agents to write listing copy into
+--
+-- No link to any other table (no foreign keys, nothing reads it): batch and model_number are plain text, so an agent can
+-- write whatever it likes. Written through the Supabase MCP (it runs as the project's database role) or the service key.
+-- The browser (anon / signed-in users) has no access.
+--
+--   insert into agent_written_listings (batch, model_number, written_by, product_title, product_description, feature_bullets)
+--   values ('TRY-1', '1198BP-1', 'agent-a', 'Title', 'Description', array['Bullet 1', 'Bullet 2']);
+-- =============================================================
+
+create table if not exists agent_written_listings (
+  id                  uuid primary key default gen_random_uuid(),
+  created_at          timestamptz not null default now(),
+  batch               text,
+  model_number        text,
+  written_by          text,        -- who wrote it: an agent's name, or a person
+  product_title       text,
+  product_description text,
+  feature_bullets     text[],
+  photo_url           text,        -- the product photo link the copy was written from (v_product_for_ai.photo_url)
+  notes               text
+);
+
+-- added after the first version of this file
+alter table agent_written_listings add column if not exists photo_url text;
+
+create index if not exists agent_written_listings_batch on agent_written_listings (batch, model_number);
+
+alter table agent_written_listings enable row level security;
+revoke all on table agent_written_listings from public, anon, authenticated;
+grant all on table agent_written_listings to service_role;
+
+comment on table agent_written_listings is 'Stand-alone scratch table for other agents to write listing copy into. Not linked to anything.';
+
+
+-- =============================================================
+-- FILE: 188_field_rules_marketplace_only.sql
+-- =============================================================
+-- =============================================================
+-- 188_field_rules_marketplace_only.sql · field prompts are set per marketplace x field only
+--
+-- The Field Prompt Manager no longer has category / item-type rows. Category differences live in the category
+-- preference (taxonomy_preferences), which listing-api adds to every call by the product's category.
+-- The category and item-type rows that existed are kept in field_prompt_rules_archive (not read by anything),
+-- then removed from the draft; publishing the scopes puts the change live (field_prompts_publish).
+-- =============================================================
+create table if not exists field_prompt_rules_archive (like public.field_prompt_rules including defaults);
+alter table field_prompt_rules_archive add column if not exists archived_at timestamptz not null default now();
+alter table field_prompt_rules_archive enable row level security;
+insert into field_prompt_rules_archive
+  select r.*, now() from public.field_prompt_rules r
+  where r.category is not null
+    and not exists (select 1 from field_prompt_rules_archive a where a.id = r.id);
+delete from fp_draft.field_prompt_rules where category is not null;
+
+
+-- =============================================================
+-- FILE: 189_agent_copy_table.sql
+-- =============================================================
+-- =============================================================
+-- 189_agent_copy_table.sql · review of agent_written_listings (the "Product Copy" table page)
+--
+-- One-way: these tables point at agent_written_listings only (sql/187), which points at nothing. Nothing in the PIM
+-- (batches, batch_items, review_*, reviewed_listings, exports) reads or writes them, and none of these functions touches
+-- a PIM table. The PIM may be read by whoever writes the listings; this side never writes back.
+--
+--   agent_copy_versions   every edit of a cell (the agent's own text is version 1 once a cell is first edited)
+--   agent_copy_status     pending / approved / returned per listing (approved changes nothing outside this table)
+--   agent_copy_notes      flags and comments per cell
+--
+-- Fields shown on the page: product_name (= product_title), product_description, feature_bullets (a list).
+-- The functions are called by the agent-copy edge function with the service key.
+-- =============================================================
+
+create table if not exists agent_copy_versions (
+  id          bigserial primary key,
+  listing_id  uuid not null references agent_written_listings(id) on delete cascade,
+  field       text not null check (field in ('product_name', 'product_description', 'feature_bullets')),
+  value       jsonb,
+  source      text not null check (source in ('ai', 'human')),   -- 'ai' = what the agent wrote
+  note        text,
+  created_by  text,
+  created_at  timestamptz not null default now()
+);
+create index if not exists ix_acv_cell on agent_copy_versions (listing_id, field, id desc);
+
+create table if not exists agent_copy_status (
+  listing_id  uuid primary key references agent_written_listings(id) on delete cascade,
+  status      text not null check (status in ('approved', 'returned')),
+  reason      text,
+  created_by  text,
+  updated_at  timestamptz not null default now()
+);
+
+create table if not exists agent_copy_notes (
+  id           bigserial primary key,
+  listing_id   uuid not null references agent_written_listings(id) on delete cascade,
+  field        text not null,
+  kind         text not null check (kind in ('flag', 'comment')),
+  body         text not null,
+  resolved     boolean not null default false,
+  resolved_by  text,
+  resolved_at  timestamptz,
+  created_by   text,
+  created_at   timestamptz not null default now()
+);
+create index if not exists ix_acn_listing on agent_copy_notes (listing_id, field);
+
+alter table agent_copy_versions enable row level security;
+alter table agent_copy_status   enable row level security;
+alter table agent_copy_notes    enable row level security;
+revoke all on agent_copy_versions, agent_copy_status, agent_copy_notes from public, anon, authenticated;
+grant all on agent_copy_versions, agent_copy_status, agent_copy_notes to service_role;
+grant usage, select on all sequences in schema public to service_role;
+
+-- what the agent wrote, as one json value per field
+create or replace function agent_copy_original(p_row agent_written_listings, p_field text)
+returns jsonb
+language sql
+immutable
+as $$
+  select case p_field
+    when 'product_name'        then to_jsonb(p_row.product_title)
+    when 'product_description' then to_jsonb(p_row.product_description)
+    when 'feature_bullets'     then to_jsonb(p_row.feature_bullets)
+  end
+$$;
+
+-- ---------- batches: one entry per batch text ('__none__' = rows written without a batch) ----------
+create or replace function agent_copy_batches()
+returns jsonb
+language sql
+stable
+as $$
+  select coalesce(jsonb_agg(x order by x ->> 'created_at' desc), '[]'::jsonb)
+  from (
+    select jsonb_build_object(
+             'batch_id',   coalesce(batch, '__none__'),
+             'batch_code', coalesce(batch, '(no batch)'),
+             'created_by', (array_agg(written_by order by created_at desc) filter (where written_by is not null))[1],
+             'item_count', count(*),
+             'created_at', max(created_at)) as x
+    from agent_written_listings
+    group by batch
+  ) t
+$$;
+
+-- ---------- the table: one json row per listing of a batch ----------
+create or replace function agent_copy_rows(p_batch text)
+returns jsonb
+language sql
+stable
+as $$
+  select coalesce(jsonb_agg(row_json order by created_at, model_number), '[]'::jsonb)
+  from (
+    select l.created_at, l.model_number,
+           jsonb_build_object(
+             'batch_item_id',   l.id,
+             'model_number',    l.model_number,
+             'written_by',      l.written_by,
+             'agent_note',      l.notes,
+             'status',          'Generated',
+             'review_status',   coalesce(s.status, 'pending'),
+             'review_reason',   s.reason,
+             'review_by',       s.created_by,
+             'photo_url',       l.photo_url,
+             'photo_big',       l.photo_url,
+             'ai', jsonb_strip_nulls(jsonb_build_object(
+                      'product_name', to_jsonb(l.product_title),
+                      'product_description', to_jsonb(l.product_description),
+                      'feature_bullets', to_jsonb(l.feature_bullets))),
+             'cells', coalesce((
+                select jsonb_object_agg(v.field, jsonb_build_object(
+                         'value', v.value, 'version_id', v.id, 'source', v.source, 'by', v.created_by, 'at', v.created_at))
+                from (select distinct on (field) * from agent_copy_versions
+                      where listing_id = l.id order by field, id desc) v), '{}'::jsonb),
+             'notes', coalesce((
+                select jsonb_agg(jsonb_build_object(
+                         'id', n.id, 'field', n.field, 'kind', n.kind, 'body', n.body, 'resolved', n.resolved,
+                         'resolved_by', n.resolved_by, 'by', n.created_by, 'at', n.created_at) order by n.id)
+                from agent_copy_notes n where n.listing_id = l.id), '[]'::jsonb)
+           ) as row_json
+    from agent_written_listings l
+    left join agent_copy_status s on s.listing_id = l.id
+    where case when p_batch = '__none__' then l.batch is null else l.batch = p_batch end
+  ) x
+$$;
+
+-- ---------- edit one cell (the agent's text becomes version 1 the first time) ----------
+create or replace function agent_copy_save_cell(
+  p_listing uuid, p_field text, p_value jsonb, p_base bigint, p_user text
+) returns jsonb
+language plpgsql
+as $$
+declare
+  v_latest   bigint;
+  v_new      bigint;
+  v_row      agent_written_listings;
+  v_orig     jsonb;
+  v_reopened boolean := false;
+begin
+  if p_field not in ('product_name', 'product_description', 'feature_bullets') then raise exception 'unknown field %', p_field; end if;
+  select * into v_row from agent_written_listings where id = p_listing;
+  if not found then raise exception 'unknown listing'; end if;
+  perform pg_advisory_xact_lock(hashtextextended(p_listing::text || '/' || p_field, 0));
+
+  select coalesce(max(id), 0) into v_latest from agent_copy_versions where listing_id = p_listing and field = p_field;
+  if p_base is not null and p_base <> v_latest then
+    raise exception 'CONFLICT: this cell was changed by someone else — reload and try again';
+  end if;
+
+  if v_latest = 0 then
+    v_orig := agent_copy_original(v_row, p_field);
+    if v_orig is not null and v_orig <> 'null'::jsonb then
+      insert into agent_copy_versions (listing_id, field, value, source, created_by) values (p_listing, p_field, v_orig, 'ai', v_row.written_by);
+    end if;
+  end if;
+
+  insert into agent_copy_versions (listing_id, field, value, source, created_by)
+  values (p_listing, p_field, p_value, 'human', p_user) returning id into v_new;
+
+  -- an approved row goes back to pending when its text changes
+  if exists (select 1 from agent_copy_status where listing_id = p_listing and status = 'approved') then
+    delete from agent_copy_status where listing_id = p_listing;
+    v_reopened := true;
+  end if;
+  return jsonb_build_object('version_id', v_new, 'at', now(), 'reopened', v_reopened);
+end
+$$;
+
+create or replace function agent_copy_history(p_listing uuid, p_field text)
+returns jsonb
+language sql
+stable
+as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'id', id, 'value', value, 'source', source, 'note', note, 'by', created_by, 'at', created_at) order by id desc), '[]'::jsonb)
+  from agent_copy_versions where listing_id = p_listing and field = p_field
+$$;
+
+-- ---------- review status ----------
+create or replace function agent_copy_set_status(p_items uuid[], p_status text, p_user text, p_reason text default null)
+returns jsonb
+language plpgsql
+as $$
+declare v_done int := 0; v_id uuid;
+begin
+  if p_status not in ('pending', 'approved', 'returned') then raise exception 'bad status %', p_status; end if;
+  foreach v_id in array p_items loop
+    if not exists (select 1 from agent_written_listings where id = v_id) then continue; end if;
+    if p_status = 'pending' then
+      delete from agent_copy_status where listing_id = v_id;
+    else
+      insert into agent_copy_status (listing_id, status, reason, created_by)
+      values (v_id, p_status, case when p_status = 'returned' then nullif(btrim(coalesce(p_reason, '')), '') end, p_user)
+      on conflict (listing_id) do update set status = excluded.status, reason = excluded.reason,
+        created_by = excluded.created_by, updated_at = now();
+    end if;
+    v_done := v_done + 1;
+  end loop;
+  return jsonb_build_object('done', v_done, 'skipped', '[]'::jsonb);
+end
+$$;
+
+-- ---------- notes ----------
+create or replace function agent_copy_note_add(p_listing uuid, p_field text, p_kind text, p_body text, p_user text)
+returns jsonb
+language plpgsql
+as $$
+declare v_id bigint;
+begin
+  if p_kind not in ('flag', 'comment') then raise exception 'bad kind %', p_kind; end if;
+  if btrim(coalesce(p_body, '')) = '' then raise exception 'a note needs some text'; end if;
+  insert into agent_copy_notes (listing_id, field, kind, body, created_by)
+  values (p_listing, p_field, p_kind, btrim(p_body), p_user) returning id into v_id;
+  return jsonb_build_object('id', v_id);
+end
+$$;
+
+create or replace function agent_copy_note_resolve(p_id bigint, p_resolved boolean, p_user text)
+returns void
+language sql
+as $$
+  update agent_copy_notes
+     set resolved = p_resolved, resolved_by = case when p_resolved then p_user end,
+         resolved_at = case when p_resolved then now() end
+   where id = p_id
+$$;
+
+create or replace function agent_copy_note_delete(p_id bigint)
+returns void
+language sql
+as $$ delete from agent_copy_notes where id = p_id $$;
+
+revoke all on function agent_copy_original(agent_written_listings, text), agent_copy_batches(), agent_copy_rows(text),
+  agent_copy_save_cell(uuid, text, jsonb, bigint, text), agent_copy_history(uuid, text),
+  agent_copy_set_status(uuid[], text, text, text), agent_copy_note_add(uuid, text, text, text, text),
+  agent_copy_note_resolve(bigint, boolean, text), agent_copy_note_delete(bigint) from public, anon, authenticated;
+grant execute on function agent_copy_original(agent_written_listings, text), agent_copy_batches(), agent_copy_rows(text),
+  agent_copy_save_cell(uuid, text, jsonb, bigint, text), agent_copy_history(uuid, text),
+  agent_copy_set_status(uuid[], text, text, text), agent_copy_note_add(uuid, text, text, text, text),
+  agent_copy_note_resolve(bigint, boolean, text), agent_copy_note_delete(bigint) to service_role;
+
+
+-- =============================================================
+-- FILE: 190_agent_copy_regen.sql
+-- =============================================================
+-- =============================================================
+-- 190_agent_copy_regen.sql · the Product Copy table can regenerate a cell from its notes
+--
+-- A regenerated cell is a version with source 'regen' (agent_copy_versions only; nothing outside the agent_* tables is touched).
+-- agent_copy_save_cell now takes a source and a note.
+-- =============================================================
+alter table agent_copy_versions drop constraint if exists agent_copy_versions_source_check;
+alter table agent_copy_versions add constraint agent_copy_versions_source_check check (source in ('ai', 'human', 'regen'));
+
+drop function if exists agent_copy_save_cell(uuid, text, jsonb, bigint, text);
+create or replace function agent_copy_save_cell(
+  p_listing uuid, p_field text, p_value jsonb, p_base bigint, p_user text,
+  p_source text default 'human', p_note text default null
+) returns jsonb
+language plpgsql
+as $$
+declare
+  v_latest   bigint;
+  v_new      bigint;
+  v_row      agent_written_listings;
+  v_orig     jsonb;
+  v_reopened boolean := false;
+begin
+  if p_field not in ('product_name', 'product_description', 'feature_bullets') then raise exception 'unknown field %', p_field; end if;
+  if p_source not in ('human', 'regen') then raise exception 'bad source %', p_source; end if;
+  select * into v_row from agent_written_listings where id = p_listing;
+  if not found then raise exception 'unknown listing'; end if;
+  perform pg_advisory_xact_lock(hashtextextended(p_listing::text || '/' || p_field, 0));
+
+  select coalesce(max(id), 0) into v_latest from agent_copy_versions where listing_id = p_listing and field = p_field;
+  if p_base is not null and p_base <> v_latest then
+    raise exception 'CONFLICT: this cell was changed by someone else — reload and try again';
+  end if;
+
+  if v_latest = 0 then
+    v_orig := agent_copy_original(v_row, p_field);
+    if v_orig is not null and v_orig <> 'null'::jsonb then
+      insert into agent_copy_versions (listing_id, field, value, source, created_by) values (p_listing, p_field, v_orig, 'ai', v_row.written_by);
+    end if;
+  end if;
+
+  insert into agent_copy_versions (listing_id, field, value, source, note, created_by)
+  values (p_listing, p_field, p_value, p_source, p_note, p_user) returning id into v_new;
+
+  if exists (select 1 from agent_copy_status where listing_id = p_listing and status = 'approved') then
+    delete from agent_copy_status where listing_id = p_listing;
+    v_reopened := true;
+  end if;
+  return jsonb_build_object('version_id', v_new, 'at', now(), 'reopened', v_reopened);
+end
+$$;
+revoke all on function agent_copy_save_cell(uuid, text, jsonb, bigint, text, text, text) from public, anon, authenticated;
+grant execute on function agent_copy_save_cell(uuid, text, jsonb, bigint, text, text, text) to service_role;
+
+
+-- =============================================================
+-- FILE: 191_drop_user_templates.sql
+-- =============================================================
+-- =============================================================
+-- 191_drop_user_templates.sql · The user message of a field is automatic; the old template settings go
+--
+-- listing-api no longer reads plan_user_template / user_template of a field rule. Call 1 and a 1-call field are sent exactly
+-- the ticked Facts and Attributes ("name: value" lines), Call 2 of a 2-call field exactly its plan. The two settings were also
+-- never shown in the Field Prompt Manager, so nobody could see or edit them there.
+--
+-- Apply AFTER the listing-api that ignores them is deployed (the older one rendered an empty Call 1 message without them).
+-- field_prompt_scope_versions (the published history) keeps them; a rollback brings them back and they are simply ignored.
+-- =============================================================
+
+update public.field_prompt_rules
+   set settings = settings - 'plan_user_template' - 'user_template'
+ where settings ?| array['plan_user_template', 'user_template'];
+
+update fp_draft.field_prompt_rules
+   set settings = settings - 'plan_user_template' - 'user_template'
+ where settings ?| array['plan_user_template', 'user_template'];
+
+
+-- =============================================================
+-- FILE: 192_review_na_writes.sql
+-- =============================================================
+-- =============================================================
+-- 192_review_na_writes.sql · Copy Table: a cell written by another field's call is not N/A
+--
+-- A field can have the setting "writes": one call that writes several cells (Wholesale's item_highlight call writes
+-- product_description and feature_bullets). review_na_fields marks the copy cells the published rules do not write;
+--   - a cell is written when its own field is on, or when some field that is on lists it under "writes";
+--   - a field that is on but "writes" other cells (not itself) leaves its own cell empty, so that cell is N/A.
+-- =============================================================
+
+create or replace function review_na_fields(p_marketplace_code text, p_category text, p_item_type text)
+returns jsonb
+language sql
+stable
+as $$
+  with c as (select field_rules_resolve(p_marketplace_code, p_category, p_item_type) -> 'fields' as f)
+  select case
+    when coalesce((c.f #>> '{*,use_field_prompts}')::boolean, false) then
+      coalesce((select jsonb_agg(x.n order by x.n)
+                from (select n from unnest(array['product_name', 'item_highlight', 'product_description', 'feature_bullets']) n
+                      where not exists (select 1 from jsonb_each(c.f) e
+                                         where e.key <> '*' and coalesce((e.value ->> 'enabled')::boolean, true)
+                                           and (case when jsonb_typeof(e.value -> 'writes') = 'array'
+                                                     then e.value -> 'writes' ? n
+                                                     else e.key = n end))) x), '[]'::jsonb)
+    else '[]'::jsonb end
+  from c
+$$;
+
+revoke all on function review_na_fields(text, text, text) from public, anon, authenticated;
+grant execute on function review_na_fields(text, text, text) to service_role;
+
+
+-- =============================================================
+-- FILE: 193_not_selling_points.sql
+-- =============================================================
+-- =============================================================
+-- 193_not_selling_points.sql · Category preferences get a "not selling points" list
+--
+-- Hints that keep the AI from presenting an ordinary / weak attribute as a selling point, for example
+-- "LVL, MDF, No Veneer should not be used as selling points". One entry per line, inherited like the guidance (ALL first);
+-- it goes into the preference JSON as not_selling_points, with one sentence added to how_to_use.
+-- Also in the draft/publish document, the saver, and (through fp_draft_sync_functions) the test copy.
+-- =============================================================
+alter table public.taxonomy_preferences   add column if not exists not_selling_points text not null default '';
+alter table fp_draft.taxonomy_preferences add column if not exists not_selling_points text not null default '';
+
+CREATE OR REPLACE FUNCTION public.taxonomy_preference_json(p_category text, p_item_type text)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE
+AS $function$
+  with chain as (
+    select p.*, case when p.item_type is not null then 2 when p.category is not null then 1 else 0 end as lvl
+    from taxonomy_preferences p
+    where (p.category is null or p.category = p_category)
+      and (p.item_type is null or (p.item_type = p_item_type and p.category = p_category))
+  ),
+  kept as (
+    select * from chain
+    where lvl >= coalesce((select max(lvl) from chain where not inherit), 0)
+  ),
+  feats as (
+    select f.key as prio, e.value #>> '{}' as x, k.lvl, e.ord
+    from kept k, jsonb_each(k.features) f, jsonb_array_elements(f.value) with ordinality e(value, ord)
+    where jsonb_typeof(f.value) = 'array'
+  ),
+  fd as (select distinct on (lower(x)) prio, x, lvl, ord from feats order by lower(x), lvl, prio, ord),
+  pf as (select jsonb_object_agg(prio, arr) as j from
+           (select prio, jsonb_agg(x order by lvl, ord) as arr from fd group by prio) s),
+  kws as (
+    select u.x, k.lvl, u.ord from kept k, unnest(k.keywords) with ordinality u(x, ord)
+  ),
+  kd as (select distinct on (lower(x)) x, lvl, ord from kws order by lower(x), lvl, ord),
+  kw as (select jsonb_agg(x order by lvl, ord) as j from kd),
+  gd as (select jsonb_agg(btrim(guidance) order by lvl) as j from kept where btrim(guidance) <> ''),
+  nsp as (
+    select jsonb_agg(l.x order by l.lvl, l.ord) as j from (
+      select distinct on (lower(t.x)) t.x, t.lvl, t.ord from (
+        select btrim(u.x) as x, k.lvl, u.ord from kept k,
+          regexp_split_to_table(k.not_selling_points, E'\n') with ordinality u(x, ord)
+        where btrim(k.not_selling_points) <> ''
+      ) t where t.x <> '' order by lower(t.x), t.lvl, t.ord
+    ) l
+  ),
+  cr as (
+    select jsonb_agg(c.topic || ': ' || c.rule order by c.topic) as j
+    from compliance_rules c
+    where c.active
+      and (c.applies_to = '{}' or p_category = any (c.applies_to)
+           or (p_category || ' | ' || p_item_type) = any (c.applies_to))
+  )
+  select case when pf.j is null and kw.j is null and cr.j is null and gd.j is null and nsp.j is null then null else
+    jsonb_build_object('taxonomy_preference', jsonb_strip_nulls(jsonb_build_object(
+      'category',  coalesce(p_category, 'ALL'),
+      'item_type', coalesce(p_item_type, 'ALL'),
+      'how_to_use', 'Only use a point when the product info confirms it. Write P1 points first. "A ≠ B" means keep A and B apart; "(meaning: ...)" explains a term.'
+        || case when nsp.j is not null then ' Never present anything in not_selling_points as a selling point or highlight; mention it only when needed to describe the product accurately.' else '' end,
+      'category_guidance', gd.j,
+      'preferred_features', pf.j,
+      'preferred_keywords', kw.j,
+      'not_selling_points', nsp.j,
+      'compliance_rules', cr.j)))
+  end
+  from pf, kw, cr, gd, nsp
+$function$;
+
+CREATE OR REPLACE FUNCTION public.field_prompts_save(p_changes jsonb, p_by text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SET search_path TO 'fp_draft', 'public'
+AS $function$
+declare
+  n_rules int := 0; n_deleted int := 0; n_sel int := 0; n_voice int := 0; n_pref int := 0; c int;
+  r jsonb;
+begin
+  for r in select * from jsonb_array_elements(coalesce(p_changes -> 'rules', '[]'::jsonb)) loop
+    if jsonb_typeof(r -> 'settings') <> 'object' then
+      raise exception 'rules: settings must be an object';
+    end if;
+    if r ->> 'item_type' is not null and r ->> 'category' is null then
+      raise exception 'rules: an item type needs a category';
+    end if;
+    if r -> 'settings' = '{}'::jsonb then
+      delete from field_prompt_rules
+       where coalesce(marketplace_code, '') = coalesce(r ->> 'marketplace_code', '')
+         and coalesce(category, '') = coalesce(r ->> 'category', '')
+         and coalesce(item_type, '') = coalesce(r ->> 'item_type', '')
+         and field = r ->> 'field';
+      get diagnostics c = row_count; n_deleted := n_deleted + c;
+    else
+      insert into field_prompt_rules (marketplace_code, category, item_type, field, settings, updated_by)
+      values (r ->> 'marketplace_code', r ->> 'category', r ->> 'item_type', r ->> 'field', r -> 'settings', p_by)
+      on conflict ((coalesce(marketplace_code, '')), (coalesce(category, '')), (coalesce(item_type, '')), field)
+      do update set settings = excluded.settings, updated_at = now(), updated_by = excluded.updated_by;
+      n_rules := n_rules + 1;
+    end if;
+  end loop;
+
+  for r in select * from jsonb_array_elements(coalesce(p_changes -> 'selection', '[]'::jsonb)) loop
+    insert into marketplace_selection_rules (marketplace_code, rules, updated_by)
+    values (coalesce(r ->> 'marketplace_code', ''), coalesce(r ->> 'rules', ''), p_by)
+    on conflict (marketplace_code) do update set rules = excluded.rules, updated_at = now(), updated_by = excluded.updated_by;
+    n_sel := n_sel + 1;
+  end loop;
+
+  for r in select * from jsonb_array_elements(coalesce(p_changes -> 'voices', '[]'::jsonb)) loop
+    insert into marketplace_brand_voice (marketplace_code, brand, goal, shopper, rewards, emphasize, sound, rules, writing_style, updated_by)
+    select coalesce(r ->> 'marketplace_code', ''), coalesce(x.brand, ''), coalesce(x.goal, ''),
+           coalesce(x.shopper, '{}'), coalesce(x.rewards, '{}'), coalesce(x.emphasize, '{}'), coalesce(x.sound, '{}'),
+           coalesce(x.rules, '{}'), coalesce(x.writing_style, ''), p_by
+    from jsonb_to_record(r) as x(brand text, goal text, shopper text[], rewards text[], emphasize text[], sound text[],
+                                 rules text[], writing_style text)
+    on conflict (marketplace_code) do update set
+      brand = excluded.brand, goal = excluded.goal, shopper = excluded.shopper, rewards = excluded.rewards,
+      emphasize = excluded.emphasize, sound = excluded.sound, rules = excluded.rules,
+      writing_style = excluded.writing_style, updated_at = now(), updated_by = excluded.updated_by;
+    n_voice := n_voice + 1;
+  end loop;
+
+  for r in select * from jsonb_array_elements(coalesce(p_changes -> 'preferences', '[]'::jsonb)) loop
+    if coalesce((r ->> 'delete')::boolean, false) then
+      delete from taxonomy_preferences
+       where coalesce(category, '') = coalesce(r ->> 'category', '') and coalesce(item_type, '') = coalesce(r ->> 'item_type', '');
+    else
+      insert into taxonomy_preferences (category, item_type, features, keywords, inherit, guidance, not_selling_points, updated_by)
+      select r ->> 'category', r ->> 'item_type', coalesce(r -> 'features', '{}'::jsonb),
+             coalesce(x.keywords, '{}'), coalesce((r ->> 'inherit')::boolean, true), coalesce(r ->> 'guidance', ''), coalesce(r ->> 'not_selling_points', ''), p_by
+      from jsonb_to_record(r) as x(keywords text[])
+      on conflict ((coalesce(category, '')), (coalesce(item_type, ''))) do update set
+        features = excluded.features, keywords = excluded.keywords, inherit = excluded.inherit,
+        guidance = excluded.guidance, not_selling_points = excluded.not_selling_points, updated_at = now(), updated_by = excluded.updated_by;
+    end if;
+    n_pref := n_pref + 1;
+  end loop;
+
+  return jsonb_build_object('rules', n_rules, 'rules_deleted', n_deleted, 'selection', n_sel, 'voices', n_voice, 'preferences', n_pref);
+end
+$function$;
+
+CREATE OR REPLACE FUNCTION public.field_prompts_doc(p_source text DEFAULT 'live'::text, p_scope text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE
+AS $function$
+declare s text := case when p_source = 'draft' then 'fp_draft' else 'public' end; r jsonb;
+begin
+  execute format($f$
+    select jsonb_build_object(
+      'rules', coalesce((select jsonb_agg(jsonb_build_object('marketplace_code', marketplace_code, 'category', category,
+                 'item_type', item_type, 'field', field, 'settings', settings)
+                 order by coalesce(marketplace_code, ''), coalesce(category, ''), coalesce(item_type, ''), field)
+               from %1$I.field_prompt_rules where (%2$L::text is null or coalesce(marketplace_code, 'shared') = %2$L)), '[]'::jsonb),
+      'selection', coalesce((select jsonb_agg(jsonb_build_object('marketplace_code', marketplace_code, 'rules', rules)
+                 order by marketplace_code) from %1$I.marketplace_selection_rules
+                 where (%2$L::text is null or (case when marketplace_code = '' then 'shared' else marketplace_code end) = %2$L)), '[]'::jsonb),
+      'voices', coalesce((select jsonb_agg(jsonb_build_object('marketplace_code', marketplace_code, 'brand', brand, 'goal', goal,
+                 'shopper', shopper, 'rewards', rewards, 'emphasize', emphasize, 'sound', sound, 'rules', rules,
+                 'writing_style', writing_style) order by marketplace_code) from %1$I.marketplace_brand_voice
+                 where (%2$L::text is null or (case when marketplace_code = '' then 'shared' else marketplace_code end) = %2$L)), '[]'::jsonb),
+      'preferences', coalesce((select jsonb_agg(jsonb_build_object('category', category, 'item_type', item_type,
+                 'features', features, 'keywords', keywords, 'inherit', inherit, 'guidance', guidance, 'not_selling_points', not_selling_points)
+                 order by coalesce(category, ''), coalesce(item_type, '')) from %1$I.taxonomy_preferences
+                 where (%2$L::text is null or %2$L = 'shared')), '[]'::jsonb))
+  $f$, s, p_scope) into r;
+  return r;
+end
+$function$;
+
+CREATE OR REPLACE FUNCTION public.field_prompts_apply_doc(p_doc jsonb, p_target text, p_by text, p_scope text DEFAULT NULL::text)
+ RETURNS void
+ LANGUAGE plpgsql
+AS $function$
+declare s text := case when p_target = 'draft' then 'fp_draft' else 'public' end;
+begin
+  execute format($f$delete from %1$I.field_prompt_rules where (%2$L::text is null or coalesce(marketplace_code, 'shared') = %2$L)$f$, s, p_scope);
+  execute format($f$insert into %1$I.field_prompt_rules (marketplace_code, category, item_type, field, settings, updated_by)
+    select marketplace_code, category, item_type, field, settings, %2$L
+    from jsonb_to_recordset(%3$L::jsonb -> 'rules') as x(marketplace_code text, category text, item_type text, field text, settings jsonb)$f$,
+    s, p_by, p_doc::text);
+  execute format($f$delete from %1$I.marketplace_selection_rules
+    where (%2$L::text is null or (case when marketplace_code = '' then 'shared' else marketplace_code end) = %2$L)$f$, s, p_scope);
+  execute format($f$insert into %1$I.marketplace_selection_rules (marketplace_code, rules, updated_by)
+    select marketplace_code, rules, %2$L from jsonb_to_recordset(%3$L::jsonb -> 'selection') as x(marketplace_code text, rules text)$f$,
+    s, p_by, p_doc::text);
+  execute format($f$delete from %1$I.marketplace_brand_voice
+    where (%2$L::text is null or (case when marketplace_code = '' then 'shared' else marketplace_code end) = %2$L)$f$, s, p_scope);
+  execute format($f$insert into %1$I.marketplace_brand_voice (marketplace_code, brand, goal, shopper, rewards, emphasize, sound, rules, writing_style, updated_by)
+    select marketplace_code, coalesce(brand, ''), coalesce(goal, ''), coalesce(shopper, '{}'), coalesce(rewards, '{}'),
+           coalesce(emphasize, '{}'), coalesce(sound, '{}'), coalesce(rules, '{}'), coalesce(writing_style, ''), %2$L
+    from jsonb_to_recordset(%3$L::jsonb -> 'voices') as x(marketplace_code text, brand text, goal text, shopper text[], rewards text[],
+         emphasize text[], sound text[], rules text[], writing_style text)$f$, s, p_by, p_doc::text);
+  execute format($f$delete from %1$I.taxonomy_preferences where (%2$L::text is null or %2$L = 'shared')$f$, s, p_scope);
+  execute format($f$insert into %1$I.taxonomy_preferences (category, item_type, features, keywords, inherit, guidance, not_selling_points, updated_by)
+    select category, item_type, coalesce(features, '{}'::jsonb), coalesce(keywords, '{}'), coalesce(inherit, true), coalesce(guidance, ''), coalesce(not_selling_points, ''), %2$L
+    from jsonb_to_recordset(%3$L::jsonb -> 'preferences') as x(category text, item_type text, features jsonb, keywords text[], inherit boolean, guidance text, not_selling_points text)$f$,
+    s, p_by, p_doc::text);
+end
+$function$;
+
+select fp_draft_sync_functions();
+notify pgrst, 'reload schema';
+
+
