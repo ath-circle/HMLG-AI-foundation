@@ -234,6 +234,7 @@ table.draft input.dup{color:var(--bad);text-decoration:line-through}
 <div class="bar actions" id="actBar">
   <span class="muted hint" id="hint"></span>
   <span class="spacer"></span>
+  <button class="btn sm act" id="copySel" type="button"></button>
   <button class="btn sm act" id="bulk" disabled></button>
   <button class="btn sm act" id="bReturn" disabled></button>
   <button class="btn sm act" id="bApprove" disabled></button>
@@ -280,6 +281,7 @@ const TXT = {
     saved:'已保存', conflict:'这个格子刚被别人改过，已经刷新。', fail:'失败：{m}', regenDone:'已重新生成', regenFail:'重新生成失败：{m}',
     confirmBulk:'要重新生成 {n} 个格子。每个格子会调用 AI，花一点费用，确定吗？', tooMany:'一次最多 {n} 个格子。',
     flags:['待确认','事实不对','太长','太短','语气不对'], human:'人工', ai:'AI', regenSrc:'重新生成', you:'（你）',
+    copySel:'复制选中格子', copySelTip:'把选中的格子复制出去，可以直接粘贴到 Excel（也可以按 Ctrl+C）', copiedCells:'已复制 {n} 个格子，可以粘贴到 Excel', pickCells:'先拖选一些格子', copyBlocked:'浏览器不让复制，请按 Ctrl+C',
     close:'关闭', cellOf:'{m} · {f}', sources:{ai:'AI 原文', human:'人工修改', regen:'重新生成'}, nothingSel:'没有选中格子。',
     dblclick:'双击格子可直接修改；拖选多个格子后可批量重新生成、批准或退回。',
     exportCsv:'导出 CSV', expApproved:'只导出已批准', expAll:'导出全部', tipExport:'导出当前批次的 CSV（内容是在文案表里修改后的文案）',
@@ -321,6 +323,7 @@ const TXT = {
     saved:'Saved', conflict:'Someone just changed this cell — reloaded.', fail:'Failed: {m}', regenDone:'Regenerated', regenFail:'Regenerate failed: {m}',
     confirmBulk:'Regenerate {n} cells? Each one calls the AI and costs a little. Continue?', tooMany:'At most {n} cells at a time.',
     flags:['Needs checking','Facts wrong','Too long','Too short','Wrong tone'], human:'Person', ai:'AI', regenSrc:'Regenerate', you:'(you)',
+    copySel:'Copy selected cells', copySelTip:'Copy the selected cells so they paste straight into Excel (Ctrl+C works too)', copiedCells:'Copied {n} cell(s): paste into Excel', pickCells:'Drag over some cells first', copyBlocked:'The browser blocked copying: press Ctrl+C',
     close:'Close', cellOf:'{m} · {f}', sources:{ai:'AI original', human:'Edited by a person', regen:'Regenerated'}, nothingSel:'No cells selected.',
     dblclick:'Double-click a cell to edit it; drag over several cells to regenerate, approve or return them together.',
     exportCsv:'Export CSV', expApproved:'Approved only', expAll:'Export all', tipExport:'Export this batch as CSV (the copy as edited in the review table)',
@@ -638,6 +641,42 @@ async function regenCell(id, field, note){
   } catch (e) { toast(t('regenFail', {m:e.message}), 6000); return false; }
   finally { busy.delete(key); reformatRow(id); flashDone(id, field, done); if (target?.id === id && target.field === field) { hist = null; renderPanel(); loadHist(); } }
 }
+// ---------------------------------------------------------------- copy the selected cells (Ctrl+C or the Copy button) for Excel
+// Tab between cells, a new line between rows; a cell that holds a tab, a line break or a quote is wrapped in quotes (Excel pastes it into one cell).
+const TAB = String.fromCharCode(9), NL = String.fromCharCode(10), CR = String.fromCharCode(13);
+function cellCopyText(c){
+  const f = c.getField(), id = c.getRow().getData().id, r = byId.get(id);
+  if (f === 'photo') return r?.photo_url || '';
+  if (f === 'review') return (t('rs') || {})[r?.review_status || 'pending'] || '';
+  if (f === 'model_number') return String(c.getValue() ?? '');
+  const v = c.getValue();
+  return v === null || v === undefined ? '' : String(v);
+}
+function rangeText(){
+  if (!table) return '';
+  // the cells of every selected range as one grid (Tabulator can split a selection into several ranges, e.g. at the frozen columns):
+  // rows in table order, columns in column order, a cell that was not selected is left empty
+  const cells = new Map(), rowIdx = new Map(), colIdx = new Map();
+  table.getRows().forEach((r, i) => rowIdx.set(r.getData().id, i));
+  table.getColumns().forEach((c, i) => colIdx.set(c.getField(), i));
+  for (const range of table.getRanges?.() || []) for (const line of range.getCells()) for (const c of line) cells.set(c.getRow().getData().id + '|' + c.getField(), c);
+  const rowsU = [...new Set([...cells.values()].map(c => c.getRow().getData().id))].sort((a, b) => rowIdx.get(a) - rowIdx.get(b));
+  const colsU = [...new Set([...cells.values()].map(c => c.getField()))].sort((a, b) => colIdx.get(a) - colIdx.get(b));
+  const q = (x) => /["]/.test(x) || x.includes(TAB) || x.includes(NL) || x.includes(CR) ? '"' + x.replace(/"/g, '""') + '"' : x;
+  return rowsU.map(id => colsU.map(f => { const c = cells.get(id + '|' + f); return c ? q(cellCopyText(c)) : ''; }).join(TAB)).join(NL);
+}
+function onCopyEvent(e){
+  if (e.target.closest?.('textarea, input, select, .tabulator-edit-list') || (window.getSelection?.().toString() || '').length) return;   // normal copy inside a text box
+  const txt = rangeText(); if (!txt) return;
+  e.clipboardData.setData('text/plain', txt); e.preventDefault();
+  toast(t('copiedCells', { n: selectedCellCount() }));
+}
+function selectedCellCount(){ const seen = new Set(); for (const range of table?.getRanges?.() || []) for (const line of range.getCells()) for (const c of line) seen.add(c.getRow().getData().id + '|' + c.getField()); return seen.size; }
+async function copyButton(){
+  const txt = rangeText(); if (!txt) return toast(t('pickCells'));
+  try { await navigator.clipboard.writeText(txt); toast(t('copiedCells', { n: selectedCellCount() })); } catch { toast(t('copyBlocked'), 4000); }
+}
+
 function selectedCells(){
   if (!table) return [];
   const out = new Map();
@@ -1134,6 +1173,7 @@ function applyLang(){
   $('#tourbtn').textContent = t('tourBtn'); $('#tourbtn').title = t('tourTip'); $('#guidelink').textContent = t('guideBtn'); $('#guidelink').title = t('guideTip');
   $('#title').textContent = t('title'); $('#homeLink').textContent = t('home'); $('#signout').textContent = t('signout');
   $('#reload').textContent = t('reload'); $('#q').placeholder = t('search'); $('#onlyNotesL').textContent = t('onlyNotes');
+  $('#copySel').textContent = t('copySel'); $('#copySel').title = t('copySelTip');
   $('#bulk').textContent = t('bulkNone'); $('#newBatch').textContent = t('newBatch');
   $('#colsBtn').textContent = t('cols'); $('#colsBtn').title = t('colsTip'); $('#tvCopy').textContent = t('viewCopy'); $('#tvClose').textContent = t('viewClose');
   if (draft) { fillDraftMp(); applyDraftText(); renderDraft(); }
@@ -1153,7 +1193,7 @@ window.RV_start = async (api, lang) => {
   $('#mp').onchange = () => { fillCreators(); fillBatches(); };
   $('#by').onchange = () => { fillBatches(); };
   $('#batch').onchange = loadBatch; $('#reload').onclick = async () => { await loadBatches(); loadBatch(); };
-  $('#q').oninput = applyFilters; $('#onlyNotes').onchange = applyFilters; $('#bulk').onclick = bulkRegen;
+  $('#q').oninput = applyFilters; $('#onlyNotes').onchange = applyFilters; $('#bulk').onclick = bulkRegen; $('#copySel').onclick = copyButton; document.addEventListener('copy', onCopyEvent);
   $('#fab').querySelectorAll('[data-a]').forEach(b => b.onclick = () => fabAct(b.dataset.a));
   document.addEventListener('mousedown', (e) => { if (anchor && !e.target.closest('#grid, #fab, #panel, .bar, .tabulator-edit-list')) { anchor = null; hideFab(); updateBulk(); } });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#tv').classList.contains('hidden')) { closeViewer(); return; }
