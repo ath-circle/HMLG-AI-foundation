@@ -196,7 +196,7 @@ Deno.serve(async (req) => {
         await rpc("agent_copy_note_resolve", { p_id: Number(p.id), p_resolved: p.resolved !== false, p_user: me.name });
         return json({ ok: true });
       case "review_note_delete":
-        await rpc("agent_copy_note_delete", { p_id: Number(p.id) });
+        await rpc("agent_copy_note_delete", { p_id: Number(p.id), p_user: me.name });
         return json({ ok: true });
       default:
         throw new HttpError(400, `Unknown action: ${action}`);
