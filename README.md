@@ -62,6 +62,16 @@ Published diagrams:
 [table relationships](https://claude.ai/code/artifact/4df2f75b-22d6-42a1-93f4-6fda601ec24c) ·
 [SQL deployment checklist](https://claude.ai/code/artifact/8d689024-f021-4941-96b4-d5e8ca861b38)
 
+**Code graph (what calls what).** `python scripts/build_code_graph.py` writes
+`reports/code-graph.html`; open it in a browser (it needs internet to load d3).
+It shows five columns: web pages → shared JS/CSS → Edge Functions → database
+functions → tables/views. Click any node to see what it depends on and what
+depends on it, for example which pages a table change will reach. It is a
+static scan of the files in this repo, so rebuild it after changes. Names built
+at run time from variables (e.g. the RPC names in `import-catalog`) are missed,
+and dropped SQL objects are left out. The HTML is not committed (`.gitignore`)
+and is not under `web/`, so it is never deployed.
+
 ## Getting set up
 
 1. `cp .env.example .env` and fill it in.

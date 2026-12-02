@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="zh">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Template for scripts/build_code_graph.py. The script replaces __CODE_GRAPH_DATA__ and writes reports/code-graph.html (not committed). -->
+<title>Homelegance PIM 代码图</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: five left-to-right lanes (page -> shared asset -> edge function -> RPC -> table), detail panel on the right */
+:root {
+  --bg: #f6f7f9; --surface: #ffffff; --fg: #1b2230; --muted: #5d6778; --line: #d9dee6; --edge: #9aa3b2;
+  --page: #2563c9; --guide: #7d9ad6; --asset: #64748b; --function: #c2560f; --shared: #e08a4a;
+  --rpc: #7a3fd1; --table: #0f7a54; --view: #0f7891;
+  --sel: #d81b60;
+  --f-display: "Space Grotesk", "IBM Plex Sans", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #11151c; --surface: #181e27; --fg: #e4e8ef; --muted: #96a0b0; --line: #2b3340; --edge: #5b6575;
+  --page: #6fa0f5; --guide: #8aa1cc; --asset: #9aa6b8; --function: #f0965a; --shared: #f2b27f;
+  --rpc: #b18cf2; --table: #4fc995; --view: #4fbfd6; --sel: #ff6b9d; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #11151c; --surface: #181e27; --fg: #e4e8ef; --muted: #96a0b0; --line: #2b3340; --edge: #5b6575;
+  --page: #6fa0f5; --guide: #8aa1cc; --asset: #9aa6b8; --function: #f0965a; --shared: #f2b27f;
+  --rpc: #b18cf2; --table: #4fc995; --view: #4fbfd6; --sel: #ff6b9d; color-scheme: dark; }
+
+body { background: var(--bg); color: var(--fg); font-family: var(--f-body); }
+.wrap { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 18px 24px; display: grid; gap: 14px; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; }
+h1 { font-family: var(--f-display); font-weight: 600; font-size: 1.45rem; margin: 0; letter-spacing: -.01em; text-wrap: balance; }
+.sub { color: var(--muted); font-size: .86rem; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.search { position: relative; }
+.search input { font: 500 .88rem var(--f-mono); background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; width: 260px; max-width: 70vw; }
+.search input:focus-visible, button:focus-visible, label:focus-within { outline: 2px solid var(--sel); outline-offset: 1px; }
+.toggle { display: inline-flex; gap: 6px; align-items: center; font-size: .84rem; color: var(--muted); cursor: pointer; user-select: none; }
+.toggle input { accent-color: var(--sel); }
+button.ghost { font: 500 .82rem var(--f-body); background: transparent; color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; cursor: pointer; }
+button.ghost:hover { border-color: var(--muted); }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .8rem; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.legend .ln { width: 22px; height: 0; border-top: 2px solid var(--fg); border-radius: 0; }
+.legend .ln.up { border-top-style: dashed; }
+
+.main { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 14px; align-items: start; }
+@media (max-width: 900px) { .main { grid-template-columns: minmax(0, 1fr); } }
+.stage { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; height: min(78vh, 860px); min-height: 420px; position: relative; overflow: hidden; touch-action: none; }
+.stage svg { width: 100%; height: 100%; display: block; cursor: grab; }
+.stage svg:active { cursor: grabbing; }
+.hint { position: absolute; left: 10px; bottom: 8px; font-size: .74rem; color: var(--muted); pointer-events: none; }
+
+.lane-title { font: 600 13px var(--f-display); fill: var(--muted); letter-spacing: .04em; }
+.lane-count { font: 400 11px var(--f-mono); fill: var(--muted); }
+.edge { fill: none; stroke: var(--edge); stroke-width: .8; opacity: .28; }
+.edge.links { stroke-dasharray: 2 3; }
+.node circle { stroke: var(--surface); stroke-width: 1.5; }
+.node text { font: 400 11px var(--f-mono); fill: var(--fg); paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; }
+.node { cursor: pointer; }
+.node.big text { font-weight: 500; font-size: 12px; }
+svg.focus .edge { opacity: .05; }
+svg.focus .node { opacity: .14; }
+svg.focus .node.on { opacity: 1; }
+svg.focus .edge.down { opacity: .9; stroke: var(--fg); stroke-width: 1.2; }
+svg.focus .edge.up { opacity: .9; stroke: var(--fg); stroke-width: 1.2; stroke-dasharray: 4 3; }
+.node.sel circle { stroke: var(--sel); stroke-width: 3; }
+.node.sel text { font-weight: 600; }
+
+aside { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; display: grid; gap: 12px; max-height: min(78vh, 860px); overflow: auto; min-width: 0; }
+aside h2 { font: 600 1.05rem var(--f-mono); margin: 0; word-break: break-all; }
+aside h3 { font: 600 .72rem var(--f-body); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 6px; }
+.chip { display: inline-block; font: 500 .72rem var(--f-body); padding: 2px 8px; border-radius: 99px; color: var(--surface); }
+.path { font: 400 .8rem var(--f-mono); color: var(--muted); word-break: break-all; }
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.stat { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+.stat b { display: block; font: 600 1.25rem var(--f-display); font-variant-numeric: tabular-nums; }
+.stat small { color: var(--muted); font-size: .76rem; }
+ul.refs { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+ul.refs li button { all: unset; cursor: pointer; display: flex; gap: 7px; align-items: center; font: 400 .8rem var(--f-mono); padding: 2px 4px; border-radius: 4px; width: calc(100% - 8px); word-break: break-all; }
+ul.refs li button:hover, ul.refs li button:focus-visible { background: var(--bg); }
+ul.refs i { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+ul.refs em { font-style: normal; color: var(--muted); font-size: .72rem; margin-left: auto; flex: none; }
+p.note { font-size: .82rem; color: var(--muted); margin: 0; line-height: 1.5; }
+footer { font-size: .78rem; color: var(--muted); line-height: 1.5; max-width: 90ch; }
+code { font-family: var(--f-mono); font-size: .92em; }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Homelegance PIM 代码图</h1>
+    <span class="sub" id="sub">网页 → 共享 JS/CSS → Edge 函数 → 数据库函数 → 表</span>
+  </header>
+
+  <div class="bar">
+    <div class="search">
+      <input id="q" list="names" placeholder="搜索：页面、函数、表…" autocomplete="off" aria-label="搜索节点">
+      <datalist id="names"></datalist>
+    </div>
+    <label class="toggle"><input type="checkbox" id="tGuide"> 使用说明页</label>
+    <label class="toggle"><input type="checkbox" id="tLinks"> 页面跳转</label>
+    <label class="toggle"><input type="checkbox" id="tTouch" checked> RPC 内部用到的表</label>
+    <button class="ghost" id="reset" type="button">全部显示</button>
+  </div>
+
+  <div class="legend" id="legend"></div>
+
+  <div class="main">
+    <div class="stage" id="stage">
+      <svg id="svg" role="img" aria-label="代码依赖图"></svg>
+      <div class="hint">滚轮缩放 · 拖动平移（右边还有数据库函数和表）· 点节点看上下游</div>
+    </div>
+    <aside id="panel" aria-live="polite"></aside>
+  </div>
+
+  <footer id="foot">
+    由 <code>scripts/build_code_graph.py</code> 静态扫描生成：网页里的 <code>&lt;script&gt;</code>/<code>&lt;link&gt;</code>/import、
+    <code>functions.invoke()</code>、<code>.from()</code>/<code>.rpc()</code>/<code>rest/v1/…</code> 调用，以及 <code>sql/</code> 里每个函数最新定义的函数体。
+    名字是拼出来的调用（例如 <code>import-catalog</code> 用变量传 RPC 名）扫不到；被 drop 的对象不算。只画出被代码用到的数据库对象。
+  </footer>
+</div>
+
+<script type="application/json" id="graph-data">__CODE_GRAPH_DATA__</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script>
+(async function () {
+  const GROUP = {
+    page: { name: '网页', lane: 0 }, guide: { name: '使用说明', lane: 0 },
+    asset: { name: '共享 JS/CSS', lane: 1 },
+    function: { name: 'Edge 函数', lane: 2 }, shared: { name: '函数共享模块', lane: 2 },
+    rpc: { name: '数据库函数', lane: 3 },
+    table: { name: '表', lane: 4 }, view: { name: '视图', lane: 4 },
+  };
+  const LANES = [
+    { title: '网页', cols: 1, colW: 250 },
+    { title: '共享 JS / CSS', cols: 1, colW: 250 },
+    { title: 'Edge 函数', cols: 1, colW: 200 },
+    { title: '数据库函数 (RPC)', cols: 4, colW: 215 },
+    { title: '表 / 视图', cols: 2, colW: 215 },
+  ];
+  const KIND_NAME = { uses: '引用', links: '跳转到', invokes: '调用函数', calls: '调用 RPC', reads: '读写表', touches: '内部用到', imports: '导入' };
+  const color = g => `var(--${g})`;
+
+  const panel = document.getElementById('panel');
+  if (!window.d3) {
+    panel.innerHTML = '<p class="note">画图用的 d3 没有加载出来（从 cdnjs 下载，需要联网）。联网后刷新一次。</p>';
+    return;
+  }
+  const raw = JSON.parse(document.getElementById('graph-data').textContent);
+  const byId = new Map(raw.nodes.map(n => [n.id, n]));
+  raw.nodes.forEach(n => { n.label = n.label || n.id; });
+
+  // legend
+  document.getElementById('legend').innerHTML =
+    ['page', 'guide', 'asset', 'function', 'shared', 'rpc', 'table', 'view']
+      .map(g => `<span><i style="background:${color(g)}"></i>${GROUP[g].name}</span>`).join('') +
+    '<span><i class="ln"></i>它依赖的（下游）</span><span><i class="ln up"></i>依赖它的（上游）</span>';
+
+  const dl = document.getElementById('names');
+  dl.innerHTML = raw.nodes.map(n => `<option value="${n.label}">`).join('');
+
+  const opts = { guide: false, links: false, touch: true };
+  let selected = null;
+
+  const svg = d3.select('#svg');
+  const root = svg.append('g');
+  const gLanes = root.append('g'), gEdges = root.append('g'), gNodes = root.append('g');
+  const zoom = d3.zoom().scaleExtent([0.15, 4]).on('zoom', ev => root.attr('transform', ev.transform));
+  svg.call(zoom).on('dblclick.zoom', null);
+  svg.on('click', ev => { if (ev.target === svg.node()) select(null); });
+
+  let view = null; // {nodes, edges, out, inn, pos, W, H}
+
+  function build() {
+    const nodes = raw.nodes.filter(n => opts.guide || n.group !== 'guide');
+    const keep = new Set(nodes.map(n => n.id));
+    const edges = raw.edges.filter(e => keep.has(e.source) && keep.has(e.target) &&
+      (opts.links || e.kind !== 'links') && (opts.touch || e.kind !== 'touches'));
+    // drop DB nodes that lost all their edges (only reachable through "touches")
+    const deg = new Map();
+    edges.forEach(e => { deg.set(e.source, 1); deg.set(e.target, 1); });
+    const vis = nodes.filter(n => deg.has(n.id) || ['page', 'guide', 'function', 'shared'].includes(n.group));
+    const visSet = new Set(vis.map(n => n.id));
+    const E = edges.filter(e => visSet.has(e.source) && visSet.has(e.target));
+    const out = new Map(), inn = new Map();
+    vis.forEach(n => { out.set(n.id, []); inn.set(n.id, []); });
+    E.forEach(e => { out.get(e.source).push(e); inn.get(e.target).push(e); });
+
+    // lanes + barycentre ordering
+    const lanes = LANES.map(() => []);
+    vis.forEach(n => lanes[GROUP[n.group].lane].push(n));
+    const order = new Map();
+    lanes[0].sort((a, b) => (a.label === 'index.html' ? -1 : b.label === 'index.html' ? 1 : 0) || (a.group === b.group ? a.label.localeCompare(b.label) : a.group === 'page' ? -1 : 1));
+    lanes.forEach(l => { if (l !== lanes[0]) l.sort((a, b) => a.label.localeCompare(b.label)); l.forEach((n, i) => order.set(n.id, i / Math.max(1, l.length - 1))); });
+    for (let pass = 0; pass < 3; pass++) {
+      for (let li = 1; li < lanes.length; li++) {
+        const bc = n => {
+          const srcs = inn.get(n.id).filter(e => GROUP[byId.get(e.source).group].lane < li).map(e => order.get(e.source));
+          return srcs.length ? d3.mean(srcs) : order.get(n.id);
+        };
+        const keyed = lanes[li].map(n => [bc(n), n]);
+        keyed.sort((a, b) => a[0] - b[0] || a[1].label.localeCompare(b[1].label));
+        lanes[li] = keyed.map(k => k[1]);
+        lanes[li].forEach((n, i) => order.set(n.id, i / Math.max(1, lanes[li].length - 1)));
+      }
+    }
+    // positions
+    const H = 820, TOP = 56, GAP = 40;
+    const pos = new Map();
+    let x0 = 0;
+    const laneBoxes = [];
+    lanes.forEach((l, li) => {
+      const L = LANES[li];
+      const rows = Math.max(1, Math.ceil(l.length / L.cols));
+      const sp = Math.max(17, Math.min(34, (H - TOP) / rows));
+      const used = (rows - 1) * sp;
+      const yStart = TOP + Math.max(0, (H - TOP - used) / 2 - 10);
+      l.forEach((n, i) => {
+        const c = Math.floor(i / rows), r = i % rows;
+        pos.set(n.id, { x: x0 + c * L.colW, y: yStart + r * sp });
+      });
+      laneBoxes.push({ x: x0, w: L.cols * L.colW, title: L.title, n: l.length });
+      x0 += L.cols * L.colW + GAP;
+    });
+    return { nodes: vis, edges: E, out, inn, pos, W: x0, H: H + 20, laneBoxes };
+  }
+
+  function edgePath(e) {
+    const a = view.pos.get(e.source), b = view.pos.get(e.target);
+    const sameLane = GROUP[byId.get(e.source).group].lane === GROUP[byId.get(e.target).group].lane;
+    if (sameLane && Math.abs(a.x - b.x) < 2) {
+      const dx = -Math.min(120, 18 + Math.abs(a.y - b.y) * 0.35);
+      return `M${a.x},${a.y} C${a.x + dx},${a.y} ${b.x + dx},${b.y} ${b.x},${b.y}`;
+    }
+    const mx = (a.x + b.x) / 2;
+    return `M${a.x},${a.y} C${mx},${a.y} ${mx},${b.y} ${b.x},${b.y}`;
+  }
+
+  function radius(n) {
+    const d = view.inn.get(n.id).length + view.out.get(n.id).length;
+    return n.group === 'function' ? 7 : Math.min(7, 3 + Math.sqrt(d) * 0.6);
+  }
+  function short(s, max) { return s.length > max ? s.slice(0, max - 1) + '…' : s; }
+
+  function render() {
+    view = build();
+    gLanes.selectAll('*').remove();
+    const lb = gLanes.selectAll('g').data(view.laneBoxes).join('g');
+    lb.append('text').attr('class', 'lane-title').attr('x', d => d.x - 6).attr('y', 22).text(d => d.title);
+    lb.append('text').attr('class', 'lane-count').attr('x', d => d.x - 6).attr('y', 38).text(d => d.n + ' 个');
+
+    gEdges.selectAll('path').data(view.edges, e => e.source + '>' + e.target)
+      .join('path').attr('class', e => 'edge ' + e.kind).attr('d', edgePath);
+
+    const ng = gNodes.selectAll('g.node').data(view.nodes, n => n.id).join(enter => {
+      const g = enter.append('g').attr('class', 'node').attr('tabindex', 0).attr('role', 'button');
+      g.append('circle');
+      g.append('text').attr('dy', '0.33em');
+      g.append('title');
+      return g;
+    });
+    ng.classed('big', n => ['page', 'function'].includes(n.group))
+      .attr('aria-label', n => n.label)
+      .attr('transform', n => { const p = view.pos.get(n.id); return `translate(${p.x},${p.y})`; });
+    ng.select('circle').attr('r', radius).attr('fill', n => color(n.group));
+    ng.select('text').attr('x', n => radius(n) + 5).text(n => short(n.label, GROUP[n.group].lane >= 3 ? 27 : 34));
+    ng.select('title').text(n => `${n.label}\n${GROUP[n.group].name}${n.file ? ' · ' + n.file : ''}`);
+    ng.on('click', (ev, n) => { ev.stopPropagation(); select(n.id); })
+      .on('keydown', (ev, n) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); select(n.id); } });
+
+    if (selected && !view.pos.has(selected)) selected = null;
+    highlight();
+    showPanel();
+  }
+
+  function closure(id, dir) {
+    const seen = new Set([id]), stack = [id];
+    while (stack.length) {
+      const cur = stack.pop();
+      const list = dir === 'down' ? view.out.get(cur) : view.inn.get(cur);
+      for (const e of list) {
+        if (e.kind === 'links') continue;
+        const nx = dir === 'down' ? e.target : e.source;
+        if (!seen.has(nx)) { seen.add(nx); stack.push(nx); }
+      }
+    }
+    seen.delete(id);
+    return seen;
+  }
+
+  function highlight() {
+    const focus = !!selected;
+    svg.classed('focus', focus);
+    if (!focus) {
+      gNodes.selectAll('g.node').classed('on', false).classed('sel', false);
+      gEdges.selectAll('path').classed('down', false).classed('up', false);
+      return;
+    }
+    const down = closure(selected, 'down'), up = closure(selected, 'up');
+    const direct = new Set([...view.out.get(selected).map(e => e.target), ...view.inn.get(selected).map(e => e.source)]);
+    gNodes.selectAll('g.node')
+      .classed('sel', n => n.id === selected)
+      .classed('on', n => n.id === selected || down.has(n.id) || up.has(n.id) || direct.has(n.id));
+    const dn = new Set([selected, ...down]), upn = new Set([selected, ...up]);
+    gEdges.selectAll('path')
+      .classed('down', e => e.kind !== 'links' ? dn.has(e.source) && dn.has(e.target) : e.source === selected)
+      .classed('up', e => e.kind !== 'links' ? upn.has(e.source) && upn.has(e.target) : e.target === selected);
+    gEdges.selectAll('path.down, path.up').raise();
+  }
+
+  function refList(items, otherKey) {
+    if (!items.length) return '<p class="note">无</p>';
+    const rows = items.map(e => byId.get(e[otherKey])).filter(Boolean);
+    rows.sort((a, b) => GROUP[a.group].lane - GROUP[b.group].lane || a.label.localeCompare(b.label));
+    const kinds = new Map(items.map(e => [e[otherKey], e.kind]));
+    return '<ul class="refs">' + rows.map(n =>
+      `<li><button type="button" data-id="${n.id}"><i style="background:${color(n.group)}"></i>${n.label}<em>${KIND_NAME[kinds.get(n.id)] || ''}</em></button></li>`).join('') + '</ul>';
+  }
+
+  function showPanel() {
+    if (!selected) {
+      const counts = d3.rollup(view.nodes, v => v.length, n => GROUP[n.group].lane);
+      const hub = view.nodes.map(n => [n, closure(n.id, 'up').size]).filter(([n]) => GROUP[n.group].lane >= 3)
+        .sort((a, b) => b[1] - a[1]).slice(0, 10);
+      panel.innerHTML = `
+        <div><h3>概览</h3>
+        <div class="stats">
+          <div class="stat"><b>${counts.get(0) || 0}</b><small>网页</small></div>
+          <div class="stat"><b>${counts.get(2) || 0}</b><small>Edge 函数</small></div>
+          <div class="stat"><b>${counts.get(3) || 0}</b><small>被用到的数据库函数</small></div>
+          <div class="stat"><b>${counts.get(4) || 0}</b><small>被用到的表 / 视图</small></div>
+        </div></div>
+        <p class="note">点一个节点：实线是它依赖的东西，虚线是依赖它的东西。改一个表之前，点它就能看到会影响哪些页面。</p>
+        <div><h3>牵连最广的表 / 函数</h3>
+        <ul class="refs">${hub.map(([n, c]) => `<li><button type="button" data-id="${n.id}"><i style="background:${color(n.group)}"></i>${n.label}<em>${c} 个上游</em></button></li>`).join('')}</ul></div>
+        <p class="note">扫描于 ${raw.built}，共 ${raw.stats.db_objects_total} 个数据库对象，图上只画出代码用到的。</p>`;
+      return;
+    }
+    const n = byId.get(selected);
+    const down = closure(selected, 'down'), up = closure(selected, 'up');
+    const upPages = [...up].map(id => byId.get(id)).filter(x => x.group === 'page' || x.group === 'guide');
+    let where = n.file ? `<div class="path">${n.group === 'rpc' || n.group === 'table' || n.group === 'view' ? 'sql/' : ''}${n.file}${n.first && n.first !== n.file ? `（首次：sql/${n.first}）` : ''}</div>` : '';
+    panel.innerHTML = `
+      <div><span class="chip" style="background:${color(n.group)}">${GROUP[n.group].name}</span></div>
+      <h2>${n.label}</h2>${where}
+      <div class="stats">
+        <div class="stat"><b>${down.size}</b><small>下游（它依赖的）</small></div>
+        <div class="stat"><b>${up.size}</b><small>上游（依赖它的）</small></div>
+      </div>
+      ${upPages.length && GROUP[n.group].lane > 0 ? `<div><h3>会受影响的页面</h3>${refList(upPages.map(p => ({ source: p.id, kind: '' })), 'source')}</div>` : ''}
+      <div><h3>直接依赖</h3>${refList(view.out.get(selected), 'target')}</div>
+      <div><h3>直接被谁用</h3>${refList(view.inn.get(selected), 'source')}</div>
+      <button class="ghost" type="button" id="clear">取消选择</button>`;
+  }
+
+  panel.addEventListener('click', ev => {
+    const b = ev.target.closest('button');
+    if (!b) return;
+    if (b.id === 'clear') return select(null);
+    if (b.dataset.id) select(b.dataset.id, true);
+  });
+
+  function select(id, pan) {
+    selected = id;
+    highlight();
+    showPanel();
+    if (id && pan) centerOn(id);
+  }
+
+  function centerOn(id) {
+    const p = view.pos.get(id);
+    if (!p) return;
+    const box = svg.node().getBoundingClientRect();
+    const k = Math.max(d3.zoomTransform(svg.node()).k, 0.7);
+    svg.transition().duration(450).call(zoom.transform, d3.zoomIdentity.translate(box.width / 2 - p.x * k, box.height / 2 - p.y * k).scale(k));
+  }
+
+  function fit() {
+    const box = svg.node().getBoundingClientRect();
+    // fit the height so labels stay readable; the wide RPC / table lanes are reached by panning
+    const kH = box.height / (view.H + 20), kW = box.width / (view.W + 40);
+    const k = Math.max(kW, Math.min(kH, 1));
+    const tx = k === kW ? (box.width - view.W * k) / 2 + 10 * k : 14;
+    svg.call(zoom.transform, d3.zoomIdentity.translate(tx, 6).scale(k));
+  }
+
+  const q = document.getElementById('q');
+  q.addEventListener('change', () => {
+    const v = q.value.trim().toLowerCase();
+    if (!v) return;
+    const hit = view.nodes.find(n => n.label.toLowerCase() === v) || view.nodes.find(n => n.label.toLowerCase().includes(v));
+    if (hit) select(hit.id, true);
+  });
+  q.addEventListener('keydown', ev => { if (ev.key === 'Enter') q.dispatchEvent(new Event('change')); });
+
+  const bind = (id, key) => document.getElementById(id).addEventListener('change', ev => { opts[key] = ev.target.checked; render(); });
+  bind('tGuide', 'guide'); bind('tLinks', 'links'); bind('tTouch', 'touch');
+  document.getElementById('reset').addEventListener('click', () => { q.value = ''; select(null); fit(); });
+
+  render();
+  fit();
+  window.addEventListener('resize', () => { if (!selected) fit(); });
+})();
+</script>

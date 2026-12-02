@@ -1,8 +1,11 @@
 """Build a dependency graph of the app: web pages -> shared assets -> edge functions -> database objects.
 
-Static scan only (regexes over the source), no network. Output: JSON with nodes + edges.
+Static scan only (regexes over the source), no network.
 
-    python scripts/build_code_graph.py [out.json]
+    python scripts/build_code_graph.py              -> reports/code-graph.html (open it in a browser; not committed)
+    python scripts/build_code_graph.py out.json     -> just the graph data as JSON
+
+The HTML is scripts/code_graph_template.html with the data written into it; it loads d3 from cdnjs, so it needs internet.
 
 Node groups:
   page      web/**/*.html (guides and test copies included only if real pages link them)
@@ -18,6 +21,7 @@ Edge kinds: uses (page->asset, asset->asset), links (page->page nav), invokes (-
 import json
 import re
 import sys
+from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -136,7 +140,7 @@ def db_refs(text, db):
 
 
 def main():
-    out_path = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "reports" / "code-graph.json"
+    out_path = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "reports" / "code-graph.html"
     db = scan_db()
     nodes, edges = {}, set()
 
@@ -250,9 +254,16 @@ def main():
         "stats": {
             "db_objects_total": len(db),
         },
+        "built": date.today().isoformat(),
     }
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(data, indent=1), encoding="utf-8")
+    if out_path.suffix == ".json":
+        out_path.write_text(json.dumps(data, indent=1), encoding="utf-8")
+    else:
+        # "</" escaped so no name can close the <script> block the data sits in
+        blob = json.dumps(data, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")
+        template = (ROOT / "scripts" / "code_graph_template.html").read_text(encoding="utf-8")
+        out_path.write_text(template.replace("__CODE_GRAPH_DATA__", blob), encoding="utf-8")
     from collections import Counter
 
     print(out_path, len(nodes), "nodes", len(edge_list), "edges")
