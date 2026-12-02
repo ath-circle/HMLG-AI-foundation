@@ -221,7 +221,7 @@
   .dash-main{flex:1; padding:16px 18px; font-size:12.5px; color:#4a4438}
   .dash-main .dl-link{display:inline-block; color:#b5651d; font-weight:700; text-decoration:underline; margin-top:8px}
 
-  /* ---- Airtable field cards (data, not a screenshot: reproduced from the real base) ---- */
+  /* ---- field cards ---- */
   .field-card{
     display:grid; grid-template-columns:168px 1fr; gap:2px 18px;
     background:var(--surface); border:1px solid var(--line); border-radius:10px;
@@ -310,14 +310,14 @@
       <p class="nav-group" data-zh="生成内容">Generate contents</p>
       <a href="#collection-names" class="active"><span class="n">1</span><span data-zh="生成 Marketplace Collection 名称">Generate marketplace collection name</span></a>
       <a href="#generate"><span class="n">2</span><span data-zh="生成文案">Generate copy</span></a>
-      <a href="#airtable"><span class="n">3</span><span data-zh="逛一逛 Airtable">Around the Airtable base</span></a>
+      <a href="#review"><span class="n">3</span><span data-zh="在文案表里审核">Review in the Copy Table</span></a>
       <p class="nav-group" data-zh="管理 Prompt">Manage prompts</p>
       <a href="#prompt"><span class="n">1</span><span data-zh="改 / 新增 Prompt">Edit / add a prompt</span></a>
       <a href="#sync"><span class="n">2</span><span data-zh="同步 Prompt">Sync prompts</span></a>
       <a href="#retire"><span class="n">3</span><span data-zh="退休 Prompt">Retire a prompt</span></a>
       <a href="#catalog"><span class="n">4</span><span data-zh="更新目录数据">Update catalog data</span></a>
     </nav>
-    <p class="rail-foot" data-zh="内容按 2026-10-02 的实际系统状态整理（含 Collection Name 生成与 Excel 上传、单步/两步 Prompt、批次 Cancel、按规则创建套装）。如果网页版或 Airtable 界面有变动，以实际界面为准。">Reflects the system as of 2026-10-02 (includes Collection Name generation and Excel upload, single-call/two-stage prompts, batch Cancel, and Create a Set from the naming rule). If the live app or Airtable looks different, trust what's actually there over this page.</p>
+    <p class="rail-foot" data-zh="内容按 2026-10-02 的实际系统状态整理（含 Collection Name 生成与 Excel 上传、单步/两步 Prompt、批次 Cancel、按规则创建套装）。如果网页版界面有变动，以实际界面为准。">Reflects the system as of 2026-10-02 (includes Collection Name generation and Excel upload, single-call/two-stage prompts, batch Cancel, and Create a Set from the naming rule). If the live app looks different, trust what's actually there over this page.</p>
   </aside>
 
   <div class="main">
@@ -325,11 +325,11 @@
 
   <p class="kicker" data-zh="上架自动化">Listing Automation</p>
   <h1 data-zh="怎么用这套 AI 上架文案流水线">How to run the AI listing pipeline</h1>
-  <p class="lede" data-zh="型号丢进去，<b>AI 写文案</b>，结果自动进 <b>Airtable</b> 给人审；同一套页面也能给每个 collection 生成对应平台的名字。这份指南只讲操作，不讲原理，分两块——<b>生成内容</b>：生成 marketplace collection 名称、生成文案、逛一逛 Airtable；<b>管理 Prompt</b>：改/新增 prompt、同步 prompt、测试自定义 marketplace、退休 prompt、更新目录数据。">
-    Drop in model numbers, <b>the AI writes the copy</b>, results land in <b>Airtable</b> for review — the
+  <p class="lede" data-zh="型号丢进去，<b>AI 写文案</b>，结果进<b>文案表（Copy Table）</b>给人审；同一套页面也能给每个 collection 生成对应平台的名字。这份指南只讲操作，不讲原理，分两块——<b>生成内容</b>：生成 marketplace collection 名称、生成文案、在文案表里审核；<b>管理 Prompt</b>：改/新增 prompt、同步 prompt、测试自定义 marketplace、退休 prompt、更新目录数据。">
+    Drop in model numbers, <b>the AI writes the copy</b>, results land in the <b>Copy Table</b> for review — the
     same pages also generate each collection's own name per marketplace. This guide only covers
     operation, not the internals, split into two parts — <b>Generate contents</b>: generating a
-    marketplace collection name, generating copy, getting around the Airtable base; <b>Manage
+    marketplace collection name, generating copy, reviewing in the Copy Table; <b>Manage
     prompts</b>: editing/adding a prompt, syncing prompts, testing a custom marketplace, retiring
     a prompt, updating catalog data.
   </p>
@@ -346,7 +346,7 @@
     <div class="chapter-head"><span class="chapter-num">1</span><h2 data-zh="生成 Marketplace Collection 名称">Generate marketplace collection name</h2></div>
     <p class="chapter-sub" data-zh="网页版 <b>Collection Names</b> 标签页——同一个内部 collection，在不同平台上要用不同的名字，这里帮你生成、审、存。">The web form's <b>Collection Names</b> tab — the same internal collection needs a different name per marketplace; this generates, reviews, and saves it.</p>
 
-    <div class="callout" data-zh="内部 collection name 是目录里的原始名字（导入自 <a href=&quot;#catalog&quot;>第 5 节</a>说的那份导出文件），不是给顾客看的。这一页做的事：挑几个型号 &rarr; 找到它们的内部 collection &rarr; 为选中的平台生成一个<b>确实不一样</b>的名字 &rarr; 人工审/改 &rarr; 确认后存进 Supabase（Airtable 的 Marketplace Collection Names 表目前已停用，不再同步）。">The internal collection name is the raw name from the catalog (imported via the export file described in <a href="#catalog">Section 5</a> of Manage prompts) — not something a customer ever sees. What this page does: pick a few model numbers &rarr; resolve their internal collection &rarr; generate a <b>genuinely different</b> name for the marketplace you pick &rarr; a person reviews/edits it &rarr; confirming saves it to Supabase (Airtable's Marketplace Collection Names table is switched off for now and no longer synced).</div>
+    <div class="callout" data-zh="内部 collection name 是目录里的原始名字（导入自 <a href=&quot;#catalog&quot;>第 5 节</a>说的那份导出文件），不是给顾客看的。这一页做的事：挑几个型号 &rarr; 找到它们的内部 collection &rarr; 为选中的平台生成一个<b>确实不一样</b>的名字 &rarr; 人工审/改 &rarr; 确认后存进 Supabase。">The internal collection name is the raw name from the catalog (imported via the export file described in <a href="#catalog">Section 5</a> of Manage prompts) — not something a customer ever sees. What this page does: pick a few model numbers &rarr; resolve their internal collection &rarr; generate a <b>genuinely different</b> name for the marketplace you pick &rarr; a person reviews/edits it &rarr; confirming saves it to Supabase.</div>
 
     <div class="screen-frame">
       <div class="screen-chrome"><i></i><i></i><i></i><span>ai.homelegance.work</span></div>
@@ -476,7 +476,7 @@
       <div class="screen-chrome"><i></i><i></i><i></i><span>ai.homelegance.work</span></div>
       <div class="screen-body app">
         <h3>Product Content Generation</h3>
-        <p class="a-sub">Paste model numbers, pick a marketplace, and the AI writes the listing copy. Results land in Airtable for review.</p>
+        <p class="a-sub">Paste model numbers, pick a marketplace, and the AI writes the listing copy. Review the results in Copy Table.</p>
         <div class="a-card">
           <div class="a-row" style="margin-bottom:0">
             <div>
@@ -501,15 +501,15 @@
       </div>
     </div>
 
-    <div class="callout" data-zh="不用再填名字了——右上角登录账号的<b>显示名（Accounts 页里设置的 display name）</b>会自动当成 <code>Created By</code>/<code>Confirmed By</code>，写进 Generate 的 Airtable 记录和 Collection Names（Supabase）的记录里。比如账号的显示名是 <code>Jane</code>，存的就是 <code>Jane</code>。">
-      No name field to fill in any more — your account's <b>display name (set on the Accounts page)</b> is used automatically as <code>Created By</code>/<code>Confirmed By</code>, in Generate's Airtable rows and in Collection Names (Supabase) records. Display name <code>Jane</code>? It records <code>Jane</code>.
+    <div class="callout" data-zh="不用再填名字了——右上角登录账号的<b>显示名（Accounts 页里设置的 display name）</b>会自动当成 <code>Created By</code>/<code>Confirmed By</code>，写进 Generate 的批次记录和 Collection Names 的记录里。比如账号的显示名是 <code>Jane</code>，存的就是 <code>Jane</code>。">
+      No name field to fill in any more — your account's <b>display name (set on the Accounts page)</b> is used automatically as <code>Created By</code>/<code>Confirmed By</code>, in Generate's batch rows and in Collection Names records. Display name <code>Jane</code>? It records <code>Jane</code>.
     </div>
 
     <ol class="steps">
       <li><span class="n">1</span><span class="t" data-zh="选对应的 <b>Marketplace</b>——如果是新加的市场，第一次生成前先去<a href=&quot;#prompt&quot;>第 3 节</a>确认已经发布过 prompt。下拉里有 Wayfair、Amazon、Home Depot、Overstock、Walmart（Wholesale 在它自己的页面）。">Pick the right <b>Marketplace</b> — if it's a newly added one, check <a href="#prompt">Section 3</a> first to confirm a prompt has actually been published for it. The list has Wayfair, Amazon, Home Depot, Overstock and Walmart (Wholesale has its own page).</span></li>
       <li><span class="n">2</span><span class="t" data-zh="<b>Model Numbers</b> 一行一个型号，直接粘贴，不用逗号分隔。"><b>Model Numbers</b> — one per line, paste directly, no commas needed.</span></li>
       <li><span class="n">3</span><span class="t" data-zh="点 <code>Generate</code>。页面会自动轮询进度，不用守着，一般几分钟就跑完。">Click <code>Generate</code>. The page polls progress on its own; no need to watch it, it usually finishes in a few minutes.</span></li>
-      <li><span class="n">4</span><span class="t" data-zh="跑完之后到 <a href=&quot;/review/&quot;><b>文案表</b></a> 审：直接改格子、打标记或写备注、重新生成某一格、批准，再导出 CSV。（Airtable 的 Generation Items 表仍会同步写入，但审核请在文案表里做。）">When it finishes, review in the <a href="/review/"><b>Copy Table</b></a>: edit cells, flag or comment, regenerate a single cell, approve, then export a CSV. (Airtable's Generation Items table is still written to, but review in the Copy Table.)</span></li>
+      <li><span class="n">4</span><span class="t" data-zh="跑完之后到 <a href=&quot;/review/&quot;><b>文案表</b></a> 审：直接改格子、打标记或写备注、重新生成某一格、批准，再导出 CSV。">When it finishes, review in the <a href="/review/"><b>Copy Table</b></a>: edit cells, flag or comment, regenerate a single cell, approve, then export a CSV.</span></li>
     </ol>
     <div class="callout" data-zh="<b>常见失败</b>：某个型号显示 <code>Category Not Set Up</code>，意思是这个品类目前没有配 prompt——去 Prompt 助手补一个（见<a href=&quot;#prompt&quot;>第 3 节</a>），不是型号本身的问题。">
       <b>Common failure</b>: a model shows <code>Category Not Set Up</code> — that means no prompt is configured for this category yet. Go add one in the Prompt Assistant (<a href="#prompt">Section 3</a>); it's not a problem with the model number itself.
@@ -561,60 +561,22 @@
 
     <ol class="steps">
       <li><span class="n">1</span><span class="t" data-zh="大多数情况不用做任何事——同一个浏览器刷新页面会<b>自动</b>接回还在跑的那个批次，前提是它还没跑完。">Most of the time you don't need to do anything — refreshing in the same browser <b>automatically</b> reconnects to whatever batch is still running.</span></li>
-      <li><span class="n">2</span><span class="t" data-zh="换了浏览器、清过缓存，或者想接回<b>别人</b>提交的批次——在页面最上面 <code>Resume a batch</code> 那格粘贴 Batch Code（进度条标题旁边那个 <code>WF-...</code> 字符串，Airtable 的 Batches 表里也有），点 <code>Look up</code>。">Switched browsers, cleared storage, or want to check in on <b>someone else's</b> batch — paste its Batch Code (the <code>WF-...</code> string next to the progress title, also in Airtable's Batches table) into the <code>Resume a batch</code> box at the top of the page and click <code>Look up</code>.</span></li>
+      <li><span class="n">2</span><span class="t" data-zh="换了浏览器、清过缓存，或者想接回<b>别人</b>提交的批次——在页面最上面 <code>Resume a batch</code> 那格粘贴 Batch Code（进度条标题旁边那个 <code>WF-...</code> 字符串），点 <code>Look up</code>。">Switched browsers, cleared storage, or want to check in on <b>someone else's</b> batch — paste its Batch Code (the <code>WF-...</code> string next to the progress title) into the <code>Resume a batch</code> box at the top of the page and click <code>Look up</code>.</span></li>
       <li><span class="n">3</span><span class="t" data-zh="找到之后就跟正常跑着的批次一样——进度条、Cancel 按钮全都能用。">Once found, it behaves exactly like a batch you just started — same progress bar, same working Cancel button.</span></li>
     </ol>
   </section>
 
-  <section class="chapter" id="airtable">
-    <div class="chapter-head"><span class="chapter-num">3</span><h2 data-zh="逛一逛 Airtable">Around the Airtable base</h2></div>
-    <p class="chapter-sub" data-zh="审文案在这个 base 里操作（改 prompt 已经搬到 Prompt 助手，见第 4 节前后的说明）——先认一下里面有什么。">Reviewing copy happens in this base (editing prompts has moved to the Prompt Assistant) — worth a quick tour first.</p>
+  <section class="chapter" id="review">
+    <div class="chapter-head"><span class="chapter-num">3</span><h2 data-zh="在文案表里审核">Review in the Copy Table</h2></div>
+    <p class="chapter-sub" data-zh="生成出来的文案都进<b>文案表（Copy Table）</b>：首页的 Copy Table 卡片，或者批次跑完后的 <b>Open results in Copy Table</b> 按钮（它会直接打开这一批）。">Everything the AI writes goes to the <b>Copy Table</b>: the Copy Table card on the home page, or the <b>Open results in Copy Table</b> button once a batch finishes (it opens that batch directly).</p>
 
-    <p style="margin-bottom:14px;font-weight:600;font-size:14.5px" data-zh="顶上一排是 5 张表——">Along the top are 5 tables —</p>
-
-    <div class="screen-frame">
-      <div class="screen-chrome"><i></i><i></i><i></i><span>airtable.com — Listing Content</span></div>
-      <img src="/images/airtable-tables-overview.png" alt="Airtable base top bar showing Prompt Manager, Generation Items, and three (view only) reference tables" style="display:block;width:100%">
-    </div>
-
-    <div class="field-card system">
-      <div class="fname">Prompt Manager</div>
-      <div>
-        <p class="fdesc" data-zh="<b>不再用它改 prompt。</b>Prompt 行现在存在 Supabase，编辑和发布都在 <b>Prompt 助手</b>里（见<a href=&quot;#prompt&quot;>第 3 节</a>）。这张表是切换那天（2026-10-29）的旧副本，在这里改了不会生效。">No longer where prompts are edited. The prompt rows now live in Supabase, and editing and publishing happen in the <b>Prompt Assistant</b> (<a href="#prompt">Section 3</a>). This table is an old copy from the day of the switch (2026-10-29); changing it here has no effect.</p>
-      </div>
-    </div>
-
-    <div class="field-card system">
-      <div class="fname">Generation Items</div>
-      <div>
-        <p class="fdesc" data-zh="会动手改的表——AI 生成的每一条文案都落在这里，人在这张表里审核、改字、覆盖。（同样的行也会同时写进 Supabase 的 <code>generation_items</code>。）">The table you edit — every AI-generated listing lands here, and this is where people review, edit, and override the copy.</p>
-      </div>
-    </div>
-
-    <div class="field-card">
-      <div class="fname">Taxonomy / Fact / Attribute Fields <span class="pill" style="font-size:11px;padding:2px 8px">view only</span></div>
-      <div>
-        <p class="fdesc" data-zh="剩下三张表名字都带 <code>(view only)</code>——以前是给 Prompt Manager 的 <code>Fact for AI</code> / <code>Attributes for AI</code> / <code>Scope</code> 挑选用的参照清单。现在 Prompt 助手用的是 Supabase 里的同名清单，这三张表不再被用到，也不要手动改。">The remaining three all have <code>(view only)</code> in their name — they used to be the pick lists for Prompt Manager's <code>Fact for AI</code> / <code>Attributes for AI</code> / <code>Scope</code> fields. The Prompt Assistant now uses the lists of the same names in Supabase; these three tables are no longer used, and should not be edited by hand.</p>
-      </div>
-    </div>
-
-    <p style="margin:26px 0 14px;font-weight:600;font-size:14.5px" data-zh="Generation Items 这张表左边栏还有两件顺手的事——">Two more things worth knowing on the left sidebar of Generation Items —</p>
-
-    <div class="screen-frame">
-      <div class="screen-chrome"><i></i><i></i><i></i><span>airtable.com — Listing Content</span></div>
-      <img src="/images/airtable-marketplace-views.png" alt="Generation Items left sidebar with a view per marketplace: Wayfair, THD, Amazon, Overstock" style="display:block;width:100%">
-    </div>
     <ol class="steps">
-      <li><span class="n">1</span><span class="t" data-zh="左边栏的 <b>view 列表</b>可以切——点 <code>Wayfair</code> / <code>THD</code> / <code>Amazon</code> / <code>Overstock</code> 这几个 view，就只看那一个 marketplace 的数据，不用每次自己筛选。"><b>The view list on the left</b> switches what you're looking at — click <code>Wayfair</code> / <code>THD</code> / <code>Amazon</code> / <code>Overstock</code> to see only that marketplace's rows, no manual filtering needed.</span></li>
+      <li><span class="n">1</span><span class="t" data-zh="每个型号一行，每个字段一列。<b>直接改格子</b>，你的修改和 AI 的原始输出分开保存，重新生成同一批不会覆盖。"><b>One row per model, one column per field.</b> Edit a cell in place; your edit is kept apart from the AI's original output, so regenerating the batch never overwrites it.</span></li>
+      <li><span class="n">2</span><span class="t" data-zh="觉得某一格不对：<b>打标记或写备注</b>，再<b>重新生成这一格</b>——AI 会按你的备注重写，只动这一格。">If one cell is wrong: <b>flag it or write a note</b>, then <b>regenerate that cell</b> — the AI rewrites it following your notes and touches nothing else.</span></li>
+      <li><span class="n">3</span><span class="t" data-zh="确认没问题就<b>批准</b>，最后<b>导出 CSV</b>。">When it looks right, <b>approve</b> it, then <b>export a CSV</b>.</span></li>
     </ol>
 
-    <div class="screen-frame">
-      <div class="screen-chrome"><i></i><i></i><i></i><span>airtable.com — Listing Content</span></div>
-      <img src="/images/airtable-cards-view.png" alt="Generation Items in Cards view, showing product photo, name, and copy per card" style="display:block;width:100%">
-    </div>
-    <ol class="steps">
-      <li><span class="n">2</span><span class="t" data-zh="想直观地人工检查图文效果，把左边栏切到 <code>ALL cards</code>（或者某个 marketplace 的 <code>... cards</code>）——变成一张一张卡片，产品图和文案并排显示，比表格视图更适合最终人工审核。">For a visual once-over, switch the left sidebar to <code>ALL cards</code> (or a marketplace's own <code>... cards</code> view) — it turns into a card layout with the product photo next to the copy, easier for a final human check than the grid view.</span></li>
-    </ol>
+    <div class="callout" data-zh="文案表自己的用法（筛选、复制粘贴到 Excel、操作记录）见它页面右上角的 <a href=&quot;/review/guide&quot;><b>Guide</b></a>。">The Copy Table's own controls (filters, copy-paste into Excel, the audit trail) are covered by the <a href="/review/guide"><b>Guide</b></a> at the top right of that page.</div>
   </section>
 
   <section class="chapter" id="prompt">
@@ -842,10 +804,10 @@
         <text x="396" y="384" font-size="11" fill="var(--muted)" data-zh="决定最终文案的字段：">Shapes the final copy:</text>
         <text x="396" y="400" font-size="10.5" font-family="ui-monospace,Menlo,monospace" fill="var(--muted)">product_name · product_description · feature_bullets</text>
 
-        <!-- Call 2 output -> Airtable -->
+        <!-- Call 2 output -> Copy Table -->
         <line x1="544" y1="416" x2="544" y2="444" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#dgArrow)"/>
         <rect x="444" y="446" width="200" height="30" rx="15" fill="var(--surface)" stroke="var(--line-strong)" stroke-width="1.5"/>
-        <text x="544" y="466" text-anchor="middle" font-size="12" font-weight="600" fill="var(--ink)">Airtable · Generation Items</text>
+        <text x="544" y="466" text-anchor="middle" font-size="12" font-weight="600" fill="var(--ink)">Copy Table</text>
 
         <!-- Connector: Call 1's Content Plan feeds Call 2's input -->
         <path d="M336,383 L362,383 L362,283 L384,283" fill="none" stroke="var(--accent)" stroke-width="1.75" marker-end="url(#dgArrowAccent)"/>
@@ -980,7 +942,7 @@
   </section>
 
   <hr class="div">
-  <footer data-zh="内容按 2026-10-02 的实际系统状态整理；网页版链接与字段名如有变动，以 Airtable / ai.homelegance.work 上的实际界面为准。">Reflects the system's actual state as of 2026-10-02; if the web form's URL or field names have changed since, trust what's actually in Airtable / ai.homelegance.work over this page.</footer>
+  <footer data-zh="内容按 2026-10-02 的实际系统状态整理；网页版链接与字段名如有变动，以 ai.homelegance.work 上的实际界面为准。">Reflects the system's actual state as of 2026-10-02; if the web form's URL or field names have changed since, trust what's actually in ai.homelegance.work over this page.</footer>
 
   </div>
   </div>

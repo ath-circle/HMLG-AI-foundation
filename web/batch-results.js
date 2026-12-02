@@ -1,5 +1,5 @@
 // "Download results": one CSV row per model of a batch, built in the browser from rows that listing-api reads
-// straight from Supabase (action batch_results). Airtable is not involved, so it works when Airtable is down.
+// straight from Supabase (action batch_results).
 //
 // Columns: Model Number, Marketplace, Status, Review Status (from the Review Table), Notes, Product Name, [Item Highlight], Product Description,
 // Feature Bullet 1..N, Prompt Used, Category, Item Type; and, only when some row has them (Wholesale):

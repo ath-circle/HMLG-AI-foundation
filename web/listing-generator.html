@@ -111,9 +111,7 @@
     border:1px solid color-mix(in srgb,var(--bad) 35%,transparent);
     color:var(--bad); padding:12px 14px; border-radius:8px; font-size:13.5px;
   }
-  /* A warning means the copy was generated but something downstream of the
-     work — usually the Airtable write — did not go through. Visually distinct
-     from .err so it does not read as "your batch failed". */
+  /* A warning means the batch ran but something around it needs a look. Visually distinct from .err so it does not read as "your batch failed". */
   .warn{
     background:var(--warn-soft);
     border:1px solid color-mix(in srgb,var(--warn) 40%,transparent);
@@ -190,7 +188,7 @@
   <div id="lgHead">
     <p class="kicker" data-i18n="lg.kicker">Listing Automation</p>
     <h1 data-i18n="lg.title">Marketplace Copy Generation</h1>
-    <p class="sub" data-i18n="lg.sub">Paste model numbers, pick a marketplace, and the AI writes the listing copy. Results land in Airtable for review.</p>
+    <p class="sub" data-i18n="lg.sub">Paste model numbers, pick a marketplace, and the AI writes the listing copy. Review the results in Copy Table.</p>
   </div>
 
   <div class="card hidden" id="signedOutCard" style="margin-top:26px" data-i18n="lg.signIn.body">Sign in at the top right to use the Product Content Generation — every account (reviewer, editor, or admin) can generate copy; editor and admin get extra tabs.</div>
@@ -225,7 +223,7 @@
           <option>Walmart</option>
         </select>
         <input type="text" id="mpOther" class="hidden" style="margin-top:8px">
-        <div class="hint hidden" id="mpOtherHint" style="margin-top:6px;line-height:1.4" data-i18n="lg.mpOtherHint">Must already exist as a Marketplace option in Airtable</div>
+        <div class="hint hidden" id="mpOtherHint" style="margin-top:6px;line-height:1.4" data-i18n="lg.mpOtherHint">Must be a marketplace the system already knows</div>
       </div>
       <div id="multiBox" class="hidden" style="flex:1;min-width:260px">
         <label class="chk"><input type="checkbox" id="multiToggle"> <span data-i18n="lg.multi.toggle">Test several marketplaces at once (admin)</span></label>
@@ -243,7 +241,7 @@
 
     <div style="margin-top:16px">
       <button id="go"></button>
-      <a href="https://airtable.com/invite/l?inviteId=inv51KQuN2Dmqs6mA&inviteToken=ef65d5fccda179fb86a64500e4f00d9156d73141068b3b0d7f85b36bd46928b9&utm_medium=email&utm_source=product_team&utm_content=transactional-alerts" target="_blank" rel="noopener" class="btn-link" data-i18n="lg.viewTable" style="margin-left:8px;background:var(--panel);color:var(--ink);border:1px solid var(--line);font-size:14px;padding:10px 18px">View Table &#8599;</a>
+      <a href="/review/" target="_blank" rel="noopener" class="btn-link" data-i18n="lg.viewTable" style="margin-left:8px;background:var(--panel);color:var(--ink);border:1px solid var(--line);font-size:14px;padding:10px 18px">View Table &#8599;</a>
     </div>
     <div id="formErr" class="err hidden" style="margin-top:14px"></div>
   </div>
@@ -515,7 +513,7 @@ addStrings({
     'lg.guide': '使用说明',
     'lg.kicker': '文案自动化',
     'lg.title': '平台文案生成',
-    'lg.sub': '粘贴型号、选一个平台，AI 帮你写好 listing 文案，结果会写进 Airtable 等你审核。',
+    'lg.sub': '粘贴型号、选一个平台，AI 帮你写好 listing 文案，结果在「文案表」(Copy Table) 里审核。',
     'lg.signIn.body': '右上角登录后才能使用 Product Content Generation——reviewer、editor、admin 账号都能生成文案；editor 和 admin 能看到更多标签页。',
     'lg.resume': '恢复批次',
     'lg.resumePh': '例如 WF-...-bs8f',
@@ -526,7 +524,7 @@ addStrings({
     'lg.other': '其他…',
     'lg.otherPh': '例如 wayfair-xingyuan',
     'lg.otherMultiPh': '自定义平台名，多个用逗号分隔，例如 wayfair-a, wayfair-b',
-    'lg.mpOtherHint': '必须已经是 Airtable 里存在的 Marketplace 选项',
+    'lg.mpOtherHint': '必须是系统里已有的平台名称',
     'lg.models': '型号',
     'lg.modelsHint': '— 每行一个',
     'lg.count.one': '1 个型号',
@@ -535,11 +533,7 @@ addStrings({
     'lg.submitting': '提交中…',
     'lg.generating': '生成中…',
     'lg.another': '再生成一批',
-    'lg.syncPrompts': '同步提示词',
-    'lg.syncing': '同步中…',
     'lg.retrying': '重试中…',
-    'lg.sync.label': '同步提示词',
-    'lg.sync.hint': '把下面勾选的平台里「已标记发布、但还没发出去」的 Prompt 行发出去。Prompt 助手里点「发布」本来就会立刻发布，这个按钮只是兜底。',
     'lg.viewTable': '查看表格 ↗',
     'lg.cancel': '取消',
     'lg.dl': '下载结果 (CSV)',
@@ -557,7 +551,7 @@ addStrings({
     'lg.progress': '已完成 {done} / {total}',
     'lg.progressFailed': '  ·  {n} 个生成失败',
     'lg.lostContact': '查询进度时断开连接：',
-    'lg.openAirtable': '在 Airtable 里打开结果',
+    'lg.openTable': '在文案表里打开结果',
     'lg.doneNote': '那里的每个单元格都可以直接编辑。你的修改会和 AI 原始输出分开保存，所以重新跑同一批不会覆盖它们。',
     'lg.confirmCancel': '要停止这个批次吗？已经生成的会保留，还在等待的不会再生成。',
     'lg.stopped': '已停止。已生成的内容保留在下面的表格里。',
@@ -567,9 +561,6 @@ addStrings({
     'lg.err.noModels': '请至少输入一个型号。',
     'lg.err.resumeEmpty': '请先粘贴 Batch Code。',
     'lg.err.resumeNone': '最近 200 个批次里没有代码为“{code}”的批次。',
-    'lg.retryHint': ' 请再点一次“同步提示词”重试。',
-    'lg.sync.noRow': '{mp} 还没有 Prompt Manager 记录。',
-    'lg.sync.orphans': ' · ⚠ Supabase 里仍在用，但 Airtable 里已没有对应行：',
     'lg.multi.toggle': '同时测试多个平台（admin）',
     'lg.multi.hint': '勾选的每个平台各自建一个 batch。',
     'lg.multi.none': '请至少勾选一个平台。',
@@ -651,7 +642,7 @@ addStrings({
     'lg.coll.modalMixed': '这批数据同时包含多个平台（{list}），不能一起保存。请取消，分开处理。',
     'lg.coll.modalCancel': '取消',
     'lg.coll.modalSave': '保存',
-    'lg.coll.confirmedN': '已确认并保存 {n} 条，同步到 Airtable。',
+    'lg.coll.confirmedN': '已确认并保存 {n} 条。',
     'lg.coll.promptKicker': '管理员',
     'lg.coll.promptSystem': '共用 System Prompt',
     'lg.coll.promptUser': '共用 User Template',
@@ -714,7 +705,7 @@ addStrings({
     'lg.guide': 'Guide',
     'lg.kicker': 'Listing Automation',
     'lg.title': 'Marketplace Copy Generation',
-    'lg.sub': 'Paste model numbers, pick a marketplace, and the AI writes the listing copy. Results land in Airtable for review.',
+    'lg.sub': 'Paste model numbers, pick a marketplace, and the AI writes the listing copy. Review the results in Copy Table.',
     'lg.signIn.body': 'Sign in at the top right to use the Product Content Generation — every account (reviewer, editor, or admin) can generate copy; editor and admin get extra tabs.',
     'lg.resume': 'Resume a batch',
     'lg.resumePh': 'e.g. WF-...-bs8f',
@@ -725,7 +716,7 @@ addStrings({
     'lg.other': 'Other…',
     'lg.otherPh': 'e.g. wayfair-xingyuan',
     'lg.otherMultiPh': 'Custom marketplace names, comma-separated, e.g. wayfair-a, wayfair-b',
-    'lg.mpOtherHint': 'Must already exist as a Marketplace option in Airtable',
+    'lg.mpOtherHint': 'Must be a marketplace the system already knows',
     'lg.models': 'Model Numbers',
     'lg.modelsHint': '— one per line',
     'lg.count.one': '1 model number',
@@ -734,10 +725,6 @@ addStrings({
     'lg.submitting': 'Submitting…',
     'lg.generating': 'Generating…',
     'lg.another': 'Generate another batch',
-    'lg.syncPrompts': 'Sync Prompts',
-    'lg.syncing': 'Syncing…',
-    'lg.sync.label': 'Sync Prompts',
-    'lg.sync.hint': 'Publishes the prompt rows of the marketplaces below that are marked to publish but have not gone out yet. The Prompt Assistant\'s Publish button already publishes at once, so this is only a back-up.',
     'lg.retrying': 'Retrying…',
     'lg.viewTable': 'View Table ↗',
     'lg.cancel': 'Cancel',
@@ -756,7 +743,7 @@ addStrings({
     'lg.progress': '{done} of {total} done',
     'lg.progressFailed': '  ·  {n} could not be generated',
     'lg.lostContact': 'Lost contact while checking progress: ',
-    'lg.openAirtable': 'Open results in Airtable',
+    'lg.openTable': 'Open results in Copy Table',
     'lg.doneNote': 'Every cell is editable there. Your edits are kept separately from the original AI output, so re-running a batch will not overwrite them.',
     'lg.confirmCancel': 'Stop this batch? Items already generated are kept; anything still waiting will not be generated.',
     'lg.stopped': 'Stopped. Items already generated were kept — see the table below.',
@@ -766,9 +753,6 @@ addStrings({
     'lg.err.noModels': 'Enter at least one model number.',
     'lg.err.resumeEmpty': 'Paste a Batch Code first.',
     'lg.err.resumeNone': 'No batch found with code "{code}" in the last 200 batches.',
-    'lg.retryHint': ' Click Sync Prompts again to retry.',
-    'lg.sync.noRow': 'No Prompt Manager row for {mp} yet.',
-    'lg.sync.orphans': ' · ⚠ live but no Airtable row: ',
     'lg.multi.toggle': 'Test several marketplaces at once (admin)',
     'lg.multi.hint': 'Each ticked marketplace gets its own batch.',
     'lg.multi.none': 'Tick at least one marketplace.',
@@ -850,7 +834,7 @@ addStrings({
     'lg.coll.modalMixed': 'This data mixes several marketplaces ({list}) and can\'t be saved together. Cancel and handle them separately.',
     'lg.coll.modalCancel': 'Cancel',
     'lg.coll.modalSave': 'Save',
-    'lg.coll.confirmedN': 'Confirmed and saved {n} — synced to Airtable.',
+    'lg.coll.confirmedN': 'Confirmed and saved {n}.',
     'lg.coll.promptKicker': 'Admin',
     'lg.coll.promptSystem': 'Shared System Prompt',
     'lg.coll.promptUser': 'Shared User Template',
@@ -913,15 +897,15 @@ addStrings({
 
 // ---------------------------------------------------------------
 // Only the Supabase URL and anon key live here. The anon key grants
-// nothing on its own — the Airtable token, the OpenAI key and the service
+// nothing on its own — the OpenAI key and the service
 // role key stay server-side in the Edge Function and never reach a browser.
 // ---------------------------------------------------------------
 const SUPABASE_URL = "https://hblbiephzplhcjiyhugd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_jwoSe50x5Ad1s0KWJWbVuQ_vreiZDis"; // 2026-09-15 换成新版 publishable key
 const API = SUPABASE_URL + "/functions/v1/listing-api";
 
-// Shared Airtable view holding the generated rows, opened once a batch finishes.
-const REVIEW_URL = "https://airtable.com/invite/l?inviteId=inv51KQuN2Dmqs6mA&inviteToken=ef65d5fccda179fb86a64500e4f00d9156d73141068b3b0d7f85b36bd46928b9&utm_medium=email&utm_source=product_team&utm_content=transactional-alerts";
+// The Copy Table, where the generated rows are reviewed (opened for one batch once it finishes).
+const reviewUrl = (batchId) => "/review/" + (batchId ? "?batch=" + encodeURIComponent(batchId) : "");
 
 // Every poll is one Edge Function invocation. A 3 minute batch costs ~36
 // calls at this interval; the work itself still costs far more than the
@@ -954,7 +938,7 @@ const ui = {
 };
 
 // Admin multi-marketplace mode: one entry per batch started from a single
-// Generate click. { mp, batchId, batchCode, airtableBatchId, st, error, cancelled, cancelling }
+// Generate click. { mp, batchId, batchCode, st, error, cancelled, cancelling }
 const multi = [];
 
 function repaintLang() {
@@ -1150,8 +1134,8 @@ var tour = initTour({
   steps: [
     { target: "#lgHead", enter: () => tourView("generate"),
       title: { zh: "平台文案生成", en: "Marketplace Copy Generation" },
-      body: { zh: "<p>这个页面做两件事：</p><ul><li><b>Collection Names</b>：给每个平台生成并确认各自的系列名（Collection Name）。</li><li><b>Listing 生成</b>：贴型号、选平台，AI 按该平台提示词写标题、卖点、描述，结果落到 Airtable 供 review。</li></ul><p>导览会先带你走一遍 Collection Names，再回来走 Listing 生成。中间会出现<b>示例数据</b>，只是演示，不会真的提交。</p>",
-              en: "<p>This page does two things:</p><ul><li><b>Collection Names</b> — generate and confirm each marketplace's own collection name.</li><li><b>Listing generation</b> — paste model numbers, pick a marketplace, and the AI writes the title, bullets and description with that marketplace's prompt. Results land in Airtable for review.</li></ul><p>The tour walks Collection Names first, then listing generation. Screens that appear <b>after</b> a click use <b>sample data</b> — it's only a demo, nothing is submitted.</p>" } },
+      body: { zh: "<p>这个页面做两件事：</p><ul><li><b>Collection Names</b>：给每个平台生成并确认各自的系列名（Collection Name）。</li><li><b>Listing 生成</b>：贴型号、选平台，AI 按该平台提示词写标题、卖点、描述，结果进入文案表（Copy Table）供审核。</li></ul><p>导览会先带你走一遍 Collection Names，再回来走 Listing 生成。中间会出现<b>示例数据</b>，只是演示，不会真的提交。</p>",
+              en: "<p>This page does two things:</p><ul><li><b>Collection Names</b> — generate and confirm each marketplace's own collection name.</li><li><b>Listing generation</b> — paste model numbers, pick a marketplace, and the AI writes the title, bullets and description with that marketplace's prompt. Results land in the Copy Table for review.</li></ul><p>The tour walks Collection Names first, then listing generation. Screens that appear <b>after</b> a click use <b>sample data</b> — it's only a demo, nothing is submitted.</p>" } },
     { target: "#auth", enter: () => tourView("generate"),
       title: { zh: "先登录", en: "Sign in first" },
       body: { zh: "用公司账号邮箱 + 密码登录。生成名字、生成文案这些会写入数据的操作都需要登录。", en: "Sign in with your company email and password. Anything that writes data — generating names or copy — needs you to be signed in." } },
@@ -1203,7 +1187,7 @@ var tour = initTour({
       body: { zh: "Collection 名字备好了，回到 <b>Generate</b> 写 listing 文案。", en: "With collection names ready, switch back to <b>Generate</b> to write the listing copy." } },
     { target: "#mpCol", enter: () => tourView("generate", { models: true }), section: TOUR_SEC_GENERATE,
       title: { zh: "选平台", en: "Pick a marketplace" },
-      body: { zh: "每个平台用<b>各自的提示词和字数规则</b>（在 Airtable 的 Prompt Manager 里维护）。选错平台，文案格式就不对。", en: "Each marketplace uses <b>its own prompt and word-count rules</b> (maintained in the Airtable Prompt Manager). Pick the wrong one and the copy comes out in the wrong format." } },
+      body: { zh: "每个平台用<b>各自的提示词和字数规则</b>（在 Prompt Manager 里维护）。选错平台，文案格式就不对。", en: "Each marketplace uses <b>its own prompt and word-count rules</b> (maintained in the Prompt Manager). Pick the wrong one and the copy comes out in the wrong format." } },
     { target: "#models", enter: () => tourView("generate", { models: true }), demo: true, section: TOUR_SEC_GENERATE,
       title: { zh: "贴型号", en: "Paste model numbers" },
       body: { zh: "<p><b>一行一个</b>，可以直接从 Excel 整列复制。右上角实时显示识别到几个。</p><p>系统会从产品库取这些型号的资料，再交给 AI 写。</p>", en: "<p><b>One per line</b> — paste a whole Excel column. The counter above shows how many were recognised.</p><p>The system pulls each model's product data from the catalog and hands it to the AI.</p>" } },
@@ -1218,13 +1202,13 @@ var tour = initTour({
       body: { zh: "<p>顶部是<b>批次号</b>和进度条；下面每个型号一行，状态从「等待」变成「完成」，并显示生成的产品名。</p><p>可以放心留着页面等；中途想停，点右上的<b>取消</b>。</p>", en: "<p>The top shows the <b>batch code</b> and a progress bar; each model gets a row that goes from Waiting to Done, with the generated product name.</p><p>Feel free to leave the page open; to stop midway, hit <b>Cancel</b> at the top right.</p>" } },
     { target: "#progressCard", enter: () => { tourView("generate", { models: true }); tourMockProgress(true); }, demo: true, section: TOUR_SEC_GENERATE,
       title: { zh: "完成，以及失败的情况", en: "Done — and failures" },
-      body: { zh: "<p>全部跑完标题会变成「完成」。失败的型号会标红并写明原因（比如产品库里没有这个型号），其余照常生成，改好后可以单独再跑。</p><p>下方是<b>打开 Airtable</b> 的按钮。</p>", en: "<p>When everything has run the title becomes Complete. A failed model is marked red with the reason (e.g. not in the catalog); the others are unaffected, and you can re-run just that one after fixing it.</p><p>The <b>Open Airtable</b> button sits at the bottom.</p>" } },
+      body: { zh: "<p>全部跑完标题会变成「完成」。失败的型号会标红并写明原因（比如产品库里没有这个型号），其余照常生成，改好后可以单独再跑。</p><p>下方是<b>在文案表里打开结果</b>的按钮。</p>", en: "<p>When everything has run the title becomes Complete. A failed model is marked red with the reason (e.g. not in the catalog); the others are unaffected, and you can re-run just that one after fixing it.</p><p>The <b>Open results in Copy Table</b> button sits at the bottom.</p>" } },
     { target: "#doneFoot", enter: () => { tourView("generate", { models: true }); tourMockProgress(true); }, demo: true, section: TOUR_SEC_GENERATE,
-      title: { zh: "去 Airtable 审核", en: "Review in Airtable" },
-      body: { zh: "生成的文案都在 Airtable 表里。逐条检查、修改，确认无误再进入后续上架流程。", en: "All generated copy lives in the Airtable table. Check and edit each listing before it moves on to publishing." } },
+      title: { zh: "去文案表审核", en: "Review in the Copy Table" },
+      body: { zh: "生成的文案都在文案表（Copy Table）里。逐条检查、修改，确认无误再批准。", en: "All generated copy lives in the Copy Table. Check and edit each listing there, then approve it." } },
     { target: 'a.btn-link[data-i18n="lg.viewTable"]', enter: () => tourView("generate", { models: true }), section: TOUR_SEC_GENERATE,
       title: { zh: "随时查看表格", en: "Open the table any time" },
-      body: { zh: "不用等生成，也可以随时点这里直接打开 Airtable 结果表。", en: "You don't have to wait for a run — open the Airtable results table any time from here." } },
+      body: { zh: "不用等生成，也可以随时点这里直接打开文案表。", en: "You don't have to wait for a run — open the Copy Table any time from here." } },
     { target: "#resumeCard", enter: () => tourView("generate", { models: true }), section: TOUR_SEC_GENERATE,
       title: { zh: "找回一批任务", en: "Resume a batch" },
       body: { zh: "页面刷新或关掉了？输入批次号（Batch Code）就能重新看到那批的进度。", en: "Refreshed or closed the page? Enter the Batch Code to see that batch's progress again." } },
@@ -1656,8 +1640,8 @@ function render(st) {
   if (st.pending === 0) {
     if (!ui.cancelled) setProgressTitle("lg.complete");
     $("doneFoot").innerHTML =
-      '<a class="btn-link" href="' + REVIEW_URL + '" target="_blank" rel="noopener">' +
-      t("lg.openAirtable") + "</a>" +
+      '<a class="btn-link" href="' + reviewUrl(currentBatchId) + '" target="_blank" rel="noopener">' +
+      t("lg.openTable") + "</a>" +
       '<div style="margin-top:12px">' + t("lg.doneNote") + "</div>";
     return true;
   }
@@ -1676,10 +1660,9 @@ function esc(s) {
 // whatever was still in #models *and* reloaded the page).
 let batchDone = false;
 // Set once "start" (or a resume) returns, read by the Cancel button so it can
-// send both IDs back — Supabase owns the actual stop, the Airtable patch is
-// best-effort so a batch mirrored there doesn't sit forever on "Processing".
+// tell the server which batch to stop.
 let currentBatchId = null;
-// Every model's result of the batch on screen, as a CSV built from Supabase (Airtable is not needed).
+// Every model's result of the batch on screen, as a CSV built from Supabase.
 document.addEventListener("click", async (e) => {
   const btn = e.target.closest && e.target.closest("#downloadResults");
   if (!btn || !currentBatchId) return;
@@ -1695,7 +1678,6 @@ document.addEventListener("click", async (e) => {
     btn.disabled = false; btn.textContent = label;
   }
 });
-let currentAirtableBatchId = "";
 // Flips true the moment Cancel is clicked so the in-flight tick() loop's
 // next iteration exits instead of racing the cancel call and overwriting
 // its "Cancelled" status back to "Working...".
@@ -1706,8 +1688,8 @@ let cancelRequested = false;
 // finishes or is cancelled. The "Resume a batch" box covers the case this
 // is empty (private browsing, a different browser, someone else's batch).
 const ACTIVE_BATCH_KEY = "activeBatch";
-function saveActiveBatch(batchId, batchCode, airtableBatchId) {
-  try { localStorage.setItem(ACTIVE_BATCH_KEY, JSON.stringify({ batchId, batchCode, airtableBatchId })); } catch { /* private mode */ }
+function saveActiveBatch(batchId, batchCode) {
+  try { localStorage.setItem(ACTIVE_BATCH_KEY, JSON.stringify({ batchId, batchCode })); } catch { /* private mode */ }
 }
 function clearActiveBatch() {
   try { localStorage.removeItem(ACTIVE_BATCH_KEY); } catch { /* private mode */ }
@@ -1715,9 +1697,8 @@ function clearActiveBatch() {
 
 // Switches the page into "a batch is running" state — shared by a fresh
 // Generate submission and by resuming one after a refresh.
-function enterProgressMode(batchId, batchCode, airtableBatchId) {
+function enterProgressMode(batchId, batchCode) {
   currentBatchId = batchId;
-  currentAirtableBatchId = airtableBatchId || "";
   cancelRequested = false;
   ui.cancelled = false;
   ui.status = null;
@@ -1744,7 +1725,7 @@ function enterProgressMode(batchId, batchCode, airtableBatchId) {
 // minutes and any single request would time out first.
 function pollBatch(batchId) {
   // A batch whose background worker died stops moving; restart it after a few quiet minutes.
-  const watch = stallWatch({ call, batchId, airtableBatchId: currentAirtableBatchId, createdBy: createdByName() });
+  const watch = stallWatch({ call, batchId, createdBy: createdByName() });
   const tick = async () => {
     if (cancelRequested) return; // the Cancel handler now owns the UI
     try {
@@ -1780,9 +1761,8 @@ $("cancelBatch").addEventListener("click", async () => {
 
   try {
     await call({
-      action: "cancel",
+            action: "cancel",
       batch_id: currentBatchId,
-      airtable_batch_id: currentAirtableBatchId,
     });
     clearActiveBatch();
     ui.cancelled = true;
@@ -1857,15 +1837,8 @@ $("go").addEventListener("click", async () => {
       created_by: createdBy,
     });
 
-    enterProgressMode(res.batch_id, res.batch_code, res.airtable_batch_id);
-    saveActiveBatch(res.batch_id, res.batch_code, res.airtable_batch_id);
-
-    // A failed Airtable write does not stop generation — Supabase already has
-    // the batch and the copy. Show it as a warning, not as a failure.
-    if (res.airtable_warning) {
-      $("warn").textContent = res.airtable_warning;
-      $("warn").classList.remove("hidden");
-    }
+    enterProgressMode(res.batch_id, res.batch_code);
+    saveActiveBatch(res.batch_id, res.batch_code);
 
     pollBatch(res.batch_id);
 
@@ -1947,7 +1920,7 @@ function renderMulti() {
     const cancelBtn = !done && !m.cancelled
       ? `<button type="button" class="mb-cancel" data-cancel="${i}"${m.cancelling ? " disabled" : ""}>${t(m.cancelling ? "lg.cancelling" : "lg.cancel")}</button>` : "";
     const link = done || m.cancelled
-      ? `<a class="btn-link" href="${REVIEW_URL}" target="_blank" rel="noopener">${t("lg.openAirtable")}</a>` : "";
+      ? `<a class="btn-link" href="${reviewUrl(m.batchId)}" target="_blank" rel="noopener">${t("lg.openTable")}</a>` : "";
     return `<div class="mb"><div class="mb-head"><span><strong>${esc(m.mp)}</strong> ` +
       `<span class="hint mono">${esc(m.batchCode)}</span></span>${cancelBtn}</div>` +
       `<div class="bar"><i style="width:${pct}%"></i></div><div class="hint">${esc(line)}</div>` +
@@ -1964,7 +1937,7 @@ $("multiCard").addEventListener("click", async (e) => {
   if (!m || m.cancelling || !confirm(t("lg.confirmCancel"))) return;
   m.cancelling = true; renderMulti();
   try {
-    await call({ action: "cancel", batch_id: m.batchId, airtable_batch_id: m.airtableBatchId });
+    await call({ action: "cancel", batch_id: m.batchId });
     m.cancelled = true;
   } catch (err) {
     $("formErr").textContent = t("lg.cancelFail") + err.message;
@@ -1981,7 +1954,7 @@ function finishMulti() {
 }
 
 function pollMulti(m) {
-  const watch = stallWatch({ call, batchId: m.batchId, airtableBatchId: m.airtableBatchId, createdBy: createdByName() });
+  const watch = stallWatch({ call, batchId: m.batchId, createdBy: createdByName() });
   const tick = async () => {
     if (m.cancelled) return;
     try {
@@ -2007,15 +1980,14 @@ async function runMulti(marketplaces, models, createdBy) {
   $("progressCard").classList.add("hidden");
   batchDone = false;
 
-  // One at a time: each "start" writes a batch row to Airtable too, and
-  // firing them all at once risks tripping Airtable's per-base rate limit.
+  // One at a time, so the server is not hit with several starts at once.
   for (const mp of marketplaces) {
     const m = { mp, started: false };
     multi.push(m);
     renderMulti();
     try {
       const res = await call({ action: "start", marketplace: mp, model_numbers: models, created_by: createdBy });
-      Object.assign(m, { batchId: res.batch_id, batchCode: res.batch_code, airtableBatchId: res.airtable_batch_id, warning: res.airtable_warning || "" });
+      Object.assign(m, { batchId: res.batch_id, batchCode: res.batch_code });
       m.started = true;
       renderMulti();
       pollMulti(m);
@@ -2078,7 +2050,7 @@ $("resumeBatch").addEventListener("click", async () => {
   try {
     const st = await call({ action: "status", batch_id: saved.batchId });
     if (st.pending > 0) {
-      enterProgressMode(saved.batchId, saved.batchCode, saved.airtableBatchId);
+      enterProgressMode(saved.batchId, saved.batchCode);
       pollBatch(saved.batchId);
     } else {
       clearActiveBatch();
@@ -2145,7 +2117,7 @@ $("createBundleMasters").addEventListener("click", async () => {
 // marketplace at a time, tick which collections need a name generated
 // (ones that already have one for this marketplace start unticked), ask
 // the AI, let the person review/edit inline, then confirm to save to
-// Supabase and push to the "Marketplace Collection Names" Airtable table.
+// Supabase.
 // A confirmed name can never collide with another collection's name on the
 // same marketplace — the backend retries the AI on a collision and
 // re-checks again at confirm time (sql/77's comment covers the schema).
@@ -2435,7 +2407,6 @@ async function saveCollItems(items) {
         data.rejected.map((r) => esc(`${r.collection_name}: ${r.reason}`)).join("<br>")
       }</div>`);
     }
-    if (data.airtable_warning) lines.push(`<div class="warn" style="margin-top:8px">${esc(data.airtable_warning)}</div>`);
     $("collConfirmResult").innerHTML = lines.join("");
     $("collConfirmResult").classList.remove("hidden");
   } catch (e) {

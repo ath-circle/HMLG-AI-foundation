@@ -109,9 +109,7 @@
     border:1px solid color-mix(in srgb,var(--bad) 35%,transparent);
     color:var(--bad); padding:12px 14px; border-radius:8px; font-size:13.5px;
   }
-  /* A warning means the copy was generated but something downstream of the
-     work — usually the Airtable write — did not go through. Visually distinct
-     from .err so it does not read as "your batch failed". */
+  /* A warning means the batch ran but something around it needs a look. Visually distinct from .err so it does not read as "your batch failed". */
   .warn{
     background:var(--warn-soft);
     border:1px solid color-mix(in srgb,var(--warn) 40%,transparent);
@@ -166,7 +164,7 @@
   <div id="wgHead">
     <p class="kicker" data-i18n="wg.kicker">Listing Automation</p>
     <h1 data-i18n="wg.title">Wholesale Copy Generation</h1>
-    <p class="sub" data-i18n="wg.sub">Paste model numbers and the AI writes the website-wholesale listing copy. Results land in Airtable for review.</p>
+    <p class="sub" data-i18n="wg.sub">Paste model numbers and the AI writes the website-wholesale listing copy. Review the results in Copy Table.</p>
   </div>
 
   <div class="card hidden" id="signedOutCard" style="margin-top:26px" data-i18n="wg.signIn.body">Sign in at the top right to use the Wholesale Content Generation — it is for editor and admin accounts; admin also gets the Payload Viewer.</div>
@@ -204,7 +202,7 @@
 
     <div style="margin-top:16px">
       <button id="go"></button>
-      <a href="https://airtable.com/invite/l?inviteId=inv51KQuN2Dmqs6mA&inviteToken=ef65d5fccda179fb86a64500e4f00d9156d73141068b3b0d7f85b36bd46928b9&utm_medium=email&utm_source=product_team&utm_content=transactional-alerts" target="_blank" rel="noopener" class="btn-link" data-i18n="wg.viewTable" style="margin-left:8px;background:var(--panel);color:var(--ink);border:1px solid var(--line);font-size:14px;padding:10px 18px">View Table &#8599;</a>
+      <a href="/review/" target="_blank" rel="noopener" class="btn-link" data-i18n="wg.viewTable" style="margin-left:8px;background:var(--panel);color:var(--ink);border:1px solid var(--line);font-size:14px;padding:10px 18px">View Table &#8599;</a>
     </div>
     <div id="formErr" class="err hidden" style="margin-top:14px"></div>
   </div>
@@ -314,7 +312,7 @@ addStrings({
     'wg.guide': '使用说明',
     'wg.kicker': '文案自动化',
     'wg.title': 'Wholesale 文案生成',
-    'wg.sub': '粘贴型号，AI 帮你写 website-wholesale 的 listing 文案，结果会写进 Airtable 等你审核。「内容导入」标签页把每月的 New Arrival 文案和 New Template 属性存进数据库，「导出生成内容」标签页再把它们导出成 Excel。',
+    'wg.sub': '粘贴型号，AI 帮你写 website-wholesale 的 listing 文案，结果在「文案表」(Copy Table) 里审核。「内容导入」标签页把每月的 New Arrival 文案和 New Template 属性存进数据库，「导出生成内容」标签页再把它们导出成 Excel。',
     'wg.signIn.body': '右上角登录后才能使用 Wholesale Content Generation——只有 editor 和 admin 账号可以用；admin 还能看到 Payload 查看器。',
     'wg.noAccess': '你的账号不能使用 Wholesale Content Generation——只有 editor 和 admin 账号可以用。需要的话请找 admin 开通 editor 权限。',
     'wg.resume': '恢复批次',
@@ -331,11 +329,7 @@ addStrings({
     'wg.submitting': '提交中…',
     'wg.generating': '生成中…',
     'wg.another': '再生成一批',
-    'wg.syncPrompts': '同步提示词',
-    'wg.syncing': '同步中…',
     'wg.retrying': '重试中…',
-    'wg.sync.label': '同步提示词',
-    'wg.sync.hint': '把 Airtable Prompt Manager 里 website-wholesale 已勾「Publish」的改动发布生效——不点这里不会自动生效。',
     'wg.viewTable': '查看表格 ↗',
     'wg.cancel': '取消',
     'wg.dl': '下载结果 (CSV)',
@@ -373,7 +367,7 @@ addStrings({
     'wg.coll.st.PENDING': '等待中',
     'wg.coll.st.FAILED': '没写成',
     'wg.lostContact': '查询进度时断开连接：',
-    'wg.openAirtable': '在 Airtable 里打开结果',
+    'wg.openTable': '在文案表里打开结果',
     'wg.doneNote': '那里的每个单元格都可以直接编辑。你的修改会和 AI 原始输出分开保存，所以重新跑同一批不会覆盖它们。',
     'wg.confirmCancel': '要停止这个批次吗？已经生成的会保留，还在等待的不会再生成。',
     'wg.stopped': '已停止。已生成的内容保留在下面的表格里。',
@@ -381,9 +375,6 @@ addStrings({
     'wg.err.noModels': '请至少输入一个型号。',
     'wg.err.resumeEmpty': '请先粘贴 Batch Code。',
     'wg.err.resumeNone': '最近 200 个 website-wholesale 批次里没有代码为“{code}”的批次。',
-    'wg.retryHint': ' 请再点一次“同步提示词”重试。',
-    'wg.sync.noRow': 'website-wholesale 还没有 Prompt Manager 记录。',
-    'wg.sync.orphans': ' · ⚠ Supabase 里仍在用，但 Airtable 里已没有对应行：',
     'wg.tab.generate': '生成',
     'wg.tab.export': '导出生成内容',
     'wg.tab.content': '内容导入',
@@ -427,7 +418,7 @@ addStrings({
     'wg.guide': 'Guide',
     'wg.kicker': 'Listing Automation',
     'wg.title': 'Wholesale Copy Generation',
-    'wg.sub': 'Paste model numbers and the AI writes the website-wholesale listing copy. Results land in Airtable for review. The Content Import tab saves each month\'s New Arrival copy and New Template attributes into the database; the Export Generated Content tab exports them back to Excel.',
+    'wg.sub': 'Paste model numbers and the AI writes the website-wholesale listing copy. Review the results in Copy Table. The Content Import tab saves each month\'s New Arrival copy and New Template attributes into the database; the Export Generated Content tab exports them back to Excel.',
     'wg.signIn.body': 'Sign in at the top right to use the Wholesale Content Generation — it is for editor and admin accounts; admin also gets the Payload Viewer.',
     'wg.noAccess': "Your account can't use the Wholesale Content Generation — it is for editor and admin accounts. Ask an admin for editor access.",
     'wg.resume': 'Resume a batch',
@@ -444,11 +435,7 @@ addStrings({
     'wg.submitting': 'Submitting…',
     'wg.generating': 'Generating…',
     'wg.another': 'Generate another batch',
-    'wg.syncPrompts': 'Sync Prompts',
-    'wg.syncing': 'Syncing…',
     'wg.retrying': 'Retrying…',
-    'wg.sync.label': 'Sync Prompts',
-    'wg.sync.hint': 'Publishes whatever is ticked "Publish" in Airtable\'s Prompt Manager for website-wholesale — nothing takes effect on its own.',
     'wg.viewTable': 'View Table ↗',
     'wg.cancel': 'Cancel',
     'wg.dl': 'Download results (CSV)',
@@ -486,7 +473,7 @@ addStrings({
     'wg.coll.st.PENDING': 'Waiting',
     'wg.coll.st.FAILED': 'Could not be written',
     'wg.lostContact': 'Lost contact while checking progress: ',
-    'wg.openAirtable': 'Open results in Airtable',
+    'wg.openTable': 'Open results in Copy Table',
     'wg.doneNote': 'Every cell is editable there. Your edits are kept separately from the original AI output, so re-running a batch will not overwrite them.',
     'wg.confirmCancel': 'Stop this batch? Items already generated are kept; anything still waiting will not be generated.',
     'wg.stopped': 'Stopped. Items already generated were kept — see the table below.',
@@ -494,9 +481,6 @@ addStrings({
     'wg.err.noModels': 'Enter at least one model number.',
     'wg.err.resumeEmpty': 'Paste a Batch Code first.',
     'wg.err.resumeNone': 'No website-wholesale batch found with code "{code}" in the last 200.',
-    'wg.retryHint': ' Click Sync Prompts again to retry.',
-    'wg.sync.noRow': 'No Prompt Manager row for website-wholesale yet.',
-    'wg.sync.orphans': ' · ⚠ live but no Airtable row: ',
     'wg.tab.generate': 'Generate',
     'wg.tab.export': 'Export Generated Content',
     'wg.tab.content': 'Content Import',
@@ -541,12 +525,11 @@ addStrings({
 // ---------------------------------------------------------------
 // This page is a separate front end over the same listing-api the Listing
 // Generator uses — the backend treats "website-wholesale" as just another
-// marketplace (a custom one: it must exist as a Marketplace option in
-// Airtable, and have a Prompt Manager row). All that is different here is
+// marketplace (one of the permanent custom ones). All that is different here is
 // that the marketplace is fixed, and nothing else (Upload Catalog, Collection
 // Names, the other marketplaces) is reachable from this page.
-// Only the Supabase URL and anon key live here; the Airtable token, the
-// OpenAI key and the service role key stay server-side in the Edge Function.
+// Only the Supabase URL and anon key live here; the OpenAI key and the
+// service role key stay server-side in the Edge Function.
 // ---------------------------------------------------------------
 const MARKETPLACE = "website-wholesale";
 const SUPABASE_URL = "https://hblbiephzplhcjiyhugd.supabase.co";
@@ -554,8 +537,8 @@ const SUPABASE_ANON_KEY = "sb_publishable_jwoSe50x5Ad1s0KWJWbVuQ_vreiZDis";
 const API = SUPABASE_URL + "/functions/v1/listing-api";
 const CONTENT_API = SUPABASE_URL + "/functions/v1/import-content";
 
-// Shared Airtable view holding the generated rows, opened once a batch finishes.
-const REVIEW_URL = "https://airtable.com/invite/l?inviteId=inv51KQuN2Dmqs6mA&inviteToken=ef65d5fccda179fb86a64500e4f00d9156d73141068b3b0d7f85b36bd46928b9&utm_medium=email&utm_source=product_team&utm_content=transactional-alerts";
+// The Copy Table, where the generated rows are reviewed (opened for one batch once it finishes).
+const reviewUrl = (batchId) => "/review/" + (batchId ? "?batch=" + encodeURIComponent(batchId) : "");
 
 // Every poll is one Edge Function invocation.
 const POLL_MS = 5000;
@@ -630,7 +613,7 @@ var tour = initTour({
   steps: [
     { target: "#wgHead", enter: viewGenerate, section: TOUR_SEC_GENERATE,
       title: { zh: "Wholesale 文案生成", en: "Wholesale Copy Generation" },
-      body: { zh: "<p>贴型号，AI 按 <b>website-wholesale</b> 的提示词写标题、卖点、描述，结果落到 Airtable 供 review。</p>", en: "<p>Paste model numbers and the AI writes the title, bullets and description with the <b>website-wholesale</b> prompt. Results land in Airtable for review.</p>" } },
+      body: { zh: "<p>贴型号，AI 按 <b>website-wholesale</b> 的提示词写标题、卖点、描述，结果进入文案表（Copy Table）供审核。</p>", en: "<p>Paste model numbers and the AI writes the title, bullets and description with the <b>website-wholesale</b> prompt. Results land in the Copy Table for review.</p>" } },
     { target: "#auth", enter: viewGenerate, section: TOUR_SEC_GENERATE,
       title: { zh: "先登录", en: "Sign in first" },
       body: { zh: "用公司账号邮箱 + 密码登录。生成文案会写入数据，需要登录。", en: "Sign in with your company email and password. Generating copy writes data, so you need to be signed in." } },
@@ -648,7 +631,7 @@ var tour = initTour({
       body: { zh: "页面刷新或关掉了？输入批次号（Batch Code）就能重新看到那批的进度。", en: "Refreshed or closed the page? Enter the Batch Code to see that batch's progress again." } },
     { target: "#tabAdmin", enter: viewGenerate, section: TOUR_SEC_GENERATE,
       title: { zh: "Payload 查看器（admin）", en: "Payload Viewer (admin)" },
-      body: { zh: "查看每条实际发给 AI 的内容（Content Plan 里有 AI 选的属性）、每个 collection 分组（Call 0）的结果和它的共用提示词，<b>导出本批 CSV</b>（每个型号一行：Call 1 的状态和待复核原因、AI 选的属性、文案，再加上这里能看到的全部内容——Content Plan、两次调用的 Config、System Prompt、User Message 和原始返回，「Needs attention」列标出要人看的型号），以及<b>同步提示词</b>：在 Airtable 改完 website-wholesale 的 Prompt 并勾「Publish」后，要点这里的同步才会生效。", en: "See exactly what was sent to the AI per item (the Content Plan holds the AI's attribute picks), each collection group's result (Call 0) with its shared prompt, <b>Export batch CSV</b> (one row per model: Call 1's status and review reasons, the AI's attribute picks, the copy, plus everything shown here - the Content Plan and each call's Config, System Prompt, User Message and raw response - and a &ldquo;Needs attention&rdquo; column for the models a person should look at), and <b>Sync Prompts</b>: after editing the website-wholesale prompt in Airtable and ticking Publish, click Sync here for it to take effect." } },
+      body: { zh: "查看每条实际发给 AI 的内容（Content Plan 里有 AI 选的属性）、每个 collection 分组（Call 0）的结果和它的共用提示词，<b>导出本批 CSV</b>（每个型号一行：Call 1 的状态和待复核原因、AI 选的属性、文案，再加上这里能看到的全部内容——Content Plan、两次调用的 Config、System Prompt、User Message 和原始返回，「Needs attention」列标出要人看的型号）。", en: "See exactly what was sent to the AI per item (the Content Plan holds the AI's attribute picks), each collection group's result (Call 0) with its shared prompt, <b>Export batch CSV</b> (one row per model: Call 1's status and review reasons, the AI's attribute picks, the copy, plus everything shown here - the Content Plan and each call's Config, System Prompt, User Message and raw response - and a &ldquo;Needs attention&rdquo; column for the models a person should look at)." } },
 
     // ---- Export Generated Content ----
     { target: "#tabExport", enter: viewExport, section: TOUR_SEC_EXPORT,
@@ -1015,8 +998,8 @@ function render(st) {
   if (st.pending === 0) {
     if (!ui.cancelled) setProgressTitle("wg.complete");
     $("doneFoot").innerHTML =
-      '<a class="btn-link" href="' + REVIEW_URL + '" target="_blank" rel="noopener">' +
-      t("wg.openAirtable") + "</a>" +
+      '<a class="btn-link" href="' + reviewUrl(currentBatchId) + '" target="_blank" rel="noopener">' +
+      t("wg.openTable") + "</a>" +
       '<div style="margin-top:12px">' + t("wg.doneNote") + "</div>";
     return true;
   }
@@ -1027,10 +1010,9 @@ function render(st) {
 // The button reuses one element and one listener for both states.
 let batchDone = false;
 // Set once "start" (or a resume) returns, read by the Cancel button so it can
-// send both IDs back — Supabase owns the actual stop, the Airtable patch is
-// best-effort so a batch mirrored there doesn't sit forever on "Processing".
+// tell the server which batch to stop.
 let currentBatchId = null;
-// Every model's result of the batch on screen, as a CSV built from Supabase (Airtable is not needed).
+// Every model's result of the batch on screen, as a CSV built from Supabase.
 document.addEventListener("click", async (e) => {
   const btn = e.target.closest && e.target.closest("#downloadResults");
   if (!btn || !currentBatchId) return;
@@ -1046,7 +1028,6 @@ document.addEventListener("click", async (e) => {
     btn.disabled = false; btn.textContent = label;
   }
 });
-let currentAirtableBatchId = "";
 // Flips true the moment Cancel is clicked so the in-flight tick() loop's next
 // iteration exits instead of racing the cancel call.
 let cancelRequested = false;
@@ -1055,8 +1036,8 @@ let cancelRequested = false;
 // track of it. Its own key (not "activeBatch"): the Product Content Generation is on
 // the same origin and would otherwise pick up — and clear — this page's batch.
 const ACTIVE_BATCH_KEY = "activeBatch:" + MARKETPLACE;
-function saveActiveBatch(batchId, batchCode, airtableBatchId) {
-  try { localStorage.setItem(ACTIVE_BATCH_KEY, JSON.stringify({ batchId, batchCode, airtableBatchId })); } catch { /* private mode */ }
+function saveActiveBatch(batchId, batchCode) {
+  try { localStorage.setItem(ACTIVE_BATCH_KEY, JSON.stringify({ batchId, batchCode })); } catch { /* private mode */ }
 }
 function clearActiveBatch() {
   try { localStorage.removeItem(ACTIVE_BATCH_KEY); } catch { /* private mode */ }
@@ -1069,9 +1050,8 @@ function setFormLocked(locked) {
 
 // Switches the page into "a batch is running" state — shared by a fresh
 // Generate submission and by resuming one after a refresh.
-function enterProgressMode(batchId, batchCode, airtableBatchId) {
+function enterProgressMode(batchId, batchCode) {
   currentBatchId = batchId;
-  currentAirtableBatchId = airtableBatchId || "";
   cancelRequested = false;
   ui.cancelled = false;
   ui.status = null;
@@ -1101,7 +1081,7 @@ function leaveProgressMode() {
 // minutes and any single request would time out first.
 function pollBatch(batchId) {
   // A batch whose background worker died stops moving; restart it after a few quiet minutes.
-  const watch = stallWatch({ call, batchId, airtableBatchId: currentAirtableBatchId, createdBy: createdByName() });
+  const watch = stallWatch({ call, batchId, createdBy: createdByName() });
   const tick = async () => {
     if (cancelRequested) return; // the Cancel handler now owns the UI
     try {
@@ -1132,9 +1112,8 @@ $("cancelBatch").addEventListener("click", async () => {
 
   try {
     await call({
-      action: "cancel",
+            action: "cancel",
       batch_id: currentBatchId,
-      airtable_batch_id: currentAirtableBatchId,
     });
     clearActiveBatch();
     ui.cancelled = true;
@@ -1178,15 +1157,8 @@ $("go").addEventListener("click", async () => {
       created_by: createdByName(),
     });
 
-    enterProgressMode(res.batch_id, res.batch_code, res.airtable_batch_id);
-    saveActiveBatch(res.batch_id, res.batch_code, res.airtable_batch_id);
-
-    // A failed Airtable write does not stop generation — Supabase already has
-    // the batch and the copy. Show it as a warning, not as a failure.
-    if (res.airtable_warning) {
-      $("warn").textContent = res.airtable_warning;
-      $("warn").classList.remove("hidden");
-    }
+    enterProgressMode(res.batch_id, res.batch_code);
+    saveActiveBatch(res.batch_id, res.batch_code);
 
     pollBatch(res.batch_id);
   } catch (e) {
@@ -1246,7 +1218,7 @@ $("resumeBatch").addEventListener("click", async () => {
   try {
     const st = await call({ action: "status", batch_id: saved.batchId });
     if (st.pending > 0) {
-      enterProgressMode(saved.batchId, saved.batchCode, saved.airtableBatchId);
+      enterProgressMode(saved.batchId, saved.batchCode);
       pollBatch(saved.batchId);
     } else {
       clearActiveBatch();
