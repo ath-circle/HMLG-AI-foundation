@@ -99,6 +99,9 @@ GRANT ALL ON SCHEMA public TO postgres, anon, authenticated, service_role;
 
 ## 灾难恢复：这个 git repo 到底能复现到什么程度
 
+> **2026-11-24：Airtable 已经不用了**（listing-api v136 起不再读写 Airtable，`sql/180` 删掉了镜像表，密钥已删）。下面表里 Airtable 的几行、
+> “重建 Airtable base 后最大的坑”和 `disaster_recovery.py` 里的 Airtable 阶段都是历史；重建只需要 Supabase 和 Cloudflare 那几行。
+
 **数据本身不在恢复范围内**——`product_info_master` 等表的实际业务数据丢了就丢了，
 由另一套 ERP 重新导入，不指望 git。以下说的是"结构和配置"能不能凭 git 复现。
 
@@ -110,7 +113,7 @@ GRANT ALL ON SCHEMA public TO postgres, anon, authenticated, service_role;
 | Supabase 项目本身的密钥/环境变量 | ❌ 不在 git（`.env` 被 gitignore，从没提交过，已核实） | 只能凭记忆/密码管理器重新配置到 Supabase 后台的 Edge Function Secrets |
 | Airtable base 结构（表/字段/类型/单选项列表） | ✅ `airtable-backup/schema.json` | 人工按 JSON 内容在新 base 里重建——**Airtable 没有"从 JSON 建 base"的一键导入**，这个文件是重建时对照的清单，不是能直接喂给 Airtable 的安装包 |
 | Prompt Manager 实际内容（每个平台的 System Prompt / User Template / Validation Rules / Scope） | ✅ `airtable-backup/prompt-manager.json` | 同上，人工把内容抄回新表 |
-| Taxonomy / Fact / Attribute Fields 三张参考表 | ✅ `airtable-backup/*-fields.json` | Taxonomy 还能靠 `scripts/setup_18_push_taxonomy.ps1` 从 Supabase 现有数据重新生成；Fact/Attribute 没有生成脚本，只能照 JSON 手动重建 |
+| Taxonomy / Fact / Attribute Fields 三张参考表 | ✅ `airtable-backup/*-fields.json` | 历史存档（Airtable 已不用，原来的 setup_18 推送脚本已删除） |
 | Cloudflare Pages 项目本身（项目名、自定义域名绑定） | ❌ | `wrangler pages project create` 之后手动重新绑域名 |
 | Supabase 里的配置：字段规则（field_prompt_rules）、品牌语气、选择规则、类目偏好、合规规则、prompt_ref 两张字段清单、ERP 翻译表（erp_field_map / erp_value_map / erp_category_map）、set_rollup_fields、pim_taxonomy、共用的 collection 提示词/extract 配置/app_settings，以及字段规则的每个已发布版本 | ✅ `airtable-backup/field-config.json` + `airtable-backup/field-prompt-versions.json` | `python scripts/export_config_backup.py --restore` 灌回去（按主键 upsert，不会发布、不会部署；已存在的版本不覆盖） |
 

@@ -2,6 +2,10 @@
 """disaster_recovery.py — rebuild a fresh Supabase project + Airtable base +
 Cloudflare Pages project from this git repo, end to end.
 
+NOTE (2026-11-24): Airtable is no longer used by the system (listing-api v136, sql/180). The Airtable phases
+(3-4 and the id patching that follows them) rebuild a base nothing reads; they have not been cut out only because
+that cannot be tested without creating a real project. A rebuild today needs just the Supabase and Cloudflare parts.
+
 WHAT THIS DOES NOT COVER (see sql/00_README.md's "灾难恢复" section for the
 full picture): actual business data (product_info_master, batches, etc. -
 re-import from ERP instead), Airtable view filter/sort configuration

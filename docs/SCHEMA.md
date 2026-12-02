@@ -1,5 +1,9 @@
 # Supabase schema context
 
+> **Airtable removed 2026-11-24 (listing-api v136, sql/180):** the Airtable base, the `generation_items` / `generation_batches`
+> mirror tables, the Airtable sync and `save_reviewed` are gone; everything below that describes them is history. Generation
+> and review now live only in Supabase (the Copy Table is the review screen). The current description is `handoff/00-START-HERE.md`.
+>
 > **Removed 2026-11-24 (sql/178):** the Prompt Assistant (`web/prompt-assistant/`, `supabase/functions/prompt-assistant`,
 > `scripts/prompt-assistant/`), the `sync-prompts` Edge Function, listing-api's `sync_prompts` action, the tables
 > `prompt_assistant_docs`, `prompt_rows`, `prompt_settings` and the functions `assistant_save_docs` / `assistant_delete_doc`.

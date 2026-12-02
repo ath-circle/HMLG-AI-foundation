@@ -150,7 +150,7 @@ Write-Host "  识别到的卡槽：$($res.slots -join ', ')" -ForegroundColor Gr
 # ③ prompt_current 回显
 # -------------------------------------------------------------
 Write-Host ""
-Write-Host "=== ③ prompt_current（回显给 Airtable 的内容）===" -ForegroundColor Cyan
+Write-Host "=== ③ prompt_current ===" -ForegroundColor Cyan
 $r = Invoke-SbSql -SqlText "select prompt_current('WFAIR_ACCENT_CHAIR_LISTING') as c;" -EnvMap $envMap
 if ($r.ok) {
   $c = $r.data[0].c[0]

@@ -1,7 +1,7 @@
 ﻿# =============================================================
 # dump_llm_inventory.ps1
 # 完整清点「一次 LLM 调用里，每一段内容分别从哪来」。
-# 分三个来源：Airtable / Supabase 产品数据 / Supabase prompt 配置。
+# 分三个来源：批次 / Supabase 产品数据 / Supabase prompt 配置。（Airtable 已不用，2026-11-24）
 # =============================================================
 param([string]$Model = "1003DGY-1")
 
@@ -22,10 +22,10 @@ Write-Host "  prompt: $($item.prompt.prompt_code) v$($item.prompt.version)   模
 Write-Host $line -ForegroundColor DarkGray
 
 Write-Host ""
-Write-Host "[A] AIRTABLE 提供 —— 不进入 prompt 正文，只决定「做哪些、用哪套」" -ForegroundColor Yellow
+Write-Host "[A] 批次提供 —— 不进入 prompt 正文，只决定「做哪些、用哪套」" -ForegroundColor Yellow
 Write-Host "    Batches.Model Numbers Input   -> 要生成哪些型号"
 Write-Host "    Batches.Marketplace           -> 选中哪套 prompt / 模板 / 映射规则"
-Write-Host "    (产品数据一条都不从 Airtable 读)" -ForegroundColor DarkGray
+Write-Host "    (产品数据来自 Supabase 的产品表)" -ForegroundColor DarkGray
 
 Write-Host ""
 Write-Host "[B] SUPABASE prompt_versions 提供 —— prompt 本身" -ForegroundColor Yellow
