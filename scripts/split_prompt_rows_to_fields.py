@@ -46,7 +46,7 @@ for line in open(os.path.join(ROOT, ".env"), encoding="utf-8"):
 
 # prompt_rows.marketplace -> marketplaces.marketplace_code (same as _shared/marketplaces.ts)
 MARKETPLACE_CODE = {"Wayfair": "WFAIR", "Amazon": "AMZLEX", "Home Depot": "HD", "Overstock": "OVSTK",
-                    "Walmart": "WMDV", "website-wholesale": "website-wholesale",
+                    "Walmart": "WMDV", "wholesale": "wholesale",
                     "Overstock-test1030": "Overstock-test1030"}
 PILOT = "Overstock-test1030"
 PHOTO_ATTEMPTS = {"Always attach": 2, "First attempt only": 1, "Never attach": 0}

@@ -218,10 +218,6 @@ button{font:inherit;color:inherit}
 /* preference */
 .pgroup{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px;background:var(--bg)}
 .pgroup .ph{display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:12.5px;font-weight:650}
-.prio{display:inline-grid;place-items:center;min-width:26px;height:20px;border-radius:6px;font-size:11px;font-weight:800;color:#fff;padding:0 6px}
-.prio.P1{background:var(--accent)}
-.prio.P2{background:var(--info)}
-.prio.P3{background:var(--muted)}
 .tag.inh{opacity:.7;border-style:dashed;padding-right:9px}
 .tag.inh small{color:var(--muted);margin-left:4px;font-size:10.5px}
 .addrow{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
@@ -464,7 +460,7 @@ body.ro textarea,body.ro input[type=text]{opacity:.85}
 
 <div class="toast" id="toast"></div>
 
-<script src="/field-prompts/i18n.js?v=8"></script>
+<script src="/field-prompts/i18n.js?v=9"></script>
 <script>
 /* ---------------------------------------------------------------
    Reference data (names taken from the live taxonomy / prompt rows)
@@ -1132,8 +1128,9 @@ $('#bvForm').addEventListener('keydown', e => {
 /* ---------------------------------------------------------------
    Taxonomy preference: ALL › Category › Item type, items add up down the tree
 ---------------------------------------------------------------- */
-const PRIOS = ['P1','P2','P3'];
-const PRIO_HELP = {P1:'资料里有就一定写，放前面', P2:'有就写，排在 P1 后面', P3:'篇幅够再提'};
+// Preferred features are ONE ordered list per level (features.points); the order is the priority, first = most important.
+// The old {P1:[..], P2:[..]} shape (an older version brought back by a rollback) is flattened on load.
+const ptsOf = r => { const f = r?.features || {}; return [...(f.points || []), ...['P1','P2','P3'].flatMap(k => f[k] || [])]; };
 const pKey = (cat, it) => `${cat || ''}|${it || ''}`;
 let prefs = {}, prefsSaved = '{}';
 let prefScope = {cat:'Seating', it:'Recliners'};
@@ -1147,7 +1144,7 @@ function prefTax(){
 }
 function prefRow(cat, it, create){
   const k = pKey(cat, it);
-  if (!prefs[k] && create) prefs[k] = {cat, it, features:{}, keywords:[], inherit:true, guidance:'', not_selling_points:''};
+  if (!prefs[k] && create) prefs[k] = {cat, it, features:{points:[]}, keywords:[], inherit:true, guidance:'', not_selling_points:''};
   return prefs[k];
 }
 function prefChain(cat, it){
@@ -1159,12 +1156,13 @@ function prefChain(cat, it){
 }
 const prefName = r => `${r.cat || 'ALL'} · ${r.it || 'ALL'}`;
 function prefMerged(cat, it){
-  const ch = prefChain(cat, it).reverse();   // general first, so the order reads top-down
-  const feat = {}, kw = [], seenF = new Set(), seenK = new Set();
-  for (const r of ch){
-    for (const p of PRIOS) for (const x of (r.features[p] || [])){ if (seenF.has(x.toLowerCase())) continue; seenF.add(x.toLowerCase()); (feat[p] = feat[p] || []).push({x, from:r}); }
-    for (const x of r.keywords){ if (seenK.has(x.toLowerCase())) continue; seenK.add(x.toLowerCase()); kw.push({x, from:r}); }
+  // features: most specific level first (item type, then category, then ALL), duplicates keep the most specific one
+  const feat = [], kw = [], seenF = new Set(), seenK = new Set();
+  for (const r of prefChain(cat, it)){
+    for (const x of ptsOf(r)){ if (seenF.has(x.toLowerCase())) continue; seenF.add(x.toLowerCase()); feat.push({x, from:r}); }
   }
+  for (const r of prefChain(cat, it).reverse())   // keywords: general first
+    for (const x of r.keywords){ if (seenK.has(x.toLowerCase())) continue; seenK.add(x.toLowerCase()); kw.push({x, from:r}); }
   return {feat, kw};
 }
 function prefGuidance(cat, it){ return prefChain(cat, it).reverse().map(r => (r.guidance || '').trim()).filter(Boolean); }
@@ -1178,18 +1176,17 @@ function prefNsp(cat, it){
 function prefJSON(cat, it){
   const {feat, kw} = prefMerged(cat, it);
   const guide = prefGuidance(cat, it), nsp = prefNsp(cat, it);
-  if (!Object.keys(feat).length && !kw.length && !guide.length && !nsp.length) return null;
-  const pf = {}; for (const p of PRIOS) if (feat[p]) pf[p] = feat[p].map(o => o.x);
+  if (!feat.length && !kw.length && !guide.length && !nsp.length) return null;
   const o = {category: cat || 'ALL', item_type: it || 'ALL',
-    how_to_use: 'Only use a point when the product info confirms it. Write P1 points first. "A ≠ B" means keep A and B apart; "(meaning: ...)" explains a term.'
+    how_to_use: 'Only use a point when the product info confirms it. Points are listed from most to least important: lead with the earlier ones. "A ≠ B" means keep A and B apart; "(meaning: ...)" explains a term.'
       + (nsp.length ? ' Never present anything in not_selling_points as a selling point or highlight; mention it only when needed to describe the product accurately.' : '')};
   if (guide.length) o.category_guidance = guide;
-  if (Object.keys(pf).length) o.preferred_features = pf;
+  if (feat.length) o.preferred_features = feat.map(o => o.x);
   if (kw.length) o.preferred_keywords = kw.map(o => o.x);
   if (nsp.length) o.not_selling_points = nsp;
   return {taxonomy_preference: o};
 }
-const prefCount = r => r ? PRIOS.reduce((n, p) => n + (r.features[p] || []).length, 0) + r.keywords.length + ((r.guidance || '').trim() ? 1 : 0) + nspLines(r).length : 0;
+const prefCount = r => r ? ptsOf(r).length + r.keywords.length + ((r.guidance || '').trim() ? 1 : 0) + nspLines(r).length : 0;
 
 function renderPrefTree(){
   const q = prefQ.trim().toLowerCase(), t = prefTax();
@@ -1219,28 +1216,25 @@ $('#prefSearch').addEventListener('input', e => { prefQ = e.target.value; render
 
 function renderPrefForm(){
   const {cat, it} = prefScope;
-  const own = prefRow(cat, it, false) || {features:{}, keywords:[], inherit:true};
+  const own = prefRow(cat, it, false) || {features:{points:[]}, keywords:[], inherit:true};
   const isRoot = !cat && !it;
   const above = prefChain(cat, it).filter(r => !(r.cat === cat && r.it === it));
-  const inhF = {}, inhK = [];
+  let inhF = [];
+  const inhK = [];
   if (own.inherit !== false){
     const m = prefMerged(cat, it);
-    for (const p of PRIOS) inhF[p] = (m.feat[p] || []).filter(o => !(o.from.cat === cat && o.from.it === it));
+    inhF = m.feat.filter(o => !(o.from.cat === cat && o.from.it === it));
     inhK.push(...m.kw.filter(o => !(o.from.cat === cat && o.from.it === it)));
   }
-  const tagOwn = (x, kind, p) => `<span class="tag">${esc(x)}<button data-prm="${kind}" data-p="${p || ''}" data-x="${esc(x)}" title="去掉">×</button></span>`;
+  const tagOwn = (x, kind, i) => `<span class="tag">${kind === 'f' && i > 0 ? `<button data-prm="up" data-x="${esc(x)}" title="往前移一位（更重要）">‹</button>` : ''}${esc(x)}<button data-prm="${kind}" data-x="${esc(x)}" title="去掉">×</button></span>`;
   const tagInh = o => `<span class="tag inh" title="来自 ${esc(prefName(o.from))}">${esc(o.x)}<small>${esc(prefName(o.from))}</small></span>`;
   const h = [`<div class="crumb">${esc(cat || 'ALL')}<span class="sep">›</span>${it ? esc(it) : '<span class="def">ALL</span>'}</div>
 ${tip((isRoot ? '对所有类目都生效。' : '这里写的会加在上层（' + (above.map(prefName).join('、') || '无') + '）的后面，不会覆盖。') + '只在产品资料里真的有时才用。')}</div>`];
   if (!isRoot) h.push(`<label class="sw" style="margin-bottom:14px"><input type="checkbox" id="prefInherit" ${own.inherit !== false ? 'checked' : ''}><span class="tr"></span><span>带上上层的偏好</span></label>`);
-  h.push(`<div class="fld"><div class="fl"><span>优先卖点 Preferred features${tip('「A ≠ B」= 要分清；「(meaning: …)」= 给模型解释术语')}</span></div>`);
-  for (const p of PRIOS){
-    const mine = own.features[p] || [], inh = inhF[p] || [];
-    if (p === 'P3' && !mine.length && !inh.length) continue;
-    h.push(`<div class="pgroup"><div class="ph"><span class="prio ${p}">${p}</span>${tip(PRIO_HELP[p])}</div>
-      <div class="tags">${inh.map(tagInh).join('')}${mine.map(x => tagOwn(x, 'f', p)).join('')}${!inh.length && !mine.length ? '<span class="unset">还没有</span>' : ''}</div></div>`);
-  }
-  h.push(`<div class="addrow"><select id="prefPrio">${PRIOS.map(p => `<option>${p}</option>`).join('')}</select><input type="text" id="prefFeatIn" placeholder="例如：wall-hugger (meaning: reclines with N in. of back clearance)"><button class="btn sm" id="prefFeatAdd">添加</button></div></div>`);
+  const mine = ptsOf(own);
+  h.push(`<div class="fld"><div class="fl"><span>优先卖点 Preferred features${tip('一条一个卖点，越靠前越重要，AI 会按这个顺序优先写。这一层写的排在上层的前面。点 ‹ 往前移一位。「A ≠ B」= 要分清；「(meaning: …)」= 给模型解释术语')}</span></div>
+    <div class="pgroup"><div class="tags">${mine.map((x, i) => tagOwn(x, 'f', i)).join('')}${inhF.map(tagInh).join('')}${!inhF.length && !mine.length ? '<span class="unset">还没有</span>' : ''}</div></div>
+    <div class="addrow"><input type="text" id="prefFeatIn" placeholder="例如：wall-hugger (meaning: reclines with N in. of back clearance)"><button class="btn sm" id="prefFeatAdd">添加</button></div></div>`);
   h.push(`<div class="fld"><div class="fl"><span>优先关键词 Preferred keywords${tip('买家真实搜索词；回车添加')}</span></div>
     <div class="pgroup"><div class="tags">${inhK.map(tagInh).join('')}${own.keywords.map(x => tagOwn(x, 'k')).join('')}<input class="tagin" id="prefKwIn" placeholder="+ 输入后回车"></div></div></div>`);
   const upGuide = own.inherit !== false ? prefChain(cat, it).filter(r => !(r.cat === cat && r.it === it) && (r.guidance || '').trim()) : [];
@@ -1261,27 +1255,28 @@ function renderPrefPv(){
     : '<div class="seg-block pref"><div class="txt">这里没有任何偏好，不附 JSON。</div></div>';
 }
 function renderPref(){ renderPrefTree(); renderPrefForm(); renderPrefPv(); renderDirty(); }
-function prefAdd(kind, val, p){
+function prefAdd(kind, val){
   val = val.trim(); if (!val) return;
   const r = prefRow(prefScope.cat, prefScope.it, true);
   if (kind === 'k'){ if (!r.keywords.includes(val)) r.keywords.push(val); }
-  else { r.features[p] = r.features[p] || []; if (!r.features[p].includes(val)) r.features[p].push(val); }
+  else { const a = ptsOf(r); if (!a.includes(val)) a.push(val); r.features = {points: a}; }
   renderPref();
 }
 $('#prefForm').addEventListener('click', e => {
   const t = e.target;
-  if (t.id === 'prefFeatAdd'){ prefAdd('f', $('#prefFeatIn').value, $('#prefPrio').value); $('#prefFeatIn')?.focus(); return; }
+  if (t.id === 'prefFeatAdd'){ prefAdd('f', $('#prefFeatIn').value); $('#prefFeatIn')?.focus(); return; }
   if (t.dataset.prm){
     const r = prefRow(prefScope.cat, prefScope.it, false); if (!r) return;
     if (t.dataset.prm === 'k') r.keywords = r.keywords.filter(x => x !== t.dataset.x);
-    else r.features[t.dataset.p] = (r.features[t.dataset.p] || []).filter(x => x !== t.dataset.x);
+    else if (t.dataset.prm === 'up'){ const a = ptsOf(r), i = a.indexOf(t.dataset.x); if (i > 0){ [a[i - 1], a[i]] = [a[i], a[i - 1]]; } r.features = {points: a}; }
+    else r.features = {points: ptsOf(r).filter(x => x !== t.dataset.x)};
     renderPref();
   }
 });
 $('#prefForm').addEventListener('keydown', e => {
   if (e.key !== 'Enter') return;
   if (e.target.id === 'prefKwIn'){ e.preventDefault(); prefAdd('k', e.target.value); $('#prefKwIn')?.focus(); }
-  if (e.target.id === 'prefFeatIn'){ e.preventDefault(); prefAdd('f', e.target.value, $('#prefPrio').value); $('#prefFeatIn')?.focus(); }
+  if (e.target.id === 'prefFeatIn'){ e.preventDefault(); prefAdd('f', e.target.value); $('#prefFeatIn')?.focus(); }
 });
 $('#prefForm').addEventListener('input', e => {
   if (e.target.id !== 'prefGuide' && e.target.id !== 'prefNsp') return;
@@ -1358,7 +1353,7 @@ function renderAll(){
    Live data: load from / save to the Edge Function field-prompts (admin writes, editor reads)
 ---------------------------------------------------------------- */
 let SB = null, CAN_EDIT = false, STATUS = null;
-const PROD = ['WFAIR', 'AMZLEX', 'HD', 'OVSTK', 'WMDV', 'website-wholesale'];
+const PROD = ['WFAIR', 'AMZLEX', 'HD', 'OVSTK', 'WMDV', 'wholesale'];
 const VOICE_COLS = ['brand', 'goal', 'shopper', 'rewards', 'emphasize', 'sound', 'rules', 'writing_style'];
 
 async function api(body){
@@ -1382,7 +1377,7 @@ function applyData(d){
   const names = Object.fromEntries(d.marketplaces.map(m => [m.code, m.name]));
   const codes = [...PROD];
   MARKETPLACES.length = 0;
-  MARKETPLACES.push({code:null, name:'Global', sub:'所有平台的默认'}, ...codes.map(c => ({code:c, name: c === 'website-wholesale' ? 'Wholesale' : c === 'AMZLEX' ? 'Amazon' : (names[c] || c)})));
+  MARKETPLACES.push({code:null, name:'Global', sub:'所有平台的默认'}, ...codes.map(c => ({code:c, name: c === 'wholesale' ? 'Wholesale' : c === 'AMZLEX' ? 'Amazon' : (names[c] || c)})));
 
   for (const k of Object.keys(TAXONOMY)) delete TAXONOMY[k];
   const addTax = (c, i) => { if (!c) return; (TAXONOMY[c] = TAXONOMY[c] || []); if (i && !TAXONOMY[c].includes(i)) TAXONOMY[c].push(i); };
@@ -1408,7 +1403,7 @@ function applyData(d){
 
   prefs = {};
   for (const p of d.preferences) prefs[pKey(p.category, p.item_type)] =
-    {cat: p.category, it: p.item_type, features: p.features || {}, keywords: p.keywords || [], inherit: p.inherit !== false, guidance: p.guidance || '', not_selling_points: p.not_selling_points || ''};
+    {cat: p.category, it: p.item_type, features: {points: ptsOf(p)}, keywords: p.keywords || [], inherit: p.inherit !== false, guidance: p.guidance || '', not_selling_points: p.not_selling_points || ''};
   prefsSaved = JSON.stringify(prefs);
 }
 
@@ -1438,7 +1433,7 @@ function collectChanges(){
     if (JSON.stringify(pa[k] || null) === JSON.stringify(prefs[k] || null)) continue;
     const p = prefs[k];
     if (!p){ const o = pa[k]; ch.preferences.push({category: o.cat, item_type: o.it, delete: true}); continue; }
-    ch.preferences.push({category: p.cat, item_type: p.it, features: p.features, keywords: p.keywords, inherit: p.inherit !== false, guidance: p.guidance || '', not_selling_points: p.not_selling_points || ''});
+    ch.preferences.push({category: p.cat, item_type: p.it, features: {points: ptsOf(p)}, keywords: p.keywords, inherit: p.inherit !== false, guidance: p.guidance || '', not_selling_points: p.not_selling_points || ''});
   }
   return ch;
 }
@@ -1581,7 +1576,7 @@ function exportAllCsv(){
   for (const [k, text] of Object.entries(sels).sort()) add('Selection rules', k ? mkLabel(k) : 'General (all marketplaces)', '', '', '', 'rules', text);
   for (const [k, vo] of Object.entries(voices).sort()) for (const c of VOICE_COLS) add('Brand voice', k ? mkLabel(k) : 'General (all marketplaces)', '', '', '', c, val(vo?.[c]));
   for (const p of Object.values(prefs)){
-    add('Category preference', '', p.cat, p.it, '', 'features', Object.keys(p.features || {}).length ? val(p.features) : '');
+    add('Category preference', '', p.cat, p.it, '', 'preferred_features', val(ptsOf(p)));
     add('Category preference', '', p.cat, p.it, '', 'keywords', val(p.keywords));
     add('Category preference', '', p.cat, p.it, '', 'guidance', p.guidance);
     add('Category preference', '', p.cat, p.it, '', 'not_selling_points', p.not_selling_points);

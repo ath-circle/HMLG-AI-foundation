@@ -1,0 +1,8 @@
+erp_catalog_wide
+v_generated_results
+v_generated_results_latest
+v_product_facts
+v_product_for_ai
+v_product_public
+v_product_upc
+v_taxonomy_preferences_unmatched

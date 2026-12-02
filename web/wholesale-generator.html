@@ -164,7 +164,7 @@
   <div id="wgHead">
     <p class="kicker" data-i18n="wg.kicker">Listing Automation</p>
     <h1 data-i18n="wg.title">Wholesale Copy Generation</h1>
-    <p class="sub" data-i18n="wg.sub">Paste model numbers and the AI writes the website-wholesale listing copy. Review the results in Copy Table.</p>
+    <p class="sub" data-i18n="wg.sub">Paste model numbers and the AI writes the wholesale listing copy. Review the results in Copy Table.</p>
   </div>
 
   <div class="card hidden" id="signedOutCard" style="margin-top:26px" data-i18n="wg.signIn.body">Sign in at the top right to use the Wholesale Content Generation — it is for editor and admin accounts; admin also gets the Payload Viewer.</div>
@@ -312,7 +312,7 @@ addStrings({
     'wg.guide': '使用说明',
     'wg.kicker': '文案自动化',
     'wg.title': 'Wholesale 文案生成',
-    'wg.sub': '粘贴型号，AI 帮你写 website-wholesale 的 listing 文案，结果在「文案表」(Copy Table) 里审核。「内容导入」标签页把每月的 New Arrival 文案和 New Template 属性存进数据库，「导出生成内容」标签页再把它们导出成 Excel。',
+    'wg.sub': '粘贴型号，AI 帮你写 wholesale 的 listing 文案，结果在「文案表」(Copy Table) 里审核。「内容导入」标签页把每月的 New Arrival 文案和 New Template 属性存进数据库，「导出生成内容」标签页再把它们导出成 Excel。',
     'wg.signIn.body': '右上角登录后才能使用 Wholesale Content Generation——只有 editor 和 admin 账号可以用；admin 还能看到 Payload 查看器。',
     'wg.noAccess': '你的账号不能使用 Wholesale Content Generation——只有 editor 和 admin 账号可以用。需要的话请找 admin 开通 editor 权限。',
     'wg.resume': '恢复批次',
@@ -374,7 +374,7 @@ addStrings({
     'wg.cancelFail': '取消失败：',
     'wg.err.noModels': '请至少输入一个型号。',
     'wg.err.resumeEmpty': '请先粘贴 Batch Code。',
-    'wg.err.resumeNone': '最近 200 个 website-wholesale 批次里没有代码为“{code}”的批次。',
+    'wg.err.resumeNone': '最近 200 个 wholesale 批次里没有代码为“{code}”的批次。',
     'wg.tab.generate': '生成',
     'wg.tab.export': '导出生成内容',
     'wg.tab.content': '内容导入',
@@ -388,7 +388,7 @@ addStrings({
     'wg.itemHint': '— 该批次里的每个型号',
     'wg.adminEmpty': '选一个批次，就能看到每个型号实际发给 OpenAI 的内容。',
     'wg.noItems': '这个批次里没有型号。',
-    'wg.noBatches': '还没有 website-wholesale 批次。',
+    'wg.noBatches': '还没有 wholesale 批次。',
     'wg.noRecord': '这个型号没有记录。',
     'wg.p.plan': '内容规划',
     'wg.p.planHint': '— 来自 SELECT（内容规划）阶段，在写文案之前',
@@ -418,7 +418,7 @@ addStrings({
     'wg.guide': 'Guide',
     'wg.kicker': 'Listing Automation',
     'wg.title': 'Wholesale Copy Generation',
-    'wg.sub': 'Paste model numbers and the AI writes the website-wholesale listing copy. Review the results in Copy Table. The Content Import tab saves each month\'s New Arrival copy and New Template attributes into the database; the Export Generated Content tab exports them back to Excel.',
+    'wg.sub': 'Paste model numbers and the AI writes the wholesale listing copy. Review the results in Copy Table. The Content Import tab saves each month\'s New Arrival copy and New Template attributes into the database; the Export Generated Content tab exports them back to Excel.',
     'wg.signIn.body': 'Sign in at the top right to use the Wholesale Content Generation — it is for editor and admin accounts; admin also gets the Payload Viewer.',
     'wg.noAccess': "Your account can't use the Wholesale Content Generation — it is for editor and admin accounts. Ask an admin for editor access.",
     'wg.resume': 'Resume a batch',
@@ -480,7 +480,7 @@ addStrings({
     'wg.cancelFail': 'Could not cancel: ',
     'wg.err.noModels': 'Enter at least one model number.',
     'wg.err.resumeEmpty': 'Paste a Batch Code first.',
-    'wg.err.resumeNone': 'No website-wholesale batch found with code "{code}" in the last 200.',
+    'wg.err.resumeNone': 'No wholesale batch found with code "{code}" in the last 200.',
     'wg.tab.generate': 'Generate',
     'wg.tab.export': 'Export Generated Content',
     'wg.tab.content': 'Content Import',
@@ -494,7 +494,7 @@ addStrings({
     'wg.itemHint': '— every model in that batch',
     'wg.adminEmpty': 'Pick a batch to see what was actually sent to OpenAI for each model.',
     'wg.noItems': 'This batch has no items.',
-    'wg.noBatches': 'No website-wholesale batches yet.',
+    'wg.noBatches': 'No wholesale batches yet.',
     'wg.noRecord': 'No record for this model.',
     'wg.p.plan': 'Content Plan',
     'wg.p.planHint': '— from the SELECT (content-planning) stage, before copy was written',
@@ -524,14 +524,14 @@ addStrings({
 
 // ---------------------------------------------------------------
 // This page is a separate front end over the same listing-api the Listing
-// Generator uses — the backend treats "website-wholesale" as just another
+// Generator uses — the backend treats "wholesale" as just another
 // marketplace (one of the permanent custom ones). All that is different here is
 // that the marketplace is fixed, and nothing else (Upload Catalog, Collection
 // Names, the other marketplaces) is reachable from this page.
 // Only the Supabase URL and anon key live here; the OpenAI key and the
 // service role key stay server-side in the Edge Function.
 // ---------------------------------------------------------------
-const MARKETPLACE = "website-wholesale";
+const MARKETPLACE = "wholesale";
 const SUPABASE_URL = "https://hblbiephzplhcjiyhugd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_jwoSe50x5Ad1s0KWJWbVuQ_vreiZDis";
 const API = SUPABASE_URL + "/functions/v1/listing-api";
@@ -613,13 +613,13 @@ var tour = initTour({
   steps: [
     { target: "#wgHead", enter: viewGenerate, section: TOUR_SEC_GENERATE,
       title: { zh: "Wholesale 文案生成", en: "Wholesale Copy Generation" },
-      body: { zh: "<p>贴型号，AI 按 <b>website-wholesale</b> 的提示词写标题、卖点、描述，结果进入文案表（Copy Table）供审核。</p>", en: "<p>Paste model numbers and the AI writes the title, bullets and description with the <b>website-wholesale</b> prompt. Results land in the Copy Table for review.</p>" } },
+      body: { zh: "<p>贴型号，AI 按 <b>wholesale</b> 的提示词写标题、卖点、描述，结果进入文案表（Copy Table）供审核。</p>", en: "<p>Paste model numbers and the AI writes the title, bullets and description with the <b>wholesale</b> prompt. Results land in the Copy Table for review.</p>" } },
     { target: "#auth", enter: viewGenerate, section: TOUR_SEC_GENERATE,
       title: { zh: "先登录", en: "Sign in first" },
       body: { zh: "用公司账号邮箱 + 密码登录。生成文案会写入数据，需要登录。", en: "Sign in with your company email and password. Generating copy writes data, so you need to be signed in." } },
     { target: "#mpChip", enter: viewGenerate, section: TOUR_SEC_GENERATE,
       title: { zh: "平台是固定的", en: "The marketplace is fixed" },
-      body: { zh: "这个页面只做 <b>website-wholesale</b>，不用选平台。其他平台请用 Product Content Generation。", en: "This page only does <b>website-wholesale</b> — there is nothing to pick. Use the Product Content Generation for other marketplaces." } },
+      body: { zh: "这个页面只做 <b>wholesale</b>，不用选平台。其他平台请用 Product Content Generation。", en: "This page only does <b>wholesale</b> — there is nothing to pick. Use the Product Content Generation for other marketplaces." } },
     { target: "#models", enter: viewGenerate, section: TOUR_SEC_GENERATE,
       title: { zh: "贴型号", en: "Paste model numbers" },
       body: { zh: "<p><b>一行一个</b>，可以直接从 Excel 整列复制。右上角实时显示识别到几个。</p><p>系统会从产品库取这些型号的资料，再交给 AI 写。</p>", en: "<p><b>One per line</b> — paste a whole Excel column. The counter shows how many were recognised.</p><p>The system pulls each model's product data from the catalog and hands it to the AI.</p>" } },
@@ -1172,7 +1172,7 @@ $("go").addEventListener("click", async () => {
 // ---------------------------------------------------------------
 // Resume a batch after a refresh — either automatically (this browser
 // started it and it was still running) or by pasting its Batch Code. Only
-// website-wholesale batches are searched (list_batches is scoped server-side).
+// wholesale batches are searched (list_batches is scoped server-side).
 // ---------------------------------------------------------------
 $("resumeBatch").addEventListener("click", async () => {
   $("resumeErr").classList.add("hidden");

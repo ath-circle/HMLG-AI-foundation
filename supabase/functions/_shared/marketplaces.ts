@@ -58,8 +58,14 @@ export function batchCodePrefix(marketplace: string): string {
 
 // Web front end: web/wholesale-generator.html.
 const PERMANENT_CUSTOM_PREFIX: Record<string, string> = {
-  "website-wholesale": "WS",
+  "wholesale": "WS",
 };
+// The name Wholesale had until 2026-11-27 (sql/193). A page or a running batch chain that still sends it is read as "wholesale".
+const MARKETPLACE_ALIAS: Record<string, string> = { "website-wholesale": "wholesale" };
+export function canonMarketplace(name: string): string {
+  const n = name.trim();
+  return MARKETPLACE_ALIAS[n] ?? n;
+}
 // The permanent custom marketplaces by name: real production marketplaces (not tests) that stay out of
 // MARKETPLACE_CODE (see above).
 export const PERMANENT_MARKETPLACES: string[] = Object.keys(PERMANENT_CUSTOM_PREFIX);
@@ -67,4 +73,4 @@ export const PERMANENT_MARKETPLACES: string[] = Object.keys(PERMANENT_CUSTOM_PRE
 // The six marketplaces Prompt Manager rows may belong to (the same six the Field Prompt Manager offers). Names, as the
 // Marketplace column holds them; Wholesale's is the permanent custom one above. Website / Extract Data have no prompt, and
 // there are no test marketplaces any more: a row for any other name is refused.
-export const PROMPT_MARKETPLACES: string[] = ["Wayfair", "Amazon", "Home Depot", "Overstock", "Walmart", "website-wholesale"];
+export const PROMPT_MARKETPLACES: string[] = ["Wayfair", "Amazon", "Home Depot", "Overstock", "Walmart", "wholesale"];

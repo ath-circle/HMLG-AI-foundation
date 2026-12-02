@@ -807,11 +807,11 @@ function closePhoto(){ const lb = $('#lb'); lb.classList.add('hidden'); lb.query
 
 // ---------------------------------------------------------------- new batch: type or paste model numbers, then Generate
 const MAX_MODELS = 150, DRAFT_ROWS = 12;
-const START_NAME = { 'website-wholesale':'website-wholesale', WFAIR:'Wayfair', HD:'Home Depot', AMZLEX:'Amazon', OVSTK:'Overstock', WMDV:'Walmart' };
+const START_NAME = { 'wholesale':'wholesale', WFAIR:'Wayfair', HD:'Home Depot', AMZLEX:'Amazon', OVSTK:'Overstock', WMDV:'Walmart' };
 let draft = null;          // { rows: [string] } while a new batch is being written
 function fillDraftMp(){
   const cur = $('#dMp').value || $('#mp').value;
-  $('#dMp').innerHTML = `<option value="">${esc(t('dPickMp'))}</option>` + MARKETPLACES.filter(([c]) => c !== 'website-wholesale' || ME.can_regen).map(([c, n]) => `<option value="${esc(c)}">${esc(n)}</option>`).join('');
+  $('#dMp').innerHTML = `<option value="">${esc(t('dPickMp'))}</option>` + MARKETPLACES.filter(([c]) => c !== 'wholesale' || ME.can_regen).map(([c, n]) => `<option value="${esc(c)}">${esc(n)}</option>`).join('');
   $('#dMp').value = [...$('#dMp').options].some(o => o.value === cur) ? cur : '';
 }
 function enterDraft(){
@@ -1126,7 +1126,7 @@ function renderTrace(d){
 // ---------------------------------------------------------------- loading
 let BATCHES = [];
 // the marketplaces in use, in this order (codes as stored in the database)
-const MARKETPLACES = [['website-wholesale','Wholesale'], ['WFAIR','Wayfair'], ['HD','Home Depot'], ['AMZLEX','Amazon'], ['OVSTK','Overstock'], ['WMDV','Walmart']];
+const MARKETPLACES = [['wholesale','Wholesale'], ['WFAIR','Wayfair'], ['HD','Home Depot'], ['AMZLEX','Amazon'], ['OVSTK','Overstock'], ['WMDV','Walmart']];
 const mpName = (code) => (MARKETPLACES.find(m => m[0] === code) || [code, code])[1];
 async function loadBatches(){
   try { BATCHES = (await API({ action:'list_batches', limit:1000 })).filter(b => MARKETPLACES.some(m => m[0] === b.marketplace_code)); }

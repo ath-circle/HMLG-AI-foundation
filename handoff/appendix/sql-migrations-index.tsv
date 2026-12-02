@@ -1,0 +1,202 @@
+file	first comment line
+01_foundation.sql	01 · 基础设施
+02_dictionary.sql	02 · 内部字典（3 张）
+03_marketplace.sql	03 · 平台与分类（2 张）
+04_source.sql	04 · 源与存证（2 张）
+05_product.sql	05 · 产品事实（6 张）
+06_template_fields.sql	06 · 模板与字段（2 张）
+07_rules.sql	07 · 版本化规则（5 张）
+08_batch.sql	08 · 批次执行（4 张）
+09_views_guards.sql	09 · 视图 · 并发保护 · 配置校验函数
+100_r2_media_files.sql	100 · r2_media_files：直接上传到 Cloudflare R2 的照片记录
+101_r2_media_files_marketplace.sql	101 · r2_media_files 加 marketplace 列
+102_r2_upload_batches.sql	102 · r2_upload_batches：每次文件夹上传算一个 batch
+103_required_any_of_optional.sql	103 · Required Any Of is optional
+104_set_classification_and_base_pieces.sql	104_set_classification_and_base_pieces.sql
+105_product_for_ai_bundle_components.sql	105_product_for_ai_bundle_components.sql
+106_sectional_set_packs.sql	106_sectional_set_packs.sql
+107_set_packs_for_every_one_sku_set_type.sql	107_set_packs_for_every_one_sku_set_type.sql
+108_bundle_components_fabric_color.sql	108_bundle_components_fabric_color.sql
+109_content_export_generated.sql	109_content_export_generated.sql · Export Generated Content
+10_rls.sql	10 · 行级安全（RLS）
+110_collection_stage.sql	110_collection_stage.sql · Call 0: collection name + collection copy (Wholesale)
+111_export_generated_attributes.sql	111_export_generated_attributes.sql · AI-picked website filter attributes, for export
+112_content_templates.sql	112_content_templates.sql · keep the New Template files on the server
+113_batch_payload_rows.sql	sql/113: one row per model for the Payload Viewer's "Export batch CSV".
+114_color_variant_followers.sql	114_color_variant_followers.sql · models that differ only by color reuse one copy
+115_collection_stage_taken_names.sql	sql/115: every collection name a Call 0 (Wholesale collection stage) name must not repeat.
+116_batch_chain_lease.sql	sql/116: one live "chain" per batch, and a place to record why a chain stopped.
+117_next_items_pick_only_facts.sql	sql/117: wf2_next_items no longer re-aggregates the whole catalog for every picked model.
+118_collection_groups_by_model_prefix.sql	sql/118: Call 0 collection groups follow the model number's first four digits.
+118_photo_priority.sql	118_photo_priority.sql · which product photo goes to the LLM
+119_export_generated_keeps_flagged.sql	sql/119: the AI-copy export keeps a model whose content plan is review_required.
+119_photos_from_r2.sql	119_photos_from_r2.sql · the photo sent to the LLM comes from R2, not product_assets
+11_seed.sql	11 · 种子数据
+120_auto_set_masters.sql	120_auto_set_masters.sql · "Create a Set" also builds Bedroom *3, and the missing sets can be found
+120_template_export_seating_capacity.sql	sql/120: New Template export -- Dining seating capacity from the description, and the item type.
+121_collections_for_master_prefix.sql	121_collections_for_master_prefix.sql · Collection Names upload: the internal key may be the model master
+121_prompt_rows.sql	sql/121: Prompt Manager rows in Supabase (phase 1 of moving the prompt editing surface off Airtable).
+122_prompt_source_switch.sql	sql/122: where the Prompt Assistant reads and writes prompt rows (phase 2).
+123_generation_mirror.sql	sql/123: Supabase copies of Airtable's Generation Items and Batches rows.
+124_collection_same_style.sql	sql/124: the whole collection gets the same Style 1-3.
+124_listing_requirements.sql	sql/124: Listing Requirements - the form a marketplace account manager fills in to say what a listing must look like.
+125_listing_requirements_archive.sql	sql/125: Listing Requirements - archive instead of delete.
+125_new_arrival_style_color.sql	sql/125: a New Arrival file also imports Style#1-3 and Color#1-3 (the New Template already did).
+126_apply_refreshes_bundles.sql	sql/126: applying a Content Import file rebuilds the component snapshot of the sets it touches.
+126_listing_requirements_edit_by_all.sql	sql/126: Listing Requirements - any active user can change any sheet.
+127_bundle_components_selling_features_style.sql	sql/127: a set's component snapshot also carries each piece's selling features and its filter style.
+127_collection_name_holders.sql	127_collection_name_holders.sql · who already holds a collection name
+128_collection_masters.sql	128_collection_masters.sql · the model master(s) of a collection, for the Collection Names table
+128_import_order_independent.sql	sql/128: the website catalog upload and the content imports no longer depend on the order they are run in.
+129_marketplace_name_overstock.sql	129 · the Overstock marketplace is called "Overstock" everywhere (it was "Overstock / BB&B")
+12_workflow2.sql	12_workflow2.sql · Workflow 2（AI 生成）的服务端函数
+130_collection_names_per_marketplace.sql	130_collection_names_per_marketplace.sql · the same marketplace name may repeat across marketplaces
+131_set_components_star_fallback.sql	131_set_components_star_fallback.sql · a trailing "*" on a component is just a multi-carton mark
+132_bundle_import_star_fallback.sql	132_bundle_import_star_fallback.sql · the Bundle sheet import treats "X" and "X*" as the same single
+133_batch_results.sql	133_batch_results.sql · "Download results": one row per model of a batch, straight from Supabase
+134_extract_data.sql	134_extract_data.sql · "Extract Data": a marketplace with no AI call that hands back a model's raw data as JSON
+135_extract_data_collection_names.sql	135_extract_data_collection_names.sql · Extract Data: marketplace collection names as an extra option
+136_extract_lookup.sql	136_extract_lookup.sql · Extract Data tab: look up one model's values
+137_field_prompt_rules.sql	137_field_prompt_rules.sql · Per-field prompts: Marketplace → Category → Item type → Field
+138_prompt_hints.sql	138_prompt_hints.sql · Brand voice, taxonomy preferences and compliance rules
+139_field_context_hints.sql	139_field_context_hints.sql · Brand voice + taxonomy preference in the per-field context
+13_prompt_sync.sql	13_prompt_sync.sql · Airtable Prompt Manager ↔ Supabase prompt_versions
+140_field_rules_from.sql	140_field_rules_from.sql · A test marketplace can run another marketplace's field rules
+141_field_own_plans.sql	141_field_own_plans.sql · Every field has its own Call 1 (no shared plan)
+142_selection_rules.sql	142_selection_rules.sql · Selection rules per marketplace; writing style in brand voice; category guidance
+143_field_prompts_save.sql	143_field_prompts_save.sql · One transaction for every save of the Field Prompt Manager page
+144_field_prompt_drafts.sql	144_field_prompt_drafts.sql · Draft / publish / version history / rollback / test for the field prompts
+145_field_prompt_scopes.sql	145_field_prompt_scopes.sql · Publish, roll back and version each marketplace on its own
+145_review_table.sql	145_review_table.sql · the in-app review table (replaces reviewing Generation Items in Airtable)
+146_review_status_and_exports.sql	146_review_status_and_exports.sql · review status per item, and exports that read what the reviewers changed
+147_review_photo.sql	147_review_photo.sql · the review table shows each model's R2 photo
+148_batch_creator.sql	148_batch_creator.sql · who started a batch
+149_review_row_note.sql	149_review_row_note.sql · review_rows says why a model failed
+14_review_notes.sql	14 · 映射审核笔记
+14_simplify_prompt.sql	14_simplify_prompt.sql · 精简 prompt_versions 与发布流程
+150_erp_catalog.sql	150_erp_catalog.sql · ERP catalog export as the source of product data
+151_assembly_required_ignores_negation.sql	151_assembly_required_ignores_negation.sql
+153_erp_native_writers.sql	153_erp_native_writers.sql · The ERP apply steps write the product tables themselves
+154_drop_website_export_writers.sql	154_drop_website_export_writers.sql · The website export is no longer an input
+155_drop_retired_product_columns.sql	155_drop_retired_product_columns.sql · Columns nothing writes or reads any more
+156_prompt_code_remap_rls.sql	156_prompt_code_remap_rls.sql · The last public table without row level security
+157_images_from_r2.sql	157_images_from_r2.sql · Image columns read the R2 photos, not the website's image links
+158_clear_website_image_links.sql	158_clear_website_image_links.sql · The website's image links are gone
+159_all_erp_upcs.sql	159_all_erp_upcs.sql · Every barcode the ERP lists is searchable, not only the HMLG one
+15_optimization_prefs.sql	15_optimization_prefs.sql · 恢复 Optimization Preferences 为独立字段
+15_rule_eval.sql	15 · 单条映射规则求值（导出与页面预览共用同一个函数）
+160_erp_orphans.sql	160_erp_orphans.sql · Products the ERP does not list
+161_erp_payload_set_based.sql	161_erp_payload_set_based.sql · erp_catalog_payload grows linearly with the number of models
+162_erp_diff_sample.sql	162_erp_diff_sample.sql · The change preview works on a sample of the pending lines
+163_erp_purge_orphans.sql	163_erp_purge_orphans.sql · Remove the products the ERP does not list
+164_taxonomy_other.sql	164_taxonomy_other.sql · A product with a category but no item type gets item type "Other"
+165_sectionals_not_set_packs.sql	165_sectionals_not_set_packs.sql · A sectional with components is "Sectionals" again
+166_erp_category_map.sql	166_erp_category_map.sql · The rules that turn an ERP category into a PIM category and item type, as rows
+167_switch_to_category_map.sql	167_switch_to_category_map.sql · The taxonomy is resolved from erp_category_map; the scope list is pim_taxonomy
+168_set_rollup_fields.sql	168_set_rollup_fields.sql · Which of a set's empty fields are filled from its components
+169_drop_unused_tables.sql	169_drop_unused_tables.sql · Three tables nothing reads or writes
+16_prompt_preview.sql	16_prompt_preview.sql · Live Info 改成「最终发给 AI 的内容」预览
+170_erp_catalog_wide.sql	170_erp_catalog_wide.sql · erp_catalog_wide: erp_catalog_raw with every Excel column as a real column
+171_erp_only_values.sql	171_erp_only_values.sql · Product values come only from the ERP (photos stay in R2)
+172_set_features_from_components.sql	172_set_features_from_components.sql · A set's empty bullet points come from its components when the AI reads it
+173_refresh_no_stored_features.sql	173_refresh_no_stored_features.sql · wf0_refresh_bundle_components no longer copies component features into a set
+174_set_facts_per_component.sql	174_set_facts_per_component.sql · What the AI reads for a set: an empty field becomes a per-component JSON
+175_set_pieces.sql	175_set_pieces.sql · set_pieces: which pieces a set has, for the AI
+176_drop_bundle_components.sql	176_drop_bundle_components.sql · product_info_master.bundle_components is gone
+177_next_items_without_prompt.sql	177_next_items_without_prompt.sql · An item written field by field no longer needs a Prompt Manager prompt
+178_drop_prompt_assistant.sql	178_drop_prompt_assistant.sql · The Prompt Assistant and sync-prompts are gone
+179_generation_writes_service_only.sql	179_generation_writes_service_only.sql · Generation results can only be written by the Edge Functions
+180_drop_airtable_mirror.sql	180_drop_airtable_mirror.sql · The Airtable mirror tables are gone
+17_surface_failed.sql	17_surface_failed.sql · 让「型号找不到」在 Airtable 上可见
+18_english_messages.sql	18_english_messages.sql
+19_batch_status.sql	19_batch_status.sql · Progress endpoint for the web form
+20_item_image.sql	20_item_image.sql · Hand the main product photo to the review grid
+21_unprocessable.sql	21_unprocessable.sql · Never let a batch hang on work that cannot happen
+22_status_notes.sql	22_status_notes.sql · Say why an item failed, on the web page too
+23_prompt_resolution.sql	23_prompt_resolution.sql · Pick the prompt by specificity
+24_next_items_resolver.sql	24_next_items_resolver.sql · Use the scoped prompt when one exists
+25_publish_scope.sql	25_publish_scope.sql · Carry the prompt's scope through publishing
+26_split_first_taxonomy.sql	26_split_first_taxonomy.sql · Split by default, translate only where needed
+27_resolver_uses_product.sql	27_resolver_uses_product.sql · Read the taxonomy off the product
+28_apply_selection.sql	28_apply_selection.sql · Actually apply the selection rules
+29_next_items_selection.sql	29_next_items_selection.sql · Carry the selection verdict to the reviewer
+30_selection_marketplace.sql	30_selection_marketplace.sql · Scope the selection match to one marketplace
+31_prompt_marketplace_notnull.sql	31_prompt_marketplace_notnull.sql · Close the last nullable marketplace_id
+32_prompt_scopes.sql	32_prompt_scopes.sql · One prompt, many scopes
+33_publish_scopes.sql	33_publish_scopes.sql · Publish a prompt with a list of scopes
+34_next_items_scopes.sql	34_next_items_scopes.sql · Read the prompt's scope from its own table
+35_drop_scope_columns.sql	35_drop_scope_columns.sql · Remove the single-scope columns
+36_store_sent_payload.sql	36_store_sent_payload.sql · Keep what was actually sent, not just what came back
+37_item_detail_by_model.sql	37_item_detail_by_model.sql · Look the item up by what the UI already has
+38_import_website_export.sql	38_import_website_export.sql · Re-import the Website Export catalog file
+39_fix_upc_conflict.sql	39_fix_upc_conflict.sql · Don't let one shared UPC abort the whole import
+40_multi_upc_support.sql	40_multi_upc_support.sql · A model can carry more than one UPC
+41_upc_two_columns.sql	41_upc_two_columns.sql · Two columns instead of a shared-ownership table
+42_fix_upc_mutual_exclusion.sql	42_fix_upc_mutual_exclusion.sql · upc and master_upc must stay mutually exclusive
+43_drop_dead_category_code.sql	43_drop_dead_category_code.sql · Retire the pre-split category_code field
+44_import_bundle_and_images.sql	44_import_bundle_and_images.sql · Website Export "Bundle" and "Image
+45_decouple_generation_from_mapping.sql	45_decouple_generation_from_mapping.sql · Generation no longer needs a
+46_prompt_active_scopes.sql	46_prompt_active_scopes.sql · list what's ACTIVE, so sync-prompts can spot
+46_prompt_publish_defaults.sql	46_prompt_publish_defaults.sql · Required Any Of and User Template get
+47_prompt_retire.sql	47_prompt_retire.sql · A self-service way to take a prompt down
+48_required_any_of_includes_attributes.sql	48_required_any_of_includes_attributes.sql · Required Any Of now defaults
+49_additional_verified_facts_slot.sql	49_additional_verified_facts_slot.sql · {additional_verified_facts} joins
+50_existing_field_aliases.sql	50_existing_field_aliases.sql · {existing_features} / {existing_long_description}
+51_batch_items_prompt_tracking.sql	51_batch_items_prompt_tracking.sql · batch_items records which prompt
+52_two_stage_generation.sql	52_two_stage_generation.sql · SELECT (content planning) + WRITE
+53_item_detail_two_stage.sql	53_item_detail_two_stage.sql · wf2_item_detail() surfaces the SELECT
+54_prompt_pair_publish.sql	54_prompt_pair_publish.sql · one Airtable row, one Publish, both
+55_write_validation_config.sql	55_write_validation_config.sql · deterministic content validation for
+56_cancel_batch.sql	56_cancel_batch.sql · Stop a running batch from the web form
+57_pair_publish_retires_legacy_code.sql	57_pair_publish_retires_legacy_code.sql · Publishing a pair auto-retires
+58_store_model_config.sql	58_store_model_config.sql · Record which model/config actually made each call
+59_ensure_marketplace.sql	59_ensure_marketplace.sql · Auto-register a test marketplace on first use
+60_reviewed_listings.sql	60_reviewed_listings.sql · Reviewed generation items, kept for later reuse
+61_wf2_routing.sql	61 · Workflow 2 路由修正
+62_wf2_executor.sql	62 · Workflow 2 执行器（核心逻辑，按架构决定放在 Supabase 这一侧）
+63_fix_prepare_batch_template_fanout.sql	63_fix_prepare_batch_template_fanout.sql · wf2_prepare_batch crashes on
+64_tv_one_active_per_category.sql	64_tv_one_active_per_category.sql · Enforce "one ACTIVE template per
+65_mapping_ai.sql	65 · 字段对照：AI 起草 + 类目路由表
+65_resolve_supplier_sku.sql	65_resolve_supplier_sku.sql · Internal model_number -> per-marketplace
+66_mapping_reuse.sql	66 · 字段对照：按字段名沿用其他类目已采用的规则
+66_resolve_model_number.sql	66_resolve_model_number.sql · Supplier SKU -> internal model_number
+67_check_model_numbers.sql	67_check_model_numbers.sql · Batch existence check against
+67_thd_templates.sql	67 · THD 三种 STEP 模板接进字段对照（模板本身由 scripts/import_17 导入）
+68_mapping_learn.sql	68 · 字段对照：照以前填好的模板学规则
+68_marketplace_category_sku_prefix.sql	68_marketplace_category_sku_prefix.sql · Move the Dropbox export tool's
+69_identify_unmapped_sku_prefixes.sql	69_identify_unmapped_sku_prefixes.sql · Name the "Unmapped prefix: X"
+69_website_marketplace.sql	69_website_marketplace.sql · "Website" — a marketplace with no AI call
+70_complete_overstock_sku_prefixes.sql	70_complete_overstock_sku_prefixes.sql · Close the remaining gap in
+70_website_care_bullets.sql	70_website_care_bullets.sql · fabric_cleaning_code for the Website
+71_website_product_dimension.sql	71_website_product_dimension.sql · full HTML output for the Website
+72_variant_rank_in_group.sql	72_variant_rank_in_group.sql · RANK_IN_GROUP: which color variant is
+73_variant_group_auto_derive.sql	73_variant_group_auto_derive.sql · derive variant_group_key from the
+74_fix_upc_cross_chunk_conflict.sql	74_fix_upc_cross_chunk_conflict.sql · Restore the cross-row UPC safety
+75_batch_item_input_order.sql	75_batch_item_input_order.sql · Keep the order the user pasted
+75_dropbox_media_links.sql	75 · dropbox_media_links · dropbox-export 工具写出的媒体链接
+76_lookup_model_upcs.sql	76 · wf_lookup_model_upcs · model_number -> candidate UPC(s)
+76_single_call_prompts.sql	76_single_call_prompts.sql · Let a prompt call the AI once instead of twice
+77_lookup_model_number_by_upc.sql	77 · wf_lookup_model_numbers_by_upc · UPC -> internal model_number
+77_marketplace_collection_names.sql	77_marketplace_collection_names.sql · Marketplace Collection Name generator
+78_collection_name_prompt_fixed_model.sql	78_collection_name_prompt_fixed_model.sql · Model and output shape are
+79_collection_names_caller_email.sql	79_collection_names_caller_email.sql · Record the signed-in caller's
+80_collection_name_uniqueness_and_wording.sql	80_collection_name_uniqueness_and_wording.sql · Two fixes from real use
+81_collection_names_distinct_fn.sql	81_collection_names_distinct_fn.sql · Fix a silent 1000-row cap
+82_collection_name_ban_word_collection.sql	82_collection_name_ban_word_collection.sql · "Frances" -> "Frances
+83_drop_generated_name_column.sql	83_drop_generated_name_column.sql · Only final_name counts, so stop
+84_marketplace_collection_name_fact.sql	84_marketplace_collection_name_fact.sql · surface the per-marketplace
+85_per_call_model.sql	85_per_call_model.sql · Let Call 1, Call 2 and a single-call prompt each
+86_dropbox_media_links_rls.sql	86 · dropbox_media_links 补开 RLS
+87_required_any_of_ignores_empty_values.sql	87_required_any_of_ignores_empty_values.sql · has_required_facts stops
+88_bundle_component_rollup_and_taxonomy.sql	88_bundle_component_rollup_and_taxonomy.sql · Give a bundle/master row
+89_create_bundle_master_from_rule.sql	89_create_bundle_master_from_rule.sql · Create a bundle/master row that
+90_create_bundle_master_avoids_full_recompute.sql	90_create_bundle_master_avoids_full_recompute.sql · Fix
+91_prompt_publish_created_by.sql	91_prompt_publish_created_by.sql · Record who actually published a
+92_prompt_assistant_docs.sql	92_prompt_assistant_docs.sql · Storage for the Prompt Assistant tool
+93_create_bundle_master_any_suffix.sql	93_create_bundle_master_any_suffix.sql · "Create a Set" accepts any
+94_list_batches_by_marketplace.sql	94_list_batches_by_marketplace.sql · wf2_list_batches can scope to one marketplace
+95_content_import.sql	95_content_import.sql · Import channel for New Arrival copy and New Template attributes
+96_content_export.sql	96_content_export.sql · what the Content Import tab's Export reads
+97_product_description.sql	97 · romance_copy -> product_description
+98_dropbox_media_links_standalone.sql	98 · dropbox_media_links 独立成为唯一存储（不再写 Airtable）
+99_dropbox_media_links_cleanup.sql	99 · dropbox_media_links 每周清理：删掉最近一次导出已超过 30 天的行

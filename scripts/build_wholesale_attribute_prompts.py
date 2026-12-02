@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """build_wholesale_attribute_prompts.py
 
-Builds the category-specific website-wholesale prompts that also pick the website filter attributes
+Builds the category-specific wholesale prompts that also pick the website filter attributes
 (Style, Color, Bed Type, Upholstery Material...) in Call 1, from:
 
   * the live base rows in Airtable's Prompt Manager: Wholesale-all (single products) and
@@ -31,7 +31,7 @@ sys.stdout.reconfigure(encoding="utf-8")
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 AT_BASE = "appMOLYk1wSEpox1n"          # "Listing Content"
 T_PROMPTS, T_TAXONOMY, T_FACTS = "tbl4mFSMBApAyUI5x", "tblGVQDlNrOY72evt", "tblDgRj7l4FfFh31G"
-MARKETPLACE = "website-wholesale"
+MARKETPLACE = "wholesale"
 NL = chr(10)
 
 # (row name, base prompt code, template category, scopes as (Level, Category, Item Type))

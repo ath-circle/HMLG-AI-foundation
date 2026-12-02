@@ -219,7 +219,7 @@ const ui = read("web/wholesale-generator/content-import.js");
 ok(fn.includes('action === "generated_batches"') && fn.includes('action === "export_generated"') && fn.includes('rpc("ci_export_generated"') && fn.includes('rpc("ci_generated_batches"'), "import-content offers the Wholesale batches and one batch's AI copy");
 ok(/language plpgsql stable as \$\$/.test(sqlGen) && /language sql stable as \$\$/.test(sqlGen) && !/\b(insert into|update |delete from|drop )/i.test(sqlGen.replace(/--[^\n]*/g, "")), "both functions are read-only");
 ok(/revoke all on function ci_export_generated\(uuid\) from public, anon, authenticated/.test(sqlGen) && /grant execute on function ci_export_generated\(uuid\) to service_role/.test(sqlGen), "ci_export_generated is for service_role only");
-ok(/marketplace_code = 'website-wholesale'/.test(sqlGen) && /is not a Wholesale batch/.test(sqlGen), "only a website-wholesale batch can be exported this way");
+ok(/marketplace_code = 'wholesale'/.test(sqlGen) && /is not a Wholesale batch/.test(sqlGen), "only a wholesale batch can be exported this way");
 ok(/<> 'review_required'/.test(sqlGen) && /workflow2_status = 'GENERATED'/.test(sqlGen), "a review_required item (placeholder text, not copy) is never exported as copy");
 ok(/'product_copy', g -> 'descr'/.test(sqlGen) && /'selling_features', g -> 'bullets'/.test(sqlGen), "the AI description lands in J and the bullets in K, over the catalog's values");
 ok(/<option value="GENERATED">/.test(ui) && ui.includes('api("export_generated"') && ui.includes('api("generated_batches")'), "the Export tab has the AI-generated source and calls it");
@@ -249,7 +249,7 @@ const sql110code = sql110.replace(/--[^\n]*/g, "");
 ok(/create table if not exists batch_collections/.test(sql110) && /create table if not exists collection_stage_prompt/.test(sql110), "the groups and the shared prompt each have a table");
 ok(!/insert into collection_copy|update product_info_master|insert into product_info_master|delete from/i.test(sql110code), "the stage never writes collection_copy or the products (copy only reaches them through Content Import)");
 ok(/'#' \|\| bi\.model_number/.test(sql110) && /lower\(btrim\(p\.collection_name\)\)/.test(sql110), "a model with no catalog collection name is a group of its own; the others group by the catalog name, ignoring case");
-ok(/marketplace_code = 'website-wholesale'/.test(sql110), "only a website-wholesale batch gets groups");
+ok(/marketplace_code = 'wholesale'/.test(sql110), "only a wholesale batch gets groups");
 ok(/attempts \+ 1 >= 3 then 'FAILED'/.test(sql110) && /c\.attempts < 3/.test(sql110), "a group is tried three times, then left FAILED instead of looping");
 for (const f of ["wf2_prepare_collections(uuid)", "wf2_next_collections(uuid, int)", "wf2_collection_progress(uuid)", "wf2_batch_collections(uuid)", "ci_export_generated(uuid)"]) {
   ok(sql110.includes(`revoke all on function ${f}`) && sql110.includes(`grant execute on function ${f}`), `${f} is for service_role only`);

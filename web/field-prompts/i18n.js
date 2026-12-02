@@ -157,8 +157,8 @@
     '附进 Prompt 的 JSON': 'JSON attached to the prompt', '所有平台共用。这一小段会附在 Call 1（内容规划）的输入里，只是「如果资料里有，就优先写」。': 'Shared by every marketplace. Attached to the calls’ input as “if the data has it, write it first”.',
     '对所有类目都生效。': 'Applies to every category. ', '这里写的会': 'What you write here is ', '加在': 'added after', '上层（': 'the layers above (', '）的后面，不会覆盖。': '), never replacing them. ',
     '只在产品资料里真的有时才用。': 'Used only when the product data really has it.', '带上上层的偏好': 'Include the layers above',
-    '优先卖点 Preferred features': 'Preferred features', '「A ≠ B」= 要分清；「(meaning: …)」= 给模型解释术语': '“A ≠ B” = keep apart; “(meaning: …)” = explains a term to the model',
-    '资料里有就一定写，放前面': 'Always write it if the data has it, first', '有就写，排在 P1 后面': 'Write it if present, after P1', '篇幅够再提': 'Mention if there is room',
+    '优先卖点 Preferred features': 'Preferred features', '一条一个卖点，越靠前越重要，AI 会按这个顺序优先写。这一层写的排在上层的前面。点 ‹ 往前移一位。「A ≠ B」= 要分清；「(meaning: …)」= 给模型解释术语': 'One point each; the earlier, the more important, and the AI favours them in this order. Points written at this level come before those from the levels above. Press ‹ to move one up. “A ≠ B” = keep apart; “(meaning: …)” = explains a term to the model', '往前移一位（更重要）': 'Move one earlier (more important)',
+    
     '还没有': 'none yet', '添加': 'Add', '优先关键词 Preferred keywords': 'Preferred keywords', '买家真实搜索词；回车添加': 'Real shopper search terms; Enter to add',
     '不当卖点 Not selling points': 'Not selling points',
     '每行一条。告诉模型：这些太普通或太差，不要当作卖点来写（产品资料里有也不要拿来当亮点）。上层的也会一起带上': 'One per line. Tells the model these are too ordinary or weak to present as selling points (even when the product data has them). The layers above are included too',

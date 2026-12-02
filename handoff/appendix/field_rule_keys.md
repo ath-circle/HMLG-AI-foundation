@@ -1,0 +1,33 @@
+# keys used in field_prompt_rules.settings (count of rules using each)
+
+- `enabled`: 149
+- `mode`: 145
+- `system_prompt`: 145
+- `plan_system_prompt`: 128
+- `validation`: 99
+- `plan_output_schema`: 99
+- `plan_facts`: 80
+- `model`: 47
+- `plan_attributes`: 39
+- `items`: 36
+- `plan_model`: 29
+- `plan_user_template`: 29
+- `plan_image_attempts`: 29
+- `plan_required_any_of`: 29
+- `label`: 21
+- `output`: 21
+- `taxonomy_preference`: 20
+- `user_template`: 18
+- `facts`: 17
+- `attributes`: 17
+- `plan_record`: 17
+- `output_schema`: 17
+- `image_attempts`: 17
+- `required_any_of`: 17
+- `use_shared_rules`: 17
+- `lookups`: 8
+- `assembly`: 8
+- `use_field_prompts`: 7
+- `plan_keys`: 4
+- `brand_voice`: 1
+- `selection_rules`: 1

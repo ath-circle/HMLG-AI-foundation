@@ -1,0 +1,78 @@
+﻿table,rows,columns,comment
+_bak_erp_20261123_product_attributes,27719,17,
+_bak_erp_20261123_product_identifiers,3022,9,
+_bak_erp_20261123_product_info_master,6164,57,
+_bak_erp_20261123_product_relations,5848,11,
+_bak_generation_batches_20261124,128,10,
+_bak_generation_items_20261124,1236,18,
+_bak_pim_before_erp_only,5662,48,
+_bak_prompt_docs_20261124,22,6,
+_bak_prompt_rows_20261124,22,24,
+app_settings,1,3,
+app_users,12,7,VBA 登录用户与业务角色。reviewer 只能审核，editor 可改配置，admin 可跑特权操作。
+attribute_label_aliases,28,8,"解析器把 ""Seat Depth: 21.5"""""" 拆成标签和值之后，靠这张表把标签认成内部字段。
+   解析失败时人工补一行即可，不用改代码。"
+attribute_options,517,9,
+batch_collections,403,18,
+batch_field_values,141,22,
+batch_issues,5886,17,
+batch_items,4333,37,
+batches,541,21,
+canonical_fields,72,14,
+collection_copy,129,8,
+collection_marketplace_names,819,17,
+collection_name_prompt,1,5,
+collection_stage_prompt,1,5,
+compliance_rules,4,8,
+content_import_batches,16,14,
+content_import_changes,2301,7,
+content_templates,3,8,
+dropbox_media_links,170,9,"dropbox-export edge function 写出的 Dropbox 媒体链接，是这个工具唯一的存储（不再写 Airtable）。一个 (marketplace_code, lower(supplier_sku)) 一行，media 是 JSONB，键是各平台上架模板的字段名；重复导出整体覆盖。last_run / batch_order 记录最近一次导出的时间和粘贴顺序，用来把行排回粘贴时的顺序。"
+erp_catalog_changes,897,7,
+erp_catalog_raw,11721,15,"The ERP catalog export, one row per (Master, Single) line, every cell kept as the ERP wrote it. Only erp_ingest writes it. Contains cost/vendor/factory: service_role only."
+erp_category_map,28,15,"ERP category -> PIM category / item type rules (phase 1: by the ERP text, phase 2: refine by components and description). See erp_taxonomy_resolve()."
+erp_field_map,43,5,"Which ERP column feeds which product field. An ERP column not listed here stays in erp_catalog_raw only. target_key = model-row key of wf0_import_website_export (description, long_description, categories, collection, setup_size, carton_dimension, cbf, gross_weight, net_weight, pcs, freight, fabric_*, country, unit_price, promo_price, features, additional_dimensions). UPC is built in erp_catalog_payload (the value paired with UPC Code Type HMLG)."
+erp_value_map,0,4,"Exact-match value replacement for an ERP column, applied before the value reaches the product table (e.g. a country written another way). Empty on purpose: the first ERP sample needed none."
+extract_data_config,1,7,
+field_prompt_rules,183,9,
+field_prompt_scope_versions,27,7,
+listing_requirements,2,15,
+mapping_review_notes,0,9,
+mapping_rule_proposals,11345,19,
+mapping_rules,299,23,
+mapping_sets,66,14,
+marketplace_brand_voice,7,12,
+marketplace_categories,80,16,
+marketplace_category_routes,89,8,"内部分类 → 平台模板类目。一行一个内部分类：
+   两列都填 = Item Type 级；只填 internal_category = 整个大类；两列都空 = 平台兜底（要显式建）。"
+marketplace_fields,14731,25,
+marketplace_selection_rules,7,5,
+marketplaces,23,10,
+pim_taxonomy,92,4,"The valid PIM categories and item types (content). Topped up from the products by pim_taxonomy_sync(); prompts, field prompts and the review table scope by these."
+product_attributes,19022,17,
+product_identifiers,3820,9,
+product_info_master,5697,47,
+product_marketplaces,0,14,
+product_relations,7383,11,
+product_upc_codes,12354,3,"Every barcode of an ERP line with the ERP's own code type (HMLG, WFAIR, AMZLEX, ...). Written by erp_write_products; replaced per product. Searched by the UPC lookups next to product_info_master.upc / master_upc."
+prompt_ref_attribute_fields,38,1,
+prompt_ref_fact_fields,27,1,
+prompt_version_scopes,1672,5,Which products a prompt version applies to. No rows means it applies to nothing; a row with both columns null is the catch-all.
+prompt_versions,1057,20,
+r2_media_files,2139,10,"r2-upload 函数写入：已经传到 R2 的照片。一个 r2_key 一行，model_number 是路径里对上的内部型号。公开链接 = R2_PUBLIC_BASE + ""/"" + r2_key（函数读取时拼，不存）。"
+r2_upload_batches,26,5,r2-upload 的一次文件夹上传。id 就是页面上显示的 batch number；r2_media_files.batch_id 指向它。
+review_cell_notes,1,10,
+review_cell_versions,35,9,
+review_item_status,6,5,
+reviewed_listings,17,20,
+selection_rules,96,19,
+set_rollup_fields,7,3,
+source_files,640,19,
+source_records,5259,22,
+taxonomy_preferences,99,10,
+template_filled_examples,18515,10,"历史模板里真实填过的格子（只存非空格）。一行 = 一个格子；同一 row_no 是同一个商品。
+   用来从历史填法推规则（_mapping_learn）和给 AI 起草当参考。"
+template_versions,65,24,
+value_mappings,137,12,"铁律：查不到映射时写 batch_issues(VALUE_UNMAPPED, BLOCKING)，等人工补一行。
+   绝不允许让 AI 从 allowed_values 里挑一个看起来像的。
+   好消息是 allowed_values 已从模板自动抽好，人工做的是选择题不是填空题。"

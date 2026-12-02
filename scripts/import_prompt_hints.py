@@ -25,7 +25,7 @@ for line in open(os.path.join(ROOT, ".env"), encoding="utf-8"):
         env[m.group(1)] = m.group(2).strip().strip('"')
 
 # Sheet marketplace name -> marketplaces.marketplace_code
-MARKETPLACE = {"Wholesale": "website-wholesale", "Wayfair": "WFAIR", "HomeDepot": "HD",
+MARKETPLACE = {"Wholesale": "wholesale", "Wayfair": "WFAIR", "HomeDepot": "HD",
                "Amazon": "AMZLEX", "Overstock": "OVSTK", "Walmart": "WMDV"}
 VOICE_KEYS = {"brand": "brand", "goal": "goal", "shopper": "shopper", "audience": "shopper",
               "rewards": "rewards", "emphasize": "emphasize", "sound": "sound", "rules": "rules"}

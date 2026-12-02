@@ -32,7 +32,7 @@
 
 import { Image } from "https://deno.land/x/imagescript@1.2.17/mod.ts";
 import { encodeBase64 } from "https://deno.land/std@0.224.0/encoding/base64.ts";
-import { MARKETPLACE_CODE, PERMANENT_MARKETPLACES, resolveMarketplaceCode, batchCodePrefix } from "../_shared/marketplaces.ts";
+import { MARKETPLACE_CODE, PERMANENT_MARKETPLACES, resolveMarketplaceCode, batchCodePrefix, canonMarketplace } from "../_shared/marketplaces.ts";
 
 const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY")!;
 const SB_URL = Deno.env.get("SB_URL") ?? Deno.env.get("SUPABASE_URL")!;
@@ -214,7 +214,7 @@ async function requireAdminRole(req: Request): Promise<{ role: string; active: b
 // page. Applies to whatever touches this marketplace by name (start,
 // list_batches); status/cancel/item_detail work off a batch_id the caller
 // can only have got through one of those.
-const WHOLESALE_MARKETPLACE = "website-wholesale";
+const WHOLESALE_MARKETPLACE = "wholesale";
 async function requireEditorUp(req: Request): Promise<void> {
   const row = await callerRole(req);
   if (!row?.active || !EXPORT_ROLES.includes(row.role)) {
@@ -2857,7 +2857,7 @@ async function handleSaveCollectionPrompt(payload: {
 // -------------------------------------------------------------
 // Call 0 — Wholesale collection stage (sql/110)
 //
-// Before any model goes through Call 1 / Call 2, a website-wholesale batch's models are
+// Before any model goes through Call 1 / Call 2, a wholesale batch's models are
 // grouped by their catalog collection_name (a model with none is a group of its own) and
 // each group is written once: the collection's name (only used when the catalog has none)
 // and its Collection Marketing Copy. The results stay in batch_collections for Export
@@ -3181,6 +3181,10 @@ Deno.serve(async (req) => {
 
   let payload: Record<string, unknown> = {};
   try { payload = await req.json(); } catch { /* empty body */ }
+  // Wholesale used to be called "website-wholesale" (sql/193): a cached page or a running chain may still send that.
+  for (const k of ["marketplace", "marketplace_code"]) {
+    if (typeof payload[k] === "string") payload[k] = canonMarketplace(payload[k] as string);
+  }
 
   const action = String(payload.action ?? "start");
 
@@ -3250,7 +3254,7 @@ Deno.serve(async (req) => {
     if (action === "list_batches") {
       await requireAnyRole(req);
       // Optional marketplace scope: the Wholesale Generator page passes
-      // "website-wholesale" so it only ever lists its own batches (sql/94).
+      // "wholesale" so it only ever lists its own batches (sql/94).
       const mp = String(payload.marketplace ?? "").trim();
       if (mp === WHOLESALE_MARKETPLACE) await requireEditorUp(req);
       return json(await rpc("wf2_list_batches", {

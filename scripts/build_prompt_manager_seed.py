@@ -12,7 +12,7 @@ import openpyxl
 
 HTML = Path(__file__).resolve().parent.parent / 'prototypes' / 'field-prompt-manager.html'
 START, END = '/*@@SHEET_DATA@@*/', '/*@@END_SHEET_DATA@@*/'
-MK = {'Wholesale': 'website-wholesale', 'HomeDepot': 'Home Depot'}
+MK = {'Wholesale': 'wholesale', 'HomeDepot': 'Home Depot'}
 VOICE_KEY = {'audience': 'shopper'}
 
 
